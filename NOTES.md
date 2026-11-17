@@ -42,8 +42,17 @@ The README's rewrite showed that the front door was the mechanism (`uv run pipel
   finished without meeting on a port; a task killed with SIGKILL left no server (a test holds this).
   A page engine (Indra OCR) ran through `linecaster transcribe` behind its package's server; its output was not
   compared with an earlier run's.
+- **A vision-language model** (`lightonocr-2-1b`, the two newspaper pages): with no `vllm` on the machine,
+  `--server-env auto` built vLLM 0.26.0 with uv; the server started on a reserved free port, the run wrote a
+  Markdown file per page from the model's answer and left no process behind (1 min 33 s, most of it the server's
+  start). Both pages ended with `finish_reason` `repetition`: the model loops on these dense Fraktur pages, and
+  vLLM's repetition detection cut it short. The first attempt failed in vLLM: the machine has a CUDA toolkit
+  (`nvcc` 13.0.88), so linecaster did not set `VLLM_USE_FLASHINFER_SAMPLER=0`, and FlashInfer's sampler did not
+  compile ("ptxas ... Unsupported .version 9.3; current version is '9.0'"); the run stopped with vLLM's own last
+  lines. With the variable set by hand it ran. The rule covers a missing toolkit, not one older than the wheel
+  needs: open.
 - **Not measured or validated**: GPU memory for one server per package against one server for all (the GB10
-  reports none); an x86_64 machine; any vision-language model (no vLLM here), also the Markdown page files of one;
+  reports none); an x86_64 machine; a vision-language model reading regions behind a layout server;
   Surya, Falcon-OCR and OXR; a Ray cluster, and Ray workers started in the pipelines' environment; HF Jobs, where a
   task builds an engine package's environment from the generated script (the commit must be pushed, so the script
   itself was only unit-tested).

@@ -220,7 +220,8 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
             from linecaster.execution.local import LocalExecutor
 
             workers = a.workers or stage.tasks
-            title = Path(getattr(a, "script_name", None) or script).stem if script else "run"
+            title = getattr(a, "title", None) or (Path(getattr(a, "script_name", None) or script).stem if script
+                                                  else "run")
             reader = next((b for b in stage.components if hasattr(b, "task_pages")), None)
             previous = LocalExecutor(stage.pipeline, tasks=stage.tasks, workers=min(workers, stage.tasks),
                                      logging_dir=logs, depends=previous, out=out, reader=reader,
@@ -555,7 +556,8 @@ def ray_cli(args: list[str]) -> None:
 
 
 def main(script: str, description: str | None, options: Callable, models: Callable, build: Callable,
-         pipeline_id: str | None = None, slots: dict[str, str] | None = None, argv: list[str] | None = None) -> None:
+         pipeline_id: str | None = None, slots: dict[str, str] | None = None, argv: list[str] | None = None,
+         title: str | None = None) -> None:
     """Gives a pipeline its command line (``linecaster <verb>``, or a script of a downstream project): a run on any
     executor, ``serve`` for its models, ``ray`` for Ray's.
 
@@ -576,6 +578,7 @@ def main(script: str, description: str | None, options: Callable, models: Callab
         pipeline_id: the script's pipeline id (``PIPELINE``, e.g. ``transcribe.v1``), which recipes name.
         slots: slot -> option name (``SLOTS``): the options a recipe fills with its presets.
         argv: the command line's arguments; default ``sys.argv[1:]``.
+        title: the run's name on the console; default the script's name.
 
     Example:
         from linecaster.execution import run
@@ -596,6 +599,8 @@ def main(script: str, description: str | None, options: Callable, models: Callab
             return serve(argv[1:], options, models, pipeline_id, slots)
         a = parse(argv, description, options, pipeline_id, slots)
         a.script_path = str(Path(script).resolve())
+        if title:
+            a.title = title
         check_commit(a, script)
         a.has_engines = bool(models(a))
         built = build(a, str(Path(script).resolve()))

@@ -493,7 +493,7 @@ def _verb(verb: str, rest: list[str]) -> None:
     script = script_of("pipeline") or __file__
     sys.argv = [f"linecaster {verb}", *rest]                   # the usage line names the command
     run.main(str(script), template.__doc__, template.options, template.models, template.pipeline,
-             getattr(template, "PIPELINE", None), getattr(template, "SLOTS", None), argv=rest)
+             getattr(template, "PIPELINE", None), getattr(template, "SLOTS", None), argv=rest, title=verb)
 
 
 def _score_pipeline(argv: list[str]) -> list[str]:

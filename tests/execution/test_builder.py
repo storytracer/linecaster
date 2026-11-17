@@ -576,7 +576,7 @@ def test_a_verb_runs_its_pipeline_in_the_pipelines_environment(monkeypatch):
     assert cli.environment_command("no-such", ["serve"]) is None
     execs, runs = [], []
     monkeypatch.setattr(os, "execvpe", lambda file, args, env: execs.append((file, args, env.get(cli.ENVIRONMENT))))
-    monkeypatch.setattr(run, "main", lambda script, doc, options, models, build, pid, slots, argv: runs.append((pid, argv)))
+    monkeypatch.setattr(run, "main", lambda script, doc, options, models, build, pid, slots, argv, title: runs.append((pid, argv)))
     monkeypatch.delenv(cli.ENVIRONMENT, raising=False)
     cli.main(["bind", "P", "OUT"])
     assert execs[0][0] == "uv" and execs[0][1][6:] == ["bind", "P", "OUT"] and execs[0][2] == "pipeline"
