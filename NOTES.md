@@ -51,9 +51,13 @@ The README's rewrite showed that the front door was the mechanism (`uv run pipel
   compile ("ptxas ... Unsupported .version 9.3; current version is '9.0'"); the run stopped with vLLM's own last
   lines. With the variable set by hand it ran. The rule covers a missing toolkit, not one older than the wheel
   needs: open.
+- **A vision-language model on layout regions** (`--layout pp-doclayoutv3 --recognition
+  lightonocr-2-1b-regions`): a PaddleX layout server and a vLLM server in one task, each on its own port, both
+  ready, two pages in 4 min 57 s, a Markdown file per page, no process left. `minicpm-ocr-1.0` did not start in the
+  vLLM 0.33.0 environment uv built for it ("model type `minicpm_ocr` but Transformers does not recognize this
+  architecture"): the preset's environment, not this change; open.
 - **Not measured or validated**: GPU memory for one server per package against one server for all (the GB10
-  reports none); an x86_64 machine; a vision-language model reading regions behind a layout server;
-  Surya, Falcon-OCR and OXR; a Ray cluster, and Ray workers started in the pipelines' environment; HF Jobs, where a
+  reports none); an x86_64 machine; Surya, Falcon-OCR and OXR; a Ray cluster, and Ray workers started in the pipelines' environment; HF Jobs, where a
   task builds an engine package's environment from the generated script (the commit must be pushed, so the script
   itself was only unit-tested).
 
