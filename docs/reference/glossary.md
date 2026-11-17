@@ -19,7 +19,7 @@ one subject each and link to the page that explains it.
 | **condition** | A test on the page record. A component with a condition (`when=`) processes only the pages that pass; the others go through unchanged. |
 | **composite** | A named group of components that is used like one component, with one contract (`ModularTranscriber`). |
 | **pipeline** | An ordered list of components that a stream of pages passes through. A datatrove executor runs it. |
-| **pipeline template** | The code that builds one kind of pipeline from options (`linecaster.templates.transcribe_modular`), with an id (`transcribe_modular.v1`). |
+| **pipeline template** | The code that builds one kind of pipeline from options (`linecaster.templates.transcribe`), with an id (`transcribe.v1`). |
 | **slot** | A place in a pipeline template that a preset fills. It is named after its step, and so is its flag (`--layout`, `--recognition`). No slot has a default preset. |
 | **pipeline script** | A self-contained uv script in `pipelines/` that gives one pipeline template its environment and its command line. |
 | **recipe** | A tested way to fill a pipeline template, as a catalog entry: a preset for each slot and the options. |

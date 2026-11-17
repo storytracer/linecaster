@@ -4,7 +4,7 @@ import pytest
 
 from linecaster.errors import PipelineConfigError
 from linecaster.templates import bind as BIND
-from linecaster.templates import transcribe_modular as MODULAR
+from linecaster.templates import transcribe as MODULAR
 from linecaster.execution import run
 
 MODELS = ["--layout", "single-region", "--lines", "pp-ocrv6-medium-det", "--recognition", "kraken-ppocrv6-medium"]
@@ -79,3 +79,29 @@ def test_bind_takes_its_presets_and_texts():
         run.describe(BIND, ["P", "OUT", *PRESETS, "--text", "no-such:md"])
     with pytest.raises(PipelineConfigError, match="<strategy>:<format>"):
         run.describe(BIND, ["P", "OUT", *PRESETS, "--text", "literal"])
+
+
+def test_one_pipeline_reads_with_a_vlm_or_line_by_line():
+    """--recognition decides: a chat preset reads the page (or, with --layout, its regions), a line recognizer needs
+    --layout and --lines; the page files' md comes from the page's text, so a VLM run can write it."""
+    from linecaster.templates import transcribe as T
+
+    names, _ = _stages(T, ["IN", "OUT", "--recognition", "lightonocr-2-1b", "--files", "OUT/f", "--formats", "md"])
+    assert names[0][:2] == ["ImageFolderReader", "PageRecognizer"] and "PageFileWriter" in names[0]
+    names, _ = _stages(T, ["IN", "OUT", "--layout", "pp-doclayoutv3", "--recognition", "minicpm-ocr-1.0"])
+    assert names[0][:3] == ["ImageFolderReader", "LayoutDetector", "RegionRecognizer"]
+    names, _ = _stages(T, ["IN", "OUT", *MODELS])
+    assert "LineRecognizer" in names[0] and "VLMServer" not in names[0]
+    for argv, said in ((["--recognition", "kraken-ppocrv6-medium"], "reads lines: pick --layout and --lines"),
+                       (["--recognition", "indra-ocr"], "is a page engine's preset"),
+                       (["--recognition", "lightonocr-2-1b", "--lines", "pp-ocrv6-medium-det"], "leave out --lines"),
+                       ([*MODELS, "--repair-only"], "for a vision-language model"),
+                       ([], "pick --recognition")):
+        with pytest.raises(PipelineConfigError, match=said):
+            run.describe(T, ["IN", "OUT", *argv])
+
+
+def test_a_retired_pipeline_id_finds_the_pipeline_that_took_it_over():
+    from linecaster.templates import template, transcribe
+
+    assert template("transcribe_modular.v1") is transcribe and template("transcribe_vlm.v1") is transcribe

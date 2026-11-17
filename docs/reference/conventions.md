@@ -13,8 +13,8 @@ Rules that hold across the repository. Each rule is followed by its reason. Term
 | engine class | `<Provider><Step>Engine` | `KrakenRecognitionEngine`, `UnicodeParagraphsEngine` |
 | engine id | `<provider>.<step>.v<n>` | `kraken.recognition.v1`, `paragraphs.unicode.v1` |
 | VLM adapter | `<Model>Adapter` | `ChandraOCRAdapter` |
-| pipeline script | a verb, `<verb>[_<kind>].py` | `harvest.py`, `transcribe_modular.py`, `transcribe_vlm.py`, `transcribe_page.py`, `bind.py` |
-| pipeline id | the script's file name, `.v<n>` | `transcribe_modular.v1` |
+| pipeline script | a verb, `<verb>[_<kind>].py` | `harvest.py`, `transcribe.py`, `transcribe_page.py`, `bind.py` |
+| pipeline id | the script's file name, `.v<n>` | `transcribe.v1` |
 | slot and its flag | the step's name | `--layout`, `--lines`, `--recognition` |
 | step | a noun for what the step produces or does | `layout`, `lines`, `recognition`, `paragraphs`, `document` |
 | component package | the step's name, or the plural of what the components are | `linecaster.components.layout`, `linecaster.components.readers` |

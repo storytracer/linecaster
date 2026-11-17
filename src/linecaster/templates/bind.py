@@ -6,7 +6,7 @@ each a preset.
 
     uv run pipelines/bind.py OUT1/pages OUT2 --paragraphs unicode-paragraphs --document linked-document
     ... --text literal:txt --text latin-historic+flow+unicode-marks:md    # texts by named strategies
-    uv run pipelines/transcribe_modular.py IMAGES OUT1 ... --tasks 4000 --item-shards 64
+    uv run pipelines/transcribe.py IMAGES OUT1 ... --tasks 4000 --item-shards 64
     uv run pipelines/bind.py OUT1/pages OUT2 ... --tasks 64
     ... --set document.sections=true          # an option over the preset's
     ... --jsonl                                  # the texts as JSON Lines too

@@ -1,11 +1,11 @@
 """One command line for a pipeline on every machine. A pipeline is a self-contained uv script (``pipelines/``)
 that runs one pipeline template with slots for presets (``linecaster.templates``); ``main`` gives it:
 
-    uv run pipelines/transcribe_modular.py IMAGES OUT                              # this machine
-    uv run pipelines/transcribe_modular.py IMAGES OUT --on ray --tasks 64           # a Ray cluster, one task per GPU
-    uv run pipelines/transcribe_modular.py IMAGES OUT --on hf-jobs --namespace NS --commit <sha>   # Hugging Face Jobs
-    uv run pipelines/transcribe_modular.py serve                                   # linecaster serve with its models
-    uv run pipelines/transcribe_modular.py ray start --head                        # Ray's command line, same environment
+    uv run pipelines/transcribe.py IMAGES OUT                              # this machine
+    uv run pipelines/transcribe.py IMAGES OUT --on ray --tasks 64           # a Ray cluster, one task per GPU
+    uv run pipelines/transcribe.py IMAGES OUT --on hf-jobs --namespace NS --commit <sha>   # Hugging Face Jobs
+    uv run pipelines/transcribe.py serve                                   # linecaster serve with its models
+    uv run pipelines/transcribe.py ray start --head                        # Ray's command line, same environment
 
 Engines run inside the pipeline (``--backend in-process``, the default on this machine) or behind a
 server that each task starts for itself (``--backend served``, the default on Ray and HF Jobs): the
@@ -460,7 +460,9 @@ def apply_recipe(ap: argparse.ArgumentParser, a: argparse.Namespace, pipeline_id
     ref = entry_id(a.recipe)
     if ref not in c.recipes:
         raise CatalogError(f"unknown recipe {a.recipe!r}; known: {sorted(c.recipes)}")
-    pipeline = c.recipes[ref][1].pipeline
+    from linecaster.templates import current
+
+    pipeline = current(c.recipes[ref][1].pipeline)
     if pipeline != pipeline_id:                  # before resolving: its presets may need other engines
         raise PipelineConfigError(f"recipe {ref} is for the pipeline {pipeline}, not {pipeline_id}")
     r = c.resolve_recipe(ref)
@@ -600,7 +602,7 @@ def main(script: str, description: str | None, options: Callable, models: Callab
             (``{"name", "preset"}`` or ``{"name", "spec", "kwargs"}``).
         build: ``build(a, script)`` returns the components, or ``(components, {"image": ..., "engines": False})`` (the
             Jobs' container image; whether a Job installs the script's engine packages or linecaster alone).
-        pipeline_id: the script's pipeline id (``PIPELINE``, e.g. ``transcribe_modular.v1``), which recipes name.
+        pipeline_id: the script's pipeline id (``PIPELINE``, e.g. ``transcribe.v1``), which recipes name.
         slots: slot -> option name (``SLOTS``): the options a recipe fills with its presets.
 
     Example:

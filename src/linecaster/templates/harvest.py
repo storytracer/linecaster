@@ -23,8 +23,8 @@ there, and a page read from an earlier copy says ``image.extra.reused_from``; no
     uv run pipelines/harvest.py --parquet pages.parquet --item-key book --sequence-key page --image-key url OUT \
         --rate-limit 150/60 --rate-limit 3/1
     uv run pipelines/harvest.py ... SMOKE --rate-limit 150/60 --rate-limit 3/1 --max-pages 2000     # a smoke test
-    uv run pipelines/transcribe_modular.py --pages OUT/pages OUT2 --recipe ...                 # keeps the metadata
-    uv run pipelines/transcribe_modular.py OUT/images OUT2 --item-from-parent --recipe ...   # or the plain folder
+    uv run pipelines/transcribe.py --pages OUT/pages OUT2 --recipe ...                 # keeps the metadata
+    uv run pipelines/transcribe.py OUT/images OUT2 --item-from-parent --recipe ...   # or the plain folder
 
 OUT/images/<item>/<page>.<ext> as the server sent them; with --existing-ocr OUT/ocr/<item>/<page>.xml|.html; the
 manifests as fetched in OUT/manifests/<item>.json|.xml; page records in OUT/pages/<rank>.jsonl.gz (``image.uri`` the

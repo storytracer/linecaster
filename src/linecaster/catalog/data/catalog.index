@@ -81,8 +81,8 @@ presets:
   working-image: sha256:a73383d8253ccb53c65b1497a432afe7dcfc6fb3ae789baf1d4452eacdb3d970
 recipes:
   squiddle:
-    sha256: sha256:a1db487e5be7e61f1bf20e84b75b2dc5a80968dfcc7a519fbd6d502673e07587
-    pipeline_sha256: sha256:666bb7fb9397887e1f0c4e2edc507a99ace23f19e7a8dfe125518978b6fd3502
+    sha256: sha256:427b2081f7cd8771a8750e0f105afd0f8c450e320a4ca1dd05bc20fb5685dbaf
+    pipeline_sha256: sha256:0a37a04c388cc8c56b5aed65cd7932d4924c739a82e251ca62790db1fba32911
 policies:
   page-layers: sha256:9be1019d6f2212d5e38a9b963f14f3f2a77127c80c2b661ced6d70b54fd9fe65
   page-layers-described: sha256:8b1ba61d75e270262f032c9c55850ee408ccb7823caa8cd0453ade5faea9b84e

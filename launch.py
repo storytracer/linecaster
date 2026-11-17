@@ -11,7 +11,7 @@ r"""Launch a recipe or a page preset (a model that reads whole pages) by its nam
 runs in and starts that pipeline's script, in the script's own environment.
 
     uv run launch.py                                   # the recipes and page presets
-    uv run launch.py chandra-ocr-2 IMAGES OUT          # a page preset: = pipelines/transcribe_vlm.py IMAGES OUT --recognition chandra-ocr-2
+    uv run launch.py chandra-ocr-2 IMAGES OUT          # a page preset: = pipelines/transcribe.py IMAGES OUT --recognition chandra-ocr-2
     uv run launch.py indra-ocr IMAGES OUT              # a page engine's: = pipelines/transcribe_page.py IMAGES OUT --recognition indra-ocr
     uv run launch.py squiddle IMAGES OUT               # = uv run recipes/squiddle.py IMAGES OUT (the recipe's environment)
     uv run launch.py squiddle IMAGES OUT --recognition paddlex-ppocrv6-medium   # a slot on top: recorded as an override
@@ -31,9 +31,9 @@ from linecaster.catalog.registry import catalog, entry_id
 
 ROOT = Path(__file__).resolve().parent
 #: the pipelines page presets run in (a chat VLM's, a page engine's), and their slot
-CHAT_PIPELINE, PAGE_PIPELINE, PAGE_SLOT = "transcribe_vlm.v1", "transcribe_page.v1", "recognition"
+CHAT_PIPELINE, PAGE_PIPELINE, PAGE_SLOT = "transcribe.v1", "transcribe_page.v1", "recognition"
 #: the pipeline whose slots the other presets fill
-MODULAR_PIPELINE = "transcribe_modular.v1"
+MODULAR_PIPELINE = "transcribe.v1"
 
 
 def listing() -> None:
@@ -56,7 +56,7 @@ def not_runnable(name: str) -> str:
     p = c.preset(name)
     uses = sorted(rid for rid, (_, r) in c.recipes.items() if any(entry_id(x) == name for x in r.presets.values()))
     if p.step == "recognition" and p.capabilities.unit == "region":
-        what = (f"reads layout regions: uv run pipelines/transcribe_vlm.py IMAGES OUT --layout <layout preset> "
+        what = (f"reads layout regions: uv run pipelines/transcribe.py IMAGES OUT --layout <layout preset> "
                 f"--recognition {name}")
     else:
         pipeline = code.pipelines(ROOT)[MODULAR_PIPELINE]

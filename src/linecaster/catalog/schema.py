@@ -58,7 +58,7 @@ EVIDENCE_SOURCES = ("own-run", "card-claim", "vendor-benchmark")
 RELATIONS = ("mirror", "converted", "quantized", "finetuned")
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9.\-]*$")
-#: engines and pipelines are named by a versioned id: kraken.recognition.v1, chat.v1, transcribe_modular.v1
+#: engines and pipelines are named by a versioned id: kraken.recognition.v1, chat.v1, transcribe.v1
 CODE_ID = re.compile(r"^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)*\.v[0-9]+$")
 SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 #: an ISO 15924 script code (``linecaster.engines.scripts`` checks that Unicode knows it)
@@ -296,8 +296,8 @@ class RecipeDoc(_Doc):
 
     schema_: Literal["linecaster.recipe"] = Field(alias="schema")
     id: str
-    pipeline: str = Field(description="the pipeline it fills, by its versioned id, e.g. transcribe_modular.v1 "
-                                      "(pipelines/transcribe_modular.py)")
+    pipeline: str = Field(description="the pipeline it fills, by its versioned id, e.g. transcribe.v1 "
+                                      "(pipelines/transcribe.py)")
     presets: dict[str, str] = Field(description="slot -> preset id")
     options: dict[str, Any] = Field(default_factory=dict, description="the pipeline's options, by name")
     provenance: Provenance = Field(default_factory=Provenance)
@@ -317,7 +317,7 @@ class RecipeDoc(_Doc):
     @classmethod
     def _pipeline(cls, v):
         if not CODE_ID.match(v):
-            raise ValueError(f"pipeline ids are versioned, e.g. transcribe_modular.v1: {v!r}")
+            raise ValueError(f"pipeline ids are versioned, e.g. transcribe.v1: {v!r}")
         return v
 
     @field_validator("presets")

@@ -166,7 +166,7 @@ environment and entry point is a uv script of its own, `recipes/<id>.py`: a PEP 
 and exactly the engine packages its presets need (recipe → presets → engines → packages:
 `linecaster.catalog.code.recipe_packages`), its lock, and a body that only calls
 `linecaster.execution.run.recipe(__file__, "<id>")`, which runs the recipe through its pipeline template with `--recipe`
-set. The pipeline scripts depend on no model choice (`pipelines/transcribe_modular.py` has PaddleX and Tesseract);
+set. The pipeline scripts depend on no model choice (`pipelines/transcribe.py` has PaddleX and Tesseract);
 the recipes bring theirs (`recipes/squiddle.py`: kraken and PaddleX).
 
 The recipe scripts take linecaster and its engine packages from the `main` branch on GitHub, so a script runs from
@@ -190,8 +190,8 @@ pipeline id and slots), so a downstream project's script can run it in its own e
 | Script | Pipeline id | Does |
 |---|---|---|
 | `harvest.py` | `harvest.v1` | downloads page images (and a library's OCR, manifests) once into item folders, plus page records |
-| `transcribe_modular.py` | `transcribe_modular.v1` | lines and a recognizer, optionally layout, tables, formulas, then post-processing; every step a preset the user picks; PaddleX and Tesseract, no kraken |
-| `transcribe_vlm.py` | `transcribe_vlm.v1` | a VLM per page or per layout region |
+| `transcribe.py` | `transcribe.v1` | lines and a recognizer, optionally layout, tables, formulas, then post-processing; every step a preset the user picks; PaddleX and Tesseract, no kraken |
+| `transcribe.py` | `transcribe.v1` | a VLM per page or per layout region |
 | `transcribe_page.py` | `transcribe_page.v1` | a page engine per page, with the service its preset names |
 | `bind.py` | `bind.v1` | item texts and item documents from page records |
 | `convert.py` | `convert.v1` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them |
@@ -223,7 +223,7 @@ fixed in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `tests/test_engines_catalog.py` | 2.14.0 | `linecaster-kraken`'s pin |
 | `pipelines/transcribe_page.py`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
-| `pipelines/transcribe_modular.py`, `transcribe_vlm.py`, `harvest.py`, `bind.py`, `convert.py`, `launch.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | no engine there needs it |
+| `pipelines/transcribe.py`, `harvest.py`, `bind.py`, `convert.py`, `launch.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | no engine there needs it |
 
 ## Executors and Jobs
 

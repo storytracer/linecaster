@@ -180,7 +180,7 @@ def _torch(requirement: str) -> bool:
 def test_jobs_dependencies():
     from linecaster.execution import jobs
 
-    deps = jobs.dependencies("abc123", jobs.ROOT / "pipelines/transcribe_modular.py").requirements
+    deps = jobs.dependencies("abc123", jobs.ROOT / "pipelines/transcribe.py").requirements
     # the script's extras but Ray, which a Job leaves out: nvImageCodec decodes the pages on the Job's GPU
     assert deps[0] == "linecaster[nvimgcodec] @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
     assert "opencv-contrib-python @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz#subdirectory=stubs/opencv-contrib-python" in deps

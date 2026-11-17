@@ -13,7 +13,7 @@ to ``OUT/timings.json``, Ray Data's stats to ``OUT/ray-stats.txt``.
 ``--compare RUN`` compares each page's transcription with a normal run's page records (``RUN/pages/*.jsonl.gz``),
 leaving out every step's ``measurements.seconds`` and ``measurements.datetime``.
 
-    PY=$(uv python find --script pipelines/transcribe_modular.py)
+    PY=$(uv python find --script pipelines/transcribe.py)
     $PY tests/integration/ray_data_spike.py IMAGES OUT [--recipe squiddle] [--compare RUN]
     $PY tests/integration/ray_data_spike.py --compare-only RUN OUT     # compare an earlier spike's OUT again
 
@@ -36,7 +36,7 @@ os.environ.setdefault("RAY_ENABLE_WINDOWS_OR_OSX_CLUSTER", "0")
 
 START = time.time()
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "pipelines" / "transcribe_modular.py"
+SCRIPT = ROOT / "pipelines" / "transcribe.py"
 #: the measurements that differ from run to run
 VARYING = ("seconds", "datetime")
 #: CPUs per actor: model components (their engines' CPU work: decoding, pre- and post-processing) and rule components
@@ -47,7 +47,7 @@ MODEL_CPUS, RULE_CPUS = 3, 0.5
 def recipe_components(images: str, out: str, recipe: str):
     """The reader and the per-page components of ``recipe``'s pipeline, as the builder expands them for a normal run of
     one task (composites expanded, the recipe stamper added); the writers are left out."""
-    from linecaster.templates import transcribe_modular as module
+    from linecaster.templates import transcribe as module
     from linecaster.execution import builder, run
 
     a = run.parse([images, out, "--recipe", recipe], module.__doc__, module.options, module.PIPELINE, module.SLOTS)

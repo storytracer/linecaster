@@ -26,13 +26,13 @@ A pipeline script serves its own models with `serve`, and a run then names the s
 
 ```bash
 P="--layout pp-doclayoutv3 --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium"
-uv run pipelines/transcribe_modular.py serve $P
-uv run pipelines/transcribe_modular.py scans/ out/ $P --endpoint http://127.0.0.1:8100/v1
+uv run pipelines/transcribe.py serve $P
+uv run pipelines/transcribe.py scans/ out/ $P --endpoint http://127.0.0.1:8100/v1
 ```
 
 A recipe's script serves its models too: `uv run launch.py squiddle serve`, then
 `uv run launch.py squiddle scans/ out/ --backend served --endpoint http://127.0.0.1:8100/v1`. For a vision-language
-model, `--recognition-endpoint` points `transcribe_vlm.py` at a running vLLM or SGLang. Servers listen on loopback
+model, `--recognition-endpoint` points `transcribe.py` at a running vLLM or SGLang. Servers listen on loopback
 only.
 
 ### Ray
@@ -40,8 +40,8 @@ only.
 `ray` runs Ray's own command line with the pipeline's packages, so every machine has the same versions:
 
 ```bash
-uv run pipelines/transcribe_modular.py ray start --head --num-gpus 8
-uv run pipelines/transcribe_modular.py scans/ out/ $P --on ray --tasks 64
+uv run pipelines/transcribe.py ray start --head --num-gpus 8
+uv run pipelines/transcribe.py scans/ out/ $P --on ray --tasks 64
 ```
 
 Images, output and the logging folder must be on storage every machine can reach, such as an `s3://` bucket.
@@ -69,7 +69,7 @@ On Kubernetes, one Deployment can run the head and another the workers:
 Each Job has one GPU and installs linecaster at a pushed commit with the pipeline's pinned dependencies:
 
 ```bash
-uv run pipelines/transcribe_modular.py s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> $P \
+uv run pipelines/transcribe.py s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> $P \
   --paths-file hf://buckets/<ns>/<bucket>/pages.txt --env FSSPEC_S3_ANON=true \
   --on hf-jobs --namespace NS --commit <sha> --tasks 4000 --workers 64
 ```
@@ -98,7 +98,7 @@ pipeline reads the page records the one before it wrote:
 
 ```bash
 uv run pipelines/harvest.py --manifests items.parquet --manifest-key url OUT --rate-limit 5/1
-uv run pipelines/transcribe_modular.py --pages OUT/pages OUT2 --layout pp-doclayoutv3 \
+uv run pipelines/transcribe.py --pages OUT/pages OUT2 --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium --item-shards 64
 uv run pipelines/bind.py OUT2/pages OUT3 --paragraphs unicode-paragraphs --document linked-document \
   --text literal:txt --text latin-historic+flow:md

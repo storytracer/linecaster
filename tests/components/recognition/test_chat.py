@@ -236,11 +236,11 @@ def test_minicpm_speculative_args_pin_the_draft():
 def test_job_dependencies_without_kraken():
     from linecaster.execution.jobs import ROOT, dependencies
 
-    vlm = dependencies("abc123", ROOT / "pipelines/transcribe_vlm.py")
+    vlm = dependencies("abc123", ROOT / "pipelines/transcribe.py")
     deps = vlm.requirements + vlm.constraints
     assert any(d.startswith("linecaster-paddlex @ ") for d in deps)
     assert not any("kraken" in d or "lightning" in d or "git+" in d for d in deps)
-    modular = dependencies("abc123", ROOT / "pipelines/transcribe_modular.py")
+    modular = dependencies("abc123", ROOT / "pipelines/transcribe.py")
     assert any(d.startswith("linecaster-paddlex @ ") for d in modular.requirements)
     assert not any("kraken" in d for d in modular.requirements + modular.constraints)   # an environment that adds it
 

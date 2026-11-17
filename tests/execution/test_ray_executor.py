@@ -141,11 +141,11 @@ def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch):
     from linecaster.execution import run
 
     root = Path(__file__).resolve().parents[2]
-    env = run.worker_env(str(root / "pipelines" / "transcribe_vlm.py"))
+    env = run.worker_env(str(root / "pipelines" / "transcribe.py"))
     assert env["working_dir"] == str(root)
-    assert env["py_executable"] == "uv run --quiet --locked pipelines/transcribe_vlm.py python"
+    assert env["py_executable"] == "uv run --quiet --locked pipelines/transcribe.py python"
     assert env["env_vars"] == {run.CODE_ROOT_ENV: str(root)}
-    assert run.worker_env(str(root / "pipelines" / "transcribe_vlm.py"), "node") == {} == run.worker_env(None)
+    assert run.worker_env(str(root / "pipelines" / "transcribe.py"), "node") == {} == run.worker_env(None)
     calls = []
     monkeypatch.setattr(ray, "is_initialized", lambda: bool(calls))
     monkeypatch.setattr(ray, "init", lambda address, runtime_env=None: calls.append(runtime_env))

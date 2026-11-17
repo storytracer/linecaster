@@ -156,7 +156,7 @@ def test_a_loop_vllm_ended_is_stored_counted_and_never_repaired():
 
 
 def test_transcribe_vlm_turns_it_off_with_a_flag_and_takes_fields(tmp_path: Path):
-    from linecaster.templates import transcribe_vlm as template
+    from linecaster.templates import transcribe as template
     from linecaster.execution import run
 
     def sets(*argv):

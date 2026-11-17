@@ -318,7 +318,7 @@ def _catalog(a) -> None:
 
 
 #: the pipeline ``linecaster page`` runs without --recipe or --pipeline
-PAGE_PIPELINE = "transcribe_modular.v1"
+PAGE_PIPELINE = "transcribe.v1"
 
 
 def page_command(image: str, out: str, rest: list[str], pipeline: str | None = None) -> list[str]:

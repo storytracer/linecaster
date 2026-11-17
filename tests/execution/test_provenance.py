@@ -579,11 +579,11 @@ def test_the_run_record_names_the_strategies_its_texts_are_written_by():
     """A writer's texts (``<strategy>:<format>``) and a page writer's strategy are catalog entries of the run too:
     each strategy with its normalizations and their hashes; ``literal`` with none."""
     from linecaster.catalog.registry import catalog
-    from linecaster.templates import transcribe_modular
+    from linecaster.templates import transcribe
     from linecaster.execution import run
     from linecaster.execution.provenance import catalog_entries, pipeline_section
 
-    plan = run.describe(transcribe_modular, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T",
+    plan = run.describe(transcribe, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T",
                                              "--files", "F", "--formats", "md", "--strategy", "nfc+flow"])
     used = {e["id"]: e for e in catalog_entries(pipeline_section(plan), {"ref": "squiddle"}) if e["kind"] == "strategy"}
     assert sorted(used) == ["latin-historic+unicode-marks+flow", "literal", "nfc+flow"]

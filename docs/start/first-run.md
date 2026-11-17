@@ -38,7 +38,7 @@ Each command lists the presets of one step, with their engine, model and license
 Name one preset for each step:
 
 ```bash
-uv run pipelines/transcribe_modular.py scans/ out/ \
+uv run pipelines/transcribe.py scans/ out/ \
   --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det \
   --recognition paddlex-ppocrv6-medium
@@ -58,7 +58,7 @@ exactly what ran.
 To get files you can open, add the document step, a folder and the formats:
 
 ```bash
-uv run pipelines/transcribe_modular.py scans/ out/ \
+uv run pipelines/transcribe.py scans/ out/ \
   --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium \
   --document linked-document \
   --files out/files --formats md,html
@@ -73,7 +73,7 @@ Every step is independent of the others. This run keeps the layout and the lines
 Tesseract instead:
 
 ```bash
-uv run pipelines/transcribe_modular.py scans/ out-tesseract/ \
+uv run pipelines/transcribe.py scans/ out-tesseract/ \
   --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det \
   --recognition tesseract-best-latin \
   --document linked-document \
@@ -87,7 +87,7 @@ Compare the two folders of Markdown files to see what the change did.
 More steps are more options. This run also reads tables, finds the headings and joins the lines into paragraphs:
 
 ```bash
-uv run pipelines/transcribe_modular.py scans/ out-full/ \
+uv run pipelines/transcribe.py scans/ out-full/ \
   --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium \
   --tables slanet-plus \
   --hierarchy ratios --paragraphs unicode-paragraphs --document linked-document \
@@ -113,7 +113,7 @@ uv run launch.py squiddle scans/ out-squiddle/
 ```
 
 A recipe has a script of its own with exactly the engines its presets need. `squiddle` also reads formulas, with a
-model that needs torch, which `transcribe_modular.py` does not install.
+model that needs torch, which `transcribe.py` does not install.
 
 Options after the recipe's name replace single steps, and the run record lists what you changed.
 

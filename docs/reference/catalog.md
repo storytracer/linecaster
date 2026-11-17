@@ -29,7 +29,7 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | engine | code that implements one step: runs a model, or applies rules | versioned id: `kraken.recognition.v1`, `hierarchy.ratios.v1` | `engines/<engine>/` (a package each); `chat.v1` and the rule-based engines in linecaster (`linecaster.engines`) |
 | model | one upstream artifact at pinned revisions, with its card | slug: `kraken-ppocrv6-medium` | `models/<id>/model.yaml` |
 | preset | an engine, a model pin and the engine's options, ready to use | slug: `kraken-ppocrv6-medium` | `presets/<step>/<id>.yaml` |
-| pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe_modular.v1` (the script's name) | `pipelines/<name>.py` |
+| pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe.v1` (the script's name) | `pipelines/<name>.py` |
 | recipe | a named combination: a pipeline, a preset per slot, options | slug: `squiddle` | `recipes/<id>.yaml` |
 | policy | a [rendering policy](data-model.md#rendering): which annotations go into which layer of a rendering, and whose count where several annotators gave one | slug: `page-layers` | `policies/<id>.yaml` |
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
@@ -46,7 +46,7 @@ page each `Annotator` of the page record: what a run resolved).
 |---|---|---|---|
 | `version` | upstream | what upstream calls it, verbatim, never parsed | `PP-OCRv6 medium`, `Chandra 2` |
 | `revision` | upstream | the exact identity of the files | HF commit, version DOI, git commit, sha256 |
-| `.v<n>` | linecaster | the contract of an engine's options or a pipeline's slots and options | `transcribe_modular.v1` |
+| `.v<n>` | linecaster | the contract of an engine's options or a pipeline's slots and options | `transcribe.v1` |
 | `schema` | linecaster | the format of a YAML file | `linecaster.preset` |
 | release | linecaster | the package version: it versions the catalog's entries too (release versioning) | `0.10.0` |
 
@@ -139,7 +139,7 @@ are written by `linecaster catalog pin`.
 | Field | Meaning |
 |---|---|
 | `id` | |
-| `pipeline` | the pipeline it fills: `pipeline: transcribe_modular.v1` |
+| `pipeline` | the pipeline it fills: `pipeline: transcribe.v1` |
 | `presets` | slot → preset `id` |
 | `options` | the pipeline's options, by name (`squiddle`'s `text`: the item texts it writes, `<strategy>:<format>`) |
 | `provenance`, `support`, `superseded_by` | as for presets |
@@ -403,7 +403,7 @@ it out.
 engine without a model: one region covering the page image (label `text`, classified as a paragraph, id `page`; both
 options), alone in a reading order, by an annotator of kind `rule` and step `layout`. It has the model engines' call (`__call__(image, transcription)`), so
 `LayoutDetector("single-region")` runs it, and like the rule-based engines it is built in and runs in the
-pipeline's process only. `pipelines/transcribe_modular.py --layout single-region` reads a page as one region.
+pipeline's process only. `pipelines/transcribe.py --layout single-region` reads a page as one region.
 
 ### Rule-based engines
 
@@ -488,26 +488,26 @@ values are presets of the step, not strategies of the catalog.
 ## Pipelines, recipes and `launch.py`
 
 Every pipeline script declares `PIPELINE`, its id: its file name with `.v<n>` (`harvest.v1`,
-`transcribe_modular.v1`, `transcribe_vlm.v1`, `transcribe_page.v1`, `bind.v1`, `convert.v1`,
+`transcribe.v1`, `transcribe_page.v1`, `bind.v1`, `convert.v1`,
 `import_transcriptions.v1`, `score.v1`). A script with slots also declares `SLOTS` (slot →
 option; the option is the step's name: `--layout`, `--lines`, `--recognition`, ...; the rule-based steps are slots
-too: `transcribe_modular.v1` has `--hierarchy`, `--paragraphs` and `--document`, `bind.v1`
+too: `transcribe.v1` has `--hierarchy`, `--paragraphs` and `--document`, `bind.v1`
 `--paragraphs` and `--document`; a slot left empty leaves its step out, e.g. no paragraphs step: the page stays
 as laid out). It has no default presets: the user fills every slot, or names a recipe (`--recipe id`), with single
 flags on top recorded as overrides in the run record (`recipe`: the id, the pipeline id, the hash and the
 overrides). The texts a run writes are no slot: `--text <strategy>:<format>` names each (a recipe may name them in
 its `options`).
 
-The recipe: `squiddle` (`transcribe_modular.v1`: PP-DocLayoutV3, PP-OCRv6 line detection and kraken's PP-OCRv6
+The recipe: `squiddle` (`transcribe.v1`: PP-DocLayoutV3, PP-OCRv6 line detection and kraken's PP-OCRv6
 recognition, tables, formulas and the rule-based steps). The item stage (`bind.v1`) has no recipe: its presets are
 named (`--paragraphs unicode-paragraphs --document linked-document`, and the texts with `--text`). A
 recipe has its script,
 `recipes/<id>.py` ([architecture](architecture.md#recipe-scripts)): its environment, with exactly the engine packages
 its presets need, and its entry point. `recipes/squiddle.py` is the environment with kraken;
-`pipelines/transcribe_modular.py` leaves kraken out.
+`pipelines/transcribe.py` leaves kraken out.
 
 `uv run launch.py NAME IMAGES OUT [options]` launches a recipe or a page preset by name: a recipe runs its script
-`recipes/<id>.py`, a page preset the pipeline script of its kind (`transcribe_vlm.v1` for chat page presets,
+`recipes/<id>.py`, a page preset the pipeline script of its kind (`transcribe.v1` for chat page presets,
 `transcribe_page.v1` for page engines' presets), each in its own environment, with `--recipe` or `--recognition`. `serve` and `ray` pass through for recipes. A preset that is one step
 of a pipeline gets a hint instead: the pipeline, the flag and the recipes that use it.
 

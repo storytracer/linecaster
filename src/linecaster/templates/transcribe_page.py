@@ -10,7 +10,7 @@ names a running one. Page records in OUT/pages; the engine's raw output is in ea
     uv run pipelines/transcribe_page.py IMAGES OUT --recognition oxr-1.0 --recognition-endpoint http://127.0.0.1:8000
 
 --recognition takes a page engine's preset (``linecaster presets``; ``id``); chat presets run in
-``pipelines/transcribe_vlm.py``. A vendor's service runs inside the vendor's image (the preset's ``serve.image``):
+``pipelines/transcribe.py``. A vendor's service runs inside the vendor's image (the preset's ``serve.image``):
 the pipeline runs there too, in its own uv environment, and the service in the image's own environments
 (``VendorServer`` leaves the pipeline's out of its environment). Its entrypoint listens on the image's ports, so
 one task per machine starts it; more tasks share one service with --recognition-endpoint. On HF Jobs the Job's
@@ -36,7 +36,7 @@ def preset(a):
         raise PipelineConfigError("page: pick --recognition (`linecaster presets` lists the presets)")
     p = catalog().preset(a.recognition.partition("@")[0])
     if p.engine == "chat.v1":
-        raise PipelineConfigError(f"page: {a.recognition} is a chat preset: run it with pipelines/transcribe_vlm.py")
+        raise PipelineConfigError(f"page: {a.recognition} is a chat preset: run it with pipelines/transcribe.py")
     if not p.page_preset:
         raise PipelineConfigError(f"page: {a.recognition} does not read whole pages ({p.step}, unit "
                                   f"{p.capabilities.unit})")

@@ -50,7 +50,7 @@
       "type": "string"
     },
     "pipeline": {
-      "description": "the pipeline it fills, by its versioned id, e.g. transcribe_modular.v1 (pipelines/transcribe_modular.py)",
+      "description": "the pipeline it fills, by its versioned id, e.g. transcribe.v1 (pipelines/transcribe.py)",
       "title": "Pipeline",
       "type": "string"
     },

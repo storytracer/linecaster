@@ -119,7 +119,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   every node (a Job leaves Ray out). PEP 723 has no includes, so what every pipeline needs is one linecaster
   requirement with extras per script, not a shared file.
 - **Pipeline scripts depend on no model choice; recipes bring their own environments.**
-  `pipelines/transcribe_modular.py` has PaddleX and Tesseract, not kraken. Each catalog recipe has a script
+  `pipelines/transcribe.py` has PaddleX and Tesseract, not kraken. Each catalog recipe has a script
   `recipes/<id>.py` with exactly the engine packages its presets need (`tests/test_scripts.py` derives them from the
   catalog) and a body that only calls `run.recipe(__file__, "<id>")`; the recipe itself stays YAML in the catalog.
   kraken's torch pin then binds only the environments that chose kraken (`recipes/squiddle.py`, the engine tests).

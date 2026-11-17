@@ -1,6 +1,6 @@
 """The repair pass of the chat page recognizer: a page whose completion stopped at ``max_tokens`` is sent once more
 with a larger cap, against fake OpenAI-compatible servers (through saturate, as in production); inline, over page
-records (``repair_only``) and through ``pipelines/transcribe_vlm.py``'s template; off by default."""
+records (``repair_only``) and through ``pipelines/transcribe.py``'s template; off by default."""
 from __future__ import annotations
 
 import base64
@@ -273,7 +273,7 @@ def _images(folder: Path) -> str:
 
 
 def _run(*argv):
-    from linecaster.templates import transcribe_vlm as template
+    from linecaster.templates import transcribe as template
 
     a = run.parse(list(argv), template.__doc__, template.options, template.PIPELINE, template.SLOTS)
     pipeline, _ = template.pipeline(a, __file__)
@@ -299,7 +299,7 @@ def _stage_component(out: str, name: str) -> dict:
 
 
 def test_transcribe_vlm_sets_the_options_and_records_them(tmp_path: Path):
-    from linecaster.templates import transcribe_vlm as template
+    from linecaster.templates import transcribe as template
 
     images = _images(tmp_path / "images")
     with fake_chat_server(answer, models=[{"id": MODEL, "max_model_len": 18000}]) as server:

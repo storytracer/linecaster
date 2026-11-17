@@ -72,7 +72,7 @@ A vision-language model reads a whole page in one request, so there is one model
 or [SGLang], which needs an NVIDIA GPU and the `vllm` command on the `PATH`:
 
 ```bash
-uv run pipelines/transcribe_vlm.py scans/ out/ --recognition lightonocr-2-1b
+uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b
 ```
 
 This reads the images in `scans/` and writes:
@@ -92,7 +92,7 @@ The modular pipeline divides the work into steps, and each option names a **pres
 revision with its settings.
 
 ```bash
-uv run pipelines/transcribe_modular.py scans/ out/ \
+uv run pipelines/transcribe.py scans/ out/ \
   --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det \
   --recognition paddlex-ppocrv6-medium \
@@ -105,7 +105,7 @@ This also writes a Markdown and an HTML file for each page to `out/files/`.
 To swap a model, change one option. This run keeps the layout and the lines and reads the text with Tesseract:
 
 ```bash
-uv run pipelines/transcribe_modular.py scans/ out-tesseract/ \
+uv run pipelines/transcribe.py scans/ out-tesseract/ \
   --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det \
   --recognition tesseract-best-latin \

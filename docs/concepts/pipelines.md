@@ -62,8 +62,8 @@ command-line options, and a **pipeline script** in `pipelines/` runs one templat
 
 | Script | Builds |
 |---|---|
-| `transcribe_modular.py` | layout, lines, a line recognizer, then hierarchy, paragraphs and the document |
-| `transcribe_vlm.py` | a vision-language model per page, or per layout region |
+| `transcribe.py` | layout, lines, a line recognizer, then hierarchy, paragraphs and the document |
+| `transcribe.py` | a vision-language model per page, or per layout region |
 | `transcribe_page.py` | a page engine per page |
 | `harvest.py` | downloads page images from manifests |
 | `bind.py` | item texts and item documents from page records |

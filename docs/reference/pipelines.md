@@ -101,7 +101,7 @@ A model component's backend (`linecaster.backends`) says where its engine runs:
   `PageRecognizer(backend)` and `RegionRecognizer(backend, labels=..., pad=None)` (`pad`: the adapter's `region_pad`, else 8) take it (or a chat preset's ref).
   `Chat(..., overrides={...})` sets the chat engine's options over the preset's settings (`max_tokens`, `temperature`,
   `top_p`, `repair_max_tokens`, `repair_temperature`, `repetition_detection`; `--set recognition.<option>=<value>` in
-  `pipelines/transcribe_vlm.py`, and `--no-repetition-detection` there to turn the last off: it is on by default
+  `pipelines/transcribe.py`, and `--no-repetition-detection` there to turn the last off: it is on by default
   where the preset's vLLM takes it); the ones that differ from the preset's are recorded with the adapter
   (`overrides`) and count in `pipeline_sha256`. With `repair_max_tokens` set, `PageRecognizer` runs the
   [repair passes](glossary.md): a page whose completion stopped at `max_tokens` waits while its repair requests go
@@ -193,7 +193,7 @@ component):
 task 0 of 1, without an executor (a leading reader reads its own input after them); `run_plan(plan)` runs a plan's
 stages that way. A pipeline script's `--page IMAGE OUT` runs its pipeline on one image like that, and `linecaster
 page IMAGE OUT [--recipe R | --pipeline ID] [pipeline options]` finds the script (the recipe's pipeline, else
-`transcribe_modular.v1`) and runs it so.
+`transcribe.v1`) and runs it so.
 
 `--dry-run` prints the plan (`describe()` under `plan`, with the run record) and the Mermaid graph, and fails like
 a run would when there are problems; a run with problems exits with code 2 before it writes anything.
@@ -318,14 +318,14 @@ recipe's pipeline id, `linecaster.templates.template(id)`, with `--recipe REF` a
 
 ## Pipeline templates
 
-A pipeline script's code is a pipeline template in `linecaster.templates` (`harvest`, `convert`, `transcribe_modular`,
-`transcribe_vlm`, `transcribe_page`, `bind`, `import_transcriptions`, `score`): its docstring (the help text), `options(ap)`, `models(a)`,
+A pipeline script's code is a pipeline template in `linecaster.templates` (`harvest`, `convert`, `transcribe`,
+`transcribe`, `transcribe_page`, `bind`, `import_transcriptions`, `score`): its docstring (the help text), `options(ap)`, `models(a)`,
 `pipeline(a, script)`, `PIPELINE` and, where recipes fill it, `SLOTS`. `linecaster.templates.templates()` lists them by
 pipeline id and `template(id)` finds one; importing one imports no engine. The script in `pipelines/` is its PEP 723
 block, a docstring and the call that runs the template:
 
 ```python
-from linecaster.templates import transcribe_modular as template
+from linecaster.templates import transcribe as template
 from linecaster.execution import run
 
 if __name__ == "__main__":
@@ -351,7 +351,7 @@ are the document's context, `record`, `revision` and `dataset` its source's fiel
 ## The item stage
 
 The item-level steps follow an `ItemAssembler`; the usual shape (`pipelines/bind.py`, and `--item-texts` of
-`pipelines/transcribe_modular.py`):
+`pipelines/transcribe.py`):
 
 ```python
 texts = ("literal:txt", "latin-historic+unicode-marks+flow:md")   # --text, repeatable
@@ -391,5 +391,5 @@ its sibling `rows/` (the folder's earlier name).
 The components that render (`DocumentComposer`, `PageFileWriter`, `ItemDocumentWriter`, `ItemTextWriter`) take `policy`, a
 catalog policy (`id`, default `page-layers`; [catalog](catalog.md#policy-policiesidyaml)), which decides the layer of
 each region in the documents, files and texts they write ([data model](data-model.md#rendering)).
-`pipelines/transcribe_modular.py` and `pipelines/bind.py` set it with `--policy`; it is a functional parameter, so the
+`pipelines/transcribe.py` and `pipelines/bind.py` set it with `--policy`; it is a functional parameter, so the
 run record names it and `pipeline_sha256` covers it.

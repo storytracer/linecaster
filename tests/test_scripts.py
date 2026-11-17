@@ -20,7 +20,7 @@ def lock_of(script: Path) -> dict:
 
 
 def test_there_are_scripts():
-    assert {"launch.py", "pipelines/transcribe_modular.py", "pipelines/transcribe_vlm.py",
+    assert {"launch.py", "pipelines/transcribe.py",
             "pipelines/transcribe_page.py"} <= set(IDS)
 
 
@@ -106,7 +106,7 @@ def test_launch_finds_the_pipeline():
     spec = importlib.util.spec_from_file_location("launch", ROOT / "launch.py")
     launch = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(launch)
-    squiddle, vlm = str(ROOT / "recipes" / "squiddle.py"), str(ROOT / "pipelines" / "transcribe_vlm.py")
+    squiddle, vlm = str(ROOT / "recipes" / "squiddle.py"), str(ROOT / "pipelines" / "transcribe.py")
     assert launch.command("squiddle", ["IN", "OUT", "--furniture"]) == [
         "uv", "run", "--script", squiddle, "IN", "OUT", "--furniture", "--recipe", "squiddle"]
     assert launch.command("chandra-ocr-2", ["IN", "OUT"]) == [
@@ -222,19 +222,17 @@ def test_pipelines_feed_the_jobs_helper():
     """A Job installs linecaster and the engine packages from the archive at the commit, and the sources the packages
     declare themselves from the script's lock: the OpenCV stub. linecaster's own requirement keeps the script's extras
     but ``ray``, which a Job leaves out: ``nvimgcodec`` decodes the pages on the Job's GPU."""
-    modular, vlm = ROOT / "pipelines/transcribe_modular.py", ROOT / "pipelines/transcribe_vlm.py"
+    script = ROOT / "pipelines/transcribe.py"
     repo = "https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
-    for script in (modular, vlm):
-        deps = dependencies("abc123", script).requirements
-        assert deps[0] == f"linecaster[nvimgcodec] @ {repo}"   # an archive, no git (the vLLM image has none)
-        assert f"opencv-contrib-python @ {repo}#subdirectory=stubs/opencv-contrib-python" in deps
-        assert not any(" @ ." in d or "path" in d for d in deps)
-    for script in (modular, vlm):                   # kraken runs in an environment that adds it, not in these
-        d = dependencies("abc123", script)
-        assert not any(_name(r) in ("lightning", "torch", "kraken", "linecaster-kraken")
-                       for r in d.requirements + d.constraints)
+    d = dependencies("abc123", script)
+    deps = d.requirements
+    assert deps[0] == f"linecaster[nvimgcodec] @ {repo}"   # an archive, no git (the vLLM image has none)
+    assert f"opencv-contrib-python @ {repo}#subdirectory=stubs/opencv-contrib-python" in deps
+    assert not any(" @ ." in r or "path" in r for r in deps)
+    # kraken runs in an environment that adds it, not in this one
+    assert not any(_name(r) in ("lightning", "torch", "kraken", "linecaster-kraken") for r in deps + d.constraints)
     # without engines: linecaster alone, no engines
-    assert dependencies("abc123", vlm, engines=False).requirements == [f"linecaster[nvimgcodec] @ {repo}"]
+    assert dependencies("abc123", script, engines=False).requirements == [f"linecaster[nvimgcodec] @ {repo}"]
 
 
 @pytest.mark.parametrize("script", sorted((ROOT / "pipelines").glob("*.py")), ids=lambda p: p.name)
@@ -257,6 +255,6 @@ def test_jobs_resolve_the_locks_versions(script):
 def test_serve_command_for_a_pipeline():
     from linecaster.serving import serve_command
 
-    cmd = serve_command([{"name": "layout", "spec": "x:Y"}], 8101, script="pipelines/transcribe_modular.py")
-    assert cmd[:6] == ["uv", "run", "--quiet", "--script", "pipelines/transcribe_modular.py", "serve"]
+    cmd = serve_command([{"name": "layout", "spec": "x:Y"}], 8101, script="pipelines/transcribe.py")
+    assert cmd[:6] == ["uv", "run", "--quiet", "--script", "pipelines/transcribe.py", "serve"]
     assert cmd[6:10] == ["--port", "8101", "--max-queue", "16"]

@@ -132,7 +132,7 @@ def test_docs_from_the_catalog(tmp_path):
     model = (out / "models" / "m.md").read_text()
     assert "Ours." in model and "(../../cat/models/m/upstream/abc/README.md)" in model and "../presets/recognition/p.md" in model
     assert "[`p`](../presets/recognition/p.md)" in (out / "recipes" / "r.md").read_text()
-    assert (out / "engines" / "kraken.recognition.v1.md").exists() and "## Slots" in (out / "pipelines" / "transcribe_modular.v1.md").read_text()
+    assert (out / "engines" / "kraken.recognition.v1.md").exists() and "## Slots" in (out / "pipelines" / "transcribe.v1.md").read_text()
     assert not (out / "presets" / "stale.md").exists()
     index = (out / "README.md").read_text()
     assert "| [`p`](presets/recognition/p.md) | `chat.v1` | MIT |" in index and "(recipes/r.md)" in index
@@ -147,7 +147,7 @@ def test_unknown_engines_are_reported(tmp_path):
     assert any("'chat.v9' is not registered" in p for p in Catalog([tmp_path]).verify())
 
 
-def make_recipe(root, preset="p", window=16, pipeline="transcribe_vlm.v1"):
+def make_recipe(root, preset="p", window=16, pipeline="transcribe.v1"):
     write_entry(root / "recipes" / "r.yaml", {
         "schema": "linecaster.recipe", "id": "r", "pipeline": pipeline,
         "presets": {"recognition": preset}, "options": {"window": window}, "support": "core"}, "Why this combination.")
@@ -201,15 +201,15 @@ def test_a_recipe_fills_a_pipeline(tmp_path):
     c = Catalog([tmp_path])
     argv = ["--recipe", "r"]
     a = ap.parse_args(argv)
-    run.apply_recipe(ap, a, "transcribe_vlm.v1", {"recognition": "recognition"}, argv, c)
+    run.apply_recipe(ap, a, "transcribe.v1", {"recognition": "recognition"}, argv, c)
     assert (a.recognition, a.window) == ("p", 16)
-    assert a.recipe_record == {"ref": "r", "pipeline": "transcribe_vlm.v1", "sha256": c.resolve_recipe("r").sha256}
+    assert a.recipe_record == {"ref": "r", "pipeline": "transcribe.v1", "sha256": c.resolve_recipe("r").sha256}
     argv += ["--window", "8", "--recognition", "other"]
     a = ap.parse_args(argv)
-    run.apply_recipe(ap, a, "transcribe_vlm.v1", {"recognition": "recognition"}, argv, c)
+    run.apply_recipe(ap, a, "transcribe.v1", {"recognition": "recognition"}, argv, c)
     assert a.recipe_record["overrides"] == {"recognition": "other", "window": 8}
-    with pytest.raises(PipelineConfigError, match="not transcribe_modular.v1"):
-        run.apply_recipe(ap, ap.parse_args(argv[:2]), "transcribe_modular.v1", {}, argv[:2], c)
+    with pytest.raises(PipelineConfigError, match="not bind.v1"):
+        run.apply_recipe(ap, ap.parse_args(argv[:2]), "bind.v1", {}, argv[:2], c)
 
 
 def test_the_index_records_a_recipes_expanded_pipeline(tmp_path):
@@ -231,16 +231,16 @@ def test_the_index_records_a_recipes_expanded_pipeline(tmp_path):
     assert yamlio.read(tmp_path / "catalog.index")["recipes"]["r"] == {
         "sha256": c.resolve_recipe("r").sha256, "pipeline_sha256": built["pipeline_sha256"]}
     # what the template builds into other folders is the same pipeline (in this process: the catalog put in place)
-    from linecaster.templates import transcribe_vlm
+    from linecaster.templates import transcribe
 
     with registry.active(c):
-        plan = run.describe(transcribe_vlm, ["IN", "ELSEWHERE", "--recipe", "r"], c)
+        plan = run.describe(transcribe, ["IN", "ELSEWHERE", "--recipe", "r"], c)
     assert provenance.pipeline_sha256(plan) == built["pipeline_sha256"]
     assert Catalog([tmp_path]).verify() == []
     index = (tmp_path / "catalog.index").read_text()
     (tmp_path / "catalog.index").write_text(index.replace(built["pipeline_sha256"], "sha256:" + "1" * 64))
     assert any("catalog.index is stale (recipes r)" in p for p in Catalog([tmp_path]).verify())
-    make_recipe(tmp_path, pipeline="transcribe_modular.v1")
+    make_recipe(tmp_path, pipeline="bind.v1")
     assert any("recipe r: its pipeline cannot be built" in p for p in Catalog([tmp_path]).verify())
 
 def test_recipe_stamp_names_the_recipe_on_every_step():
@@ -365,11 +365,11 @@ def test_a_missing_engine_names_its_package_and_the_scripts_that_install_it():
                                            r"`recipes/squiddle.py` installs \(`uv run recipes/squiddle.py IMAGES OUT`, "
                                            r"or `uv run launch.py squiddle IMAGES OUT`"):
         engine_spec("kraken-ppocrv6-medium")
-    with pytest.raises(CatalogError, match=r"`linecaster-paddlex` .*`pipelines/transcribe_modular.py` and "
-                                           r"`pipelines/transcribe_vlm.py` install\); installed: "):
+    with pytest.raises(CatalogError, match=r"`linecaster-paddlex` .*`pipelines/transcribe.py` installs\); "
+                                           r"installed: "):
         engine_class("paddlex.layout.v1")
     assert install_hint("paragraphs.unicode.v1") == "" and install_hint("nowhere.recognition.v1") == ""
-    script = Path(__file__).resolve().parents[2] / "pipelines" / "transcribe_modular.py"
+    script = Path(__file__).resolve().parents[2] / "pipelines" / "transcribe.py"
     assert {"linecaster", "linecaster-paddlex", "linecaster-tesseract"} == set(script_dependencies(script))
 
 

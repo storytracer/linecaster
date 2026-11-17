@@ -563,9 +563,9 @@ def test_linecaster_page_finds_the_script():
     from linecaster.cli import page_command
 
     cmd = page_command("p.png", "out", ["--recipe", "squiddle", "--files", "out/files"])
-    assert cmd[:3] == ["uv", "run", "--script"] and cmd[3].endswith("pipelines/transcribe_modular.py")
+    assert cmd[:3] == ["uv", "run", "--script"] and cmd[3].endswith("pipelines/transcribe.py")
     assert cmd[4:] == ["--page", "p.png", "out", "--recipe", "squiddle", "--files", "out/files"]
-    assert page_command("p.png", "out", [], "transcribe_vlm.v1")[3].endswith("pipelines/transcribe_vlm.py")
+    assert page_command("p.png", "out", [], "transcribe.v1")[3].endswith("pipelines/transcribe.py")
     with pytest.raises(PipelineConfigError):
         page_command("p.png", "out", [], "nope.v1")
 

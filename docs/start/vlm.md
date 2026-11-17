@@ -33,7 +33,7 @@ example `lightonocr-2-1b`.
 The pipeline has one step to fill:
 
 ```bash
-uv run pipelines/transcribe_vlm.py scans/ out/ --recognition lightonocr-2-1b
+uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b
 ```
 
 Linecaster starts a vLLM server for the model, sends the pages to it and stops the server when the run ends.
@@ -45,7 +45,7 @@ the same run.
 If you already serve the model, name its address and no server is started:
 
 ```bash
-uv run pipelines/transcribe_vlm.py scans/ out/ --recognition lightonocr-2-1b \
+uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b \
   --recognition-endpoint http://127.0.0.1:8000/v1
 ```
 
@@ -54,7 +54,7 @@ uv run pipelines/transcribe_vlm.py scans/ out/ --recognition lightonocr-2-1b \
 Some presets read one layout region at a time. Add a layout preset, and the model reads each region:
 
 ```bash
-uv run pipelines/transcribe_vlm.py scans/ out/ --layout pp-doclayoutv3 --recognition minicpm-ocr-1.0
+uv run pipelines/transcribe.py scans/ out/ --layout pp-doclayoutv3 --recognition minicpm-ocr-1.0
 ```
 
 ## What is in the page record
