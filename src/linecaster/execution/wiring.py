@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 
 from linecaster.errors import PipelineConfigError
-from linecaster.execution.options import ENGINE_PORT, sample_rule, uri_map
+from linecaster.execution.options import sample_rule, uri_map
 
 
 def http(a: argparse.Namespace) -> dict:
@@ -123,13 +123,12 @@ def engines(a: argparse.Namespace, models: list[dict], script: str, window: int 
     models = preset_models([m for m in models if m not in local], installed=installed and not a.endpoint, served=True)
     if not models:
         return backends, []
-    endpoint = a.endpoint or f"http://127.0.0.1:{ENGINE_PORT}/v1"
-    backends.update({m["name"]: Served(endpoint, model=m["name"], max_window=window, preset=m.get("preset"),
+    backends.update({m["name"]: Served(a.endpoint or None, model=m["name"], max_window=window, preset=m.get("preset"),
                                        engine=m.get("spec")) for m in models})
     if a.endpoint:
         return backends, []
     # on HF Jobs the script is not there: the Job's environment has the engines (``dependencies``)
-    return backends, [EngineServer(models, port=ENGINE_PORT, script=None if a.on == "hf-jobs" else script)]
+    return backends, [EngineServer(models, script=None if a.on == "hf-jobs" else script)]
 
 
 def overrides(items: list[str], steps: list[str]) -> dict[str, dict]:

@@ -70,7 +70,7 @@ def test_the_rule_finds_an_internal_import(tmp_path):
 #: linecaster's packages from the bottom up: a module imports, at its top, only packages of its own layer or below
 #: (an import inside a function may reach up: the builder puts writers into a pipeline, the catalog asks the
 #: installed engines)
-LAYERS = (("errors", "secrets"), ("data",), ("text", "normalization", "conventions", "images"), ("formats",),
+LAYERS = (("errors", "secrets", "guard"), ("data",), ("text", "normalization", "conventions", "images"), ("formats",),
           ("document",), ("engines",), ("catalog",), ("evaluation",), ("net", "backends"), ("core",), ("tracing",),
           ("components",), ("serving",), ("execution", "pipeline"), ("templates",), ("schemas", "docs", "testing", "cli"))
 

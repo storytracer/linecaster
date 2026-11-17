@@ -55,7 +55,7 @@ from pathlib import Path
 from linecaster.errors import CatalogError, LinecasterError, PipelineConfigError, exit_code
 from linecaster.execution.cpus import available_cpus
 from linecaster.execution.allocation import (RAY_TASKS_PER_GPU, _plural, _policy_rate_limited, _proxy_plan, _proxy_workers, allocate, available_proxies, has_engines, on_object_storage, rate_note, ray_gpus, run_notes, starts_vlm_server, workers_note)  # noqa: F401
-from linecaster.execution.options import (ENGINE_PORT, OBJECT_STORAGE_WORKERS, ON, check, input_options, parser, rate_limits, sample_problem, sample_rule, uri_map)  # noqa: F401
+from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, check, input_options, parser, rate_limits, sample_problem, sample_rule, uri_map)  # noqa: F401
 from linecaster.execution.wiring import (http, engines, overrides, pages, preset_models, reader)  # noqa: F401
 from linecaster.serving import model_args  # one place builds the arguments of linecaster serve
 
@@ -183,7 +183,7 @@ def plan(a: argparse.Namespace, pipeline: list, deps, image: str | None, stages:
     from linecaster.components.servers.service import VendorServer
     from linecaster.serving import serve_command
 
-    servers = [serve_command(s.models, s.port, s.python, s.max_queue, s.script) if isinstance(s, EngineServer)
+    servers = [serve_command(s.models, s.port, s.python, s.max_queue, s.script) if isinstance(s, EngineServer)   # no port: a free one
                else s.launch_command(getattr(s, "python", None)) for s in pipeline
                if isinstance(s, (EngineServer, VLMServer, VendorServer))]
     pickled = [s.pipeline for s in stages] if stages else pipeline

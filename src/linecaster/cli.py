@@ -36,7 +36,12 @@ def _serve(a) -> None:
         hosted.append(Hosted(name, spec, json.loads(kwargs.get(name, "{}")), a.max_queue))
     if not hosted:
         sys.exit("linecaster serve: no models (use --preset NAME=ID, --config or --model NAME=module:Class)")
-    serve(hosted, a.host, a.port, a.decode_workers, a.traces, decoded_gb=a.decoded_gb)
+    sock = None
+    if a.socket_fd is not None:
+        import socket
+
+        sock = socket.socket(fileno=a.socket_fd)
+    serve(hosted, a.host, a.port, a.decode_workers, a.traces, decoded_gb=a.decoded_gb, sock=sock)
 
 
 def _traces(a) -> None:
@@ -489,6 +494,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--kwargs", action="append", default=[], metavar="NAME=JSON")
     s.add_argument("--host", default="127.0.0.1", help="bind address (default loopback only)")
     s.add_argument("--port", type=int, default=8100)
+    s.add_argument("--socket-fd", type=int, default=None, metavar="FD",
+                   help="listen on the bound socket inherited as this file descriptor instead of --host and --port "
+                        "(a task that starts the server binds it)")
     s.add_argument("--max-queue", type=int, default=64, help="requests a model accepts before answering 429")
     s.add_argument("--decode-workers", type=int, default=4)
     s.add_argument("--decoded-gb", type=float, default=4.0, metavar="GB",

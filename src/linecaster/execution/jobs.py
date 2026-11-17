@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import os
 import re
-from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -386,36 +385,19 @@ class JobsExecutor(JobsPipelineExecutor):
         set_worker_index(local_rank, self.tasks_per_job)    # a multi-GPU Job's tasks run at once on one machine
         original = datatrove_jobs.add_task_logger
         datatrove_jobs.add_task_logger = add_task_logger
+        from linecaster.execution.servers import point_to_servers
+
+        point_to_servers(self.pipeline)                     # each task's servers on ports of their own
         try:
             return super()._run_for_rank(rank, local_rank, node_rank)
         finally:
             datatrove_jobs.add_task_logger = original
 
 
-def point_to_gpu(pipeline: list, local: int) -> list:
-    """The pipeline for task ``local`` of a multi-GPU machine: every component that starts a server
-    (``EngineServer``, ``VLMServer``: attribute ``port``) and every served backend on loopback
-    moves ``local`` ports up, so each GPU has its own servers and clients (a layout server on 8100 and
-    vLLM on 8000 become 8103 and 8003 on GPU 3)."""
-    from linecaster.backends import Chat, Served
-    from linecaster.components.servers.serve import VLMServer, EngineServer
-
-    pipeline = deepcopy(pipeline)
-    for step in pipeline:
-        if isinstance(step, (EngineServer, VLMServer)):
-            step.port += local
-        backend = getattr(step, "backend", None)
-        if isinstance(backend, (Served, Chat)):
-            u = urlsplit(backend.endpoint)
-            if u.hostname in ("127.0.0.1", "localhost") and u.port:
-                backend.endpoint = urlunsplit(u._replace(netloc=f"{u.hostname}:{u.port + local}"))
-    return pipeline
-
-
 class GPUJobsExecutor(JobsExecutor):
     """``JobsExecutor`` for multi-GPU flavors: each Job takes ``gpus`` datatrove tasks and runs
-    them at the same time, one forked process per task, task *i* on GPU *i* with its servers *i* ports
-    up (``point_to_gpu``). ``tasks`` should be a multiple of ``gpus``. The Job fails if
+    them at the same time, one forked process per task, task *i* on GPU *i* with its own servers on ports of
+    their own (``point_to_servers``). ``tasks`` should be a multiple of ``gpus``. The Job fails if
     any of its tasks fails; datatrove's completion markers make a rerun skip the finished ones."""
 
     def __init__(self, *args, gpus: int, **kwargs):
@@ -442,5 +424,4 @@ class GPUJobsExecutor(JobsExecutor):
 
     def _run_on_gpu(self, rank: int, local: int) -> None:
         os.environ["CUDA_VISIBLE_DEVICES"] = str(local)
-        self.pipeline = point_to_gpu(self.pipeline, local)
         self._run_for_rank(rank, local_rank=local)

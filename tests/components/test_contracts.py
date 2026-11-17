@@ -313,7 +313,7 @@ def test_every_component_family_goes_into_the_run_record_as_built(tmp_path, monk
                                                           "options": {"size": 3}}
     chat = by_name["PageRecognizer"]["params"]["backend"]
     assert chat["backend"] == "chat" and chat["preset"] == "lightonocr-2-1b"
-    assert chat["endpoint"] == "http://127.0.0.1:8000/v1" and chat["api_key"] == {"env": "LC_TEST_KEY"}
+    assert "endpoint" not in chat and chat["api_key"] == {"env": "LC_TEST_KEY"}      # the task's own server
     assert by_name["RegionRecognizer"]["params"]["backend"]["preset"] == "lightonocr-2-1b-regions"
     from linecaster.catalog.registry import catalog
 

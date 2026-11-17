@@ -279,7 +279,9 @@ def serve_provider(traces: str | None = None):
 
 
 def serve(hosted: list[Hosted], host: str = "127.0.0.1", port: int = 8100, decode_workers: int = 4,
-          traces: str | None = None, decoded_gb: float = DECODED_GB) -> None:
+          traces: str | None = None, decoded_gb: float = DECODED_GB, sock=None) -> None:
+    """Runs the server until it is stopped: on ``host`` and ``port``, or on ``sock``, a bound socket the process
+    that started it handed over."""
     from linecaster.execution.logs import configure, install_trace_ids
 
     configure()
@@ -297,7 +299,10 @@ def serve(hosted: list[Hosted], host: str = "127.0.0.1", port: int = 8100, decod
 
         app.on_startup.append(signals)
         app.on_shutdown.append(flush)
-    web.run_app(app, host=host, port=port, access_log=None, print=None)
+    if sock is not None:
+        web.run_app(app, sock=sock, access_log=None, print=None)
+    else:
+        web.run_app(app, host=host, port=port, access_log=None, print=None)
 
 
 def _graceful_signals() -> None:

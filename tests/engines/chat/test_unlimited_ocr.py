@@ -155,24 +155,25 @@ def test_check_default_branch(monkeypatch):
 
 
 def test_serve_block_runs_sglang_after_installing_and_checking(monkeypatch):
-    import saturate
-
     calls = []
     monkeypatch.setattr(serve_mod, "check_default_branch", lambda *a: calls.append(("check", a)))
     monkeypatch.setattr(VLMServer, "server_python", lambda self: "/opt/sglang/bin/python3")
     monkeypatch.setattr("subprocess.run", lambda cmd, **kw: calls.append(("run", cmd[:6])))
 
-    class Engine:
-        def __init__(self, model, engine, port, boot_timeout, cmd):
-            calls.append(("engine", engine, cmd))
+    class Launched:
+        def __init__(self, cmd, what="server", pass_fds=()):
+            calls.append(("engine", what.split()[0], cmd))
 
-        def __enter__(self):
+        def start(self):
             calls.append(("up",))
 
-        def __exit__(self, *exc):
+        def wait_ready(self, url, timeout=1800, **kw):
+            assert url == "http://127.0.0.1:8000/v1"
+
+        def stop(self):
             calls.append(("down",))
 
-    monkeypatch.setattr(saturate, "Engine", Engine)
+    monkeypatch.setattr("linecaster.serving.process.Launched", Launched)
     block = VLMServer(chat_model("unlimited-ocr-2"), port=8000, outside_venv=True)
     assert list(block.run(iter([1, 2]))) == [1, 2]
     assert calls[0] == ("check", ("baidu/Unlimited-OCR-2", chat_model("unlimited-ocr-2").revision, chat_model("unlimited-ocr-2").pin_ignore))

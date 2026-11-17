@@ -8,7 +8,6 @@ from linecaster.errors import PipelineConfigError
 
 
 ON = ("local", "ray", "hf-jobs")
-ENGINE_PORT = 8100
 #: the most workers a run through proxies gets by default with OUT on object storage (``allocate``): 250 workers
 #: writing to S3-compatible object storage hung in their listings of OUT/images where 64 ran cleanly, an observation
 #: from one setup, not a guarantee; ``--workers`` overrides

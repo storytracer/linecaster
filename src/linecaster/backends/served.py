@@ -85,7 +85,8 @@ class Served:
     that speaks another (``ServerError``).
 
     Args:
-        endpoint: the server's ``.../v1`` base URL.
+        endpoint: the server's ``.../v1`` base URL; ``None``: the server the task starts for this model
+            (``EngineServer``), whose address the task gives the backend when it starts.
         model: the name the server hosts the model under (what each request names).
         max_window: the most requests in flight.
         initial_window: the requests in flight at the start; saturate adapts the window between it and
@@ -106,7 +107,7 @@ class Served:
         LineRecognizer(Served("http://127.0.0.1:8100/v1", model="recognition"))
     """
 
-    endpoint: str
+    endpoint: str | None
     model: str
     max_window: int = 32
     initial_window: int = 4
@@ -121,6 +122,8 @@ class Served:
 
     def __post_init__(self):
         check_secrets("Served", self.api_key, self.headers)
+        #: the endpoint the backend was built with; None: the task's own server, a port it reserves when it starts
+        self.given = self.endpoint
 
     def request_headers(self) -> dict[str, str]:
         """The headers every request carries, secrets read now (in the task)."""
@@ -131,14 +134,20 @@ class Served:
         already is asked for its protocol (``check_protocol``); nothing else to load: the client opens with the
         component's run."""
         headers = self.request_headers()
+        if self.endpoint is None:
+            raise ServerError(f"the served model {self.model!r} has no server: its task started none for it, and "
+                              "the backend names no endpoint")
         if not getattr(self, "_protocol_checked", False):
             self._protocol_checked = check_protocol(self.endpoint, headers) is not None
 
     def to_dict(self) -> dict:
         """The backend as the run record names it: endpoint, the served model's name, the window and timeout, the
         preset and engine when known, and the secrets by name (``{"env": NAME}``)."""
-        out = {"backend": "served", "endpoint": self.endpoint, "model": self.model, "max_window": self.max_window,
-               "initial_window": self.initial_window, "read_timeout": self.read_timeout}
+        out = {"backend": "served", "endpoint": getattr(self, "given", self.endpoint), "model": self.model,
+               "max_window": self.max_window, "initial_window": self.initial_window,
+               "read_timeout": self.read_timeout}
+        if out["endpoint"] is None:              # the task's own server: its port is the task's, not the run's
+            del out["endpoint"]
         for k in ("preset", "engine", "api_key", "headers"):
             if getattr(self, k) is not None:
                 out[k] = getattr(self, k)
@@ -147,4 +156,4 @@ class Served:
         return plain(out)
 
     def describe(self) -> str:
-        return f"served {self.endpoint} ({self.model})"
+        return f"served {self.endpoint} ({self.model})" if self.endpoint else f"served ({self.model})"

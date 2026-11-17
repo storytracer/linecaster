@@ -21,7 +21,7 @@ to the machine's.
 ``RayGPUExecutor`` is ``RayExecutor`` with one GPU per task. Ray restricts each task to its GPU through
 ``CUDA_VISIBLE_DEVICES``. Several tasks share a machine, so each task moves the servers its pipeline starts
 (``EngineServer``, ``VLMServer``) and their loopback clients up by its GPU index
-(``linecaster.execution.jobs.point_to_gpu``). Ray itself is the ``ray`` extra.
+(``linecaster.execution.servers.point_to_servers``). Ray itself is the ``ray`` extra.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from loguru import logger
 
 from linecaster.errors import LinecasterError, PipelineConfigError
 from linecaster.execution.cpus import available_cpus, limit_threads
-from linecaster.execution.jobs import point_to_gpu
+from linecaster.execution.servers import point_to_servers
 
 #: the marker a task writes to the logging folder when the run must stop
 STOP_MARKER = "stopped.json"
@@ -202,7 +202,7 @@ class RayExecutor(RayPipelineExecutor):
 
 class RayGPUExecutor(RayExecutor):
     """``RayExecutor`` for pipelines with a server component: one task per GPU, each task's servers on their own ports
-    (``point_to_gpu``). Takes ``RayPipelineExecutor``'s arguments."""
+    (``point_to_servers``). Takes ``RayPipelineExecutor``'s arguments."""
 
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("gpus_per_task", 1)
@@ -211,5 +211,5 @@ class RayGPUExecutor(RayExecutor):
             raise PipelineConfigError("RayGPUExecutor runs one task per GPU (gpus_per_task=1)")
 
     def _run_for_rank(self, rank: int, local_rank: int = 0, node_rank: int = -1):
-        self.pipeline = point_to_gpu(self.pipeline, assigned_gpu())
+        point_to_servers(self.pipeline)       # Ray gave the task its GPU (CUDA_VISIBLE_DEVICES): the servers inherit it
         return super()._run_for_rank(rank, local_rank, node_rank)

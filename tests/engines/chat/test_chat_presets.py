@@ -86,7 +86,7 @@ def test_blocks_take_preset_refs():
     assert regions.pad == 8 and regions.adapter.page_longest == 1540 and regions.adapter.served_name == "m"
     assert RegionRecognizer("minicpm-ocr-1.0").pad == 0
     # a preset by name: Chat on the task's VLMServer; a Hugging Face id picks the preset of the block's unit
-    assert PageRecognizer("lightonocr-2-1b").backend.endpoint == "http://127.0.0.1:8000/v1"
+    assert PageRecognizer("lightonocr-2-1b").backend.endpoint is None       # the task's own server, on a port of its own
     assert RegionRecognizer("lightonai/LightOnOCR-2-1B").adapter.preset == "lightonocr-2-1b-regions"
     assert PageRecognizer("lightonai/LightOnOCR-2-1B").adapter.preset == "lightonocr-2-1b"
     serve = VLMServer("unlimited-ocr-2")

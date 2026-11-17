@@ -7,8 +7,6 @@ from typing import Any
 from linecaster.secrets import EnvVar
 from linecaster.backends.served import check_secrets, request_headers
 
-#: the port ``VLMServer`` starts its server on by default; ``Chat`` without an endpoint asks there
-CHAT_PORT = 8000
 
 
 class Chat:
@@ -22,8 +20,8 @@ class Chat:
     Args:
         preset: the chat preset (``id``, or a model's Hugging Face id: its preset with unit
             ``prefer``) or a configured adapter (``linecaster.engines.chat.chat_model``).
-        endpoint: the server's ``.../v1`` base URL; ``None``: the task's ``VLMServer`` on loopback port
-            ``CHAT_PORT`` (8000).
+        endpoint: the server's ``.../v1`` base URL; ``None``: the server the task starts for the model
+            (``VLMServer``), whose address the task gives the backend when it starts.
         served_name: the name the server hosts the model under; ``None``: the preset's, else the Hub id.
         max_window: the most requests in flight.
         initial_window: the requests in flight at the start; saturate adapts the window between it and
@@ -62,7 +60,9 @@ class Chat:
         else:
             adapter = chat_model(preset, served_name=served_name, prefer=prefer, overrides=overrides)
         self.adapter = adapter
-        self.endpoint = endpoint or f"http://127.0.0.1:{CHAT_PORT}/v1"
+        #: the endpoint the backend was built with; None: the task's own server, a port it reserves when it starts
+        self.given = endpoint
+        self.endpoint = endpoint
         self.max_window, self.initial_window, self.read_timeout = max_window, initial_window, read_timeout
         self.api_key, self.headers = api_key, headers
 
@@ -90,15 +90,17 @@ class Chat:
         self.request_headers()
 
     def describe(self) -> str:
-        return f"served {self.endpoint} ({self.model})"
+        return f"served {self.endpoint} ({self.model})" if self.endpoint else f"served ({self.model})"
 
     def to_dict(self) -> dict[str, Any]:
         """The backend as the run record names it: the adapter (preset and its hash, model, revision, adapter
         class, served name), the endpoint, the window and timeout, and the secrets by name (``{"env": NAME}``)."""
         from linecaster.core.component import plain
 
-        out = {"backend": "chat", **self.adapter.to_dict(), "endpoint": self.endpoint, "max_window": self.max_window,
+        out = {"backend": "chat", **self.adapter.to_dict(), "endpoint": self.given, "max_window": self.max_window,
                "initial_window": self.initial_window, "read_timeout": self.read_timeout}
+        if out["endpoint"] is None:              # the task's own server: its port is the task's, not the run's
+            del out["endpoint"]
         for k in ("api_key", "headers"):
             if getattr(self, k) is not None:
                 out[k] = getattr(self, k)

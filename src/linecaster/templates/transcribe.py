@@ -113,8 +113,6 @@ STEPS = ("layout", "lines", "recognition", "tables", "formulas")
 RULE_SLOTS = ("hierarchy", "paragraphs", "document")
 #: --naming: where per-page files go (a folder per item, or one folder)
 NAMING = {"item": {"bucket_by_item": True}, "flat": {"bucket_by_item": False}}
-#: the port a task's own vLLM or SGLang listens on
-VLM_PORT = 8000
 #: the requests in flight when --window leaves them open: per served step, and at a vision-language model's server
 WINDOW, VLM_WINDOW = 32, 48
 
@@ -315,7 +313,7 @@ def by_a_vlm(a, script: str):
                                   "without --layout")
     over = sets(a)
     vlm = Chat(preset_ref(a.recognition, prefer="region" if regions else "page"),
-               a.recognition_endpoint or f"http://127.0.0.1:{VLM_PORT}/v1", max_window=a.window or VLM_WINDOW,
+               a.recognition_endpoint or None, max_window=a.window or VLM_WINDOW,
                initial_window=a.initial_window, read_timeout=a.read_timeout,
                overrides=over.get("recognition"))
     spec = vlm.adapter
@@ -336,7 +334,7 @@ def by_a_vlm(a, script: str):
         extra = [] if a.no_speculative or not draft else spec.speculative_args(draft, spec.draft_revision)
         gmu = a.gpu_memory_utilization if a.gpu_memory_utilization is not None or sglang else 0.8
         # last: boots first, so vLLM's memory profiling is done before a layout server loads
-        servers.append(VLMServer(spec, port=VLM_PORT, gpu_memory_utilization=gmu, extra_args=extra,
+        servers.append(VLMServer(spec, gpu_memory_utilization=gmu, extra_args=extra,
                                  outside_venv=sglang or regions, server_env=run.server_env(a)))
     return steps + after_recognition(a, over) + servers, {"image": spec.job_image, "engines": regions}
 

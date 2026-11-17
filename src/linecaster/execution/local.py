@@ -175,6 +175,9 @@ class LocalExecutor(LocalPipelineExecutor):
         saved = base.add_task_logger, base.log_pipeline, base.close_task_logger
         base.add_task_logger, base.log_pipeline, base.close_task_logger = task_logger, log_pipeline, close_task_logger
         try:
+            from linecaster.execution.servers import point_to_servers
+
+            point_to_servers(self.pipeline)          # each task's servers on ports of their own
             stats = super()._run_for_rank(rank, local_rank, node_rank)
             _FAILED[0] = 0
             return stats

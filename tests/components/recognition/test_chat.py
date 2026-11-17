@@ -307,24 +307,27 @@ def test_vllm_starts_without_flashinfers_sampler_where_there_is_no_cuda_toolkit(
 
 
 def test_the_flashinfer_rule_is_logged_once(no_toolkit, monkeypatch):
-    import saturate
     from loguru import logger
 
     from linecaster.components.servers import serve
+    from linecaster.serving import process
 
     started = []
 
-    class FakeEngine:
-        def __init__(self, model, engine, port, boot_timeout, cmd):
+    class FakeLaunched:
+        def __init__(self, cmd, what="server", pass_fds=()):
             started.append(cmd)
 
-        def __enter__(self):
+        def start(self):
             return self
 
-        def __exit__(self, *exc):
-            return False
+        def wait_ready(self, url, timeout=1800, **kw):
+            pass
 
-    monkeypatch.setattr(saturate, "Engine", FakeEngine)
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(process, "Launched", FakeLaunched)
     monkeypatch.setattr(serve, "_flashinfer_logged", False)
     seen = []
     sink = logger.add(lambda m: seen.append(m.record["message"]), level="INFO")

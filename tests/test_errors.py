@@ -11,7 +11,8 @@ from linecaster.errors import CatalogError, LinecasterError, PageError, Pipeline
 SRC = Path(__file__).resolve().parents[1] / "src" / "linecaster"
 #: where an error becomes an exit code: the ``linecaster`` command and a pipeline script's ``main``
 COMMAND_LINE = {("cli.py", None), ("execution/run.py", "main"), ("execution/run.py", "recipe"),
-                ("execution/run.py", "interrupted")}          # main's end after a Ctrl-C
+                ("execution/run.py", "interrupted"),          # main's end after a Ctrl-C
+                ("guard.py", None)}                           # python -m linecaster.guard, a command of its own
 
 
 def test_the_hierarchy():

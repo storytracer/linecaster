@@ -45,7 +45,7 @@ def backend_from_dict(data: dict):
         backend.overrides = data.get("overrides")
         return backend
     if kind == "served":
-        return Served(data["endpoint"], model=data["model"], preset=data.get("preset"), engine=data.get("engine"),
+        return Served(data.get("endpoint"), model=data["model"], preset=data.get("preset"), engine=data.get("engine"),
                       **window, **secrets)
     if kind == "chat":
         return Chat(data["preset"], data.get("endpoint"), served_name=data.get("served_name"), **window, **secrets,

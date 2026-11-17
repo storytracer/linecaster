@@ -586,22 +586,17 @@ class _Analysis:
         return available, nodes
 
     def _served(self, entries: list[_Entry], where: str) -> None:
-        ports = {}
-        for e in entries:
-            if e.contract.kind == "server" and getattr(e.component, "port", None) is not None:
-                ports[e.component.port] = e
+        servers = [e for e in entries if e.contract.kind == "server" and _is(e.component, "EngineServer")]
+        hosted = [m.get("name") for s in servers for m in s.component.models]
         for e in entries:
             backend = getattr(e.component, "backend", None)
-            if not getattr(backend, "served", False):
+            if not _is(backend, "Served"):
                 continue
-            u = urlsplit(backend.endpoint)
-            server = ports.get(u.port) if u.hostname in LOCAL_HOSTS else None
-            if server is None or not _is(server.component, "EngineServer"):
-                continue
-            hosted = [m.get("name") for m in server.component.models]
+            if getattr(backend, "given", backend.endpoint) is not None:
+                continue                                        # a server that runs already: not this stage's
             if backend.model not in hosted:
-                self.problems.append(f"{e.label} asks the model server on port {u.port} in {where} for "
-                                     f"{backend.model!r}, which it does not host ({', '.join(hosted) or 'none'})")
+                self.problems.append(f"{e.label} asks the task's model server in {where} for {backend.model!r}, "
+                                     f"which it does not host ({', '.join(hosted) or 'no server component there'})")
 
 
 def component_dict(component) -> dict:
@@ -817,10 +812,12 @@ def run_pages(components: list, docs=(), *, observers: list[Observer] | None = N
 def run_plan(plan: Plan, docs=()) -> list:
     """Run a plan's stages one after another in this process, as task 0 of 1 each, ``docs`` into the first; the
     documents that come out of one stage go into the next (whose reader yields them before its own input)."""
+    from linecaster.execution.servers import point_to_servers
+
     out = list(docs)
     for stage in plan.stages:
         data = iter(out)
-        for step in stage.pipeline:
+        for step in point_to_servers(stage.pipeline):
             data = step(data, 0, 1)
         out = list(data) if data is not None else []
     return out

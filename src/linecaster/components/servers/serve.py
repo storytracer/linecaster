@@ -1,7 +1,9 @@
 """Components that host models for a task's served components: ``EngineServer`` starts ``linecaster serve``,
-``VLMServer`` starts vLLM or SGLang for the ``Chat`` backend of a ``PageRecognizer`` or ``RegionRecognizer``
-(both through saturate's ``Engine``) when the task starts, and stops it when all its pages are through. For a
-pipeline that brings its own GPU, e.g. one HF Job per datatrove task.
+``VLMServer`` starts vLLM or SGLang for the ``Chat`` backend of a ``PageRecognizer`` or ``RegionRecognizer`` when
+the task starts, and stops it when all its pages are through. Each task has its own servers, on ports of its own:
+a server listens on a free loopback port the task reserves (``reserve()``; ``linecaster.execution.servers`` then
+points the task's served components to it), so tasks and runs on one machine never meet on a port. A server runs
+under ``linecaster.guard`` and ends with its task, however the task ends.
 
 Put it **last** in the pipeline (after the writer): datatrove chains generators, so the last component's
 generator is the one that lives until every page has passed every component. Placed before the served
@@ -23,7 +25,7 @@ _flashinfer_logged = False
 
 
 class EngineServer(Contracted, PipelineStep):
-    """Starts ``linecaster serve`` inside the task for its served model components, through saturate's ``Engine``.
+    """Starts ``linecaster serve`` inside the task for its served model components.
 
     The server starts in ``warm_up()`` and is ready when every model is loaded; it stops when the task's pages are
     through. Its environment carries what the observers ask for (the task's trace file). A server that does not
@@ -35,7 +37,7 @@ class EngineServer(Contracted, PipelineStep):
         models: the models to host, one dict each: ``{"name", "preset"}`` (a catalog preset, optional
             ``"overrides"`` over its options) or ``{"name", "spec", "kwargs"}`` (an engine class ``module:Class``).
             A served model component asks for its model by ``name``.
-        port: the port the server listens on (loopback).
+        port: the loopback port the server listens on; default ``None``: a free one, reserved when the task starts.
         python: the Python that runs ``linecaster serve -m linecaster.cli``; default this interpreter. Ignored with
             ``script``.
         boot_timeout: seconds the server may take until every model is loaded.
@@ -49,26 +51,47 @@ class EngineServer(Contracted, PipelineStep):
     unit, kind = "any", "server"
     docs_args = {"models": []}
 
-    def __init__(self, models: list[dict], port: int = 8100, python: str | None = None, boot_timeout: int = 1800,
-                 max_queue: int = 16, script: str | None = None):
+    def __init__(self, models: list[dict], port: int | None = None, python: str | None = None,
+                 boot_timeout: int = 1800, max_queue: int = 16, script: str | None = None):
         super().__init__()
         self.models, self.port, self.python, self.boot_timeout, self.max_queue = models, port, python, boot_timeout, max_queue
         self.script = script
-        self._server = None
+        self._asked = port
+        self._server = self._sock = None
+
+    def reserve(self) -> str:
+        """Bind the server's socket for this task (the port asked for, else a free one) and return its endpoint,
+        ``http://127.0.0.1:PORT/v1``; ``warm_up()`` hands the socket to the server."""
+        from linecaster.serving.process import bound_socket, endpoint
+
+        if self._sock is not None:
+            self._sock.close()
+        self._sock = bound_socket(self._asked or 0)
+        self.port = self._sock.getsockname()[1]
+        return endpoint(self.port)
+
+    @property
+    def endpoint(self) -> str | None:
+        """The server's ``.../v1`` URL, once its port is reserved."""
+        from linecaster.serving.process import endpoint
+
+        return endpoint(self.port) if self.port else None
 
     def warm_up(self) -> None:
         """Start the server and wait until it answers (idempotent; stopped when the task's pages are through)."""
         if self._server is not None:
             return
-        from linecaster.serving import engine
+        from linecaster.serving import start
 
+        if self._sock is None:
+            self.reserve()
+        sock, self._sock = self._sock, None
         env = self._observers.environment() if self._observers is not None else {}
-        server = engine(self.models, self.port, self.python, self.boot_timeout, self.max_queue, self.script, env)
         try:
-            server.__enter__()
-        except Exception as e:
-            raise ServerError(f"linecaster serve on port {self.port} did not start: {type(e).__name__}: {e}") from e
-        self._server = server
+            self._server, _ = start(self.models, None, self.python, self.boot_timeout, self.max_queue, self.script,
+                                    env, sock=sock)
+        except OSError as e:
+            raise ServerError(f"linecaster serve did not start: {type(e).__name__}: {e}") from e
 
     def run(self, data, rank: int = 0, world_size: int = 1):
         self.warm_up()
@@ -77,8 +100,8 @@ class EngineServer(Contracted, PipelineStep):
         finally:
             _stop(self)
 
-    def __getstate__(self):           # never pickle a running server
-        return {**self.__dict__, "_server": None}
+    def __getstate__(self):           # never pickle a running server, or the socket of one task
+        return {**self.__dict__, "_server": None, "_sock": None, "port": self._asked}
 
 
 class VLMServer(Contracted, PipelineStep):
@@ -138,7 +161,8 @@ class VLMServer(Contracted, PipelineStep):
     unit, kind = "any", "server"
     docs_args = {"spec": "lightonocr-2-1b"}
 
-    def __init__(self, spec, port: int = 8000, host: str = "127.0.0.1", gpu_memory_utilization: float | None = None,
+    def __init__(self, spec, port: int | None = None, host: str = "127.0.0.1",
+                 gpu_memory_utilization: float | None = None,
                  extra_args: list[str] | None = None, vllm: str = "vllm", boot_timeout: int = 1800,
                  outside_venv: bool = False, python: str = "python3", server_env: str = "path"):
         super().__init__()
@@ -155,7 +179,31 @@ class VLMServer(Contracted, PipelineStep):
         if server_env == "uv":
             self.outside_venv = True
         self._env_dir: str | None = None
-        self._server = None
+        self._asked = port
+        self._server = self._lock = None
+
+    def reserve(self) -> str:
+        """Reserve the server's port for this task (the port asked for, else a free one that no other linecaster
+        task on the machine holds) and return its endpoint, ``http://127.0.0.1:PORT/v1``."""
+        from linecaster.serving.process import endpoint, reserve_port
+
+        self._release()
+        self.port, self._lock = reserve_port(self._asked)
+        return endpoint(self.port)
+
+    def _release(self) -> None:
+        lock, self._lock = self._lock, None
+        if lock is not None:
+            from linecaster.serving.process import release_port
+
+            release_port(lock)
+
+    @property
+    def endpoint(self) -> str | None:
+        """The server's ``.../v1`` URL, once its port is reserved."""
+        from linecaster.serving.process import endpoint
+
+        return endpoint(self.port) if self.port else None
 
     @property
     def server(self) -> str:
@@ -165,7 +213,7 @@ class VLMServer(Contracted, PipelineStep):
         """The server command. For vLLM behind ``bash -c '<setup>; exec vllm serve ...'`` when the spec has a
         ``serve_setup`` script (run with ``VLLM`` set to the server command, ``set -euo pipefail``)."""
         if self.server == "vllm":
-            cmd = [self.vllm, "serve", self.spec.model, "--host", self.host, "--port", str(self.port),
+            cmd = [self.vllm, "serve", self.spec.model, "--host", self.host, "--port", str(self.port or "PORT"),
                    *self.spec.vllm_args(self.gpu_memory_utilization, self.extra_args)]
             setup = getattr(self.spec, "serve_setup", lambda: None)()
             if not setup:
@@ -175,7 +223,7 @@ class VLMServer(Contracted, PipelineStep):
             return ["bash", "-c", f"set -euo pipefail\nVLLM={shlex.quote(self.vllm)}\n{setup}\nexec {shlex.join(cmd)}"]
         if self.server == "sglang":
             return [python or self.python, "-m", "sglang.launch_server", "--model-path", self.spec.model,
-                    "--host", self.host, "--port", str(self.port), "--enable-metrics",
+                    "--host", self.host, "--port", str(self.port or "PORT"), "--enable-metrics",
                     *self.spec.sglang_args(self.gpu_memory_utilization, self.extra_args)]
         raise PipelineConfigError(f"unknown server {self.server!r} for {self.spec.model} (vllm or sglang)")
 
@@ -335,7 +383,7 @@ class VLMServer(Contracted, PipelineStep):
         through)."""
         if self._server is not None:
             return
-        from saturate import Engine
+        from linecaster.serving.process import Launched, endpoint
 
         python = self.prepare()
         global _flashinfer_logged
@@ -343,13 +391,19 @@ class VLMServer(Contracted, PipelineStep):
             logger.info("no CUDA toolkit here (no nvcc on PATH, no CUDA_HOME or CUDA_PATH): vLLM starts with "
                         "{var}=0, since FlashInfer's sampler would compile its kernels with nvcc", var=FLASHINFER_SAMPLER)
             _flashinfer_logged = True
-        server = Engine(self.spec.model, engine=self.server, port=self.port, boot_timeout=self.boot_timeout,
-                        cmd=self.launch_command(python))
+        if self._lock is None:
+            self.reserve()
+        server = Launched(self.launch_command(python), f"{self.server} for {self.spec.model}")
         try:
-            server.__enter__()
-        except Exception as e:
-            raise ServerError(f"{self.server} for {self.spec.model} on port {self.port} did not start: "
-                              f"{type(e).__name__}: {e}") from e
+            server.start()
+        except OSError as e:
+            self._release()
+            raise ServerError(f"{self.server} for {self.spec.model} did not start: {type(e).__name__}: {e}") from e
+        try:
+            server.wait_ready(endpoint(self.port), self.boot_timeout)
+        except ServerError:
+            self._release()
+            raise
         self._server = server
 
     def run(self, data, rank: int = 0, world_size: int = 1):
@@ -359,15 +413,18 @@ class VLMServer(Contracted, PipelineStep):
         finally:
             _stop(self)
 
-    def __getstate__(self):           # never pickle a running server
-        return {**self.__dict__, "_server": None}
+    def __getstate__(self):           # never pickle a running server, or the port of one task
+        return {**self.__dict__, "_server": None, "_lock": None, "port": self._asked}
 
 
 def _stop(component) -> None:
     """Stop a server component's server, if it runs."""
     server, component._server = component._server, None
     if server is not None:
-        server.__exit__(None, None, None)
+        server.stop()
+    release = getattr(component, "_release", None)
+    if release is not None:
+        release()
 
 
 def check_default_branch(model: str, revision: str, ignore=()) -> None:

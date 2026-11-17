@@ -101,18 +101,17 @@ def test_assigned_gpu(monkeypatch):
         assigned_gpu()
 
 
-def test_task_moves_to_its_gpu_port(monkeypatch, tmp_path):
-    pipeline = [LayoutDetector(Served("http://127.0.0.1:8100/v1", model="layout")),
-                EngineServer([{"name": "layout", "spec": "x:Y"}], port=8100)]
+def test_a_ray_task_points_its_components_to_its_own_server(monkeypatch, tmp_path):
+    pipeline = [LayoutDetector(Served(None, model="layout")), EngineServer([{"name": "layout", "spec": "x:Y"}])]
     ex = RayGPUExecutor(pipeline, tasks=2, logging_dir=str(tmp_path / "logs"))
     seen = {}
     monkeypatch.setattr("datatrove.executor.ray.RayPipelineExecutor._run_for_rank",
                         lambda self, rank, local_rank=0, node_rank=-1: seen.update(
                             endpoint=self.pipeline[0].backend.endpoint, port=self.pipeline[1].port))
-    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3")
     ex._run_for_rank(0)
-    assert seen == {"endpoint": "http://127.0.0.1:8103/v1", "port": 8103}
+    assert seen["endpoint"] == f"http://127.0.0.1:{seen['port']}/v1" and seen["port"]
     assert ex.gpus_per_task == 1
+    pipeline[1]._sock.close()
 
 
 def test_one_gpu_per_task(tmp_path):
