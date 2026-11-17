@@ -299,7 +299,7 @@ def test_job_dependencies_come_from_the_commit_they_install():
 
     from linecaster.execution.jobs import ROOT, at_commit
 
-    script = ROOT / "pipelines" / "transcribe.py"
+    script = ROOT / "environments" / "linecaster-pipeline.py"
 
     first = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--max-parents=0", "HEAD"], capture_output=True,
                            text=True).stdout.split()[0]

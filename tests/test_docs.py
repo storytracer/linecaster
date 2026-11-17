@@ -36,12 +36,9 @@ def _python_snippet() -> str:
 
 def test_the_readme_pipeline_builds_and_checks(tmp_path, monkeypatch):
     """The snippet as written, up to the executor: its presets resolve in the catalog, ``Pipeline.run`` checks the
-    plan and hands its stages to the local executor, which is replaced here. The engine packages the snippet's
-    script installs are not in this environment, so their engines are registered by id (no engine loads before a
-    component's warm-up)."""
+    plan and hands its stages to the local executor, which is replaced here. The presets' engines are not installed
+    in this environment and need not be: they run behind the server the pipeline adds."""
     import linecaster.execution.local as local
-    from linecaster.catalog import registry
-
     stages = []
 
     class Executor:
@@ -51,12 +48,10 @@ def test_the_readme_pipeline_builds_and_checks(tmp_path, monkeypatch):
         def run(self):
             pass
 
-    for engine, source in code.engines().items():
-        if engine not in registry.engine_ids():
-            monkeypatch.setitem(registry.REGISTERED, engine, source.target)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(local, "LocalExecutor", Executor)
     exec(compile(_python_snippet(), "README.md", "exec"), {})
     names = [type(step).__name__ for step in stages[0] if type(step).__name__ != "Boundary"]
-    assert len(stages) == 1 and names[0] == "ImageFolderReader" and names[-1] == "PageFileWriter"
-    assert {"LayoutDetector", "LineRecognizer", "DocumentComposer", "PageJsonlWriter"} <= set(names)
+    assert len(stages) == 1 and names[0] == "ImageFolderReader"
+    assert {"LayoutDetector", "LineRecognizer", "DocumentComposer", "PageJsonlWriter", "PageFileWriter"} <= set(names)
+    assert names[-1] == "EngineServer"                 # the pipeline adds the server its presets need, last

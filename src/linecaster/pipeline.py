@@ -25,8 +25,10 @@ class Pipeline:
     Args:
         components: the components and composites, in order: a reader first, writers last.
         servers: the server components the pipeline's model components need inside a task (``EngineServer``,
-            ``VLMServer``, ``VendorServer``); default none (the models run in-process, or their servers run
-            elsewhere).
+            ``VLMServer``, ``VendorServer``); default ``None``: what the components' presets need
+            (``linecaster.execution.servers.own_servers``: a server for each engine package, started by each task
+            in the package's own environment and on a port of its own). ``[]``: none, for backends that name
+            servers that run already.
 
     Example:
         Pipeline([ImageFolderReader("scans/"), LineDetector("pp-ocrv6-medium-det"),
@@ -35,11 +37,17 @@ class Pipeline:
 
     def __init__(self, components: list, *, servers: list | None = None):
         self.components = list(components)
-        self.servers = list(servers or [])
+        self.servers = None if servers is None else list(servers)
 
     def steps(self) -> list:
-        """The components and then the servers: the list a datatrove executor runs."""
-        return [*self.components, *self.servers]
+        """The components and then the servers (those given, else those the components need): the list a
+        datatrove executor runs."""
+        if self.servers is not None:
+            return [*self.components, *self.servers]
+        from linecaster.execution.builder import _expand
+        from linecaster.execution.servers import own_servers
+
+        return [*self.components, *own_servers([e.component for e in _expand(self.components, [])])]
 
     def plan(self, **options):
         """The pipeline as a plan of stages (``linecaster.execution.builder.build``): composites expanded, contracts
@@ -106,8 +114,8 @@ class Pipeline:
         """The pipeline a ``to_dict()`` describes (``Component.from_dict`` for each entry)."""
         from linecaster.core.component import Component
 
-        return cls([Component.from_dict(c) for c in data.get("components") or []],
-                   servers=[Component.from_dict(c) for c in data.get("servers") or []])
+        servers = [Component.from_dict(c) for c in data["servers"]] if data.get("servers") else None
+        return cls([Component.from_dict(c) for c in data.get("components") or []], servers=servers)
 
     def __len__(self) -> int:
         return len(self.components)

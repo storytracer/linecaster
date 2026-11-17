@@ -87,17 +87,26 @@ def produces(backend, step: str, spec=None) -> tuple[str, ...]:
     return STEP_PRODUCES.get(step, ())
 
 
-def preset_backend(ref: str, step: str) -> InProcess:
-    """The in-process backend of catalog preset ``ref`` (``id``) for a component of ``step``."""
-    from linecaster.catalog.registry import catalog
+def preset_backend(ref: str, step: str):
+    """The backend of catalog preset ``ref`` (``id``) for a component of ``step``: ``Served`` without an endpoint
+    for an engine package's preset (its task starts the server, in the package's own environment, and names the
+    model by the step), ``InProcess`` for a built-in engine's. ``InProcess.from_preset(ref)`` runs an engine
+    package's preset in this process, where the package is installed."""
+    from linecaster.catalog.registry import catalog, engine_spec, in_process_only
 
     try:
-        found = catalog().resolve(ref).content.get("step")
+        resolved = catalog().resolve(ref)
+        found = resolved.content.get("step")
     except (CatalogError, ValueError) as e:
         raise PipelineConfigError(f"{step}: {e}") from None
     if found != step:
         raise PipelineConfigError(f"{step}: preset {ref!r} is a {found} preset")
-    return InProcess.from_preset(ref)
+    if in_process_only(ref):
+        return InProcess.from_preset(ref)
+    from linecaster.backends import Served
+
+    spec, _, r = engine_spec(ref, installed=False, served=True)
+    return Served(None, model=step, preset=r.ref, engine=spec)
 
 
 def page_image(engine, data: bytes):
@@ -159,7 +168,7 @@ class ModelComponent(PageComponent):
 
     def __init__(self, backend: InProcess | Served | str, transcription: str = "ocr_new", params: dict | None = None,
                  primary: str | None = None, skip_on_error: bool = True, name: str | None = None):
-        if isinstance(backend, str):         # a catalog preset: its engine in the pipeline's process
+        if isinstance(backend, str):         # a catalog preset: behind its task's server, or built in
             backend = preset_backend(backend, self.step)
         self.name = name or f"{self.step} ({backend.describe()})"   # before the base __init__, which names the stats
         super().__init__()
