@@ -72,6 +72,9 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 - The tutorials follow the same order: [Run a vision-language model](docs/start/vlm.md) comes first and stands on
   its own, and "Your first pipeline" is [Combine models step by step](docs/start/first-run.md).
 - Several runs, or several tasks of one run, share a machine: their servers no longer meet on ports 8000 and 8100.
+- `linecaster traces` prints tables (with rich, a new dependency of the core): aligned columns that fit the
+  terminal, no symbols, the components that take next to no time per page in one line, the trace id in a column of
+  its own. `--json` is unchanged.
 
 ### Changed outputs
 

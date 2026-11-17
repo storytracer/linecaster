@@ -394,11 +394,12 @@ def test_the_traces_command(tmp_path: Path, capsys):
     main(["traces", str(out), "--slowest", "3"])
     text = capsys.readouterr().out
     assert "fails on" in text and "lines (in-process)" in text and "Slowest pages" in text
-    assert "Time per page" in text and "  task 0 " in text and "warm-up" in text and "every page traced" in text
+    assert "Time per page" in text and "task 0 " in text and "warm-up" in text and "every page traced" in text
     lines = text.splitlines()
-    head = next(i for i, ln in enumerate(lines) if ln.startswith("  component"))
+    head = next(i for i, ln in enumerate(lines) if ln.startswith("component"))
     assert lines[head].split() == ["component", "n", "median", "p90", "p99", "errors"]
-    assert not any(ord(c) > 0x2000 for c in text)            # no symbols: they break a terminal's columns
+    assert set(lines[head + 1]) == {"─"}                      # a table (rich), its rule under the header
+    assert not any(ord(c) > 0x2600 for c in text)            # no symbols: they break a terminal's columns
     main(["traces", str(out), "--json", "--by", "task"])
     report = json.loads(capsys.readouterr().out)
     assert report["units"] == {"traced": 8, "failed": 1} and list(report["components"]) == ["task 0"]

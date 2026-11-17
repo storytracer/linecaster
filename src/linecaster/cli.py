@@ -45,13 +45,22 @@ def _serve(a) -> None:
 
 
 def _traces(a) -> None:
-    from linecaster.tracing.report import read_spans, render, summarize
+    from linecaster.tracing.report import read_spans, render, summarize, tables
 
     spans = read_spans(a.out)
     if not spans:
         sys.exit(f"linecaster traces: no traces in {a.out.rstrip('/')}/traces")
     report = summarize(spans, by=a.by, slowest=a.slowest)
-    print(json.dumps(report, indent=1) if a.json else render(report), end="" if not a.json else "\n")
+    if a.json:
+        print(json.dumps(report, indent=1))
+    elif sys.stdout.isatty():                      # the terminal's width, and its colours
+        from rich.console import Console
+
+        console = Console(emoji=False, highlight=False)
+        for item in tables(report):
+            console.print(item)
+    else:
+        print(render(report), end="")
 
 
 def _ago(seconds: float) -> str:
