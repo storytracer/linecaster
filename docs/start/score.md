@@ -9,11 +9,11 @@ Linecaster scores page records against page records, so the ground truth is impo
 truth is a Parquet table with one row per page and the page's ALTO file in the column `alto`:
 
 ```bash
-uv run pipelines/import_transcriptions.py truth/ --parquet ocr.parquet --data-key alto --importer alto-import
+linecaster import truth/ --parquet ocr.parquet --data-key alto --importer alto-import
 ```
 
 The page records are in `truth/pages`. Other importers read PAGE-XML, hOCR, TEI, HTML and plain text;
-`linecaster presets --step import` lists them.
+`linecaster presets list --step import` lists them.
 
 ## 2. Check it
 

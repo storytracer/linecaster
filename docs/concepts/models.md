@@ -25,18 +25,21 @@ The catalog is the list of everything you can pick. It ships with linecaster as 
 - normalizations and strategies (see [text and normalization](text.md)),
 - rendering policies, conventions and vocabularies.
 
-List the presets with `linecaster presets`. The [catalog pages](../catalog/README.md) describe each entry.
+List the presets with `linecaster presets list`. The [catalog pages](../catalog/README.md) describe each entry.
 
 ## Engine packages
 
 Engines for kraken, PaddleX, Tesseract and others are separate packages (`linecaster-kraken`, ...), because their
-dependencies conflict with each other. The core has no torch and no model runtime. A pipeline script installs
-exactly the packages its presets need.
+dependencies conflict with each other. The core has no torch and no model runtime.
+
+Each engine package has an **environment** of its own: its packages at pinned versions, built by uv the first time
+it is needed. A run starts one small server for each environment its presets need and stops it when it is done.
+That is why presets of different libraries combine freely, and why you never install an OCR library yourself.
 
 ## Recipes
 
 A recipe is a tested combination: one preset for each slot of a pipeline template, plus options such as the texts
-to write. `uv run launch.py squiddle scans/ out/` runs the recipe `squiddle`.
+to write. `linecaster transcribe scans/ out/ --recipe squiddle` runs the recipe `squiddle`.
 
 ## Nothing changes unseen
 

@@ -101,7 +101,7 @@ A model component's backend (`linecaster.backends`) says where its engine runs:
   `PageRecognizer(backend)` and `RegionRecognizer(backend, labels=..., pad=None)` (`pad`: the adapter's `region_pad`, else 8) take it (or a chat preset's ref).
   `Chat(..., overrides={...})` sets the chat engine's options over the preset's settings (`max_tokens`, `temperature`,
   `top_p`, `repair_max_tokens`, `repair_temperature`, `repetition_detection`; `--set recognition.<option>=<value>` in
-  `pipelines/transcribe.py`, and `--no-repetition-detection` there to turn the last off: it is on by default
+  `linecaster transcribe`, and `--no-repetition-detection` there to turn the last off: it is on by default
   where the preset's vLLM takes it); the ones that differ from the preset's are recorded with the adapter
   (`overrides`) and count in `pipeline_sha256`. With `repair_max_tokens` set, `PageRecognizer` runs the
   [repair passes](glossary.md): a page whose completion stopped at `max_tokens` waits while its repair requests go
@@ -341,7 +341,7 @@ fills a default depending on other options before it calls the shape's. Its run 
 
 ## Importing ground truth
 
-`pipelines/import_transcriptions.py` (`import_transcriptions.v1`) reads a source's documents into page records with
+`linecaster import` (`import_transcriptions.v1`) reads a source's documents into page records with
 one importer (step `import`, slot `import`): a Parquet table's column holding each document (`--data-key`: a wiki
 page's wikitext), a column naming a file (`--uri-key`), or the file delivered with the page; `--context-key` columns
 are the document's context, `record`, `revision` and `dataset` its source's fields. Its pages are named, not read
@@ -350,8 +350,8 @@ are the document's context, `record`, `revision` and `dataset` its source's fiel
 
 ## The item stage
 
-The item-level steps follow an `ItemAssembler`; the usual shape (`pipelines/bind.py`, and `--item-texts` of
-`pipelines/transcribe.py`):
+The item-level steps follow an `ItemAssembler`; the usual shape (`linecaster bind`, and `--item-texts` of
+`linecaster transcribe`):
 
 ```python
 texts = ("literal:txt", "latin-historic+unicode-marks+flow:md")   # --text, repeatable
@@ -391,5 +391,5 @@ its sibling `rows/` (the folder's earlier name).
 The components that render (`DocumentComposer`, `PageFileWriter`, `ItemDocumentWriter`, `ItemTextWriter`) take `policy`, a
 catalog policy (`id`, default `page-layers`; [catalog](catalog.md#policy-policiesidyaml)), which decides the layer of
 each region in the documents, files and texts they write ([data model](data-model.md#rendering)).
-`pipelines/transcribe.py` and `pipelines/bind.py` set it with `--policy`; it is a functional parameter, so the
+`linecaster transcribe` and `linecaster bind` set it with `--policy`; it is a functional parameter, so the
 run record names it and `pipeline_sha256` covers it.

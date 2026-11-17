@@ -15,14 +15,16 @@ tables. This tutorial runs one on a folder of page images.
 ```bash
 git clone https://github.com/storytracer/linecaster
 cd linecaster
+uv tool install --editable .
 ```
 
-There is nothing to install: every pipeline is a uv script that brings its own environment on its first run.
+This gives you the `linecaster` command. Nothing else needs installing: each OCR library has its own environment,
+which uv builds the first time a run needs it.
 
 ## 2. Pick a preset
 
 ```bash
-uv run linecaster presets --step recognition
+linecaster presets list --step recognition
 ```
 
 A **preset** is a model with its settings. The presets whose engine is `chat.v1` are vision-language models, for
@@ -33,19 +35,19 @@ example `lightonocr-2-1b`.
 The pipeline has one step to fill:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b
+linecaster transcribe scans/ out/ --recognition lightonocr-2-1b --files out/files --formats md
 ```
 
 Linecaster starts a vLLM server for the model, sends the pages to it and stops the server when the run ends.
-Starting the server takes a few minutes. `uv run launch.py lightonocr-2-1b scans/ out/` is a shorter way to write
-the same run.
+Starting the server takes a few minutes. `out/files/` then holds a Markdown file per page, as the model wrote it,
+and `out/pages/` the page records.
 
 ## 4. Use a server that is already running
 
 If you already serve the model, name its address and no server is started:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b \
+linecaster transcribe scans/ out/ --recognition lightonocr-2-1b \
   --recognition-endpoint http://127.0.0.1:8000/v1
 ```
 
@@ -54,7 +56,7 @@ uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b \
 Some presets read one layout region at a time. Add a layout preset, and the model reads each region:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ --layout pp-doclayoutv3 --recognition minicpm-ocr-1.0
+linecaster transcribe scans/ out/ --layout pp-doclayoutv3 --recognition minicpm-ocr-1.0
 ```
 
 ## What is in the page record

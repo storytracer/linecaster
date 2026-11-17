@@ -15,9 +15,11 @@ An NVIDIA GPU is recommended: the models run much faster on one.
 ```bash
 git clone https://github.com/storytracer/linecaster
 cd linecaster
+uv tool install --editable .
 ```
 
-There is nothing to install: every pipeline is a uv script that brings its own environment on its first run.
+This gives you the `linecaster` command. Nothing else needs installing: each OCR library has its own environment,
+which uv builds the first time a run needs it.
 If you followed [Run a vision-language model](vlm.md), you have it already.
 
 ## 2. See what you can combine
@@ -26,9 +28,9 @@ The modular pipeline works in **steps**: a layout model finds the regions of a p
 lines, and a line recognizer reads each line. For every step you pick a **preset**: a model with its settings.
 
 ```bash
-uv run linecaster presets --step layout
-uv run linecaster presets --step lines
-uv run linecaster presets --step recognition
+linecaster presets list --step layout
+linecaster presets list --step lines
+linecaster presets list --step recognition
 ```
 
 Each command lists the presets of one step, with their engine, model and license.
@@ -38,7 +40,7 @@ Each command lists the presets of one step, with their engine, model and license
 Name one preset for each step:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ \
+linecaster transcribe scans/ out/ \
   --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det \
   --recognition paddlex-ppocrv6-medium
@@ -58,7 +60,7 @@ exactly what ran.
 To get files you can open, add the document step, a folder and the formats:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ \
+linecaster transcribe scans/ out/ \
   --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium \
   --document linked-document \
   --files out/files --formats md,html
@@ -73,7 +75,7 @@ Every step is independent of the others. This run keeps the layout and the lines
 Tesseract instead:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out-tesseract/ \
+linecaster transcribe scans/ out-tesseract/ \
   --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det \
   --recognition tesseract-best-latin \
   --document linked-document \
@@ -87,7 +89,7 @@ Compare the two folders of Markdown files to see what the change did.
 More steps are more options. This run also reads tables, finds the headings and joins the lines into paragraphs:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out-full/ \
+linecaster transcribe scans/ out-full/ \
   --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium \
   --tables slanet-plus \
   --hierarchy ratios --paragraphs unicode-paragraphs --document linked-document \
@@ -106,16 +108,17 @@ Two more options are useful while you try things out:
 ## 7. Run a recipe
 
 Once a combination works for your material, it can be kept as a **recipe**: a named, tested set of presets, one
-for each step. Linecaster's catalog has the recipe `squiddle`, and `launch.py` runs a recipe by its name:
+for each step. Linecaster's catalog has the recipe `squiddle`, and `--recipe` names it:
 
 ```bash
-uv run launch.py squiddle scans/ out-squiddle/
+linecaster transcribe scans/ out-squiddle/ --recipe squiddle
 ```
 
-A recipe has a script of its own with exactly the engines its presets need. `squiddle` also reads formulas, with a
-model that needs torch, which `transcribe.py` does not install.
+`squiddle` reads the text with kraken and the layout, lines, tables and formulas with PaddleX. The two libraries
+cannot be installed together with every other one, which is why each runs in its own environment, behind a small
+server the run starts and stops. You do not have to do anything for that.
 
-Options after the recipe's name replace single steps, and the run record lists what you changed.
+A step named on the command line replaces the recipe's choice there, and the run record lists what you changed.
 
 ## Next
 

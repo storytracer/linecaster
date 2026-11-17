@@ -58,10 +58,11 @@ You need Python 3.12 and [uv](https://docs.astral.sh/uv/) 0.13.6 or newer. An NV
 ```bash
 git clone https://github.com/storytracer/linecaster
 cd linecaster
+uv tool install --editable .
 ```
 
-There is nothing to install. Every pipeline is a [uv script][uv scripts] with pinned dependencies, which `uv run`
-installs on the first run. Models download on first use.
+That gives you the `linecaster` command. There is nothing else to install: each OCR library has its own
+environment with pinned versions, which uv builds the first time a run needs it. Models download on first use.
 
 The three examples below go from simple to flexible: one model for the whole page, a model for each step, and a
 tested combination under a name.
@@ -72,18 +73,19 @@ A vision-language model reads a whole page in one request, so there is one model
 or [SGLang], which needs an NVIDIA GPU and the `vllm` command on the `PATH`:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ --recognition lightonocr-2-1b
+linecaster transcribe scans/ out/ --recognition lightonocr-2-1b --files out/files --formats md
 ```
 
 This reads the images in `scans/` and writes:
 
 | In `out/` | What it is |
 |---|---|
+| `files/` | a Markdown file per page, as the model wrote it |
 | `pages/` | one page record per page: the text the model read, with the model's raw answer |
 | `rejects/` | pages that failed, each with the reason |
 | `run.yaml` | the run record: what ran, with which models and versions |
 
-`uv run linecaster presets --step recognition` lists the models. Tutorial:
+`linecaster presets list --step recognition` lists the models. Tutorial:
 [Run a vision-language model](docs/start/vlm.md).
 
 ## 2. A model for each step
@@ -92,7 +94,7 @@ The modular pipeline divides the work into steps, and each option names a **pres
 revision with its settings.
 
 ```bash
-uv run pipelines/transcribe.py scans/ out/ \
+linecaster transcribe scans/ out/ \
   --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det \
   --recognition paddlex-ppocrv6-medium \
@@ -105,7 +107,7 @@ This also writes a Markdown and an HTML file for each page to `out/files/`.
 To swap a model, change one option. This run keeps the layout and the lines and reads the text with Tesseract:
 
 ```bash
-uv run pipelines/transcribe.py scans/ out-tesseract/ \
+linecaster transcribe scans/ out-tesseract/ \
   --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det \
   --recognition tesseract-best-latin \
@@ -121,29 +123,30 @@ More steps are more options:
 | `--lines` | the lines |
 | `--recognition` | the text of each line |
 | `--tables` | table cells |
-| `--formulas` | formulas as LaTeX (its model needs torch: run it in a script that installs torch, as a recipe's does) |
+| `--formulas` | formulas as LaTeX |
 | `--hierarchy` | headings and their levels |
 | `--paragraphs` | lines joined into paragraphs |
 | `--document` | the page as a document, which Markdown, HTML and JSON are written from |
 
-No step has a default, so a run always names what it ran. `--set recognition.batch_size=4` changes one setting
+The models can come from different OCR libraries: each library runs in its own environment, behind a small
+server the run starts and stops, so a kraken recognizer works with a PaddleX layout. No step has a default, so a
+run always names what it ran. `--set recognition.batch_size=4` changes one setting
 of a preset, `--dry-run` prints the plan and runs nothing, and `--help` lists everything else.
 
 Tutorial: [Combine models step by step](docs/start/first-run.md).
 
 ### The same in Python
 
-A `Pipeline` is a list of components, one for each thing that happens to a page. Save this as a script and run
-it with `uv run`:
+A `Pipeline` is a list of components, one for each thing that happens to a page. Save this as a script next to
+your clone and run it with `uv run`. It installs linecaster alone: the pipeline starts the servers its models need.
 
 ```python
 # /// script
 # requires-python = ">=3.12,<3.13"
-# dependencies = ["linecaster", "linecaster-paddlex"]
+# dependencies = ["linecaster"]
 #
 # [tool.uv.sources]
-# linecaster = { git = "https://github.com/storytracer/linecaster", branch = "main" }
-# linecaster-paddlex = { git = "https://github.com/storytracer/linecaster", branch = "main", subdirectory = "engines/paddlex" }
+# linecaster = { path = "linecaster", editable = true }      # your clone
 # ///
 from linecaster import Pipeline
 from linecaster.components.document import DocumentComposer
@@ -178,20 +181,14 @@ Tutorial: [A pipeline in Python](docs/start/python.md).
 
 ## 3. A recipe
 
-A **recipe** is a tested combination kept under a name: one preset for each step, and the texts to write. A
-recipe has a script of its own with exactly the engines it needs, and `launch.py` runs it by name:
+A **recipe** is a tested combination kept under a name: one preset for each step, and the texts to write.
 
 ```bash
-uv run launch.py                          # list the recipes
-uv run launch.py squiddle scans/ out/     # run one
+linecaster presets list                                  # the presets, then the recipes
+linecaster transcribe scans/ out/ --recipe squiddle      # run one
 ```
 
-Options after the name replace single steps, and the run record lists what was changed. A recipe's script also
-runs from its URL, without a checkout:
-
-```bash
-uv run https://raw.githubusercontent.com/storytracer/linecaster/main/recipes/squiddle.py scans/ out/
-```
+A step named on the command line replaces the recipe's choice there, and the run record lists what was changed.
 
 ## Input and output
 
@@ -220,8 +217,7 @@ changes are made only in a text you ask for, by rules you name: `--text latin-hi
 
 | Where | Options |
 |---|---|
-| this machine | none: the models load inside the pipeline |
-| this machine, with a model server | `--backend served` |
+| this machine | none (`--on local`) |
 | a Ray cluster | `--on ray --tasks 64` |
 | Hugging Face Jobs | `--on hf-jobs --namespace NS --commit <sha>` |
 | a Slurm cluster | from Python, with [datatrove]'s Slurm executor |
@@ -235,9 +231,9 @@ fetched first and transcribed later.
 Ground truth is read into the same page records as a run's output, so the two can be compared:
 
 ```bash
-uv run pipelines/import_transcriptions.py truth/ --parquet ocr.parquet --data-key alto --importer alto-import
-uv run linecaster benchmark init truth/pages benchmark.yaml
-uv run linecaster score out/ truth/pages --benchmark benchmark.yaml
+linecaster import truth/ --parquet ocr.parquet --data-key alto --importer alto-import
+linecaster benchmark init truth/pages benchmark.yaml
+linecaster score out/ truth/pages --benchmark benchmark.yaml
 ```
 
 The result is an evidence record: error rates with their confidence intervals, and exactly how they were
@@ -249,7 +245,7 @@ measured. Tutorial: [Score a run against ground truth](docs/start/score.md).
 |---|---|
 | component | does one thing to a page: finds the lines, reads them, writes a file |
 | step | one kind of work: `layout`, `lines`, `recognition`, `tables`, `formulas`, `hierarchy`, `paragraphs`, `document` |
-| engine | the code that runs a model: one package per OCR library (`linecaster-paddlex`, `linecaster-kraken`, `linecaster-tesseract`, ...) |
+| engine | the code that runs a model: one package per OCR library (`linecaster-paddlex`, `linecaster-kraken`, `linecaster-tesseract`, ...), each in its own environment behind a server the run starts |
 | preset | an engine, a model at a pinned revision and settings, under one name; what you pick for a step |
 | recipe | a tested set of presets, one for each step |
 | page record | everything the components found on one page, each finding with the model that made it |
@@ -313,4 +309,3 @@ purposes. The Apache-2.0 license of the code does not apply to it. The same cred
 [hOCR]: https://kba.github.io/hocr-spec/1.2/
 [JSON Lines]: https://jsonlines.org/
 [Parquet]: https://parquet.apache.org/
-[uv scripts]: https://docs.astral.sh/uv/guides/scripts/

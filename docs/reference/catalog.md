@@ -378,14 +378,14 @@ scripts whose environments install it (`catalog.code.install_hint`). Each packag
 `engines/<engine>/tests/` (conformance through `linecaster.testing.check_engine`, and its own units), run in an
 environment that has it (`uv run tests/test_engines_catalog.py engines/<engine>/tests`; the page engines'
 packages: `uv run tests/test_page_engines_catalog.py engines/<engine>/tests`, the environment of
-`pipelines/transcribe_page.py`).
+`linecaster transcribe`).
 
 ### Page engines and their services
 
 A page engine is an engine of the recognition step whose unit is the page (`capabilities.unit: page`): it gets the
 page image and returns the page's transcription, text-only, its raw output verbatim as a raw output (`RawOutput`),
 as a chat preset's completion is kept. `PageRecognizer` runs it like any model component (`InProcess`, or `Served` through
-`linecaster serve`); `pipelines/transcribe_page.py` is its pipeline. Where the engine talks to a **service**, its
+`linecaster serve`); `linecaster transcribe` is its pipeline. Where the engine talks to a **service**, its
 preset's `serve` block names it and `VendorServer` starts it in the task:
 
 | `serve.server` | The service | Fields |
@@ -504,7 +504,7 @@ named (`--paragraphs unicode-paragraphs --document linked-document`, and the tex
 recipe has its script,
 `recipes/<id>.py` ([architecture](architecture.md#recipe-scripts)): its environment, with exactly the engine packages
 its presets need, and its entry point. `recipes/squiddle.py` is the environment with kraken;
-`pipelines/transcribe.py` leaves kraken out.
+`linecaster transcribe` leaves kraken out.
 
 `uv run launch.py NAME IMAGES OUT [options]` launches a recipe or a page preset by name: a recipe runs its script
 `recipes/<id>.py`, a page preset the pipeline script of its kind (`transcribe.v1` for chat page presets,

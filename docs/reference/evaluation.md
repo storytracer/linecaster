@@ -47,7 +47,7 @@ in `source.normalized`, the normalizations its transcription already embodies (f
 a source that writes ſ as s embodies `long-s`).
 
 Ground truth is read by **importers**, the engines of the `import` step, which `TranscriptionImporter` runs and
-`pipelines/import_transcriptions.py` runs over a source's documents into page records: ALTO, PAGE-XML, hOCR, plain
+`linecaster import` runs over a source's documents into page records: ALTO, PAGE-XML, hOCR, plain
 text, HTML and DoclingDocuments (the `docling` extra) in linecaster (`import.*.v1`, presets `alto-import`, ...), and formats that need
 more in engine packages (MediaWiki wikitext: `linecaster-mediawiki`). A source with conventions of its own (a wiki's
 templates and classes, a project's markup) is read with its **conventions**, a catalog entry its importer applies:
@@ -223,9 +223,9 @@ counts, so corpus rates are exact. Element rows are in `OUT/scores/elements.parq
 - **Eligibility**: a run is scored only on exactly the benchmark's page set; a page the run failed counts as an empty
   output, and the evidence says how many there were. A run that lacks pages of the set is not eligible.
 
-## Scoring many pages (`pipelines/score.py`)
+## Scoring many pages (`linecaster score`)
 
-`linecaster score` scores a run in one process. `pipelines/score.py` (the pipeline `score.v1`) scores the same way over
+`linecaster score` scores a run in one process. `linecaster score` (the pipeline `score.v1`) scores the same way over
 many tasks, here (`--workers`) or on a Ray cluster (`--on ray`), like every other pipeline:
 
     uv run pipelines/score.py RUN/scores --pages RUN/pages --ground-truth TRUTH --benchmark benchmark.yaml --tasks 32

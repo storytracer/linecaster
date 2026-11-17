@@ -6,43 +6,56 @@ how it gets its credentials and its Jobs. Terms are the [glossary](glossary.md)'
 
 ## Where a run runs
 
-The pipeline is the same everywhere; the command line names the machine.
+The pipeline is the same everywhere; `--on` names where it runs.
 
-| Where | Flags |
+| Where | Options |
 |---|---|
-| this machine | none: the models load inside the pipeline |
-| this machine, with a model server | `--backend served`, or `--endpoint URL` for a server that is already up |
+| this machine | none (`--on local`, the default): one task, one GPU |
 | a Ray cluster | `--on ray --tasks 64` |
 | Hugging Face Jobs | `--on hf-jobs --namespace NS --commit <sha>` |
 | a Slurm cluster | from Python, with datatrove's `SlurmPipelineExecutor` |
 
-On Ray and HF Jobs every task holds one GPU and starts its own model server. A rerun into the same output folder
-runs only the tasks that did not finish. The executors behind `--on` are in
-[architecture](architecture.md#executors-and-jobs).
+Everywhere, a model runs behind a server that its task starts and stops:
+
+- An engine package's models run behind `linecaster serve`, one server for each package a run's presets need,
+  in the package's own environment (`environments/linecaster-<package>.py` and its lock; uv builds it on a
+  machine's first use and reuses it afterwards).
+- A vision-language model runs behind vLLM or SGLang.
+- Every server listens on a free loopback port of its own, which the task reserves when it starts. Two runs on one
+  machine, or several tasks of one run, never meet on a port, and no port is named anywhere. A vendor's service
+  image is the exception: it listens on the ports fixed inside the image, so one task per machine starts it.
+- A server ends with its task, also when the task is killed. One that does not start stops the run with the last
+  lines it wrote.
+
+On Ray and HF Jobs every task holds one GPU. A rerun into the same output folder runs only the tasks that did not
+finish. The executors behind `--on` are in [architecture](architecture.md#executors-and-jobs).
 
 ### A model server that stays up
 
-A pipeline script serves its own models with `serve`, and a run then names the server's address:
+`linecaster server start` runs `linecaster serve` in the environment of the engine package its presets are in, and
+a run then names the server's address:
 
 ```bash
-P="--layout pp-doclayoutv3 --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium"
-uv run pipelines/transcribe.py serve $P
-uv run pipelines/transcribe.py scans/ out/ $P --endpoint http://127.0.0.1:8100/v1
+linecaster server start --port 8100 --preset layout=pp-doclayoutv3 --preset lines=pp-ocrv6-medium-det \
+  --preset recognition=paddlex-ppocrv6-medium
+linecaster transcribe scans/ out/ --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det \
+  --recognition paddlex-ppocrv6-medium --endpoint http://127.0.0.1:8100/v1
 ```
 
-A recipe's script serves its models too: `uv run launch.py squiddle serve`, then
-`uv run launch.py squiddle scans/ out/ --backend served --endpoint http://127.0.0.1:8100/v1`. For a vision-language
-model, `--recognition-endpoint` points `transcribe.py` at a running vLLM or SGLang. Servers listen on loopback
-only.
+A server hosts the engines of one package; presets of several packages need a server each, and `--endpoint-for
+STEP=URL` names a step's own. For a vision-language model, `--recognition-endpoint` points `linecaster transcribe`
+at a running vLLM or SGLang. Servers listen on loopback only.
 
 ### Ray
 
-`ray` runs Ray's own command line with the pipeline's packages, so every machine has the same versions:
+`linecaster ray` runs Ray's own command line with the pipelines' packages, so every machine has the same versions:
 
 ```bash
-uv run pipelines/transcribe.py ray start --head --num-gpus 8
-uv run pipelines/transcribe.py scans/ out/ $P --on ray --tasks 64
+linecaster ray start --head --num-gpus 8
+linecaster transcribe scans/ out/ --recipe squiddle --on ray --tasks 64
 ```
+
+A cluster is not tied to particular models: each task starts the servers its presets need on its node.
 
 Images, output and the logging folder must be on storage every machine can reach, such as an `s3://` bucket.
 
@@ -55,8 +68,8 @@ run a task, and stops with what a task needs and what the nodes have. It also lo
 
 On Kubernetes, one Deployment can run the head and another the workers:
 
-- Start Ray in each pod through the pipeline script (`uv run pipelines/<script>.py ray start …`), so the pods run
-  the script's locked packages.
+- Start Ray in each pod through the command (`linecaster ray start …`), so the pods run the pipelines' locked
+  packages.
 - Give each worker pod the CPUs, memory and GPU a task reserves, plus room for `/dev/shm` (Ray's object store),
   and pass the same amounts to `ray start --num-cpus/--memory/--num-gpus`. A pod with one GPU holds one task.
 - With the data on object storage the pods need only ephemeral storage: the environment, the model weights and
@@ -66,10 +79,12 @@ On Kubernetes, one Deployment can run the head and another the workers:
 
 ### Hugging Face Jobs
 
-Each Job has one GPU and installs linecaster at a pushed commit with the pipeline's pinned dependencies:
+Each Job has one GPU and installs the pipelines' environment at a pushed commit. Its task then builds the
+environment of each engine package it needs, from a script that goes along with the pickled pipeline: linecaster
+and the package from the commit's archive, every other package at the version the environment's lock holds.
 
 ```bash
-uv run pipelines/transcribe.py s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> $P \
+linecaster transcribe s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> --recipe squiddle \
   --paths-file hf://buckets/<ns>/<bucket>/pages.txt --env FSSPEC_S3_ANON=true \
   --on hf-jobs --namespace NS --commit <sha> --tasks 4000 --workers 64
 ```
@@ -80,7 +95,8 @@ How a Job gets its dependencies is in [HF Jobs helpers](#hf-jobs-helpers).
 ### Slurm
 
 A `Pipeline`'s components run on a Slurm cluster through datatrove's Slurm executor: one array job, one GPU per
-task, in an environment that has the engines (`venv_path`):
+task, in an environment that has linecaster and uv (`venv_path`); the engines' environments are built on the
+nodes as on any other machine:
 
 ```python
 from datatrove.executor import SlurmPipelineExecutor
@@ -97,15 +113,15 @@ For a large collection, fetch the images once, then transcribe them, then bind t
 pipeline reads the page records the one before it wrote:
 
 ```bash
-uv run pipelines/harvest.py --manifests items.parquet --manifest-key url OUT --rate-limit 5/1
-uv run pipelines/transcribe.py --pages OUT/pages OUT2 --layout pp-doclayoutv3 \
+linecaster harvest --manifests items.parquet --manifest-key url OUT --rate-limit 5/1
+linecaster transcribe --pages OUT/pages OUT2 --layout pp-doclayoutv3 \
   --lines pp-ocrv6-medium-det --recognition paddlex-ppocrv6-medium --item-shards 64
-uv run pipelines/bind.py OUT2/pages OUT3 --paragraphs unicode-paragraphs --document linked-document \
+linecaster bind OUT2/pages OUT3 --paragraphs unicode-paragraphs --document linked-document \
   --text literal:txt --text latin-historic+flow:md
 ```
 
 The harvest writes each item's images into a folder of its own and one page record per page. `--item-shards`
-writes each item whole into one shard, which `bind.py` reads ([the item stage](pipelines.md#the-item-stage)).
+writes each item whole into one shard, which `linecaster bind` reads ([the item stage](pipelines.md#the-item-stage)).
 
 ## Samples
 
@@ -210,7 +226,7 @@ process with its own memory).
 
 `auto_tasks` is about 1,000 pages per task for `ImageParquetReader` and about 5 items per task for `ManifestReader`
 (`linecaster.components.readers.tables.PAGES_PER_TASK`, `ITEMS_PER_TASK`), so a resume repeats little. The harvest
-(`pipelines/harvest.py`) asks its reader for one item per task (`task_per_item`): the tasks divide the items, an
+(`linecaster harvest`) asks its reader for one item per task (`task_per_item`): the tasks divide the items, an
 item's rows wherever they are in the table (`tables.item_runs`), so every item is whole in its task and a task that
 fails costs one item. With `--reuse` (off by default: on some object storage a listing is slow even for an empty
 folder, and only the items a stopped launch was in, or with `--retry-failed` the finished items with failed pages,
@@ -366,7 +382,7 @@ pipeline script, linecaster's or a downstream project's, as `Dependencies`:
   (`name==version`; a package the lock holds at several versions with its resolution markers), so a Job resolves the
   versions of the lock; none for a script without a lock;
 - `overrides`: the script's `[tool.uv] override-dependencies` (a lock that resolves only with them, such as
-  `transcribe_page.py`'s `pillow==12.3.0` over surya-ocr's `pillow<11`).
+  `linecaster transcribe`'s `pillow==12.3.0` over surya-ocr's `pillow<11`).
 
 linecaster's `ray` extra is left out. `engines=False` keeps linecaster with its extras and the sources they need, and
 the constraints of what those reach; without a script it raises unless `engines=False` (linecaster alone). A

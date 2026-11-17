@@ -58,31 +58,36 @@ data, and `Pipeline.from_dict()` builds it again.
 ## Pipeline templates and scripts
 
 Most people do not write the list themselves. A **pipeline template** builds a common kind of pipeline from
-command-line options, and a **pipeline script** in `pipelines/` runs one template in its own environment:
+command-line options, and a verb of the `linecaster` command runs it:
 
-| Script | Builds |
+| Command | Builds |
 |---|---|
-| `transcribe.py` | layout, lines, a line recognizer, then hierarchy, paragraphs and the document |
-| `transcribe.py` | a vision-language model per page, or per layout region |
-| `transcribe_page.py` | a page engine per page |
-| `harvest.py` | downloads page images from manifests |
-| `bind.py` | item texts and item documents from page records |
-| `convert.py` | converts page images |
-| `import_transcriptions.py` | reads transcriptions in any format into page records |
-| `score.py` | scores a run against a ground truth |
+| `linecaster transcribe` | a vision-language model or a page engine per page, or layout, lines and a line recognizer; then hierarchy, paragraphs and the document |
+| `linecaster harvest` | downloads page images from manifests |
+| `linecaster bind` | item texts and item documents from page records |
+| `linecaster convert` | converts page images |
+| `linecaster import` | reads transcriptions in any format into page records |
+| `linecaster score` | scores a run against a ground truth |
+
+Every verb takes the same shape: `linecaster <verb> INPUT OUTPUT ... --on local|ray|hf-jobs`, with `local` the
+default.
 
 A template has a **slot** for each step, and you fill a slot with a preset: `--layout pp-doclayoutv3`. No slot has
 a default. A **recipe** fills all slots at once.
 
 ## Where a model runs
 
-A model component runs its engine in one of three places, its **backend**:
+A model does not run inside the pipeline. It runs behind a server, and the model component sends it one page at a
+time. This is the component's **backend**:
 
-- in the pipeline's own process,
-- behind `linecaster serve`, a server that hosts engines,
-- behind an OpenAI-compatible server such as vLLM, for vision-language models.
+- an engine package's model runs behind `linecaster serve`, in the package's own environment;
+- a vision-language model runs behind an OpenAI-compatible server such as vLLM.
 
-The result is the same in all three: a request carries one page, and a page's result depends only on that page.
+Each task of a run starts the servers it needs, on ports of its own, and stops them when its pages are through.
+You name a server only when one runs already (`--endpoint`). The rule-based steps need no model and run in the
+pipeline's own process.
+
+A request carries one page, so a page's result depends only on that page.
 
 ## Reference
 

@@ -375,11 +375,11 @@ else the file (kind `file`), named `name`, step `transcription`. The source has 
 JSON list: `layout_dets`, `page_info`, `extra`; or the entry's JSON) into a transcription; the importer
 `import.omnidocbench.v1` (preset `omnidocbench-import`) runs it on a source document whose data is one entry's JSON.
 `entries(path)` yields `(page id, entry)` for each entry of the JSON (the page id: `image_path`'s file name without
-its extension), the rows of a table `pipelines/import_transcriptions.py` reads:
+its extension), the rows of a table `linecaster import` reads:
 
     rows = [{"id": pid, "entry": json.dumps(e, ensure_ascii=False)} for pid, e in entries("OmniDocBench.json")]
     pyarrow.parquet.write_table(pyarrow.Table.from_pylist(rows), "omnidocbench.parquet")
-    uv run pipelines/import_transcriptions.py OUT --parquet omnidocbench.parquet --id-key id --data-key entry \
+    linecaster import OUT --parquet omnidocbench.parquet --id-key id --data-key entry \
         --importer omnidocbench-import
 
 | OmniDocBench | Read as |
@@ -436,7 +436,7 @@ as delivered. Pages larger than the size limit go to `rejects/`. Other formats f
 ## Image conversion (`linecaster.images.transcode`, `linecaster.images.accel`)
 
 Page images for other uses (publishing, downloads) are converted by the same block with an `image.convert.v1` preset
-(`webp-lossy-q80`, `jpeg-q90`, `jp2-lossless`, `png`; `pipelines/convert.py`): JPEG, JPEG 2000, PNG or WebP at full
+(`webp-lossy-q80`, `jpeg-q90`, `jp2-lossless`, `png`; `linecaster convert`): JPEG, JPEG 2000, PNG or WebP at full
 resolution, 8-bit sRGB, with the working image's size limit, colour handling and image warnings.
 
 - **Decoding**: JPEG (nvJPEG), JPEG 2000 (nvJPEG2000) and TIFF (nvTIFF) in 8-bit gray or RGB on an NVIDIA GPU where

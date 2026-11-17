@@ -6,7 +6,7 @@ linecaster engines for [Tesseract](https://github.com/tesseract-ocr/tesseract)'s
 |---|---|---|
 | [`tesseract.recognition.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/tesseract.recognition.v1/) | `linecaster_tesseract:TesseractRecognitionEngine` | recognition: the text of every line |
 
-Each engine is registered under its id in the entry-point group `linecaster.engines` and runs in a pipeline's process (`InProcess`) or behind `linecaster serve` (`Served`). A pipeline script installs the package with its pinned dependencies (see `pipelines/transcribe.py`); the engine pages list its options and presets.
+Each engine is registered under its id in the entry-point group `linecaster.engines` and runs in a pipeline's process (`InProcess`) or behind `linecaster serve` (`Served`). A pipeline script installs the package with its pinned dependencies (see `linecaster transcribe`); the engine pages list its options and presets.
 
 ## Install
 

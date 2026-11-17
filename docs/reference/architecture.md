@@ -166,7 +166,7 @@ environment and entry point is a uv script of its own, `recipes/<id>.py`: a PEP 
 and exactly the engine packages its presets need (recipe → presets → engines → packages:
 `linecaster.catalog.code.recipe_packages`), its lock, and a body that only calls
 `linecaster.execution.run.recipe(__file__, "<id>")`, which runs the recipe through its pipeline template with `--recipe`
-set. The pipeline scripts depend on no model choice (`pipelines/transcribe.py` has PaddleX and Tesseract);
+set. The pipeline scripts depend on no model choice (`linecaster transcribe` has PaddleX and Tesseract);
 the recipes bring theirs (`recipes/squiddle.py`: kraken and PaddleX).
 
 The recipe scripts take linecaster and its engine packages from the `main` branch on GitHub, so a script runs from
@@ -189,13 +189,13 @@ pipeline id and slots), so a downstream project's script can run it in its own e
 
 | Script | Pipeline id | Does |
 |---|---|---|
-| `harvest.py` | `harvest.v1` | downloads page images (and a library's OCR, manifests) once into item folders, plus page records |
-| `transcribe.py` | `transcribe.v1` | lines and a recognizer, optionally layout, tables, formulas, then post-processing; every step a preset the user picks; PaddleX and Tesseract, no kraken |
-| `transcribe.py` | `transcribe.v1` | a VLM per page or per layout region |
-| `transcribe_page.py` | `transcribe_page.v1` | a page engine per page, with the service its preset names |
-| `bind.py` | `bind.v1` | item texts and item documents from page records |
-| `convert.py` | `convert.v1` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them |
-| `import_transcriptions.py` | `import_transcriptions.v1` | transcriptions in any format read into page records by an importer, a ground truth by default |
+| `linecaster harvest` | `harvest.v1` | downloads page images (and a library's OCR, manifests) once into item folders, plus page records |
+| `linecaster transcribe` | `transcribe.v1` | lines and a recognizer, optionally layout, tables, formulas, then post-processing; every step a preset the user picks; PaddleX and Tesseract, no kraken |
+| `linecaster transcribe` | `transcribe.v1` | a VLM per page or per layout region |
+| `linecaster transcribe` | `transcribe_page.v1` | a page engine per page, with the service its preset names |
+| `linecaster bind` | `bind.v1` | item texts and item documents from page records |
+| `linecaster convert` | `convert.v1` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them |
+| `linecaster import` | `import_transcriptions.v1` | transcriptions in any format read into page records by an importer, a ground truth by default |
 | `score.py` | `score.v1` | page records scored against a ground truth under a benchmark |
 
 `linecaster.execution.run.main` gives every pipeline the same command line: `--on local|ray|hf-jobs`, `--backend
@@ -206,7 +206,7 @@ Each script's page in the [catalog's docs](../catalog/README.md) lists its slots
 
 Script environments: the repository is not a uv workspace (engine pins conflict). A script lists what it needs
 itself: linecaster with the extra every pipeline uses (`ray` for `--on ray` and `ray start`) and its engine
-packages (`convert.py` and the transcription scripts also `nvimgcodec`: NVIDIA's GPU codecs, used where the machine has a GPU); `s3://` paths need no extra (the core
+packages (`linecaster convert` and the transcription scripts also `nvimgcodec`: NVIDIA's GPU codecs, used where the machine has a GPU); `s3://` paths need no extra (the core
 installs datatrove's `s3` extra, s3fs). A source is
 declared by the package that needs it, and `uv lock` applies the sources of path and git dependencies too:
 the kraken fork by `linecaster-kraken`, and `stubs/opencv-contrib-python` (the
@@ -221,9 +221,9 @@ fixed in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | Environment | torch | Why |
 |---|---|---|
 | `tests/test_engines_catalog.py` | 2.14.0 | `linecaster-kraken`'s pin |
-| `pipelines/transcribe_page.py`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
+| `linecaster transcribe`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
-| `pipelines/transcribe.py`, `harvest.py`, `bind.py`, `convert.py`, `launch.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | no engine there needs it |
+| `linecaster transcribe`, `linecaster harvest`, `linecaster bind`, `linecaster convert`, `launch.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | no engine there needs it |
 
 ## Executors and Jobs
 
@@ -278,8 +278,8 @@ process and configuration, so the limits hold across a worker's tasks; `ImagePar
 suggest a task count from their input (`auto_tasks`), which a pipeline without engines runs with
 ([pipelines](running.md#tasks-workers-and-rate-limits)).
 
-**The workflow** is harvest → transcribe → bind: `pipelines/harvest.py` downloads images (and OCR, manifests) once
-into item folders plus page records, the transcribe pipelines read those with `--pages`, `pipelines/bind.py` makes
+**The workflow** is harvest → transcribe → bind: `linecaster harvest` downloads images (and OCR, manifests) once
+into item folders plus page records, the transcribe pipelines read those with `--pages`, `linecaster bind` makes
 item texts and documents. An item's pages can land in different tasks; item-level steps are a second stage over item
-shards (`--item-shards N` writes `OUT/pages/<shard>/<rank>`, `pipelines/bind.py` reads whole shards), as datatrove's
+shards (`--item-shards N` writes `OUT/pages/<shard>/<rank>`, `linecaster bind` reads whole shards), as datatrove's
 own multi-stage pipelines read per-bucket folders ([pipelines](pipelines.md#the-item-stage)).

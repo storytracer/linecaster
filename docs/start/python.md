@@ -10,18 +10,17 @@ you can check, draw, run and change.
 
 ## 1. Write the script
 
-Save this as `my_pipeline.py`. The comment at the top tells uv which packages the script needs: linecaster and
-the engine packages of the models it names.
+Save this as `my_pipeline.py` next to your clone of linecaster (see [Combine models step by step](first-run.md)).
+The comment at the top tells uv which packages the script needs: linecaster alone. The OCR libraries are not
+installed into your script's environment: each runs in its own, behind a small server the pipeline starts.
 
 ```python
 # /// script
 # requires-python = ">=3.12,<3.13"
-# dependencies = ["linecaster", "linecaster-paddlex", "linecaster-tesseract"]
+# dependencies = ["linecaster"]
 #
 # [tool.uv.sources]
-# linecaster = { git = "https://github.com/storytracer/linecaster", branch = "main" }
-# linecaster-paddlex = { git = "https://github.com/storytracer/linecaster", branch = "main", subdirectory = "engines/paddlex" }
-# linecaster-tesseract = { git = "https://github.com/storytracer/linecaster", branch = "main", subdirectory = "engines/tesseract" }
+# linecaster = { path = "linecaster", editable = true }      # your clone
 # ///
 from linecaster import Pipeline
 from linecaster.components.document import DocumentComposer
@@ -45,8 +44,8 @@ pipeline.run("out")
 ```
 
 A **component** does one thing to a page. A model component takes a **preset** by its id, the same ids as on the
-command line. `LineAssigner` needs no model: it says which region each line belongs to. `DocumentComposer` builds the page's
-document, which the Markdown and HTML files are written from.
+command line. `LineAssigner` needs no model: it says which region each line belongs to. `DocumentComposer` builds
+the page's document, which the Markdown and HTML files are written from.
 
 ## 2. Run it
 
@@ -81,7 +80,7 @@ Pipeline([
 
 ```text
 PipelineConfigError: the pipeline cannot run:
-- LineRecognizer (recognition (in-process)) reads ocr_new:lines, which no component before it in the pipeline adds
+- LineRecognizer (recognition (served (recognition))) reads ocr_new:lines, which no component before it in the pipeline adds
 ```
 
 `print(pipeline.draw())` prints the pipeline's graph as a Mermaid diagram: which component reads what from which.
