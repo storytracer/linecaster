@@ -301,17 +301,28 @@ def tables(report: dict) -> list:
             out += [Text("Waiting for pages: only with every page traced (--trace-share 1)", style="bright_black"),
                     Text("")]
     if report["slowest"]:
-        most = max(p["seconds"] for p in report["slowest"])
+        slowest = report["slowest"]
+        most = max(p["seconds"] for p in slowest)
+        worsts = [p["slowest_component"] for p in slowest]
+        # one component that takes nearly all of every page's time (a pipeline with one model) says nothing per row
+        names = {w["component"] for w in worsts if w}
+        one = (len(names) == 1 and all(w and p["seconds"] and w["seconds"] >= 0.95 * p["seconds"]
+                                       for w, p in zip(worsts, slowest)))
         rows = []
-        for p in report["slowest"]:
-            worst = p["slowest_component"]
+        for p, worst in zip(slowest, worsts):
             flags = (" failed" if p["failed"] else "") + (" unfinished" if p["unfinished"] else "")
-            rows.append((Text.assemble((str(p["id"]), "bold"), (flags, "bold red")), _heat(p["seconds"], most),
-                         p["lines"] if p["lines"] is not None else "-",
-                         _plain(worst["component"]) if worst else "-",
-                         _heat(worst["seconds"], most) if worst else "-", Text(p["trace_id"], style="bright_black")))
-        out += [_table("Slowest pages", ("page", "time", "lines", "slowest component", "its time", "trace"), rows,
-                       right=(1, 2, 4), wide=(0, 5)), Text("")]
+            row = [Text.assemble((str(p["id"]), "bold"), (flags, "bold red")), _heat(p["seconds"], most),
+                   p["lines"] if p["lines"] is not None else "-"]
+            if not one:
+                share = worst["seconds"] / p["seconds"] if worst and p["seconds"] else None
+                row += [_plain(worst["component"]) if worst else "-", f"{100 * share:.0f} %" if share is not None else "-"]
+            rows.append((*row, Text(p["trace_id"], style="bright_black")))
+        header = ("page", "time", "lines") + (() if one else ("slowest component", "share of the time")) + ("trace",)
+        out.append(_table("Slowest pages", header, rows, right=(1, 2) if one else (1, 2, 4),
+                          wide=(0, len(header) - 1)))
+        if one:
+            out.append(Text(f"nearly all of each page's time: {_plain(next(iter(names)))}", style="bright_black"))
+        out.append(Text(""))
     rows = []
     for key, t in report["per_task"].items():
         share = t["sample"]
