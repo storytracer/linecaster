@@ -13,13 +13,18 @@ def serve_command(models: list[dict], port: int | None = None, python: str | Non
                   script: str | None = None, env: dict[str, str] | None = None,
                   socket_fd: int | None = None) -> list[str]:
     """The command line that starts ``linecaster serve`` for ``models`` (dicts with name, spec, kwargs): with
-    ``script``, a pipeline's ``serve`` command, run by uv in the pipeline's environment
-    (``uv run --script pipelines/transcribe.py serve``); otherwise ``python`` (default this interpreter) with
+    ``script``, the ``serve`` command of an environment's script, run by uv in that environment
+    (``uv run --script environments/linecaster-kraken.py serve``; ``script`` may be the script's text, which is
+    written to the user's cache first: ``linecaster.execution.environments.written``); otherwise ``python`` (default this interpreter) with
     ``-m linecaster.cli serve``. The server listens on ``port``, or on the socket it inherits as file descriptor
     ``socket_fd`` (bound by the task that starts it); with neither, on a port the task picks when it starts it.
     ``env``: variables for the server (``env K=V ...`` before the command), e.g. the task's trace file
     (``linecaster.tracing.TRACES_ENV``)."""
-    if script:
+    if script and "\n" in script:                                # a generated script's text (a Job has no checkout)
+        from linecaster.execution.environments import written
+
+        cmd = ["env", "-u", "VIRTUAL_ENV", "uv", "run", "--quiet", "--script", str(written(script)), "serve"]
+    elif script:
         from linecaster.execution.run import here               # a Ray worker's copy of the job's code
 
         cmd = ["uv", "run", "--quiet", "--script", here(str(script)), "serve"]

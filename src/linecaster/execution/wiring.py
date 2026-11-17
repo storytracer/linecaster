@@ -111,7 +111,7 @@ def engines(a: argparse.Namespace, models: list[dict], script: str, window: int 
     from linecaster.backends import InProcess, Served
     from linecaster.components.servers.serve import EngineServer
     from linecaster.catalog.registry import in_process_only
-    from linecaster.execution.environments import environment_of, script_of
+    from linecaster.execution.environments import environment_of, script_of, script_text
 
     def built_in(m: dict) -> bool:
         try:
@@ -138,9 +138,13 @@ def engines(a: argparse.Namespace, models: list[dict], script: str, window: int 
         groups.setdefault(environment_of(m.get("spec")), []).append(m)
     servers = []
     for name, hosted in groups.items():
-        # on HF Jobs the scripts are not there: the Job's environment has the engines (``dependencies``); an engine
-        # in no engine package runs in the pipeline's own environment
-        found = None if a.on == "hf-jobs" else script_of(name) or script
+        if a.on == "hf-jobs":
+            # a Job has no checkout: the environment goes along as a script's text, its packages from the commit's
+            # archive and its lock's versions; an engine in no engine package runs in the Job's own environment
+            commit = getattr(a, "commit", None)
+            found = script_text(name, commit) if name and commit and not getattr(a, "describe_only", False) else None
+        else:
+            found = script_of(name) or script                   # in no engine package: the pipeline's own environment
         servers.append(EngineServer(hosted, script=str(found) if found else None))
     return backends, servers
 

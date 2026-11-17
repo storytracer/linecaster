@@ -282,3 +282,25 @@ def test_every_engine_package_has_its_environment():
     assert hosted and all(environment_of(target) == package.removeprefix("linecaster-")
                           for target, package in hosted.items())
     assert environment_of("linecaster.engines:RatiosHierarchyEngine") is None and script_of(None) is None
+
+
+def test_an_environment_goes_to_a_job_as_a_script_of_its_own(tmp_path, monkeypatch):
+    """A Job has no checkout: the engine package's environment is a generated uv script, linecaster and the package
+    from the commit's archive, the other packages at the lock's versions; a task writes it to the cache once and
+    starts its server from there."""
+    from linecaster.execution.environments import script_text, written
+    from linecaster.serving import serve_command
+
+    text = script_text("kraken", "abc123")
+    repo = "https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
+    assert text.startswith("# /// script\n") and text.rstrip().endswith("main()")
+    assert f'"linecaster[nvimgcodec] @ {repo}"' in text and f'"linecaster-kraken @ {repo}#subdirectory=engines/kraken"' in text
+    assert '"torch==2.14.0"' in text and "path =" not in text
+    assert "pillow==12.3.0" in script_text("surya", "abc123").split("override-dependencies")[1]
+    assert script_text("no-such-engine", "abc123") is None
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    path = written(text)
+    assert path == written(text) and path.read_text() == text and path.parent == tmp_path / "linecaster" / "environments"
+    cmd = serve_command([{"name": "recognition", "preset": "kraken-ppocrv6-medium"}], script=text, socket_fd=7)
+    assert cmd[:8] == ["env", "-u", "VIRTUAL_ENV", "uv", "run", "--quiet", "--script", str(path)]
+    assert cmd[8:] == ["serve", "--socket-fd", "7", "--max-queue", "16", "--preset", "recognition=kraken-ppocrv6-medium"]
