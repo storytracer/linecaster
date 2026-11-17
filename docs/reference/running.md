@@ -314,7 +314,7 @@ waiting without an error; `--no-fit-check` leaves the check out, for a cluster t
 the native thread pools to the CPUs it may use (`linecaster.execution.cpus`: its Ray CPUs, else the cgroup's CPU quota),
 and so do the worker counts a launch derives "one per CPU".
 
-**Resources.** `pipelines/harvest.py --items TABLE --item-key COL` fetches items' remote files other than page images
+**Resources.** `linecaster harvest --items TABLE --item-key COL` fetches items' remote files other than page images
 (`ResourceReader`): from URL templates per kind (`--resource marcxml=https://catalog.example.org/{item}/marcxml`) or
 a table with one row per resource (`--url-key`, `--kind-key`, `--name-key`). Each is checked (XML, JSON or an image must parse, a DjVu file must start with its signature;
 an HTML page where another format was expected is retried, and a resource that fails with it counts toward the
@@ -371,7 +371,7 @@ checkout that takes linecaster from a git tag, branch or rev runs without it (`j
 install what its sources name.
 
 `linecaster.execution.jobs.dependencies(commit, script=None, engines=True)` spells out what a Job installs from a
-pipeline script, linecaster's or a downstream project's, as `Dependencies`:
+script (an environment's, or a downstream project's), as `Dependencies`:
 
 - `requirements`: the script's dependencies with their sources as PEP 508 URLs (`url` as it is; `git` with its
   `tag`, `branch` or `rev` and its `subdirectory`, as `git+URL@REF#subdirectory=DIR`; a `path` into the linecaster

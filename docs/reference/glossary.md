@@ -21,7 +21,7 @@ one subject each and link to the page that explains it.
 | **pipeline** | An ordered list of components that a stream of pages passes through. A datatrove executor runs it. |
 | **pipeline template** | The code that builds one kind of pipeline from options (`linecaster.templates.transcribe`), with an id (`transcribe.v1`). |
 | **slot** | A place in a pipeline template that a preset fills. It is named after its step, and so is its flag (`--layout`, `--recognition`). No slot has a default preset. |
-| **pipeline script** | A self-contained uv script in `pipelines/` that gives one pipeline template its environment and its command line. |
+| **environment** | The packages a pipeline or an engine package runs with, at pinned versions: a uv script with its lock in `environments/`. Pipelines run in one; each engine package has its own, behind a server a task starts. |
 | **recipe** | A tested way to fill a pipeline template, as a catalog entry: a preset for each slot and the options. |
 | **stage** | One datatrove pipeline run as part of a longer computation. Stages run one after another and hand over through files. A pipeline is cut into stages where the unit changes from page to item. |
 | **executor**, **job**, **task**, **worker**, **shard** | datatrove's terms. The executor runs a pipeline as tasks. A job is one launch (one HF Job, one Slurm job). A task is one unit of work. Workers are tasks running at the same time. A shard is the part of the input one task reads. |
@@ -101,7 +101,7 @@ one subject each and link to the page that explains it.
 | **text** | A written text of a page or an item: a strategy and a format (`literal:txt`). |
 | **flow** | The normalization that joins the rows of a block into running text. A division mark that nothing resolved is kept. |
 | **division mark** | A hyphen the typesetter added where a word was divided at a line end. |
-| **script** | A writing system, by its ISO 15924 code (`Latn`, `Hebr`). A uv script is always a "pipeline script" or "recipe script". |
+| **script** | A writing system, by its ISO 15924 code (`Latn`, `Hebr`). A uv script is always an "environment's script" or a "downstream project's script". |
 
 ## Evaluation
 

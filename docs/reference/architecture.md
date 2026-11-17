@@ -40,7 +40,7 @@ built on top of it.
 | `linecaster.net.broker` | the [broker](broker.md): leases, marks and worker slots in a shared folder; `linecaster broker` |
 | `linecaster.pipeline` | `Pipeline`: a list of components checked, run and recorded as one |
 | `linecaster.execution` | the builder, the pipelines' command line (`options`, `wiring`, `allocation`, `run`), executors, the run record, Jobs helpers, logs |
-| `linecaster.templates` | the pipeline templates, one per pipeline script ([pipelines](pipelines.md#pipeline-templates)) |
+| `linecaster.templates` | the pipeline templates, one per verb of the command line ([pipelines](pipelines.md#pipeline-templates)) |
 | `linecaster.catalog` | the catalog: its entries (normalizations and strategies among them), their schemas, the index, fetching pins |
 | `linecaster.schemas` | every format by its schema id, and the JSON Schemas written from them |
 | `linecaster.secrets` | `EnvVar`: a credential named by its environment variable |
@@ -103,18 +103,23 @@ number of tasks or the backend.
   (`ServerError`): both sides run the same linecaster version. Built-in engines are not served: they run in the pipeline's process.
 - **VLMs** run behind OpenAI-compatible servers (vLLM, SGLang, hosted endpoints): `PageRecognizer` and
   `RegionRecognizer` on the `Chat` backend, on `/v1/chat/completions`, served only. `PageRecognizer` also runs a
-  **page engine** (an engine whose unit is the page) on the `InProcess` or `Served` backend: a vendor's package in
-  the worker (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
+  **page engine** (an engine whose unit is the page) on the `Served` backend, hosted by its package's server: a
+  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
   pipeline behind its own HTTP API (Falcon-OCR, OXR). A VLM is a catalog preset
   (engine `chat.v1`; its data: revision, prompt, sampling, serve block) plus an adapter in
   `linecaster.engines.chat.ADAPTERS` (its code: the request, the parsing; `chat_model(<preset>)`).
-- **Servers inside a task** (one GPU per HF Job): the server components `EngineServer` (`linecaster serve`) and
-  `VLMServer` (vLLM or SGLang) start the server through saturate's `Engine` and go last in the pipeline,
-  after the writer: datatrove chains generators, and only the last one lives until every page is written. Each
-  task starts its own servers. `EngineServer(script=...)` starts a pipeline script's `serve` with
-  `uv run --script`. `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the
-  pinned checkpoint (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint
-  (with the weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
+- **Servers inside a task**: every task starts its own. The server components `EngineServer` (`linecaster serve`,
+  one for each engine package the task's presets need, started with `uv run --script` from the package's
+  environment) and `VLMServer` (vLLM or SGLang) are added by the pipeline templates and by `Pipeline`, never listed
+  by hand. They are the last items of a stage's list: datatrove chains generators, and only the last one lives
+  until every page is written. When a task starts, each server reserves a free loopback port
+  (`linecaster.execution.servers.point_to_servers`): `linecaster serve` is handed the bound socket, so the port is
+  its own from then on; vLLM and SGLang get a port number that a lock file keeps other linecaster tasks off. The
+  task's `Served` and `Chat` backends, built without an endpoint, are then pointed to those ports. A server runs
+  under `linecaster.guard`, which ends it and everything it started when the task's process ends, however it ends.
+  `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the pinned checkpoint
+  (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
+  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
   pipeline's environment, in the image's own. A vendor's entrypoint listens on the image's fixed ports: one service
   per machine.
 
@@ -158,72 +163,67 @@ An engine package's tests run in an environment that has the engine: `uv run tes
 engines/<engine>/tests`. `tests/test_engines_catalog.py` holds kraken, PaddleX and Tesseract for the catalog's
 line-recognizer presets.
 
-## Recipe scripts
+## The command line and the environments
 
-A catalog recipe is YAML (`src/linecaster/catalog/data/recipes/<id>.yaml`: its presets and options; its hash in
-the index). Its
-environment and entry point is a uv script of its own, `recipes/<id>.py`: a PEP 723 block with `linecaster[ray]`
-and exactly the engine packages its presets need (recipe → presets → engines → packages:
-`linecaster.catalog.code.recipe_packages`), its lock, and a body that only calls
-`linecaster.execution.run.recipe(__file__, "<id>")`, which runs the recipe through its pipeline template with `--recipe`
-set. The pipeline scripts depend on no model choice (`linecaster transcribe` has PaddleX and Tesseract);
-the recipes bring theirs (`recipes/squiddle.py`: kraken and PaddleX).
+`linecaster <verb>` runs a pipeline, and a noun manages a thing:
 
-The recipe scripts take linecaster and its engine packages from the `main` branch on GitHub, so a script runs from
-its URL with no checkout (`uv run https://raw.githubusercontent.com/storytracer/linecaster/main/recipes/squiddle.py
-IMAGES OUT`, `hf jobs uv run <URL> ...`) as well as from one (`uv run recipes/squiddle.py`, `uv run launch.py
-squiddle`). A run from the URL resolves the header afresh, and its run record names the script `recipes/<id>.py`
-(uv runs a temporary copy); a run from a checkout uses the script's lock, whose linecaster commit moves when it is
-relocked. Their HF Jobs need no `--commit`: `jobs.dependencies` installs
-linecaster from `main` with the lock's versions as constraints. With `--endpoint` the served engines need not be
-installed in the client's environment. To preview the site from a checkout: `uv run linecaster docs`, then `uv run --group docs
-zensical serve`.
+| Command | Does |
+|---|---|
+| `linecaster transcribe` | a vision-language model or a page engine per page, or lines and a line recognizer with a layout, optionally tables, formulas, then post-processing; every step a preset the user picks (`transcribe.v1`) |
+| `linecaster harvest` | downloads page images (and a library's OCR, manifests) once into item folders, plus page records (`harvest.v1`) |
+| `linecaster bind` | item texts and item documents from page records (`bind.v1`) |
+| `linecaster convert` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them (`convert.v1`) |
+| `linecaster import` | transcriptions in any format read into page records by an importer, a ground truth by default (`import_transcriptions.v1`) |
+| `linecaster score` | page records scored against a ground truth under a benchmark: in this process, or with `--on`, `--tasks` or `--workers` as a pipeline over tasks (`score.v1`) |
+| `linecaster presets list`, `catalog`, `ground-truth`, `benchmark`, `evidence`, `traces`, `broker`, `images`, `docs`, `sample write` | what the catalog, a ground truth, a run or a broker holds |
+| `linecaster ray ...` | Ray's own command line with the pipelines' packages |
+| `linecaster server start` | `linecaster serve` in the environment of the engine package its presets are in |
 
-## Pipeline scripts
+Every verb builds a pipeline template, library code in `linecaster.templates.<name>` (its options, engines,
+components, pipeline id and slots), and takes the same command line from `linecaster.execution.run.main`: `IN OUT`,
+the template's options, `--on local|ray|hf-jobs` (default `local`), `--endpoint` (a server that runs already).
+Slots have no default presets: every slot is picked, or a recipe fills them (`--recipe`). A downstream project's
+script can run a template in its own environment with its own defaults
+([pipelines](pipelines.md#pipeline-templates)). Each pipeline's page in the
+[catalog's docs](../catalog/README.md) lists its slots and options.
 
-There are no environment folders: a pipeline is a self-contained uv script in `pipelines/` (a PEP 723 block, a
-`<script>.py.lock` next to it, `uv run <script>`) that runs one pipeline template with slots, one script per template,
-never one per machine. The template is library code, `linecaster.templates.<name>` (its options, engines, components,
-pipeline id and slots), so a downstream project's script can run it in its own environment with its own defaults
-([pipelines](pipelines.md#pipeline-templates)):
+There are no environment folders. An **environment** is a uv script with a lock next to it, in `environments/`:
 
-| Script | Pipeline id | Does |
-|---|---|---|
-| `linecaster harvest` | `harvest.v1` | downloads page images (and a library's OCR, manifests) once into item folders, plus page records |
-| `linecaster transcribe` | `transcribe.v1` | lines and a recognizer, optionally layout, tables, formulas, then post-processing; every step a preset the user picks; PaddleX and Tesseract, no kraken |
-| `linecaster transcribe` | `transcribe.v1` | a VLM per page or per layout region |
-| `linecaster transcribe` | `transcribe_page.v1` | a page engine per page, with the service its preset names |
-| `linecaster bind` | `bind.v1` | item texts and item documents from page records |
-| `linecaster convert` | `convert.v1` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them |
-| `linecaster import` | `import_transcriptions.v1` | transcriptions in any format read into page records by an importer, a ground truth by default |
-| `score.py` | `score.v1` | page records scored against a ground truth under a benchmark |
+| Environment | Holds |
+|---|---|
+| `linecaster-pipeline.py` | what a pipeline runs in: the core with Ray, nvImageCodec and RapidFuzz, and the MediaWiki importer; no model engine |
+| `linecaster-<package>.py` | an engine package and the core: `kraken`, `paddlex`, `tesseract`, `indra`, `surya`, `services` |
 
-`linecaster.execution.run.main` gives every pipeline the same command line: `--on local|ray|hf-jobs`, `--backend
-in-process|served`, `--endpoint` (a running server), `serve` (`linecaster serve` with the script's models), `ray`
-(Ray's CLI from the script's environment). Slots have no default presets: every slot is picked, or a recipe fills
-them (`--recipe`); `launch.py` runs a recipe or a page preset by name ([catalog](catalog.md#pipelines-recipes-and-launchpy)).
-Each script's page in the [catalog's docs](../catalog/README.md) lists its slots and options.
+A script holds no code: it is the `linecaster` command with the environment's packages. A verb goes on in the
+pipelines' environment (`uv run --locked --script environments/linecaster-pipeline.py <verb> ...`), and each task
+starts `linecaster serve` in the environment of each engine package its presets need
+(`linecaster.execution.wiring.engines` groups the models by package). OCR libraries pin versions that conflict, so
+no environment holds them all, and none has to: presets of any packages combine in one run. The files are named
+`linecaster-<package>.py`, not `<package>.py`, which Python would import in the library's place.
 
-Script environments: the repository is not a uv workspace (engine pins conflict). A script lists what it needs
-itself: linecaster with the extra every pipeline uses (`ray` for `--on ray` and `ray start`) and its engine
-packages (`linecaster convert` and the transcription scripts also `nvimgcodec`: NVIDIA's GPU codecs, used where the machine has a GPU); `s3://` paths need no extra (the core
-installs datatrove's `s3` extra, s3fs). A source is
-declared by the package that needs it, and `uv lock` applies the sources of path and git dependencies too:
-the kraken fork by `linecaster-kraken`, and `stubs/opencv-contrib-python` (the
-headless build of the version PaddleX pins; one cv2) by `linecaster-paddlex`. `tests/test_scripts.py` checks
-sources, locks and wheels for both machines (uv's `required-environments` does not work in scripts).
+The repository is not a uv workspace (engine pins conflict). A script lists what it needs itself; `s3://` paths
+need no extra (the core installs datatrove's `s3` extra, s3fs). A source is declared by the package that needs it,
+and `uv lock` applies the sources of path dependencies too: the kraken fork by `linecaster-kraken`, and
+`stubs/opencv-contrib-python` (the headless build of the version PaddleX pins; one cv2) by `linecaster-paddlex`.
+`tests/test_scripts.py` checks sources, locks and wheels for both machines (uv's `required-environments` does not
+work in scripts).
+
+A machine without a checkout (an HF Job) gets an engine package's environment as a generated script
+(`linecaster.execution.environments.script_text`): linecaster and the package from the repository's archive at the
+run's commit, every other package at the version the environment's lock holds, the script's overrides carried along.
+A task writes it to the user's cache under a name made from its text, so uv builds it once.
 
 torch is never a dependency of the core. Only `linecaster-kraken` pins it (`torch==2.14.0`: kraken's upper bound is
-`<=2.14`, and the PyPI 2.14 wheels are the CUDA 13 build on Linux, aarch64 and x86_64), and only environments with
-`linecaster-kraken` are bound by that pin; the others take what their own dependencies allow. Each lock's torch is
-fixed in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
+`<=2.14`, and the PyPI 2.14 wheels are the CUDA 13 build on Linux, aarch64 and x86_64). Each lock's torch is fixed
+in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 
 | Environment | torch | Why |
 |---|---|---|
-| `tests/test_engines_catalog.py` | 2.14.0 | `linecaster-kraken`'s pin |
-| `linecaster transcribe`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
+| `environments/linecaster-kraken.py`, `tests/test_engines_catalog.py` | 2.14.0 | `linecaster-kraken`'s pin |
+| `environments/linecaster-paddlex.py` | 2.14.0 | its own, with torchvision 0.29.0: PP-FormulaNet runs on PaddleX's transformers engine, which needs both; the builds kraken is pinned to, so formulas read the same as they did next to kraken |
+| `environments/linecaster-surya.py`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
-| `linecaster transcribe`, `linecaster harvest`, `linecaster bind`, `linecaster convert`, `launch.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | no engine there needs it |
+| `environments/linecaster-pipeline.py`, `linecaster-tesseract.py`, `linecaster-indra.py`, `linecaster-services.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | nothing there needs it |
 
 ## Executors and Jobs
 

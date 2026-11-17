@@ -39,8 +39,8 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   evaluations and project pipelines (downstream projects) build on linecaster, never the other way round. One direction of
   dependency keeps linecaster usable by all of them.
 - **No project chains in linecaster.** It ships components, backends, the data model, the run layout, the job helpers
-  and pipeline-building helpers; example pipelines only as pipeline scripts (`pipelines/`), recipes as catalog
-  entries, and in `tests/`. A recipe's name is neutral (`squiddle`); a downstream project may be named after it, and its
+  and pipeline-building helpers; pipelines only as pipeline templates (`linecaster.templates`, the verbs of the
+  command line), recipes as catalog entries, and in `tests/`. A recipe's name is neutral (`squiddle`); a downstream project may be named after it, and its
   pipeline lives in its own repository.
 - **Generic readers only**: folders, buckets, HF datasets, and the standards for items' manifests (IIIF
   Presentation, METS/MODS, also via OAI-PMH), which linecaster parses itself (`linecaster.formats.manifests`), and
@@ -90,8 +90,9 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   linecaster, and its media fetcher (`HTTPFetchReader`) sends this User-Agent: a run that fetches with both then
   presents itself as one client to every host.
 - **Only `linecaster-kraken` pins torch (`torch==2.14.0`), and only environments with it are bound by the pin**;
-  the core never depends on torch, and other engines take what their own dependencies allow
-  ([architecture](docs/reference/architecture.md#pipeline-scripts), `tests/test_scripts.py`). 2.14 is kraken's upper
+  the core never depends on torch, and other engines take what their own dependencies allow. The PaddleX
+  environment names the same torch and torchvision builds itself, for its formula model
+  ([architecture](docs/reference/architecture.md#the-command-line-and-the-environments), `tests/test_scripts.py`). 2.14 is kraken's upper
   bound, and the PyPI 2.14 wheels are the CUDA 13 build on Linux (aarch64 and x86_64), which Blackwell GPUs need.
 - **torch never changes as a side effect of a resolve** (a new dependency with its own torch bound, another package
   index, `uv run --with` on Jobs) in any environment: a change of build is deliberate, applies to one named
@@ -99,14 +100,28 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
 - **Python 3.12 (`requires-python >=3.12`) and uv ≥ 0.13.6 (`[tool.uv] required-version`) on every machine.** All
   machines then read the same locks.
 
-## Pipeline scripts
+## Commands, environments and servers
 
-- **No environment folders: a pipeline is a self-contained uv script** (`pipelines/`, a PEP 723 block, a
-  `<script>.py.lock` next to it), **one per pipeline template, never one per machine.** The machine is the executor's
-  business (`--on`), not the pipeline's.
-- **A pipeline script holds no pipeline code: it runs the pipeline template of its name (`linecaster.templates.<name>`)**
-  (`tests/test_scripts.py`). Downstream projects' scripts then run the same templates, and tests and the docs build them without
-  the scripts' environments.
+- **One command line: a verb runs a pipeline, a noun manages a thing.** `linecaster <verb> IN OUT ... --on
+  local|ray|hf-jobs` (`transcribe`, `harvest`, `convert`, `bind`, `import`, `score`; `local` is the default), and
+  `linecaster <noun> <action>` (`presets list`, `catalog verify`, `ray start`, `server start`). Where a run runs is
+  always `--on`, never another command. A user learns one shape, and the mechanism behind it stays out of sight.
+- **A verb holds no pipeline code: it runs the pipeline template of its name (`linecaster.templates.<name>`)**
+  (`tests/test_scripts.py`). Downstream projects' scripts then run the same templates, and tests and the docs build
+  them without any engine.
+- **Every engine of an engine package runs behind a server; the pipeline's process holds no model.** Each task
+  starts `linecaster serve` once for each engine package its presets need, and vLLM or SGLang for a vision-language
+  model; built-in engines (the rule-based steps, the single-region layout, importers) run in the pipeline's
+  process. OCR libraries pin versions that conflict, so only separate processes let any presets combine, and served
+  runs measured faster than in-process ones (NOTES.md).
+- **A task owns its servers, and no port is ever named.** A server listens on a free loopback port its task
+  reserves, is never listed in a pipeline by hand, and ends with its task however the task ends
+  (`linecaster.guard`). `--endpoint` names a server that runs already. Two runs on one machine then never collide.
+  The exception is a vendor's service image, whose ports are fixed inside the image.
+- **No environment folders: an environment is a uv script with its lock** (`environments/linecaster-<name>.py`):
+  `linecaster-pipeline.py` for the pipelines, and one for each engine package. A script holds no code (it is the
+  `linecaster` command with the environment's packages), and it is never named `<package>.py`, which Python would
+  import in the library's place. The machine is the executor's business (`--on`), not an environment's.
 - **After changing a script's metadata: `uv lock --script <script>`**; `tests/test_scripts.py` checks pins,
   sources, locks and wheels for both architectures (aarch64 and x86_64). uv's `required-environments` does not work
   in scripts, so the test does it.
@@ -115,19 +130,12 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   `tests/test_scripts.py`). `uv lock` applies the sources of path and git dependencies too; only `uv run --with`
   ignores them, and `jobs.dependencies` takes them from the script's lock. A source then has one place, and a script
   names no package only to carry its source.
-- **Every pipeline script installs `linecaster[ray]`**: `--on ray` and `ray start` run the script's own environment on
-  every node (a Job leaves Ray out). PEP 723 has no includes, so what every pipeline needs is one linecaster
-  requirement with extras per script, not a shared file.
-- **Pipeline scripts depend on no model choice; recipes bring their own environments.**
-  `linecaster transcribe` has PaddleX and Tesseract, not kraken. Each catalog recipe has a script
-  `recipes/<id>.py` with exactly the engine packages its presets need (`tests/test_scripts.py` derives them from the
-  catalog) and a body that only calls `run.recipe(__file__, "<id>")`; the recipe itself stays YAML in the catalog.
-  kraken's torch pin then binds only the environments that chose kraken (`recipes/squiddle.py`, the engine tests).
-- **Recipe scripts take linecaster from its `main` branch on GitHub** (git sources, `branch = "main"`), so
-  `uv run <raw URL of recipes/<id>.py> IN OUT` works with no checkout, as from one. They run what is pushed, not the
-  working tree: develop and test unreleased code through `pipelines/` and pytest. After pushing changes a recipe
-  needs, relock its script with `--upgrade-package` for linecaster's packages (`linecaster`, `linecaster-kraken`,
-  `linecaster-paddlex`, `opencv-contrib-python`), which moves only their commit.
+- **An engine package's environment keeps the versions its presets were validated with.** The environments of
+  kraken and PaddleX hold the third-party versions the `squiddle` recipe was locked at, so the recipe reads as it
+  did; a lock that moves one of them (Pillow, ONNX Runtime, transformers, torch) is a change of outputs, named in
+  CHANGELOG.md.
+- **A recipe needs no environment of its own**: it stays YAML in the catalog, and each of its presets runs in its
+  engine package's environment (`linecaster transcribe IN OUT --recipe <id>`).
 - **The repository is not a uv workspace.** Engine pins conflict.
 - **No default presets**: every slot is picked or filled by a recipe. A run then names exactly what it ran.
 

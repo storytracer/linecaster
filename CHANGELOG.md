@@ -6,6 +6,64 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+One command line and every model behind a server. `linecaster transcribe`, `harvest`, `convert`, `bind`, `import`
+and `score` replace the pipeline scripts, the recipe scripts and `launch.py`; every engine of an engine package runs
+behind a server its task starts, in the package's own environment and on a port of its own, so presets of any
+packages combine in one run. The `squiddle` recipe writes the same page files as in 0.13.1 (two pages compared).
+
+### Upgrade notes
+
+- **`uv run pipelines/<script>.py` is `linecaster <verb>`.** `transcribe_modular.py`, `transcribe_vlm.py` and
+  `transcribe_page.py` are `linecaster transcribe` (what `--recognition` names decides: a vision-language model, a
+  page engine, or a line recognizer with `--layout` and `--lines`); `harvest.py`, `convert.py` and `bind.py` are
+  the verbs of their names; `import_transcriptions.py` is `linecaster import`; `score.py` is `linecaster score RUN
+  TRUTH --benchmark B` with `--on`, `--tasks` or `--workers`. *Who:* everyone who runs a pipeline. *What to do:*
+  install the command from a clone (`uv tool install --editable .`, or `uv run linecaster ...` inside it) and
+  replace the command; the options are the same.
+- **`uv run launch.py NAME IN OUT` and `uv run recipes/<id>.py IN OUT` are gone.** A recipe is
+  `linecaster transcribe IN OUT --recipe <id>`, a page preset `linecaster transcribe IN OUT --recognition <id>`.
+  A recipe script no longer runs from its URL. *Who:* runs of `squiddle` and of page presets. *What to do:* use the
+  commands above.
+- **`--backend` is gone: engines of engine packages always run behind servers.** A task starts one
+  `linecaster serve` for each engine package its presets need. Built-in engines (the rule-based steps, the
+  single-region layout, importers) stay in the pipeline's process. *Who:* runs that passed `--backend in-process` or
+  `--backend served`. *What to do:* drop the option.
+- **A preset id in Python is a served backend.** `LineRecognizer("kraken-ppocrv6-medium")` builds a `Served`
+  backend whose server the pipeline starts (`Pipeline` adds it; `Pipeline(servers=[])` adds none). A script then
+  installs `linecaster` alone. *Who:* code that built components from preset ids and relied on the engine running in
+  its own process. *What to do:* nothing to keep running; `InProcess.from_preset(id)` keeps an engine in the
+  process where its package is installed.
+- **No fixed ports.** `EngineServer` and `VLMServer` take `port=None` (a free port, reserved when the task starts),
+  `Served` and `Chat` take `endpoint=None` (the task's own server), and the constants `ENGINE_PORT`, `VLM_PORT` and
+  `CHAT_PORT` and `linecaster.execution.jobs.point_to_gpu` are gone. A run record names an endpoint only where the
+  run was given one. *Who:* code that built pipelines with `http://127.0.0.1:8100/v1` or `:8000/v1`, or read those
+  from a run record. *What to do:* build the backends without an endpoint, or name the endpoint of a server that
+  runs already.
+- **Commands renamed.** `linecaster presets` is `linecaster presets list`; `linecaster sample` is `linecaster
+  sample write`; `linecaster page IMAGE OUT` is `linecaster transcribe --page IMAGE OUT`; a pipeline script's
+  `serve` is `linecaster server start --preset NAME=ID ...`, and its `ray` is `linecaster ray`. *Who:* scripts that
+  call these. *What to do:* rename.
+- **Pipeline ids.** `transcribe_modular.v1`, `transcribe_vlm.v1` and `transcribe_page.v1` are `transcribe.v1`; the
+  earlier ids stay registered, so recipes and run records that name them still find their pipeline.
+  `linecaster.templates.transcribe_modular`, `transcribe_vlm` and `transcribe_page` are
+  `linecaster.templates.transcribe`; `linecaster.execution.run.recipe` and `linecaster.catalog.code.recipe_scripts`,
+  `script_dependencies` and `linecaster.cli.page_command` are gone. *Who:* downstream scripts that import these
+  templates. *What to do:* import `transcribe`.
+
+### Added
+
+- `linecaster transcribe` writes page files for a vision-language model and a page engine too (`--files DIR
+  --formats md`: the model's Markdown as it gave it), and takes the rule-based steps after them where the model
+  gives regions and lines.
+- `environments/linecaster-<package>.py` with locks: one environment for each engine package and one for the
+  pipelines (`linecaster-pipeline.py`). A machine without a checkout gets an environment as a generated script
+  (`linecaster.execution.environments.script_text`), which a Job's tasks build.
+- `linecaster.guard`: a server ends with the task that started it, also when the task is killed. A server that does
+  not start stops the run with the last lines it wrote.
+- `linecaster serve --socket-fd FD`: the server listens on a socket the task bound.
+- Formulas in every `transcribe` run: the PaddleX environment has the torch and torchvision builds its formula
+  model needs (`--formulas` did not run in `transcribe_modular.py`).
+
 ### Changed
 
 - The README states the problem linecaster solves, lists what it does from harvest to scoring, and gives its
@@ -13,6 +71,18 @@ the tags; the first is `v0.1.0`.
   static image (`docs/pipeline.svg`), and its examples write Markdown and HTML.
 - The tutorials follow the same order: [Run a vision-language model](docs/start/vlm.md) comes first and stands on
   its own, and "Your first pipeline" is [Combine models step by step](docs/start/first-run.md).
+- Several runs, or several tasks of one run, share a machine: their servers no longer meet on ports 8000 and 8100.
+
+### Changed outputs
+
+- Tesseract presets run with Pillow 12.3.0, the version the `squiddle` recipe's lock holds, where
+  `transcribe_modular.py` had 13.0.0; PaddleX presets outside the recipe run with ONNX Runtime 1.29.0 and
+  transformers 5.12.1 (were 1.32.0 and 5.23.0 in `transcribe_modular.py`). The recipe's own versions are unchanged.
+
+### Fixed
+
+- A recipe's server started by a task loaded each model twice: the recipe's models were added to those the task
+  named. This affected `--backend served` runs of a recipe script, and Ray runs of one.
 
 ## 0.13.1 (2026-11-17)
 

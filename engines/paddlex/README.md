@@ -10,12 +10,12 @@ linecaster engines for [PaddleX](https://github.com/PaddlePaddle/PaddleX)'s layo
 | [`paddlex.tables.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.tables.v1/) | `linecaster_paddlex:PaddleTableEngine` | tables: the structure of table regions |
 | [`paddlex.formulas.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.formulas.v1/) | `linecaster_paddlex:PaddleFormulaEngine` | formulas: formula regions as LaTeX |
 
-Each engine is registered under its id in the entry-point group `linecaster.engines` and runs in a pipeline's process (`InProcess`) or behind `linecaster serve` (`Served`). A pipeline script installs the package with its pinned dependencies (see `linecaster transcribe`); the engine pages list its options and presets.
+Each engine is registered under its id in the entry-point group `linecaster.engines`. In a pipeline it runs behind `linecaster serve` (`Served`), which a task starts in this package's own environment (`environments/linecaster-paddlex.py`, with its lock); code that installs the package can also load an engine in its own process (`InProcess`). The engine pages list its options and presets.
 
 ## Install
 
 The package is not on PyPI: install it from the repository, with linecaster from the same commit (it depends on
-`linecaster>=0.8,<0.10`, the releases whose engine API, `linecaster.engines.api`, and data model it uses):
+`linecaster>=0.13,<0.14`, the releases whose engine API, `linecaster.engines.api`, and data model it uses):
 
 ```bash
 uv add "linecaster @ git+https://github.com/storytracer/linecaster@<commit>" \

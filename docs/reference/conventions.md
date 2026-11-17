@@ -13,15 +13,17 @@ Rules that hold across the repository. Each rule is followed by its reason. Term
 | engine class | `<Provider><Step>Engine` | `KrakenRecognitionEngine`, `UnicodeParagraphsEngine` |
 | engine id | `<provider>.<step>.v<n>` | `kraken.recognition.v1`, `paragraphs.unicode.v1` |
 | VLM adapter | `<Model>Adapter` | `ChandraOCRAdapter` |
-| pipeline script | a verb, `<verb>[_<kind>].py` | `linecaster harvest`, `linecaster transcribe`, `linecaster transcribe`, `linecaster bind` |
-| pipeline id | the script's file name, `.v<n>` | `transcribe.v1` |
+| pipeline template and its verb | a verb | `harvest`, `transcribe`, `bind` (`linecaster.templates.transcribe`, `linecaster transcribe`) |
+| pipeline id | the template's name, `.v<n>` | `transcribe.v1` |
+| environment | `linecaster-<package>.py`, never `<package>.py` (Python would import it in the library's place) | `environments/linecaster-kraken.py`, `environments/linecaster-pipeline.py` |
+| command | a verb runs a pipeline (`IN OUT ... --on local\|ray\|hf-jobs`); a noun manages a thing and has subcommands | `linecaster transcribe`, `linecaster presets list`, `linecaster ray start` |
 | slot and its flag | the step's name | `--layout`, `--lines`, `--recognition` |
 | step | a noun for what the step produces or does | `layout`, `lines`, `recognition`, `paragraphs`, `document` |
 | component package | the step's name, or the plural of what the components are | `linecaster.components.layout`, `linecaster.components.readers` |
 | component module | the class's name in snake case | `line_recognizer.py` |
 | transcription names | `ocr_new`, `ocr_original`, `ground_truth`, or `<source>` | |
 
-Reason: one pattern makes names guessable, and role nouns say what a component is in a pipeline. Pipeline scripts are
+Reason: one pattern makes names guessable, and role nouns say what a component is in a pipeline. Pipelines are
 verbs because they are what one runs.
 
 ## Words
@@ -140,7 +142,7 @@ opt-in. Reason: libraries and archives run it on their own infrastructure under 
 
 loguru (datatrove's), with `{placeholder}` templates and named values, never formatted strings:
 `logger.warning("page {page_id} failed in {component}: {error}", page_id=..., component=..., error=...)` (the values land in
-the record's `extra`). JSON lines on Jobs: the pipeline scripts set `LINECASTER_LOG_JSON=1` in their Jobs, where the
+the record's `extra`). JSON lines on Jobs: a run sets `LINECASTER_LOG_JSON=1` in its Jobs, where the
 tasks (`linecaster.execution.jobs.JobsExecutor`) and `linecaster serve` log with loguru's `serialize=True`
 (`linecaster.execution.logs`). Log records carry `trace_id` and `span_id`. Reason: logs can be filtered and joined to
 traces.
@@ -148,7 +150,7 @@ traces.
 ## Errors
 
 Library code raises the classes of `linecaster.errors` (`PipelineConfigError`, `CatalogError`, `PageError`,
-`ServerError`, all `LinecasterError`), never `SystemExit`; only the command line (`linecaster`, a pipeline script's
+`ServerError`, all `LinecasterError`), never `SystemExit`; only the command line (`linecaster`, a script's
 `main`) turns them into exit codes, and a test fails on any other exit. Pure functions of the data model, the formats
 and the text transforms keep Python's own `ValueError` for a wrong argument. Reason: a downstream project that embeds
 linecaster can catch what went wrong, and a run's exit code says whether anything was launched.

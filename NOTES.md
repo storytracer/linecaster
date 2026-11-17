@@ -2,6 +2,52 @@
 
 Measurements, decisions and open questions, newest first.
 
+## One command line, every model behind a server (2026-11-17, decided by the maintainer; aarch64 machine with a GB10 GPU)
+
+The README's rewrite showed that the front door was the mechanism (`uv run pipelines/<script>.py`, `launch.py`,
+`recipes/<id>.py`). The maintainer decided, step by step:
+
+- **Decisions**: one `transcribe` pipeline; verbs run pipelines and nouns manage things, with `--on` always the place
+  a run runs and `local` its default; every engine of an engine package behind a server, with no in-process choice
+  on the command line; servers started by each task, never listed by hand and never on a fixed port; one locked uv
+  environment for each engine package, which nobody creates or names; several GPUs on one machine through `--on
+  ray`; per-task servers now, Ray Serve (the open item of 2026-11-12, below) later for Ray clusters; installable
+  without a clone.
+- **Built on the branch `one-transcribe`**: the single template with the earlier pipeline ids registered; free
+  ports (a bound socket handed to `linecaster serve`, a reserved port with a lock file for vLLM and SGLang);
+  `linecaster.guard`; `environments/linecaster-<package>.py` with locks, and a generated script for a machine
+  without a checkout; the wiring that groups a run's models by engine package; the verbs and the `ray`, `server`,
+  `presets list` and `sample write` nouns; page engines in `transcribe`; preset ids as served backends in Python.
+  Internally a stage's server components are still the last items of its list (datatrove's last generator lives
+  longest); the templates and `Pipeline` add them.
+- **Not built yet**: Ray started on the machine when no cluster runs (today `--on ray` without one is an uncaught
+  `ConnectionError`, and the default reservation of 12 CPUs and 48 GiB per task is not sized to the machine);
+  installation without a clone (the environments' pins as package data, the commit from the installation's
+  record); `linecaster ground-truth export` (still `linecaster export`); the merged `score` keeps its one-process
+  form without `--on`, `--tasks` or `--workers`; a codemod for downstream scripts.
+- **A fault found on the way**: a recipe script's `serve`, started by a task, got the recipe's models in addition
+  to those the task named, and `linecaster serve` loaded every entry, so each model was loaded twice (fixed in
+  `run.serve` and `serving.app`). Earlier served timings of recipe scripts include that.
+- **Versions**: the environments of kraken and PaddleX were locked from the `squiddle` recipe's lock (torch 2.14.0,
+  Pillow 12.3.0, ONNX Runtime 1.29.0, transformers 5.12.1, PaddlePaddle 3.2.2, numpy 2.3.5), and Tesseract's too.
+  `pipelines/transcribe_modular.py` had Pillow 13.0.0, ONNX Runtime 1.32.0 and transformers 5.23.0: PaddleX and
+  Tesseract presets outside the recipe now run with the recipe's versions. The PaddleX environment names
+  `torch==2.14.0` and `torchvision==0.29.0` itself: PP-FormulaNet's transformers engine needs torch, and its image
+  processor torchvision; without them the server did not start ("Unrecognized image processor"). These are the
+  builds the recipe's environment had through kraken, so formulas read as before; the `TORCH` table names it.
+- **Measured** (the `squiddle` recipe, one task): two newspaper pages, page files (Markdown and text) byte-identical
+  between 0.13.1's `recipes/squiddle.py` in-process and `linecaster transcribe --recipe squiddle` with a kraken
+  server and a PaddleX server. Wall time for 2 pages: 27 s in-process, 35 s with the two servers (their start-up).
+  For 15 pages (one page fifteen times): 108 s in-process, 97 s with the servers. Two runs at once on the machine
+  finished without meeting on a port; a task killed with SIGKILL left no server (a test holds this).
+  A page engine (Indra OCR) ran through `linecaster transcribe` behind its package's server; its output was not
+  compared with an earlier run's.
+- **Not measured or validated**: GPU memory for one server per package against one server for all (the GB10
+  reports none); an x86_64 machine; any vision-language model (no vLLM here), also the Markdown page files of one;
+  Surya, Falcon-OCR and OXR; a Ray cluster, and Ray workers started in the pipelines' environment; HF Jobs, where a
+  task builds an engine package's environment from the generated script (the commit must be pushed, so the script
+  itself was only unit-tested).
+
 ## One vocabulary: what 0.12.0 renamed and how it was checked (2026-11-17, decided by the maintainer)
 
 The maintainer asked for a review of the whole code base and its docs for clarity, with Haystack as the model, and

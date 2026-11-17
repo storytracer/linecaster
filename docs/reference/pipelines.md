@@ -2,7 +2,7 @@
 
 A pipeline is a list of components (datatrove `PipelineStep`s) and composites. Before it runs, the builder
 (`linecaster.execution.builder`) checks the components' contracts, expands the composites, and cuts the pipeline into
-stages. Every pipeline script goes through it (`linecaster.execution.run`). Terms are the [glossary](glossary.md)'s.
+stages. Every pipeline goes through it (`linecaster.execution.run`). Terms are the [glossary](glossary.md)'s.
 
 ## Contracts
 
@@ -191,9 +191,8 @@ component):
 
 **In this process**: `run_pages(components, docs)` checks the components and runs them on `docs` (datatrove documents) as
 task 0 of 1, without an executor (a leading reader reads its own input after them); `run_plan(plan)` runs a plan's
-stages that way. A pipeline script's `--page IMAGE OUT` runs its pipeline on one image like that, and `linecaster
-page IMAGE OUT [--recipe R | --pipeline ID] [pipeline options]` finds the script (the recipe's pipeline, else
-`transcribe.v1`) and runs it so.
+stages that way. A verb's `--page IMAGE OUT` runs its pipeline on one image like that
+(`linecaster transcribe --page IMAGE OUT --recipe R`).
 
 `--dry-run` prints the plan (`describe()` under `plan`, with the run record) and the Mermaid graph, and fails like
 a run would when there are problems; a run with problems exits with code 2 before it writes anything.
@@ -258,7 +257,7 @@ measured `seconds` never include loading. An error in a warm-up fails the task (
   machine anyway.
 - **Errors** (`linecaster.errors`): library code raises `PipelineConfigError` (a pipeline, option or input that
   cannot work; `problems` lists them), `CatalogError`, `PageError(page_id, component)` and `ServerError`, all
-  `LinecasterError`s, never `SystemExit`; the `linecaster` command and a pipeline script's `main` turn them into
+  `LinecasterError`s, never `SystemExit`; the `linecaster` command and a script's `main` turn them into
   exit codes (2: nothing was launched).
 
 ## The run record
@@ -318,26 +317,26 @@ recipe's pipeline id, `linecaster.templates.template(id)`, with `--recipe REF` a
 
 ## Pipeline templates
 
-A pipeline script's code is a pipeline template in `linecaster.templates` (`harvest`, `convert`, `transcribe`,
-`transcribe`, `transcribe_page`, `bind`, `import_transcriptions`, `score`): its docstring (the help text), `options(ap)`, `models(a)`,
-`pipeline(a, script)`, `PIPELINE` and, where recipes fill it, `SLOTS`. `linecaster.templates.templates()` lists them by
-pipeline id and `template(id)` finds one; importing one imports no engine. The script in `pipelines/` is its PEP 723
-block, a docstring and the call that runs the template:
+A verb's code is a pipeline template in `linecaster.templates` (`harvest`, `convert`, `transcribe`, `bind`,
+`import_transcriptions`, `score`): its docstring (the help text), `options(ap)`, `models(a)`,
+`pipeline(a, script)`, `PIPELINE` and, where recipes fill it, `SLOTS`. `linecaster.templates.templates()` lists them
+by pipeline id and `template(id)` finds one; importing one imports no engine. `linecaster <verb>` goes on in the
+pipelines' environment and hands the template to `linecaster.execution.run.main`.
+
+A downstream project's script runs a template the same way, in an environment of its own that needs linecaster
+alone, and can lay its own defaults over the template's options:
 
 ```python
 from linecaster.templates import transcribe as template
 from linecaster.execution import run
 
-if __name__ == "__main__":
-    run.main(__file__, template.__doc__, template.options, template.models, template.pipeline, template.PIPELINE,
-             template.SLOTS)
-```
+def options(ap):
+    template.options(ap)
+    ap.set_defaults(layout="pp-doclayoutv3", lines="pp-ocrv6-medium-det")   # the project's choices
 
-A downstream project's script runs a shape the same way, in its own environment (the engine packages its slots need), and
-may lay its own defaults over the shape's options: an `options` that calls the shape's and
-then `ap.set_defaults(...)` (`--recipe` too, which `run` adds before the script's options), and a `pipeline` that
-fills a default depending on other options before it calls the shape's. Its run records name its script; its
-`pipeline_sha256` is the shape's for the same options.
+if __name__ == "__main__":
+    run.main(__file__, template.__doc__, options, template.models, template.pipeline, template.PIPELINE, template.SLOTS)
+```
 
 ## Importing ground truth
 

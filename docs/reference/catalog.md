@@ -29,7 +29,7 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | engine | code that implements one step: runs a model, or applies rules | versioned id: `kraken.recognition.v1`, `hierarchy.ratios.v1` | `engines/<engine>/` (a package each); `chat.v1` and the rule-based engines in linecaster (`linecaster.engines`) |
 | model | one upstream artifact at pinned revisions, with its card | slug: `kraken-ppocrv6-medium` | `models/<id>/model.yaml` |
 | preset | an engine, a model pin and the engine's options, ready to use | slug: `kraken-ppocrv6-medium` | `presets/<step>/<id>.yaml` |
-| pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe.v1` (the script's name) | `pipelines/<name>.py` |
+| pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe.v1` (the template's name) | `linecaster.templates.<name>` |
 | recipe | a named combination: a pipeline, a preset per slot, options | slug: `squiddle` | `recipes/<id>.yaml` |
 | policy | a [rendering policy](data-model.md#rendering): which annotations go into which layer of a rendering, and whose count where several annotators gave one | slug: `page-layers` | `policies/<id>.yaml` |
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
@@ -144,8 +144,8 @@ are written by `linecaster catalog pin`.
 | `options` | the pipeline's options, by name (`squiddle`'s `text`: the item texts it writes, `<strategy>:<format>`) |
 | `provenance`, `support`, `superseded_by` | as for presets |
 
-A recipe's environment and entry point is its script `recipes/<id>.py` (see Pipelines, recipes and `launch.py`); a
-recipe a downstream project runs lives in this catalog too (`squiddle`).
+`linecaster transcribe IMAGES OUT --recipe <id>` runs a recipe (see Pipelines and recipes); a recipe a downstream
+project runs lives in this catalog too (`squiddle`).
 
 ### Policy (`policies/<id>.yaml`)
 
@@ -287,16 +287,15 @@ hashes) stay as they were: they identify weights, not behaviour of ours.
 
 ### A recipe's expanded pipeline
 
-A recipe names a pipeline id, presets and options; what runs is the pipeline its script builds from them.
-`catalog index` builds each recipe's pipeline (its pipeline script with `--recipe id` on placeholder folders,
-in-process, one task) and records its `pipeline_sha256`, the hash a run record of that recipe names; `verify` builds
+A recipe names a pipeline id, presets and options; what runs is the pipeline its template builds from them.
+`catalog index` builds each recipe's pipeline (its template with `--recipe id` on placeholder folders, one task) and records its `pipeline_sha256`, the hash a run record of that recipe names; `verify` builds
 it again, so a component, a parameter or a default that changed in code shows in the index.
 
 Building it needs no engine: the **describe mode** (`linecaster.execution.run.describe`) builds the recipe's pipeline
 template (`linecaster.templates`) in the current process, and components and backends import no engine before
 `warm_up()`; a preset whose engine is not installed names the engine's class from the repository's engine packages
-(`catalog.code`). So `verify` runs in the core environment, and its hash is the one a run of the pipeline script
-with its engines records.
+(`catalog.code`). So `verify` runs in the core environment, and its hash is the one a run of the pipeline
+records.
 
 ### Conventions (`conventions/<format>/<id>.yaml`)
 
@@ -338,7 +337,7 @@ rule-based steps (`RULE_STEPS`) `image` (the working image), `hierarchy` (the hi
 `document` (the document) and `import` (a source document read into a transcription: the importers), and
 `tagging` (classifications in property schemes: [taggers](#taggers), rules and a panel of models). Recognition reads a `unit` (`capabilities.unit`): `line` (kraken, PaddleX,
 Tesseract), `region` (a VLM per layout region) or `page` (a VLM or a page engine reads the whole page: a **page preset**, which
-`launch.py` runs by name); a rule-based engine reads a `page` or an `item` (the pages of one item, in order).
+a page preset); a rule-based engine reads a `page` or an `item` (the pages of one item, in order).
 `OCRD_STEPS` maps the steps to OCR-D's functional steps for METS agents where OCR-D has one (`image`:
 `preprocessing/optimization`, `hierarchy` and `tagging`: `layout/segmentation/classification`, `document`:
 `layout/analysis`); the others are post-processing (`recognition/post-correction`).
@@ -403,7 +402,7 @@ it out.
 engine without a model: one region covering the page image (label `text`, classified as a paragraph, id `page`; both
 options), alone in a reading order, by an annotator of kind `rule` and step `layout`. It has the model engines' call (`__call__(image, transcription)`), so
 `LayoutDetector("single-region")` runs it, and like the rule-based engines it is built in and runs in the
-pipeline's process only. `pipelines/transcribe.py --layout single-region` reads a page as one region.
+pipeline's process only. `linecaster transcribe ... --layout single-region` reads a page as one region.
 
 ### Rule-based engines
 
@@ -485,31 +484,26 @@ Unicode's `Script` property, matched with the `regex` package's `\p{Script=...}`
 one is a preset of the same step and covers its script. The option's name `strategies` is the engine's own: its
 values are presets of the step, not strategies of the catalog.
 
-## Pipelines, recipes and `launch.py`
+## Pipelines and recipes
 
-Every pipeline script declares `PIPELINE`, its id: its file name with `.v<n>` (`harvest.v1`,
-`transcribe.v1`, `transcribe_page.v1`, `bind.v1`, `convert.v1`,
-`import_transcriptions.v1`, `score.v1`). A script with slots also declares `SLOTS` (slot →
-option; the option is the step's name: `--layout`, `--lines`, `--recognition`, ...; the rule-based steps are slots
-too: `transcribe.v1` has `--hierarchy`, `--paragraphs` and `--document`, `bind.v1`
-`--paragraphs` and `--document`; a slot left empty leaves its step out, e.g. no paragraphs step: the page stays
-as laid out). It has no default presets: the user fills every slot, or names a recipe (`--recipe id`), with single
-flags on top recorded as overrides in the run record (`recipe`: the id, the pipeline id, the hash and the
-overrides). The texts a run writes are no slot: `--text <strategy>:<format>` names each (a recipe may name them in
-its `options`).
+Every pipeline template declares `PIPELINE`, its id: its name with `.v<n>` (`harvest.v1`, `transcribe.v1`,
+`bind.v1`, `convert.v1`, `import_transcriptions.v1`, `score.v1`), and a verb of the command line runs it
+(`linecaster transcribe`). A template with slots also declares `SLOTS` (slot → option; the option is the step's
+name: `--layout`, `--lines`, `--recognition`, ...; the rule-based steps are slots too: `transcribe.v1` has
+`--hierarchy`, `--paragraphs` and `--document`, `bind.v1` `--paragraphs` and `--document`; a slot left empty leaves
+its step out, e.g. no paragraphs step: the page stays as laid out). It has no default presets: the user fills every
+slot, or names a recipe (`--recipe id`), with single flags on top recorded as overrides in the run record
+(`recipe`: the id, the pipeline id, the hash and the overrides). The texts a run writes are no slot:
+`--text <strategy>:<format>` names each (a recipe may name them in its `options`).
 
 The recipe: `squiddle` (`transcribe.v1`: PP-DocLayoutV3, PP-OCRv6 line detection and kraken's PP-OCRv6
 recognition, tables, formulas and the rule-based steps). The item stage (`bind.v1`) has no recipe: its presets are
-named (`--paragraphs unicode-paragraphs --document linked-document`, and the texts with `--text`). A
-recipe has its script,
-`recipes/<id>.py` ([architecture](architecture.md#recipe-scripts)): its environment, with exactly the engine packages
-its presets need, and its entry point. `recipes/squiddle.py` is the environment with kraken;
-`linecaster transcribe` leaves kraken out.
+named (`--paragraphs unicode-paragraphs --document linked-document`, and the texts with `--text`). A recipe needs no
+environment of its own: each of its presets runs in its engine package's
+([architecture](architecture.md#the-command-line-and-the-environments)), whatever packages a recipe combines.
 
-`uv run launch.py NAME IMAGES OUT [options]` launches a recipe or a page preset by name: a recipe runs its script
-`recipes/<id>.py`, a page preset the pipeline script of its kind (`transcribe.v1` for chat page presets,
-`transcribe_page.v1` for page engines' presets), each in its own environment, with `--recipe` or `--recognition`. `serve` and `ray` pass through for recipes. A preset that is one step
-of a pipeline gets a hint instead: the pipeline, the flag and the recipes that use it.
+The pipeline ids of earlier releases stay registered (`linecaster.templates.RETIRED`): a recipe or a run record
+that names `transcribe_modular.v1`, `transcribe_vlm.v1` or `transcribe_page.v1` finds `transcribe.v1`.
 
 ## Support
 

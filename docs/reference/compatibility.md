@@ -12,8 +12,8 @@ working or starts to mean something else:
 |---|---|---|
 | components | a component renamed or removed; a constructor argument renamed, removed or made required; a default that changes what a run writes | a new component; a new argument whose default keeps the old behavior |
 | backends | `InProcess`, `Served`, `Chat` renamed or removed, or an argument as for components | a new argument with a default that keeps the old behavior |
-| commands and flags | a `linecaster` command or a pipeline script's option renamed, removed, or given another meaning or default | a new command or option |
-| pipeline ids and slots | a pipeline id or a slot renamed or removed, a slot's step changed | a new pipeline script; a new slot that can stay empty |
+| commands and flags | a `linecaster` command or one of its options renamed, removed, or given another meaning or default | a new command or option |
+| pipeline ids and slots | a pipeline id or a slot renamed or removed, a slot's step changed | a new pipeline; a new slot that can stay empty |
 | data formats (page records, documents, run records, evidence, benchmarks, scores, samples) | a field renamed, removed or given another meaning (a new format version, `linecaster.page/5`); a format version a reader no longer reads | a new optional field (the version stays); a new version that its readers read together with the older ones, upgraded on load |
 | the run layout | a folder or file name under `OUT` (`pages/`, `rejects/`, `logs/`, `traces/`, `run.yaml`) or its format changed | a new file or folder |
 | the catalog | a catalog id (model, preset, recipe, policy, conventions) renamed or removed; a field of an entry's file renamed or removed | a new entry; a change of what an entry does (its hash in `catalog.index` changes), named in CHANGELOG.md under *Changed outputs* |
@@ -62,7 +62,7 @@ A release bumps by its largest change; patches are the rule. Ranges such as the 
   `v<version>`, pushed (the docs workflow publishes `<major>.<minor>`). A minor bump while 0.x (a major one from 1.0)
   also widens the engine packages' linecaster range to the next one and bumps each engine package's patch version.
 - **Engine packages** version on their own by the same table, applied to their engines (ids, options, defaults).
-- **A downstream project** pins a linecaster release tag or follows `main` (a recipe script's raw URL), and versions, if at
+- **A downstream project** pins a linecaster release tag or follows `main`, and versions, if at
   all, by its own interface, not by linecaster's numbers.
 - **1.0.0** is the maintainer's decision: from then on breaking changes get a deprecation period. No release reaches
   it on its own.

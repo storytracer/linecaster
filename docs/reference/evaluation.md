@@ -228,7 +228,7 @@ counts, so corpus rates are exact. Element rows are in `OUT/scores/elements.parq
 `linecaster score` scores a run in one process. `linecaster score` (the pipeline `score.v1`) scores the same way over
 many tasks, here (`--workers`) or on a Ray cluster (`--on ray`), like every other pipeline:
 
-    uv run pipelines/score.py RUN/scores --pages RUN/pages --ground-truth TRUTH --benchmark benchmark.yaml --tasks 32
+    linecaster score RUN TRUTH --benchmark benchmark.yaml --tasks 32
 
 Each task scores a share of the run's page records (`PageScorer`: its pages' ground truth read in one pass, only
 their lines decoded) and writes their score records and page summaries (`ScoreWriter`: `OUT/records`, `OUT/pages`).
