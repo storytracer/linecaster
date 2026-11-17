@@ -176,9 +176,9 @@ def test_a_served_component_finds_its_model_at_its_server():
     ok = [ImageFolderReader("x"), served, PageJsonlWriter("o"), EngineServer([{"name": "lines"}])]
     assert _problems(ok) == []
     wrong = [ImageFolderReader("x"), served, PageJsonlWriter("o"), EngineServer([{"name": "layout"}])]
-    assert _problems(wrong) == ["LineDetector (lines (served (lines))) asks the task's model server in the pipeline "
+    assert _problems(wrong) == ["LineDetector (lines (served)) asks the task's model server in the pipeline "
                                 "for 'lines', which it does not host (layout)"]
-    assert _problems(wrong[:3]) == ["LineDetector (lines (served (lines))) asks the task's model server in the "
+    assert _problems(wrong[:3]) == ["LineDetector (lines (served)) asks the task's model server in the "
                                     "pipeline for 'lines', which it does not host (no server component there)"]
     # an explicit endpoint (a server that runs already) is the caller's
     elsewhere = [ImageFolderReader("x"), LineDetector(Served("http://gpu-box:8100/v1", model="lines")),

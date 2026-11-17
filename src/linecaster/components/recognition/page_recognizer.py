@@ -147,6 +147,13 @@ def _total(values) -> int | None:
     return sum(known) if known else None
 
 
+
+def _at(backend) -> str:
+    """Where a chat backend's server is, for a component's name: its endpoint when the backend names one, nothing for
+    the task's own server (its port is the task's)."""
+    return f", served {backend.endpoint}" if backend.endpoint else ""
+
+
 class PageRecognizer(ModelComponent):
     """Recognizes every page with a chat VLM or a page engine, whose output becomes the page's transcription.
 
@@ -228,7 +235,7 @@ class PageRecognizer(ModelComponent):
                  primary: str | None = None, skip_on_error: bool = True, prepare_workers: int = 4,
                  name: str | None = None, repair_only: bool = False):
         backend = page_backend(backend, type(self).__name__)
-        default = (f"page ({backend.adapter.model}, served {backend.endpoint})" if isinstance(backend, Chat)
+        default = (f"page ({backend.adapter.model}{_at(backend)})" if isinstance(backend, Chat)
                    else f"page ({backend.describe()})")
         super().__init__(backend, transcription, None, primary, skip_on_error, name=name or default)
         self.prepare_workers = prepare_workers
@@ -612,7 +619,7 @@ class RegionRecognizer(PageRecognizer):
             raise PipelineConfigError(f"{type(self).__name__}: the repair pass is for whole pages (PageRecognizer); "
                                       "set repair_max_tokens to 0")
         super().__init__(backend, transcription, primary, skip_on_error, prepare_workers,
-                         name=f"regions ({backend.adapter.model}, served {backend.endpoint})")
+                         name=f"regions ({backend.adapter.model}{_at(backend)})")
         self.labels = frozenset(labels)
         # an explicit pad wins; the adapter's region_pad is the default
         self.pad = pad if pad is not None else (self.adapter.region_pad if self.adapter.region_pad is not None

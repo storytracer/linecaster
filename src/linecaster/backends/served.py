@@ -156,4 +156,4 @@ class Served:
         return plain(out)
 
     def describe(self) -> str:
-        return f"served {self.endpoint} ({self.model})" if self.endpoint else f"served ({self.model})"
+        return f"served {self.endpoint} ({self.model})" if self.endpoint else "served"

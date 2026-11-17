@@ -80,7 +80,7 @@ Pipeline([
 
 ```text
 PipelineConfigError: the pipeline cannot run:
-- LineRecognizer (recognition (served (recognition))) reads ocr_new:lines, which no component before it in the pipeline adds
+- LineRecognizer (recognition (served)) reads ocr_new:lines, which no component before it in the pipeline adds
 ```
 
 `print(pipeline.draw())` prints the pipeline's graph as a Mermaid diagram: which component reads what from which.

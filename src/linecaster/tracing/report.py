@@ -206,53 +206,83 @@ def summarize(spans: list[dict], by: str = "component", slowest: int = 10) -> di
             "per_task": task_rows}
 
 
+#: a component whose p99 per page is under this many seconds is named in one line, not given a row
+NEGLIGIBLE = 0.05
+
+
 def _f(v) -> str:
-    return "-" if v is None else (f"{v:.3f}" if v < 10 else f"{v:.1f}")
+    """Seconds for a column: two decimals under ten, one under a hundred, none above."""
+    if v is None:
+        return "-"
+    return f"{v:.2f} s" if v < 10 else f"{v:.1f} s" if v < 100 else f"{v:.0f} s"
+
+
+def _plain(name: str) -> str:
+    """A component's name without the symbol the console puts before it: symbols are as wide as two letters in a
+    terminal and break a table's columns."""
+    import re
+
+    return re.sub(r"^[^\w(]+", "", name or "?").strip() or "?"
+
+
+def _rows(rows: list[tuple], right: tuple[int, ...] = (), indent: str = "  ") -> list[str]:
+    """``rows`` as aligned columns (the first row the header); the columns in ``right`` are right-aligned."""
+    widths = [max(len(str(r[i])) for r in rows) for i in range(len(rows[0]))]
+    return [(indent + "   ".join(str(x).rjust(w) if i in right else str(x).ljust(w)
+                                 for i, (x, w) in enumerate(zip(r, widths)))).rstrip() for r in rows]
 
 
 def render(report: dict) -> str:
-    """The report as plain text."""
-    out = [f"{report['spans']} spans, {report['tasks']} tasks, {report['units']['traced']} traced units "
-           f"({report['units']['failed']} failed)", ""]
+    """The report as plain text: the time per page by component (the components that take next to none in one
+    line), how long a component waited for pages, the slowest pages, and each task with its servers' start."""
+    units, tasks = report["units"], report["tasks"]
+    out = [f"{units['traced']} pages or items traced, {tasks} task{'' if tasks == 1 else 's'}, "
+           f"{report['spans']} spans ({units['failed']} failed)", ""]
     if report["components"]:
-        width = max(12, *(len(k) for k in report["components"]))
-        out.append(f"{report['by']:<{width}}  {'n':>6}  {'p50 s':>8}  {'p90 s':>8}  {'p99 s':>8}  errors")
-        for name, row in report["components"].items():
+        shown = {k: r for k, r in report["components"].items()
+                 if (r["seconds"]["p99"] or 0) >= NEGLIGIBLE or r["errors"] or r.get("served")}
+        rest = [_plain(k) for k in report["components"] if k not in shown]
+        rows = [(report["by"], "n", "median", "p90", "p99", "errors")]
+        for name, row in shown.items():
             d = row["seconds"]
-            out.append(f"{name:<{width}}  {d['n']:>6}  {_f(d['p50']):>8}  {_f(d['p90']):>8}  {_f(d['p99']):>8}  "
-                       f"{row['errors']}")
+            rows.append((_plain(name), d["n"], _f(d["p50"]), _f(d["p90"]), _f(d["p99"]), row["errors"] or ""))
             for part, dd in (row.get("served") or {}).items():
-                out.append(f"{'  ' + part:<{width}}  {dd['n']:>6}  {_f(dd['p50']):>8}  {_f(dd['p90']):>8}  "
-                           f"{_f(dd['p99']):>8}")
+                rows.append(("  " + part, dd["n"], _f(dd["p50"]), _f(dd["p90"]), _f(dd["p99"]), ""))
+        out += ["Time per page", *_rows(rows, right=(1, 2, 3, 4, 5))]
+        if rest:
+            out.append(f"  under {NEGLIGIBLE} s per page: {', '.join(rest)}")
         out.append("")
         if report["gaps_available"]:
-            out.append("gaps (time a component had no page, between its first and its last)")
-            for name, row in report["components"].items():
-                g = row.get("gaps")
-                if g:
-                    out.append(f"  {name:<{width}}  {_f(g['idle_seconds'])} s of {_f(g['active_window_seconds'])} s "
-                               f"({100 * g['idle_share']:.0f} %)")
+            gaps = [(_plain(name), f"{100 * row['gaps']['idle_share']:.0f} %",
+                     f"{_f(row['gaps']['idle_seconds'])} of {_f(row['gaps']['active_window_seconds'])}")
+                    for name, row in shown.items() if row.get("gaps")]
+            if gaps:
+                out += ["Waiting for pages (the share of a component's working time in which it had none)",
+                        *_rows([(report["by"], "waiting", ""), *gaps], right=(1,)), ""]
         else:
-            out.append("gaps: only with every page traced (--trace-share 1)")
-        out.append("")
+            out += ["Waiting for pages: only with every page traced (--trace-share 1)", ""]
     if report["slowest"]:
-        out.append("slowest units")
+        rows = [("page", "time", "lines", "slowest component", "trace")]
         for p in report["slowest"]:
             worst = p["slowest_component"]
             flags = (" failed" if p["failed"] else "") + (" unfinished" if p["unfinished"] else "")
-            out.append(f"  {p['id']}  {_f(p['seconds'])} s  lines={p['lines'] if p['lines'] is not None else '-'}  "
-                       f"slowest: {worst['component'] + ' ' + _f(worst['seconds']) + ' s' if worst else '-'}  "
-                       f"trace {p['trace_id']}{flags}")
-        out.append("")
+            rows.append((f"{p['id']}{flags}", _f(p["seconds"]), p["lines"] if p["lines"] is not None else "-",
+                         f"{_plain(worst['component'])}, {_f(worst['seconds'])}" if worst else "-", p["trace_id"]))
+        out += ["Slowest pages", *_rows(rows, right=(1, 2)), ""]
+    if report["per_task"]:
+        out.append("Tasks")
     for key, t in report["per_task"].items():
-        gpu = f", {t['gpu']}" if t.get("gpu") else ""
-        out.append(f"{key}: {_f(t['seconds'])} s{' (failed)' if t['failed'] else ''}{gpu}, sample {t['sample']}")
-        for w in t["warm_up"]:
-            what = "server start" if w["span"] == "linecaster.server.start" else "warm-up"
-            out.append(f"  {what:<12}  {w['component']}: {_f(w['seconds'])} s")
+        share = t["sample"]
+        traced = "every page traced" if share == 1 else f"{share:.0%} of pages traced" if share is not None else ""
+        out.append("  " + "   ".join(x for x in (key, _f(t["seconds"]) + (" (failed)" if t["failed"] else ""),
+                                               t.get("gpu") or "", traced) if x))
+        rows = [("server start" if w["span"] == "linecaster.server.start" else "warm-up", _plain(w["component"]),
+                 _f(w["seconds"])) for w in t["warm_up"]]
         rf = t["reader_files"]
         if rf["n"]:
-            out.append(f"  reader        {rf['n']} files, {rf['pages']} pages, {_f(rf['seconds_own'])} s reading")
-        if t["writer_flush_seconds"]:
-            out.append(f"  writer flush  {_f(t['writer_flush_seconds'])} s")
+            rows.append(("reading", f"{rf['n']} files, {rf['pages']} pages", _f(rf["seconds_own"])))
+        if t["writer_flush_seconds"] >= NEGLIGIBLE:
+            rows.append(("writer flush", "", _f(t["writer_flush_seconds"])))
+        if rows:
+            out += _rows(rows, right=(2,), indent="    ")
     return "\n".join(out).rstrip() + "\n"

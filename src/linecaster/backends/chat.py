@@ -90,7 +90,7 @@ class Chat:
         self.request_headers()
 
     def describe(self) -> str:
-        return f"served {self.endpoint} ({self.model})" if self.endpoint else f"served ({self.model})"
+        return f"served {self.endpoint} ({self.model})" if self.endpoint else "served"
 
     def to_dict(self) -> dict[str, Any]:
         """The backend as the run record names it: the adapter (preset and its hash, model, revision, adapter
