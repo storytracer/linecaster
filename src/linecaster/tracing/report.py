@@ -226,78 +226,109 @@ def _plain(name: str) -> str:
 
 
 def _table(title: str, header: tuple, rows: list[tuple], right: tuple[int, ...] = (), wide: tuple[int, ...] = ()):
-    """A rich table: ``header`` over ``rows``, the columns in ``right`` right-aligned, those in ``wide`` never
-    wrapped (ids)."""
+    """A rich table: ``header`` over ``rows`` (cells are text or rich ``Text``), the columns in ``right``
+    right-aligned, those in ``wide`` never wrapped (ids)."""
     from rich import box
     from rich.table import Table
+    from rich.text import Text
 
-    table = Table(title=title, title_justify="left", title_style="bold", box=box.SIMPLE_HEAD, pad_edge=False,
-                  show_edge=False, header_style="dim")
+    table = Table(title=title, title_justify="left", title_style="bold cyan", box=box.SIMPLE_HEAD, pad_edge=False,
+                  show_edge=False, header_style="bold", border_style="bright_black")
     for i, name in enumerate(header):
         table.add_column(str(name), justify="right" if i in right else "left", no_wrap=i in wide or i in right,
                          overflow="fold")
     for row in rows:
-        table.add_row(*(str(x) for x in row))
+        table.add_row(*(x if isinstance(x, Text) else str(x) for x in row))
     return table
+
+
+def _heat(value: float | None, most: float | None):
+    """A time as text, coloured by its share of the longest in its table: red from a half, yellow from a tenth,
+    green below. The eye then finds where the time went without reading the numbers."""
+    from rich.text import Text
+
+    if value is None:
+        return Text("-", style="bright_black")
+    share = value / most if most else 0.0
+    return Text(_f(value), style="bold red" if share >= 0.5 else "yellow" if share >= 0.1 else "green")
+
+
+def _share(value: float):
+    """A share of waiting time as text: red from a half, yellow from a fifth, green below."""
+    from rich.text import Text
+
+    return Text(f"{100 * value:.0f} %", style="bold red" if value >= 0.5 else "yellow" if value >= 0.2 else "green")
 
 
 def tables(report: dict) -> list:
     """The report as things rich prints, in order: a line of totals, then a table each for the time per page by
     component (the components that take next to none in one line under it), for how long a component waited for
-    pages, for the slowest pages and for the tasks with their servers' start."""
+    pages, for the slowest pages and for the tasks with their servers' start. Times are coloured by their share of
+    the longest in their table, failures red."""
     from rich.text import Text
 
     units, tasks = report["units"], report["tasks"]
-    out: list = [Text(f"{units['traced']} pages or items traced, {tasks} task{'' if tasks == 1 else 's'}, "
-                      f"{report['spans']} spans ({units['failed']} failed)"), Text("")]
+    failed = units["failed"]
+    out: list = [Text.assemble((f"{units['traced']}", "bold"), " pages or items traced, ",
+                               (f"{tasks}", "bold"), f" task{'' if tasks == 1 else 's'}, {report['spans']} spans (",
+                               (f"{failed} failed", "bold red" if failed else "green"), ")"), Text("")]
     if report["components"]:
         shown = {k: r for k, r in report["components"].items()
                  if (r["seconds"]["p99"] or 0) >= NEGLIGIBLE or r["errors"] or r.get("served")}
         rest = [_plain(k) for k in report["components"] if k not in shown]
+        most = max((r["seconds"]["p99"] or 0 for r in shown.values()), default=0)
         rows = []
         for name, row in shown.items():
             d = row["seconds"]
-            rows.append((_plain(name), d["n"], _f(d["p50"]), _f(d["p90"]), _f(d["p99"]), row["errors"] or ""))
+            rows.append((Text(_plain(name), style="bold"), d["n"], _heat(d["p50"], most), _heat(d["p90"], most),
+                         _heat(d["p99"], most), Text(str(row["errors"]), style="bold red") if row["errors"] else ""))
             for part, dd in (row.get("served") or {}).items():
-                rows.append(("  " + part, dd["n"], _f(dd["p50"]), _f(dd["p90"]), _f(dd["p99"]), ""))
+                rows.append((Text("  " + part, style="bright_black"), Text(str(dd["n"]), style="bright_black"),
+                             _heat(dd["p50"], most), _heat(dd["p90"], most), _heat(dd["p99"], most), ""))
         out.append(_table("Time per page", (report["by"], "n", "median", "p90", "p99", "errors"), rows,
                           right=(1, 2, 3, 4, 5)))
         if rest:
-            out.append(Text(f"under {NEGLIGIBLE} s per page: {', '.join(rest)}", style="dim"))
+            out.append(Text(f"under {NEGLIGIBLE} s per page: {', '.join(rest)}", style="bright_black"))
         out.append(Text(""))
         if report["gaps_available"]:
-            gaps = [(_plain(name), f"{100 * row['gaps']['idle_share']:.0f} %",
+            gaps = [(Text(_plain(name), style="bold"), _share(row["gaps"]["idle_share"]),
                      f"{_f(row['gaps']['idle_seconds'])} of {_f(row['gaps']['active_window_seconds'])}")
                     for name, row in shown.items() if row.get("gaps")]
             if gaps:
                 out += [_table("Waiting for pages", (report["by"], "share of its working time", "seconds"), gaps,
                                right=(1, 2)), Text("")]
         else:
-            out += [Text("Waiting for pages: only with every page traced (--trace-share 1)"), Text("")]
+            out += [Text("Waiting for pages: only with every page traced (--trace-share 1)", style="bright_black"),
+                    Text("")]
     if report["slowest"]:
+        most = max(p["seconds"] for p in report["slowest"])
         rows = []
         for p in report["slowest"]:
             worst = p["slowest_component"]
             flags = (" failed" if p["failed"] else "") + (" unfinished" if p["unfinished"] else "")
-            rows.append((f"{p['id']}{flags}", _f(p["seconds"]), p["lines"] if p["lines"] is not None else "-",
-                         _plain(worst["component"]) if worst else "-", _f(worst["seconds"]) if worst else "-",
-                         p["trace_id"]))
+            rows.append((Text.assemble((str(p["id"]), "bold"), (flags, "bold red")), _heat(p["seconds"], most),
+                         p["lines"] if p["lines"] is not None else "-",
+                         _plain(worst["component"]) if worst else "-",
+                         _heat(worst["seconds"], most) if worst else "-", Text(p["trace_id"], style="bright_black")))
         out += [_table("Slowest pages", ("page", "time", "lines", "slowest component", "its time", "trace"), rows,
                        right=(1, 2, 4), wide=(0, 5)), Text("")]
     rows = []
     for key, t in report["per_task"].items():
         share = t["sample"]
         traced = "every page traced" if share == 1 else f"{share:.0%} of pages traced" if share is not None else ""
-        rows.append((key, "whole task" + (" (failed)" if t["failed"] else ""),
-                     ", ".join(x for x in (t.get("gpu") or "", traced) if x), _f(t["seconds"])))
+        whole = t["seconds"]
+        rows.append((Text(key, style="bold"), Text.assemble("whole task", (" (failed)" if t["failed"] else "", "bold red")),
+                     Text(", ".join(x for x in (t.get("gpu") or "", traced) if x), style="bright_black"),
+                     Text(_f(whole), style="bold")))
         for w in t["warm_up"]:
-            rows.append(("", "server start" if w["span"] == "linecaster.server.start" else "warm-up",
-                         _plain(w["component"]), _f(w["seconds"])))
+            start = w["span"] == "linecaster.server.start"
+            rows.append(("", Text("server start", style="magenta") if start else "warm-up", _plain(w["component"]),
+                         _heat(w["seconds"], whole)))
         rf = t["reader_files"]
         if rf["n"]:
-            rows.append(("", "reading", f"{rf['n']} files, {rf['pages']} pages", _f(rf["seconds_own"])))
+            rows.append(("", "reading", f"{rf['n']} files, {rf['pages']} pages", _heat(rf["seconds_own"], whole)))
         if t["writer_flush_seconds"] >= NEGLIGIBLE:
-            rows.append(("", "writer flush", "", _f(t["writer_flush_seconds"])))
+            rows.append(("", "writer flush", "", _heat(t["writer_flush_seconds"], whole)))
     if rows:
         out.append(_table("Tasks", ("task", "what", "", "time"), rows, right=(3,), wide=(0,)))
     return out
