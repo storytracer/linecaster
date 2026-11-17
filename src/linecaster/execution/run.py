@@ -187,7 +187,7 @@ def plan(a: argparse.Namespace, pipeline: list, deps, image: str | None, stages:
                else s.launch_command(getattr(s, "python", None)) for s in pipeline
                if isinstance(s, (EngineServer, VLMServer, VendorServer))]
     pickled = [s.pipeline for s in stages] if stages else pipeline
-    return {"on": a.on, "tasks": a.tasks, "tasks_per_job": a.tasks_per_job, "backend": a.backend, "out": a.out,
+    return {"on": a.on, "tasks": a.tasks, "tasks_per_job": a.tasks_per_job, "out": a.out,
             "image": image,
             "dependencies": deps.as_dict() if deps else None, "pipeline": [type(s).__name__ for s in pipeline],
             "servers": servers,
@@ -366,7 +366,7 @@ def sample(argv: list[str]) -> None:
                                               "--pages")
     ap.add_argument("out", help="output folder (any fsspec path): OUT/sample.parquet")
     input_options(ap)
-    ap.set_defaults(on="local", tasks=None, workers=None, tasks_per_job=None, gpus=1, namespace=None, backend=None,
+    ap.set_defaults(on="local", tasks=None, workers=None, tasks_per_job=None, gpus=1, namespace=None,
                     endpoint=None, env=[])
     a = check(ap, ap.parse_args(argv))
     if sample_rule(a) is None:

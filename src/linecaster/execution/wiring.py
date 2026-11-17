@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 
-from linecaster.errors import PipelineConfigError
+from linecaster.errors import CatalogError, PipelineConfigError
 from linecaster.execution.options import sample_rule, uri_map
 
 
@@ -103,32 +103,46 @@ def reader(a: argparse.Namespace, manifest_folder: str | None = None, task_per_i
 
 
 def engines(a: argparse.Namespace, models: list[dict], script: str, window: int = 32) -> tuple[dict, list]:
-    """Backends for the engine ``models`` by name, and the server component that goes last (none in-process or
-    with ``--endpoint``). Presets of built-in engines (``layout.single-region.v1``) are in-process either way. With
-    ``--endpoint`` the served engines need not be installed here: they run in the server's environment."""
+    """Backends for the engine ``models`` by name, and the server components that go last: one for each
+    environment the models' engines are in (an engine package's, ``environments/linecaster-<name>.py``), each started by the
+    task that needs it; none with ``--endpoint``, which names a server that runs already. Presets of built-in
+    engines (``layout.single-region.v1``) run in the pipeline's process. The engines of the others need not be
+    installed here: they run in their servers' environments."""
     from linecaster.backends import InProcess, Served
     from linecaster.components.servers.serve import EngineServer
     from linecaster.catalog.registry import in_process_only
+    from linecaster.execution.environments import environment_of, script_of
+
+    def built_in(m: dict) -> bool:
+        try:
+            return bool(m.get("preset")) and not m.get("spec") and in_process_only(m["preset"])
+        except CatalogError:                   # an unknown preset: resolving it below says so
+            return False
 
     installed = not getattr(a, "describe_only", False)
-    # built-in engines (the single-region layout) run in the pipeline's process with either backend
-    local = [m for m in models if a.backend == "in-process" or (m.get("preset") and not m.get("spec")
-                                                               and in_process_only(m["preset"]))]
+    local = [m for m in models if built_in(m)]
     backends = {}
     for m in preset_models(local, installed=installed):
         b = backends[m["name"]] = InProcess(m["spec"], **m.get("kwargs", {}))
         b.preset, b.preset_sha256 = m.get("preset"), m.get("preset_sha256")
         b.overrides = m.get("overrides")
-    # with --endpoint the engines run in the server's environment (one with kraken, say), not in this one
-    models = preset_models([m for m in models if m not in local], installed=installed and not a.endpoint, served=True)
+    models = preset_models([m for m in models if m not in local], installed=False, served=True)
     if not models:
         return backends, []
     backends.update({m["name"]: Served(a.endpoint or None, model=m["name"], max_window=window, preset=m.get("preset"),
                                        engine=m.get("spec")) for m in models})
     if a.endpoint:
         return backends, []
-    # on HF Jobs the script is not there: the Job's environment has the engines (``dependencies``)
-    return backends, [EngineServer(models, script=None if a.on == "hf-jobs" else script)]
+    groups: dict[str | None, list[dict]] = {}
+    for m in models:
+        groups.setdefault(environment_of(m.get("spec")), []).append(m)
+    servers = []
+    for name, hosted in groups.items():
+        # on HF Jobs the scripts are not there: the Job's environment has the engines (``dependencies``); an engine
+        # in no engine package runs in the pipeline's own environment
+        found = None if a.on == "hf-jobs" else script_of(name) or script
+        servers.append(EngineServer(hosted, script=str(found) if found else None))
+    return backends, servers
 
 
 def overrides(items: list[str], steps: list[str]) -> dict[str, dict]:

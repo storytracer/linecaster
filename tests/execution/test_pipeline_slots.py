@@ -55,8 +55,14 @@ def test_the_squiddle_recipe_fills_the_rule_based_slots():
         "HierarchyDetector", "ParagraphBuilder", "DocumentComposer"]
     (components,), plan = _stages(MODULAR, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T",
                                         "--text", "literal:txt", "--text", "latin-historic+unicode-marks+flow:md"])
-    assert components[components.index("ItemAssembler"):] == ["ItemAssembler", "ParagraphBuilder", "DocumentComposer", "ItemDocumentWriter",
-                                               "ItemTextWriter"]
+    assert components[components.index("ItemAssembler"):] == [
+        "ItemAssembler", "ParagraphBuilder", "DocumentComposer", "ItemDocumentWriter", "ItemTextWriter",
+        "EngineServer", "EngineServer"]                    # one server per engine package, last
+    servers = [b for b in plan.stages[0].components if type(b).__name__ == "EngineServer"]
+    assert [sorted(m["name"] for m in s.models) for s in servers] == [
+        ["formulas", "layout", "lines", "tables"], ["recognition"]]
+    assert [s.script.rsplit("/", 2)[-2:] for s in servers] == [["environments", "linecaster-paddlex.py"],
+                                                               ["environments", "linecaster-kraken.py"]]
     writer = next(b for b in plan.stages[0].components if type(b).__name__ == "ItemDocumentWriter")
     assert writer.texts == (("literal", "txt"), ("latin-historic+unicode-marks+flow", "md"))
     stages, plan = _stages(MODULAR, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T", "--tasks", "2"])

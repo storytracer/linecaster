@@ -483,9 +483,11 @@ def test_engines_carry_presets(monkeypatch):
     a = _args("images", "out")
     backends, servers = run.engines(a, models, "recipe.py")
     rec = backends["recognition"]
-    assert (rec.spec, rec.kwargs) == ("pkg:Rec", {"weights": {"model": "m"}})
-    assert (rec.preset, rec.preset_sha256) == ("rec", SHA)
-    assert backends["layout"].preset is None and servers == []
+    assert (rec.engine, rec.preset, rec.model, rec.endpoint) == ("pkg:Rec", "rec", "recognition", None)
+    assert backends["layout"].preset is None
+    (server,) = servers                                    # engines of no engine package: the script's own environment
+    assert server.script == "recipe.py" and [m["name"] for m in server.models] == ["recognition", "layout"]
+    assert server.models[0]["kwargs"] == {"weights": {"model": "m"}} and server.models[0]["preset_sha256"] == SHA
     assert run.model_args(run.preset_models(models))[:2] == ["--preset", "recognition=rec"]
 
 

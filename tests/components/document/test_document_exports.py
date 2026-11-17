@@ -133,9 +133,9 @@ def test_single_region_layout_runs_in_process_only():
         from linecaster.components.lines import LineDetector
 
         LineDetector("single-region")
-    # a served run keeps it in the pipeline's process, and starts no model server for it alone
+    # a run keeps it in the pipeline's process, and starts no model server for it alone
     ap = run.parser(None)
-    a = run.check(ap, ap.parse_args(["images", "out", "--backend", "served"]))
+    a = run.check(ap, ap.parse_args(["images", "out"]))
     backends, servers = run.engines(a, [{"name": "layout", "preset": "single-region"}], "x.py")
     assert isinstance(backends["layout"], InProcess) and backends["layout"].preset == "single-region"
     assert servers == []

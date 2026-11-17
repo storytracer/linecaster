@@ -10,7 +10,7 @@ import pytest
 from linecaster.execution.jobs import _name, dependencies, script_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = sorted(p for p in [*ROOT.glob("*.py"), *(q for d in ("pipelines", "recipes", "tools", "tests") for q in (ROOT / d).rglob("*.py"))]
+SCRIPTS = sorted(p for p in [*ROOT.glob("*.py"), *(q for d in ("pipelines", "recipes", "environments", "tools", "tests") for q in (ROOT / d).rglob("*.py"))]
                  if p.read_text().startswith("# /// script"))
 IDS = [p.relative_to(ROOT).as_posix() for p in SCRIPTS]
 
@@ -163,6 +163,10 @@ def test_s3_comes_with_the_core():
 TORCH = {
     "tests/test_engines_catalog.py": ("2.14.0", "linecaster-kraken's pin"),
     "recipes/squiddle.py": ("2.14.0", "linecaster-kraken's pin"),
+    "environments/linecaster-kraken.py": ("2.14.0", "linecaster-kraken's pin"),
+    "environments/linecaster-paddlex.py": ("2.14.0", "its own: PP-FormulaNet's transformers engine needs torch; the build "
+                                                     "kraken is pinned to, so formulas read the same in both"),
+    "environments/linecaster-surya.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "pipelines/transcribe_page.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tests/test_page_engines_catalog.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tools/cuda_probe.py": ("2.14.0", "it probes the CUDA build of linecaster-kraken's torch on a Jobs host"),
@@ -258,3 +262,23 @@ def test_serve_command_for_a_pipeline():
     cmd = serve_command([{"name": "layout", "spec": "x:Y"}], 8101, script="pipelines/transcribe.py")
     assert cmd[:6] == ["uv", "run", "--quiet", "--script", "pipelines/transcribe.py", "serve"]
     assert cmd[6:10] == ["--port", "8101", "--max-queue", "16"]
+
+
+def test_every_engine_package_has_its_environment():
+    """An engine package that hosts models has ``environments/linecaster-<name>.py``: linecaster and the package,
+    nothing of another engine; every engine of the package is found there (``environment_of``). The file is not
+    named after the library: Python would import it in the library's place."""
+    from linecaster.catalog import code
+    from linecaster.execution.environments import environment_of, script_of
+
+    packages = {p.parent.name for p in ROOT.glob("engines/*/pyproject.toml")} - {"mediawiki"}   # an importer: in-process
+    assert {p.name for p in (ROOT / "environments").glob("*.py")} == {f"linecaster-{n}.py" for n in packages}
+    for name in sorted(packages):
+        script = script_of(name)
+        deps = {_name(d) for d in script_metadata(script).get("dependencies", [])}
+        assert {"linecaster", f"linecaster-{name}"} <= deps, name
+        assert not {d for d in deps if d.startswith("linecaster-")} - {f"linecaster-{name}"}, name
+    hosted = {e.target: e.package for e in code.engines().values() if e.package.removeprefix("linecaster-") in packages}
+    assert hosted and all(environment_of(target) == package.removeprefix("linecaster-")
+                          for target, package in hosted.items())
+    assert environment_of("linecaster.engines:RatiosHierarchyEngine") is None and script_of(None) is None

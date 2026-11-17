@@ -96,11 +96,12 @@ def test_served_backends_carry_the_preset(monkeypatch):
 
     monkeypatch.setattr(registry, "engine_spec", lambda ref, installed=True, served=False: ("linecaster_paddlex:PaddleLayoutEngine", {}, R()))
     ap = run.parser(None)
-    a = run.check(ap, ap.parse_args(["images", "out", "--backend", "served"]))
+    a = run.check(ap, ap.parse_args(["images", "out"]))
     backends, servers = run.engines(a, [{"name": "layout", "preset": "pp-doclayoutv3"}], "script.py")
     b = backends["layout"]
     assert (b.preset, b.engine, b.model) == ("pp-doclayoutv3", "linecaster_paddlex:PaddleLayoutEngine", "layout")
-    assert type(servers[0]).__name__ == "EngineServer"
+    assert type(servers[0]).__name__ == "EngineServer" and b.endpoint is None        # the task's own server
+    assert servers[0].script.endswith("environments/linecaster-paddlex.py")                    # in its package's environment
 
 
 def test_chat_recognizers():

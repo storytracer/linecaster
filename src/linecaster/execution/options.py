@@ -59,10 +59,9 @@ def parser(description: str | None) -> argparse.ArgumentParser:
                         "proxy, at most one per CPU (per_worker: share in an HTTP policy, the default) or divided by "
                         f"per_worker (1 or N), at most {OBJECT_STORAGE_WORKERS} with OUT on object storage; "
                         "one with --rate-limit without proxies, one per CPU otherwise; all tasks with engines")
-    g.add_argument("--backend", choices=["in-process", "served"], default=None,
-                   help="engines inside the pipeline or behind a server in each task "
-                        "(default: in-process here, served on Ray and HF Jobs)")
-    g.add_argument("--endpoint", default=None, help="a running server for the engines")
+    g.add_argument("--endpoint", default=None,
+                   help="a running server for the engines (default: each task starts its own, one per engine "
+                        "package its presets need)")
     g.add_argument("--server-env", choices=["auto", "uv", "path"], default="auto",
                    help="where a model's server (vLLM, SGLang) comes from: auto (the one on PATH or in the image "
                         "when it is the preset's release, e.g. vLLM's image at linecaster's pin; else built by uv), "
@@ -288,8 +287,6 @@ def check(ap: argparse.ArgumentParser, a: argparse.Namespace) -> argparse.Namesp
         ap.error("--tasks-per-job is for single-GPU Jobs (a multi-GPU Job runs one task per GPU)")
     if a.on == "hf-jobs" and not a.namespace:
         ap.error("--on hf-jobs needs --namespace: the Hugging Face user or organization the Jobs run under")
-    if a.backend is None:
-        a.backend = "in-process" if a.on == "local" and not a.endpoint else "served"
     if getattr(a, "proxies", None):
         from linecaster.net.http import read_proxies
 

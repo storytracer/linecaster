@@ -99,12 +99,14 @@ def _components(argv):
 def test_the_page_pipeline_starts_the_preset_s_service():
     components = _components(["--recognition", "falcon-ocr"])
     names = [type(b).__name__ for b in components]
-    assert names[1] == "PageRecognizer" and names[-1] == "VendorServer"
+    # the engine in its package's server, the vendor's service last: it starts before the engine loads
+    assert names[1] == "PageRecognizer" and names[-2:] == ["EngineServer", "VendorServer"]
     rec = components[1]
-    assert rec.backend.preset == "falcon-ocr" and rec.backend.spec == "linecaster_services:FalconRecognitionEngine"
+    assert rec.backend.preset == "falcon-ocr" and rec.backend.engine == "linecaster_services:FalconRecognitionEngine"
+    assert components[-2].script.endswith("environments/linecaster-services.py")
     components = _components(["--recognition", "oxr-1.0", "--recognition-endpoint", "http://127.0.0.1:8123"])
     assert "VendorServer" not in [type(b).__name__ for b in components]
-    assert components[1].backend.kwargs["endpoint"] == "http://127.0.0.1:8123"
+    assert components[-1].models[0]["kwargs"]["endpoint"] == "http://127.0.0.1:8123"
     assert "VendorServer" not in [type(b).__name__ for b in _components(["--recognition", "indra-ocr"])]
 
 
