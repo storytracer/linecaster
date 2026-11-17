@@ -233,16 +233,15 @@ def test_minicpm_speculative_args_pin_the_draft():
                                   "enable_adaptive_verification": False, "revision": chat_model("minicpm-ocr-1.0").draft_revision}
 
 
-def test_job_dependencies_without_kraken():
+def test_job_dependencies_without_engines():
+    """A Job installs the pipelines' environment, which has no engine: each engine package's environment goes along
+    as a script of its own (``linecaster.execution.environments.script_text``)."""
     from linecaster.execution.jobs import ROOT, dependencies
 
-    vlm = dependencies("abc123", ROOT / "pipelines/transcribe.py")
-    deps = vlm.requirements + vlm.constraints
-    assert any(d.startswith("linecaster-paddlex @ ") for d in deps)
-    assert not any("kraken" in d or "lightning" in d or "git+" in d for d in deps)
-    modular = dependencies("abc123", ROOT / "pipelines/transcribe.py")
-    assert any(d.startswith("linecaster-paddlex @ ") for d in modular.requirements)
-    assert not any("kraken" in d for d in modular.requirements + modular.constraints)   # an environment that adds it
+    d = dependencies("abc123", ROOT / "environments/linecaster-pipeline.py")
+    deps = d.requirements + d.constraints
+    assert any(r.startswith("linecaster-mediawiki @ ") for r in d.requirements)
+    assert not any("kraken" in r or "lightning" in r or "paddle" in r or r.startswith("torch==") for r in deps)
 
 
 def test_region_recognizer_pad_explicit_wins_over_the_adapter():

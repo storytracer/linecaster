@@ -1,23 +1,20 @@
-"""One command line for a pipeline on every machine. A pipeline is a self-contained uv script (``pipelines/``)
-that runs one pipeline template with slots for presets (``linecaster.templates``); ``main`` gives it:
+"""One command line for a pipeline on every machine. ``linecaster <verb>`` runs a pipeline template
+(``linecaster.templates``, with slots for presets) in the pipelines' environment; ``main`` gives it:
 
-    uv run pipelines/transcribe.py IMAGES OUT                              # this machine
-    uv run pipelines/transcribe.py IMAGES OUT --on ray --tasks 64           # a Ray cluster, one task per GPU
-    uv run pipelines/transcribe.py IMAGES OUT --on hf-jobs --namespace NS --commit <sha>   # Hugging Face Jobs
-    uv run pipelines/transcribe.py serve                                   # linecaster serve with its models
-    uv run pipelines/transcribe.py ray start --head                        # Ray's command line, same environment
+    linecaster transcribe IMAGES OUT ...                              # this machine
+    linecaster transcribe IMAGES OUT ... --on ray --tasks 64          # a Ray cluster, one task per GPU
+    linecaster transcribe IMAGES OUT ... --on hf-jobs --namespace NS --commit <sha>   # Hugging Face Jobs
 
-Engines run inside the pipeline (``--backend in-process``, the default on this machine) or behind a
-server that each task starts for itself (``--backend served``, the default on Ray and HF Jobs): the
-pipeline's own ``serve`` command here and on Ray, ``linecaster serve`` in the Job's environment on HF Jobs.
-``--endpoint`` points them at a server that is already running instead.
+Engines of engine packages run behind servers that each task starts for itself, one for each package its presets
+need, in the package's own environment (``environments/linecaster-<package>.py``) and on a port of its own; built-in
+engines run in the pipeline's process. ``--endpoint`` points the engines at a server that is already running instead.
 
-A pipeline script passes ``main`` its ``__file__`` and its template's docstring, the function that adds its options,
-the function that returns its engines from the options (for ``serve``) and the function that builds the pipeline
+A downstream project's script passes ``main`` its ``__file__`` and a template's docstring, the function that adds
+its options, the function that returns its engines from the options and the function that builds the pipeline
 (``reader``, ``engines`` and ``pages`` help with the usual parts), with its pipeline id and slots. ``describe``
 builds a template in this process without its engines. The builder may also return
 ``(pipeline, {"image": ..., "engines": False})``: the Jobs' container image, and whether a Job installs
-the pipeline's engine packages or linecaster alone.
+the script's other packages or linecaster alone.
 
 Before it launches, ``run`` writes the run record ``OUT/run.yaml`` (``linecaster.execution.provenance.run_record``:
 the run id, the pipeline script, the recipe, command line, options, executor, the pipeline's components with backends and
@@ -281,7 +278,7 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
     """Build the plan of ``pipeline`` (``linecaster.execution.builder``), check it, write the run record and run its
     stages one after another; with ``--dry-run`` print the plan and its graph instead; with ``--page`` run the one
     page in this process. ``after`` runs here once every task is done (here or on Ray; not for HF Jobs, which this
-    process does not wait for): a pipeline's step over all its tasks' output (``pipelines/score.py``)."""
+    process does not wait for): a pipeline's step over all its tasks' output (``linecaster score``)."""
     out = a.out.rstrip("/")
     if not getattr(a, "run_id", None):           # this launch's id: in its record and on every annotator it adds
         from linecaster.execution.provenance import new_run_id
@@ -545,43 +542,6 @@ def describe_recipe(ref: str, c=None) -> dict:
         model._preset_produces.cache_clear()
     p.check()
     return {"pipeline": provenance.functional_pipeline(p), "pipeline_sha256": provenance.pipeline_sha256(p)}
-
-
-def recipe(script: str, recipe_id: str) -> None:
-    """A recipe script's body (``recipes/<id>.py``): runs the catalog recipe ``recipe_id`` through its pipeline template
-    (the recipe's ``pipeline:``, ``linecaster.templates``) with ``main``, ``--recipe`` set to it. The command line is
-    the template's; slots on top (recorded as overrides) may be given, another recipe may not. The script itself holds only its environment (the engine packages its presets
-    need) and this call.
-
-    Example:
-        from linecaster.execution import run
-
-        if __name__ == "__main__":
-            run.recipe(__file__, "squiddle")
-    """
-    from linecaster.catalog.registry import catalog, entry_id
-    from linecaster.templates import template as pipeline_shape
-
-    c = catalog()
-    if recipe_id not in c.recipes:                # a command line's end, as main's: nothing launched
-        print(CatalogError(f"{script}: no recipe {recipe_id!r} in the catalog (known: {', '.join(sorted(c.recipes))})"),
-              file=sys.stderr)
-        sys.exit(2)
-    template = pipeline_shape(c.recipes[recipe_id][1].pipeline)
-
-    def options(ap):
-        template.options(ap)
-        ap.set_defaults(recipe=recipe_id)        # run adds --recipe to the same parser before these options
-        ap.set_defaults(script_name=f"recipes/{recipe_id}.py")   # the record's name for a copy run from the URL
-
-    def build(a, path: str):
-        if entry_id(a.recipe) != recipe_id:
-            raise PipelineConfigError(f"{Path(script).name} runs the recipe {recipe_id}, not {a.recipe}")
-        return template.pipeline(a, path)
-
-    description = (f"The recipe {recipe_id} (the catalog's recipe, through the pipeline {template.PIPELINE}).\n\n"
-                   + (template.__doc__ or ""))
-    main(script, description, options, template.models, build, template.PIPELINE, template.SLOTS)
 
 
 def ray_cli(args: list[str]) -> None:

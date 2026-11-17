@@ -99,7 +99,7 @@ def test_one_pipeline_reads_with_a_vlm_or_line_by_line():
     names, _ = _stages(T, ["IN", "OUT", *MODELS])
     assert "LineRecognizer" in names[0] and "VLMServer" not in names[0]
     for argv, said in ((["--recognition", "kraken-ppocrv6-medium"], "reads lines: pick --layout and --lines"),
-                       (["--recognition", "indra-ocr"], "is a page engine's preset"),
+                       (["--recognition", "indra-ocr", "--tables", "slanet-plus"], "is a page engine and reads"),
                        (["--recognition", "lightonocr-2-1b", "--lines", "pp-ocrv6-medium-det"], "leave out --lines"),
                        ([*MODELS, "--repair-only"], "for a vision-language model"),
                        ([], "pick --recognition")):

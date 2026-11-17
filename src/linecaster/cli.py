@@ -322,40 +322,6 @@ def _catalog(a) -> None:
         print(path)
 
 
-#: the pipeline ``linecaster page`` runs without --recipe or --pipeline
-PAGE_PIPELINE = "transcribe.v1"
-
-
-def page_command(image: str, out: str, rest: list[str], pipeline: str | None = None) -> list[str]:
-    """The pipeline script's command line for ``linecaster page``: the script of ``pipeline`` (a pipeline id), else
-    of the recipe ``--recipe`` in ``rest`` names, else of ``PAGE_PIPELINE``, with ``--page IMAGE OUT``."""
-    from linecaster.catalog import code
-
-    if pipeline is None:
-        ap = argparse.ArgumentParser(add_help=False)
-        ap.add_argument("--recipe")
-        known, _ = ap.parse_known_args(rest)
-        if known.recipe:
-            from linecaster.catalog.registry import catalog
-
-            pipeline = catalog().resolve_recipe(known.recipe).content["pipeline"]
-    pipeline = pipeline or PAGE_PIPELINE
-    if code.REPO is None or not (code.REPO / "pipelines").is_dir():
-        raise PipelineConfigError("linecaster page runs a pipeline script (pipelines/*.py): it needs the repository checkout")
-    scripts = code.pipelines()
-    if pipeline not in scripts:
-        raise PipelineConfigError(f"no pipeline script for {pipeline} (pipelines/*.py: {', '.join(sorted(scripts))})")
-    return ["uv", "run", "--script", str(scripts[pipeline].source), "--page", image, out, *rest]
-
-
-def _page(a, rest: list[str]) -> None:
-    import os
-
-    cmd = page_command(a.image, a.out, rest, a.pipeline)
-    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}       # the script's own environment
-    os.execvpe(cmd[0], cmd, env)
-
-
 def _fractions(specs: list[str]) -> dict[str, float] | None:
     """``NAME:FRACTION`` options as named fractions, in order."""
     out: dict[str, float] = {}
@@ -627,11 +593,6 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--out", default="docs", help="the docs folder (default docs)")
     d.add_argument("--readme", default="README.md", help="the README the site's index is made from (default "
                                                          "README.md)")
-    p = sub.add_parser("page", help="run a pipeline script's components on one page image in this process, without an "
-                                    "executor; the pipeline's options follow (--recipe R, --lines ..., --files DIR)")
-    p.add_argument("image", help="the page image")
-    p.add_argument("out", help="output folder: the page record in OUT/pages, files where the options say")
-    p.add_argument("--pipeline", help=f"the pipeline id (default: the recipe's, else {PAGE_PIPELINE})")
     sub.add_parser("sample", add_help=False,
                    help="the sample of an input without a run (--sample N, --sample-per-item K, --sample-items M, "
                         "--sample-seed S, and the pipelines' input options): OUT/sample.parquet, as a run writes it")
@@ -700,12 +661,10 @@ def main(argv: list[str] | None = None) -> None:
     bp.add_argument("--yes", action="store_true", help="remove without asking")
     bp.add_argument("-v", "--verbose", action="store_true", help="list each removed file")
     a, rest = ap.parse_known_args(argv)
-    if rest and a.command not in ("page", "sample"):
+    if rest and a.command != "sample":
         ap.error(f"unrecognized arguments: {' '.join(rest)}")
     try:
-        if a.command == "page":
-            _page(a, rest)
-        elif a.command == "sample":
+        if a.command == "sample":
             from linecaster.execution import run
 
             run.sample(rest)

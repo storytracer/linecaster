@@ -10,7 +10,7 @@ import pytest
 from linecaster.execution.jobs import _name, dependencies, script_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = sorted(p for p in [*ROOT.glob("*.py"), *(q for d in ("pipelines", "recipes", "environments", "tools", "tests") for q in (ROOT / d).rglob("*.py"))]
+SCRIPTS = sorted(p for p in [*ROOT.glob("*.py"), *(q for d in ("environments", "tools", "tests") for q in (ROOT / d).rglob("*.py"))]
                  if p.read_text().startswith("# /// script"))
 IDS = [p.relative_to(ROOT).as_posix() for p in SCRIPTS]
 
@@ -19,109 +19,63 @@ def lock_of(script: Path) -> dict:
     return tomllib.loads(script.with_name(script.name + ".lock").read_text())
 
 
+ENVIRONMENTS = sorted((ROOT / "environments").glob("*.py"))
+
+
 def test_there_are_scripts():
-    assert {"launch.py", "pipelines/transcribe.py",
-            "pipelines/transcribe_page.py"} <= set(IDS)
+    assert {"environments/linecaster-pipeline.py", "environments/linecaster-kraken.py",
+            "environments/linecaster-paddlex.py"} <= set(IDS)
+    for gone in ("pipelines", "recipes", "launch.py"):           # the command line is `linecaster <verb>` now
+        assert not (ROOT / gone).exists(), gone
 
 
-def test_every_pipeline_script_has_its_id():
-    """A pipeline's id is its script's name plus ``.v<n>`` (``PIPELINE``); the docs have a page for each."""
+def test_every_verb_runs_a_pipeline_template():
+    """``linecaster <verb>`` runs a pipeline template by its id; a pipeline's id is its template's name plus
+    ``.v<n>`` (``PIPELINE``), and every template has a verb. The docs have a page for each."""
     import re
 
+    from linecaster import templates
     from linecaster.catalog import code
+    from linecaster.cli import VERBS
 
-    found = {pl.source.name: pid for pid, pl in code.pipelines(ROOT).items()}
-    assert set(found) == {p.name for p in (ROOT / "pipelines").glob("*.py")}
-    assert all(re.fullmatch(rf"{name[:-3]}\.v\d+", pid) for name, pid in found.items())
+    found = templates.templates()
+    assert set(VERBS.values()) == set(found)
+    assert all(re.fullmatch(rf"{t.__name__.rpartition('.')[2]}\.v\d+", pid) for pid, t in found.items())
+    commands = {pl.command for pl in code.pipelines(ROOT).values()}
+    assert commands == {f"linecaster {v}" for v in VERBS}
 
 
-def test_every_pipeline_script_runs_its_shape():
-    """A pipeline script is an environment and a command line: it imports the pipeline template of its own name
-    (``linecaster.templates.<name>``) and defines nothing itself."""
+def test_an_environment_script_is_the_command_in_that_environment():
+    """An environment's script holds no code of its own: it runs the ``linecaster`` command (``linecaster.cli.main``)
+    with the environment's packages."""
     import ast
 
-    for script in sorted((ROOT / "pipelines").glob("*.py")):
+    for script in ENVIRONMENTS:
         tree = ast.parse(script.read_text(encoding="utf-8"))
-        templates = [(a.name, a.asname) for n in tree.body if isinstance(n, ast.ImportFrom)
-                  and n.module == "linecaster.templates" for a in n.names]
-        assert templates == [(script.stem, "template")], script.name
+        imports = [(n.module, [a.name for a in n.names]) for n in tree.body if isinstance(n, ast.ImportFrom)]
+        assert imports == [("linecaster.cli", ["main"])], script.name
         assert not [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Assign))], script.name
 
 
-RECIPES = sorted((ROOT / "recipes").glob("*.py"))
-LINECASTER = "https://github.com/storytracer/linecaster"
-
-
-def test_every_recipe_has_its_script():
-    """Every catalog recipe has ``recipes/<id>.py`` (its environment and entry point), and every recipe script is a
-    recipe's."""
-    from linecaster.catalog.registry import catalog
-
-    assert {p.stem for p in RECIPES} == set(catalog().recipes)
-
-
-@pytest.mark.parametrize("script", RECIPES, ids=[p.stem for p in RECIPES])
-def test_a_recipe_script_lists_exactly_its_engine_packages(script):
-    """A recipe script's dependencies are linecaster with ``ray`` (and ``nvimgcodec`` where its steps read page images)
-    and exactly the engine packages its presets need (recipe -> presets -> engines -> packages:
-    ``code.recipe_packages``), each from linecaster's ``main`` on GitHub, so the script runs from its URL as well as from
-    a checkout; its body only calls ``run.recipe`` with its own id."""
-    import ast
-
-    from packaging.requirements import Requirement
-
+def test_every_recipe_runs_in_the_environments_of_its_presets():
+    """A recipe needs no script of its own: its presets' engine packages each have an environment."""
     from linecaster.catalog import code
+    from linecaster.catalog.registry import catalog
+    from linecaster.execution.environments import script_of
 
-    meta = script_metadata(script)
-    deps = meta["dependencies"]
-    (own,) = [Requirement(d) for d in deps if _name(d) == "linecaster"]
-    assert "ray" in own.extras and own.extras <= {"ray", "nvimgcodec"}, script.name
-    assert {_name(d) for d in deps} - {"linecaster"} == code.recipe_packages(script.stem), script.name
-    sources = meta["tool"]["uv"]["sources"]
-    assert set(sources) == {_name(d) for d in deps}, script.name
-    for name, source in sources.items():
-        assert source.get("git") == LINECASTER and source.get("branch") == "main" and "path" not in source, name
-        assert source.get("subdirectory") == (None if name == "linecaster" else f"engines/{name.removeprefix('linecaster-')}")
-    tree = ast.parse(script.read_text(encoding="utf-8"))
-    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", None) == "recipe"]
-    assert len(calls) == 1 and calls[0].args[1].value == script.stem, script.name
-    assert not [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Assign))], script.name
+    for rid in catalog().recipes:
+        packages = code.recipe_packages(rid)
+        assert packages and all(script_of(p.removeprefix("linecaster-")) is not None for p in packages), rid
 
 
-@pytest.mark.parametrize("script", RECIPES, ids=[p.stem for p in RECIPES])
-def test_a_recipe_scripts_lock_is_current(script):
-    """A recipe script's lock holds what its header lists now (``uv lock --script --check``); the commit of
-    linecaster's ``main`` it was locked at may be older (relock with ``--upgrade-package`` for linecaster's packages
-    to move it)."""
+@pytest.mark.parametrize("script", ENVIRONMENTS, ids=[p.stem for p in ENVIRONMENTS])
+def test_an_environments_lock_is_current(script):
+    """Checked offline (linecaster's packages are path sources: nothing to fetch)."""
     import subprocess
 
-    r = subprocess.run(["uv", "lock", "--script", str(script), "--check", "--offline"], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-
-
-def test_launch_finds_the_pipeline():
-    """``uv run launch.py NAME ...`` runs the script of the pipeline a recipe or a page preset runs in."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("launch", ROOT / "launch.py")
-    launch = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(launch)
-    squiddle, vlm = str(ROOT / "recipes" / "squiddle.py"), str(ROOT / "pipelines" / "transcribe.py")
-    assert launch.command("squiddle", ["IN", "OUT", "--furniture"]) == [
-        "uv", "run", "--script", squiddle, "IN", "OUT", "--furniture", "--recipe", "squiddle"]
-    assert launch.command("chandra-ocr-2", ["IN", "OUT"]) == [
-        "uv", "run", "--script", vlm, "IN", "OUT", "--recognition", "chandra-ocr-2"]
-    page = str(ROOT / "pipelines" / "transcribe_page.py")
-    assert launch.command("indra-ocr", ["IN", "OUT"]) == [
-        "uv", "run", "--script", page, "IN", "OUT", "--recognition", "indra-ocr"]
-    assert launch.command("falcon-ocr", ["serve"])[4:6] == ["serve", "--recognition"]   # a page engine can be served
-    assert launch.command("squiddle", ["serve", "--port", "8101"]) == [
-        "uv", "run", "--script", squiddle, "serve", "--recipe", "squiddle", "--port", "8101"]
-    assert launch.command("squiddle", ["ray", "start", "--head"])[-3:] == ["ray", "start", "--head"]
-    for name, why in (("nope", "no recipe or page preset"), ("kraken-ppocrv6-medium", "--recognition kraken-ppocrv6-medium"),
-                      ("minicpm-ocr-1.0", "reads layout regions")):
-        with pytest.raises(SystemExit, match=why):
-            launch.command(name, ["IN", "OUT"])
+    done = subprocess.run(["uv", "lock", "--script", str(script), "--check", "--offline"], capture_output=True,
+                          text=True)
+    assert done.returncode == 0, f"{script.name}: uv lock --script {script.relative_to(ROOT)}\n{done.stderr}"
 
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=IDS)
@@ -147,14 +101,13 @@ def test_scripts_list_no_source_their_packages_bring():
 
 def test_s3_comes_with_the_core():
     """``s3://`` needs no extra: the core installs datatrove's ``s3`` extra (s3fs), linecaster has no ``s3fs`` extra,
-    and every pipeline script's lock has s3fs."""
+    and the lock of the pipelines' environment has s3fs."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert any(d.startswith("datatrove[io,s3]") for d in project["dependencies"])
     assert "s3fs" not in project["optional-dependencies"]
     for p in SCRIPTS:
         assert not any(_name(d) == "linecaster" and "s3fs" in d for d in script_metadata(p).get("dependencies", [])), p
-    for p in sorted((ROOT / "pipelines").glob("*.py")):
-        assert "s3fs" in {q["name"] for q in lock_of(p)["package"]}, p.name
+    assert "s3fs" in {q["name"] for q in lock_of(ROOT / "environments/linecaster-pipeline.py")["package"]}
 
 
 #: the torch each script's lock holds, and why. Only linecaster-kraken pins torch (2.14.0, kraken's upper bound), and
@@ -162,12 +115,10 @@ def test_s3_comes_with_the_core():
 #: whose torch changes fails here: a change of build is deliberate and recorded in NOTES.md
 TORCH = {
     "tests/test_engines_catalog.py": ("2.14.0", "linecaster-kraken's pin"),
-    "recipes/squiddle.py": ("2.14.0", "linecaster-kraken's pin"),
     "environments/linecaster-kraken.py": ("2.14.0", "linecaster-kraken's pin"),
     "environments/linecaster-paddlex.py": ("2.14.0", "its own: PP-FormulaNet's transformers engine needs torch; the build "
                                                      "kraken is pinned to, so formulas read the same in both"),
     "environments/linecaster-surya.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
-    "pipelines/transcribe_page.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tests/test_page_engines_catalog.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tools/cuda_probe.py": ("2.14.0", "it probes the CUDA build of linecaster-kraken's torch on a Jobs host"),
 }
@@ -222,45 +173,46 @@ def test_wheels_for_both_machines(script):
     assert missing == []
 
 
-def test_pipelines_feed_the_jobs_helper():
-    """A Job installs linecaster and the engine packages from the archive at the commit, and the sources the packages
-    declare themselves from the script's lock: the OpenCV stub. linecaster's own requirement keeps the script's extras
-    but ``ray``, which a Job leaves out: ``nvimgcodec`` decodes the pages on the Job's GPU."""
-    script = ROOT / "pipelines/transcribe.py"
+def test_environments_feed_the_jobs_helper():
+    """A Job installs linecaster and an environment's packages from the archive at the commit, and the sources the
+    packages declare themselves from the script's lock: the OpenCV stub. linecaster's own requirement keeps the
+    script's extras but ``ray``, which a Job leaves out."""
     repo = "https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
-    d = dependencies("abc123", script)
-    deps = d.requirements
-    assert deps[0] == f"linecaster[nvimgcodec] @ {repo}"   # an archive, no git (the vLLM image has none)
-    assert f"opencv-contrib-python @ {repo}#subdirectory=stubs/opencv-contrib-python" in deps
-    assert not any(" @ ." in r or "path" in r for r in deps)
-    # kraken runs in an environment that adds it, not in this one
-    assert not any(_name(r) in ("lightning", "torch", "kraken", "linecaster-kraken") for r in deps + d.constraints)
-    # without engines: linecaster alone, no engines
-    assert dependencies("abc123", script, engines=False).requirements == [f"linecaster[nvimgcodec] @ {repo}"]
+    d = dependencies("abc123", ROOT / "environments/linecaster-pipeline.py")
+    assert d.requirements[0] == f"linecaster[nvimgcodec,rapidfuzz] @ {repo}"    # an archive, no git (the vLLM image has none)
+    assert not any(" @ ." in r or "path" in r for r in d.requirements)
+    assert not any(_name(r) in ("lightning", "torch", "kraken", "linecaster-kraken", "paddlex")   # no engine here
+                   for r in d.requirements + d.constraints)
+    paddlex = dependencies("abc123", ROOT / "environments/linecaster-paddlex.py").requirements
+    assert f"opencv-contrib-python @ {repo}#subdirectory=stubs/opencv-contrib-python" in paddlex
+    # without the script's other packages: linecaster alone
+    assert dependencies("abc123", ROOT / "environments/linecaster-pipeline.py", engines=False).requirements == [
+        f"linecaster[nvimgcodec,rapidfuzz] @ {repo}"]
 
 
-@pytest.mark.parametrize("script", sorted((ROOT / "pipelines").glob("*.py")), ids=lambda p: p.name)
+@pytest.mark.parametrize("script", ENVIRONMENTS, ids=[p.stem for p in ENVIRONMENTS])
 def test_jobs_resolve_the_locks_versions(script):
-    """A Job of every pipeline script is pinned to its lock: each package the lock takes from an index and the
+    """A Job of every environment is pinned to its lock: each package the lock takes from an index and the
     requirements reach is a constraint at the lock's version, nothing else is, and the script's overrides come
-    along (transcribe_page.py's pillow, without which its lock does not resolve)."""
+    along (Surya's pillow, without which its lock does not resolve)."""
     lock = lock_of(script)
     registry = {p["name"]: p["version"] for p in lock["package"] if "registry" in p.get("source", {})}
     d = dependencies("abc123", script)
     pins = dict(c.split("==", 1) for c in d.constraints)
     assert pins and all(registry[n] == v for n, v in pins.items())
-    assert not pins.keys() & {_name(r) for r in d.requirements}           # a requirement with a URL is no pin
+    assert not pins.keys() & {_name(r) for r in d.requirements if " @ " in r}   # a requirement with a URL is no pin
     assert d.overrides == script_metadata(script).get("tool", {}).get("uv", {}).get("override-dependencies", [])
-    assert pins.get("torch") == TORCH.get(script.relative_to(ROOT).as_posix(), (None,))[0]   # the lock's torch
-    if script.name == "transcribe_page.py":
+    torch = TORCH.get(script.relative_to(ROOT).as_posix(), (None,))[0]    # the lock's torch
+    assert torch is None or pins.get("torch") == torch or f"torch=={torch}" in d.requirements
+    if script.name == "linecaster-surya.py":
         assert d.overrides == ["pillow==12.3.0"] and pins["pillow"] == "12.3.0"
 
 
 def test_serve_command_for_a_pipeline():
     from linecaster.serving import serve_command
 
-    cmd = serve_command([{"name": "layout", "spec": "x:Y"}], 8101, script="pipelines/transcribe.py")
-    assert cmd[:6] == ["uv", "run", "--quiet", "--script", "pipelines/transcribe.py", "serve"]
+    cmd = serve_command([{"name": "layout", "spec": "x:Y"}], 8101, script="environments/linecaster-paddlex.py")
+    assert cmd[:6] == ["uv", "run", "--quiet", "--script", "environments/linecaster-paddlex.py", "serve"]
     assert cmd[6:10] == ["--port", "8101", "--max-queue", "16"]
 
 

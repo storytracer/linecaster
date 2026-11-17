@@ -265,7 +265,7 @@ def _sampled(rule: dict, truths, transcription: str) -> list[str]:
 def score_run(run: str | Path, truth: str | Path, benchmark: Benchmark, transcription: str = "ocr_new",
               policy: RenderingPolicy = DEFAULT_POLICY, run_id: str | None = None) -> dict[str, Any]:
     """Scores the run's page records against the ground truth's, in this process (``score_pair`` for each page of
-    the benchmark, then ``summarize``); ``pipelines/score.py`` does the same over many tasks. Returns
+    the benchmark, then ``summarize``); ``linecaster score`` does the same over many tasks. Returns
     ``summarize``'s result: ``records`` (score records), ``pages`` (per page: ``page_id``, ``item_id``, ``roles``,
     ``confusion``), ``rates``, ``roles``, ``pages_scored``, ``missing``, ``failed``, ``eligible``, ``conventions``."""
     if policy.ref != benchmark.policy:
@@ -329,7 +329,7 @@ def read_truth(folder: str, ids: set[str]) -> dict[str, dict]:
 
 def aggregate(scores: str, truth: str, benchmark: Benchmark, transcription: str = "ocr_new",
               policy: RenderingPolicy = DEFAULT_POLICY, run_id: str | None = None) -> dict[str, Any]:
-    """The run's result from the score files ``pipelines/score.py``'s tasks wrote (``scores/records/*.jsonl.gz``
+    """The run's result from the score files ``linecaster score``'s tasks wrote (``scores/records/*.jsonl.gz``
     and ``scores/pages/*.jsonl.gz``, local or fsspec): every page of the benchmark the run lacks scored as an empty
     output, then ``summarize``."""
     from datatrove.io import get_datafolder

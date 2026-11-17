@@ -47,7 +47,7 @@ def parser(description: str | None) -> argparse.ArgumentParser:
                         "OTLP endpoint")
     g.add_argument("--item-shards", type=int, default=None, metavar="N",
                    help="write the page records into N item shards (OUT/pages/<shard>/<rank>.jsonl.gz), so a later "
-                        "stage (pipelines/bind.py) reads whole items")
+                        "stage (linecaster bind) reads whole items")
     g = ap.add_argument_group("where it runs")
     g.add_argument("--on", choices=ON, default="local")
     g.add_argument("--tasks", type=int, default=None,
@@ -144,7 +144,7 @@ def input_options(ap: argparse.ArgumentParser) -> None:
     g.add_argument("--iiif-format", default="jpg", help="--manifests: the image format asked of IIIF image "
                                                         "services (jpg, png, tif, webp; what the server offers)")
     g.add_argument("--pages", help="page records of an earlier pipeline instead of IMAGES (e.g. "
-                                   "pipelines/harvest.py's OUT/pages), images fetched from their URIs")
+                                   "linecaster harvest's OUT/pages), images fetched from their URIs")
     g.add_argument("--uri-map", action="append", default=[], metavar="PREFIX=REPLACEMENT",
                    help="--pages: rewrite the image URIs that start with PREFIX before reading them (the images "
                         "moved since the records were written, or a local copy of remote files); repeatable")
@@ -171,7 +171,7 @@ def input_options(ap: argparse.ArgumentParser) -> None:
     g.add_argument("--items", metavar="TABLE",
                    help="items' remote files (resources) instead of IMAGES: Parquet (a folder or one .parquet file) "
                         "with --item-key and either --resource templates or one row per resource (--url-key, "
-                        "--kind-key, --name-key); pipelines/harvest.py fetches them as served")
+                        "--kind-key, --name-key); linecaster harvest fetches them as served")
     g.add_argument("--resource", action="append", default=[], metavar="KIND=URL",
                    help="--items: a resource of every item, its URL with {item} for the item id, e.g. "
                         "marcxml=https://catalog.example.org/{item}/marcxml; repeatable")

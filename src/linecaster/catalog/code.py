@@ -4,7 +4,7 @@ them is imported, so they need not be installed (their pins conflict; there is n
 Engines: the entry points in ``engines/*/pyproject.toml`` plus linecaster's own (``chat.v1`` and the rule-based
 engines of ``linecaster.engines``), each class's docstring, ``step``, ``capabilities``, ``scripts`` and ``Options``
 fields. Pipelines: the pipeline templates of ``linecaster.templates`` (imported; they import no engine), their
-``PIPELINE`` id, docstring, ``SLOTS``, the options ``options()`` adds, and their scripts in ``pipelines/``.
+``PIPELINE`` id, docstring, ``SLOTS`` and the options ``options()`` adds.
 """
 from __future__ import annotations
 
@@ -43,11 +43,12 @@ class Engine:
 @dataclass
 class Pipeline:
     id: str
-    source: Path | None             # the pipeline script (pipelines/<name>.py), None without the checkout
+    source: Path | None             # the script of the pipelines' environment, None without the checkout
     doc: str
     slots: dict[str, str]
     options: list[Option] = field(default_factory=list)
     template: Path | None = None       # the source file of its pipeline template (linecaster.templates.<name>)
+    command: str = ""                  # the command that runs it (linecaster <verb>)
 
 
 def _doc(node) -> str:
@@ -166,12 +167,23 @@ def _arguments(fn: ast.FunctionDef) -> list[Option]:
     return out
 
 
-def script_of(template, repo: Path | None = REPO) -> Path | None:
-    """The pipeline script that runs the pipeline template ``template`` (a module of ``linecaster.templates``): the
-    checkout's ``pipelines/<name>.py``, or ``None`` without a checkout or such a script."""
+def command_of(template) -> str:
+    """The command that runs the pipeline template ``template`` (a module of ``linecaster.templates``):
+    ``linecaster <verb>``."""
+    from linecaster.cli import VERBS
+
+    pid = getattr(template, "PIPELINE", None)
+    verb = next((v for v, p in VERBS.items() if p == pid), template.__name__.rpartition(".")[2])
+    return f"linecaster {verb}"
+
+
+def script_of(template=None, repo: Path | None = REPO) -> Path | None:
+    """The script of the environment pipelines run in (``environments/linecaster-pipeline.py``) in the checkout
+    ``repo``: what a run records and what a Job's packages are read from; ``None`` without a checkout. Every
+    pipeline template runs there, so ``template`` does not matter."""
     if repo is None:
         return None
-    script = repo / "pipelines" / f"{template.__name__.rpartition('.')[2]}.py"
+    script = Path(repo) / "environments" / "linecaster-pipeline.py"
     return script if script.is_file() else None
 
 
@@ -186,34 +198,8 @@ def pipelines(repo: Path | None = REPO) -> dict[str, Pipeline]:
         fn = ast.parse(inspect.getsource(template.options)).body[0]
         found[pid] = Pipeline(pid, script_of(template, repo), inspect.cleandoc(template.__doc__ or ""),
                               dict(getattr(template, "SLOTS", None) or {}), _arguments(fn),
-                              Path(inspect.getsourcefile(template)))
+                              Path(inspect.getsourcefile(template)), command_of(template))
     return found
-
-
-def script_dependencies(script: Path) -> list[str]:
-    """The names of the dependencies a pipeline script's PEP 723 block lists (``[]`` without one)."""
-    import re
-
-    component, inside = [], False
-    for line in script.read_text(encoding="utf-8").splitlines():
-        if line.strip() == "# /// script":
-            inside = True
-        elif inside and line.strip() == "# ///":
-            break
-        elif inside:
-            component.append(line[2:] if line.startswith("# ") else line.lstrip("#"))
-    if not component:
-        return []
-    deps = tomllib.loads("\n".join(component)).get("dependencies", [])
-    return [re.split(r"[\[<>=!~; @]", d, maxsplit=1)[0].strip().lower() for d in deps]
-
-
-def recipe_scripts(repo: Path | None = REPO) -> dict[str, Path]:
-    """The recipe scripts (``recipes/<id>.py``: a catalog recipe's environment and entry point) by recipe id; ``{}``
-    without the repository."""
-    if repo is None or not (repo / "recipes").is_dir():
-        return {}
-    return {p.stem: p for p in sorted((repo / "recipes").glob("*.py"))}
 
 
 def recipe_packages(recipe_id: str, c=None, repo: Path = REPO) -> set[str]:
@@ -232,29 +218,15 @@ def recipe_packages(recipe_id: str, c=None, repo: Path = REPO) -> set[str]:
 
 
 def install_hint(engine: str, repo: Path = REPO) -> str:
-    """What installs an engine that is not installed, for an error message: the engine package that provides it
-    (``engines/*/pyproject.toml``) and the pipeline scripts whose environments install that package; ``""`` when
-    the repository does not say (an installed linecaster without its checkout, or an unknown engine)."""
+    """What runs an engine that is not installed here, for an error message: the engine package that provides it
+    (``engines/*/pyproject.toml``) and its environment; ``""`` when the repository does not say (an installed
+    linecaster without its checkout, or an unknown engine)."""
     if repo is None or not (repo / "engines").is_dir():
         return ""
     found = engines(repo).get(engine)
     if found is None or found.package == "linecaster":
         return ""
-    scripts = [f.relative_to(repo).as_posix() for f in sorted(repo.glob("pipelines/*.py"))
-               if found.package in script_dependencies(f)]
-    recipes = [f.relative_to(repo).as_posix() for f in recipe_scripts(repo).values()
-               if found.package in script_dependencies(f)]
-    if scripts:
-        where = f", which {' and '.join(f'`{s}`' for s in scripts)} install{'s' if len(scripts) == 1 else ''}"
-    elif recipes:
-        where = (f", which the recipe script{'s' if len(recipes) > 1 else ''} "
-                 f"{' and '.join(f'`{s}`' for s in recipes)} install{'' if len(recipes) > 1 else 's'} "
-                 f"(`uv run {recipes[0]} IMAGES OUT`, or `uv run launch.py {Path(recipes[0]).stem} IMAGES OUT`; "
-                 "slots on top are overrides)")
-    else:
-        where = (", which no pipeline script here installs: run it in an environment that adds it (a script of "
-                 "your own with the engine package), or against a server started from one "
-                 "(`--backend served --endpoint URL`)")
-    return (f"`{engine}` is in the engine package `{found.package}` (engines/{found.source.relative_to(repo / 'engines').parts[0]}, "
-            f"not on PyPI){where}")
-
+    folder = found.source.relative_to(repo / "engines").parts[0]
+    return (f"`{engine}` is in the engine package `{found.package}` (engines/{folder}, not on PyPI): a pipeline "
+            f"runs it behind a server in the package's own environment (`linecaster transcribe ...` starts one; "
+            f"environments/linecaster-{folder}.py), and code that loads it itself needs the package installed")

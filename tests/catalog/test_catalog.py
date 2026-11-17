@@ -349,11 +349,11 @@ def test_describing_a_recipe_imports_no_engine():
     assert out["sha"] == Catalog().dirs[0].read_index()["recipes"]["squiddle"]["pipeline_sha256"]
 
 
-def test_a_missing_engine_names_its_package_and_the_scripts_that_install_it():
-    """Engine packages are not on PyPI: the error says where an engine is and which pipeline scripts install it, or,
-    for kraken, which no pipeline script installs, the recipe script that does."""
+def test_a_missing_engine_names_its_package_and_its_environment():
+    """Engine packages are not on PyPI: the error says which package an engine is in and where it runs, behind a
+    server in the package's own environment."""
     from linecaster.catalog import engine_class, engine_spec
-    from linecaster.catalog.code import install_hint, script_dependencies
+    from linecaster.catalog.code import install_hint
     from linecaster.catalog.registry import engine_ids
     from linecaster.errors import CatalogError
 
@@ -361,16 +361,14 @@ def test_a_missing_engine_names_its_package_and_the_scripts_that_install_it():
         pytest.skip("the kraken engine is installed here")
     with pytest.raises(CatalogError, match=r"needs engine 'kraken.recognition.v1', which is not installed: "
                                            r"`kraken.recognition.v1` is in the engine package `linecaster-kraken` "
-                                           r"\(engines/kraken, not on PyPI\), which the recipe script "
-                                           r"`recipes/squiddle.py` installs \(`uv run recipes/squiddle.py IMAGES OUT`, "
-                                           r"or `uv run launch.py squiddle IMAGES OUT`"):
+                                           r"\(engines/kraken, not on PyPI\): a pipeline runs it behind a server in "
+                                           r"the package's own environment \(`linecaster transcribe ...` starts one; "
+                                           r"environments/linecaster-kraken.py\)"):
         engine_spec("kraken-ppocrv6-medium")
-    with pytest.raises(CatalogError, match=r"`linecaster-paddlex` .*`pipelines/transcribe.py` installs\); "
+    with pytest.raises(CatalogError, match=r"`linecaster-paddlex` .*environments/linecaster-paddlex.py\).*; "
                                            r"installed: "):
         engine_class("paddlex.layout.v1")
     assert install_hint("paragraphs.unicode.v1") == "" and install_hint("nowhere.recognition.v1") == ""
-    script = Path(__file__).resolve().parents[2] / "pipelines" / "transcribe.py"
-    assert {"linecaster", "linecaster-paddlex", "linecaster-tesseract"} == set(script_dependencies(script))
 
 
 def test_a_vllm_preset_without_a_version_runs_on_linecaster_s_vllm():

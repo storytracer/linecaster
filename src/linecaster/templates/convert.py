@@ -3,14 +3,14 @@ by an image preset (``--preset``, ``ImageConverter``), decoded and encoded on th
 them and they support the format (``linecaster[nvimgcodec]``), else on the CPU. Images in OUT/images/<item>/<page>.<ext>, page
 records (each image's size, hashes, decoder and encoder) in OUT/pages, failed pages in OUT/rejects.
 
-    uv run pipelines/convert.py IMAGES OUT --preset webp-lossy-q80 --item-from-parent
-    uv run pipelines/convert.py IMAGES OUT --preset jpeg-q90 --set image.quality=85
-    uv run pipelines/convert.py OUT --pages OUT1/pages --preset jp2-lossless           # an earlier run's pages
-    uv run pipelines/convert.py OUT --parquet pages.parquet --image-key path --item-key item --id-key page \
+    linecaster convert IMAGES OUT --preset webp-lossy-q80 --item-from-parent
+    linecaster convert IMAGES OUT --preset jpeg-q90 --set image.quality=85
+    linecaster convert OUT --pages OUT1/pages --preset jp2-lossless           # an earlier run's pages
+    linecaster convert OUT --parquet pages.parquet --image-key path --item-key item --id-key page \
         --preset webp-lossy-q80                                  # a table of source paths and the ids they get
     ... --set image.accel=cpu                                    # never the GPU; =gpu: an error where it cannot
 
-The presets (``linecaster presets``, step ``image``): ``webp-lossy-q80``, ``jpeg-q90``, ``jp2-lossless``, ``png``,
+The presets (``linecaster presets list``, step ``image``): ``webp-lossy-q80``, ``jpeg-q90``, ``jp2-lossless``, ``png``,
 ``working-image`` (lossless WebP); ``--set image.OPTION=VALUE`` over a preset's options (``format``, ``quality``,
 ``lossless``, ``psnr``, ``method``, ``compress_level``, ``accel``). A page goes through two stages, decoding and
 encoding, each with a window saturate's controller adapts to the throughput and the machine's memory (``--window``
@@ -56,7 +56,7 @@ def pipeline(a, script: str):
     from linecaster.execution.cpus import available_cpus
 
     if not a.preset:
-        raise PipelineConfigError("convert: pick --preset (an image preset, e.g. webp-lossy-q80; `linecaster presets`)")
+        raise PipelineConfigError("convert: pick --preset (an image preset, e.g. webp-lossy-q80; `linecaster presets list`)")
     over = run.overrides(a.set, steps=["image"])
     out = a.out.rstrip("/")
     convert = ImageConverter(f"{out}/images", a.preset, options=over.get("image"), skip_existing=not a.overwrite,

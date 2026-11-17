@@ -5,8 +5,8 @@ every task is done the driver puts them together (``linecaster.evaluation.run.ag
 scored as empty outputs, the corpus rates with their bootstrap intervals, the conventions check) into
 OUT/scores.parquet and OUT/evidence.yaml, as ``linecaster score`` writes them in one process.
 
-    uv run pipelines/score.py RUN/scores --pages RUN/pages --ground-truth TRUTH --benchmark benchmark.yaml
-    uv run pipelines/score.py s3://bucket/run/scores --pages s3://bucket/run/pages --ground-truth s3://bucket/truth \
+    linecaster score RUN/scores --pages RUN/pages --ground-truth TRUTH --benchmark benchmark.yaml
+    linecaster score s3://bucket/run/scores --pages s3://bucket/run/pages --ground-truth s3://bucket/truth \
         --benchmark benchmark.yaml --preset lightonocr-3-0.8b --on ray --tasks 32
     ... --workers 64                                   # tasks at once on this machine
 

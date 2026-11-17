@@ -180,11 +180,12 @@ def _torch(requirement: str) -> bool:
 def test_jobs_dependencies():
     from linecaster.execution import jobs
 
-    deps = jobs.dependencies("abc123", jobs.ROOT / "pipelines/transcribe.py").requirements
+    deps = jobs.dependencies("abc123", jobs.ROOT / "environments/linecaster-pipeline.py").requirements
     # the script's extras but Ray, which a Job leaves out: nvImageCodec decodes the pages on the Job's GPU
-    assert deps[0] == "linecaster[nvimgcodec] @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
-    assert "opencv-contrib-python @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz#subdirectory=stubs/opencv-contrib-python" in deps
-    assert not any("kraken" in d or _torch(d) for d in deps)       # the modular pipeline has no kraken, no torch
+    assert deps[0] == "linecaster[nvimgcodec,rapidfuzz] @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
+    assert not any("kraken" in d or "paddle" in d or _torch(d) for d in deps)   # the pipelines' environment: no engine
+    paddlex = jobs.dependencies("abc123", jobs.ROOT / "environments/linecaster-paddlex.py").requirements
+    assert "opencv-contrib-python @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz#subdirectory=stubs/opencv-contrib-python" in paddlex
     assert jobs.dependencies("abc123", engines=False).requirements == [
         "linecaster @ https://github.com/storytracer/linecaster/archive/abc123.tar.gz"]
     with pytest.raises(PipelineConfigError, match="give the pipeline.s script"):   # engines expected, no script

@@ -564,7 +564,7 @@
       "additionalProperties": false,
       "properties": {
         "path": {
-          "description": "the pipeline script, relative to its git checkout (else its file name; a recipe script run from its URL: recipes/<id>.py)",
+          "description": "the script the run started in (the pipelines' environment, or a downstream project's script), relative to its git checkout, else its file name",
           "title": "Path",
           "type": "string"
         },

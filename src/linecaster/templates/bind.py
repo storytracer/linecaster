@@ -4,10 +4,10 @@ strategies. It reads the page records of a transcribe run; written in item shard
 reads whole shard folders, so it sees every page of its items. No engine or GPU is needed: the steps are rule-based,
 each a preset.
 
-    uv run pipelines/bind.py OUT1/pages OUT2 --paragraphs unicode-paragraphs --document linked-document
+    linecaster bind OUT1/pages OUT2 --paragraphs unicode-paragraphs --document linked-document
     ... --text literal:txt --text latin-historic+flow+unicode-marks:md    # texts by named strategies
-    uv run pipelines/transcribe.py IMAGES OUT1 ... --tasks 4000 --item-shards 64
-    uv run pipelines/bind.py OUT1/pages OUT2 ... --tasks 64
+    linecaster transcribe IMAGES OUT1 ... --tasks 4000 --item-shards 64
+    linecaster bind OUT1/pages OUT2 ... --tasks 64
     ... --set document.sections=true          # an option over the preset's
     ... --jsonl                                  # the texts as JSON Lines too
     ... --on hf-jobs --namespace NS --commit <sha> --flavor cpu-upgrade --tasks 64

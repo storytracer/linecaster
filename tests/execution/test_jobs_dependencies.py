@@ -224,7 +224,7 @@ def test_a_derivatives_script_with_a_git_linecaster_needs_no_commit(tmp_path):
     s = script(tmp_path, ["linecaster[urlpkg]"], {"linecaster": f'{{ git = "{REPO}", tag = "v0.3.2" }}'})
     assert not jobs.needs_commit(s)
     assert jobs.dependencies(None, s).requirements == [f"linecaster[urlpkg] @ git+{REPO}@v0.3.2"]
-    own = jobs.ROOT / "pipelines" / "bind.py"
+    own = jobs.ROOT / "environments" / "linecaster-pipeline.py"
     assert jobs.needs_commit(own) and jobs.needs_commit(None)
     with pytest.raises(PipelineConfigError, match="--commit"):
         jobs.dependencies(None, own)

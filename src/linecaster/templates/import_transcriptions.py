@@ -12,11 +12,11 @@ context (``language``, ``script`` and ``direction`` state the page's writing sys
 unless ``--read-images`` reads them for their size (a transcription is fitted to it; a line image's line is the whole
 image). Page records in OUT/pages, failed pages in OUT/rejects.
 
-    uv run pipelines/import_transcriptions.py OUT --parquet pages.parquet --id-key page --item-key item \\
+    linecaster import OUT --parquet pages.parquet --id-key page --item-key item \\
         --data-key wikitext --context-key title --context-key revision \\
         --importer import.mediawiki.v1 --set import.site=SITE --set import.conventions=example
-    uv run pipelines/import_transcriptions.py OUT --parquet ocr.parquet --data-key alto --importer alto-import
-    uv run pipelines/import_transcriptions.py OUT --parquet lines.parquet --data-key text --context-key language \\
+    linecaster import OUT --parquet ocr.parquet --data-key alto --importer alto-import
+    linecaster import OUT --parquet lines.parquet --data-key text --context-key language \\
         --importer text-import --set import.line_image=true --read-images
 """
 from linecaster.components.importers.transcription_importer import TranscriptionImporter

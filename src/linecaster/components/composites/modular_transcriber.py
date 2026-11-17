@@ -1,5 +1,5 @@
 """``ModularTranscriber``: the modular way to read a page's lines: layout -> lines -> line assignment -> line
-recognition, each model step with its own engine and backend (``pipelines/transcribe.py``)."""
+recognition, each model step with its own engine and backend (``linecaster transcribe``)."""
 from __future__ import annotations
 
 from linecaster.core.composite import Composite

@@ -35,8 +35,8 @@ def reader(a: argparse.Namespace, manifest_folder: str | None = None, task_per_i
            reuse_folder: str | None = None, read_images: bool = True, reuse_index: str | None = None,
            read_metadata: bool | None = None):
     """The reader for the input options. ``manifest_folder``: where ``ManifestReader`` saves the manifests it
-    reads (``pipelines/harvest.py``); ``task_per_item``: one item per task when the reader chooses the task count
-    (``--parquet`` with ``--item-key``, ``--manifests``; ``pipelines/harvest.py``); ``reuse_folder``: where the
+    reads (``linecaster harvest``); ``task_per_item``: one item per task when the reader chooses the task count
+    (``--parquet`` with ``--item-key``, ``--manifests``; ``linecaster harvest``); ``reuse_folder``: where the
     pipeline writes its images, so a resumed run passes the ones already there on without a request. The sample
     options give the reader its ``sample`` (``sample_rule``); with ``--manifests`` the manifests it reads go to
     ``manifest_folder``, by default ``OUT/manifests``. ``reuse_index``: the index of earlier harvests' page images a

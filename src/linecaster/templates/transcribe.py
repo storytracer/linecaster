@@ -1,4 +1,4 @@
-r"""Page images to text, by the models you pick from the catalog's presets (`linecaster presets`). What
+r"""Page images to text, by the models you pick from the catalog's presets (`linecaster presets list`). What
 --recognition names decides the pipeline:
 
 * **a vision-language model** (a chat preset, or a model's Hugging Face id) reads the whole page, or with a --layout
@@ -6,6 +6,10 @@ r"""Page images to text, by the models you pick from the catalog's presets (`lin
   --recognition-endpoint names a running server.
 * **a line recognizer** reads line by line: pick --layout (a layout model, or `single-region` for the page as one
   region) and --lines with it, optionally --tables and --formulas.
+* **a page engine** reads the whole page too: a vendor's package (Indra OCR), one attached to a vLLM server (Surya
+  OCR), or a client of a vendor's page pipeline behind its own HTTP API (Falcon-OCR, OXR). Each task starts the
+  service the preset names (``VendorServer``: ``vllm serve`` on the pinned checkpoint, or the vendor image's
+  entrypoint) unless --recognition-endpoint names a running one.
 
 After either, the rule-based steps, each a preset too: headings (--hierarchy), paragraphs (--paragraphs; without
 one the page stays as laid out) and the page's document (--document); they need the regions and lines a line
@@ -15,15 +19,14 @@ recognizer's steps or a grounding model give. Page records in OUT/pages; with --
 vision-language model's Markdown as it gave it) or its document, html and json from its document; with --item-texts
 one file per item and --text (an item stage: the item's paragraphs and document made for the item as one, written by
 each text's transcription strategy). Nothing is normalized unless a strategy is named. The script's environment has
-PaddleX and Tesseract; kraken's presets (the squiddle recipe's recognition) run in the recipe's own script,
-recipes/squiddle.py (uv run launch.py squiddle IMAGES OUT), or here with --backend served --endpoint against a
-server started from it; page engines (Indra, Surya, the vendors' services) run in pipelines/transcribe_page.py.
+Every engine runs in its own package's environment, behind a server each task starts for itself, so presets of
+any engine packages combine; --endpoint names a server that runs already.
 
-    uv run pipelines/transcribe.py IMAGES OUT --recognition lightonocr-2-1b                # vLLM here, else built by uv
-    uv run pipelines/transcribe.py IMAGES OUT --recognition dots-ocr --recognition-endpoint http://127.0.0.1:8000/v1
-    uv run pipelines/transcribe.py IMAGES OUT --layout pp-doclayoutv3 --recognition minicpm-ocr-1.0   # region by region
+    linecaster transcribe IMAGES OUT --recognition lightonocr-2-1b                # vLLM here, else built by uv
+    linecaster transcribe IMAGES OUT --recognition dots-ocr --recognition-endpoint http://127.0.0.1:8000/v1
+    linecaster transcribe IMAGES OUT --layout pp-doclayoutv3 --recognition minicpm-ocr-1.0   # region by region
     ... --files OUT/files --formats md          # the model's Markdown, a file per page
-    uv run pipelines/transcribe.py IMAGES OUT --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det \
+    linecaster transcribe IMAGES OUT --layout pp-doclayoutv3 --lines pp-ocrv6-medium-det \
         --recognition paddlex-ppocrv6-medium                                              # a model for each step
     ... --recognition tesseract-best-latin --tables slanet-plus
     ... --hierarchy ratios --paragraphs unicode-paragraphs --document linked-document
@@ -34,23 +37,31 @@ server started from it; page engines (Indra, Surya, the vendors' services) run i
     ... --set "recognition.repair_max_tokens=[8192, 12288]"   # a model's repair passes (below); =0: off
     ... --set recognition.max_tokens=6000 --set recognition.temperature=0   # the sampling over the preset's
     ... --no-repetition-detection               # loops run to max_tokens again (below)
-    ... --backend served                        # a server in the task
+    linecaster transcribe IMAGES OUT --recognition indra-ocr                              # a page engine
+    ... --recognition oxr-1.0 --recognition-endpoint http://127.0.0.1:8000                # its service runs already
     ... --files OUT/files --formats md,html,json --naming flat --suffix .paddle --furniture   # <page>.paddle.md, ...
-    uv run recipes/squiddle.py IMAGES OUT       # the recipe squiddle, in its own environment
-    uv run pipelines/transcribe.py OUT2 --pages OUT/pages --repair-only --recognition lightonocr-3-0.8b
+    linecaster transcribe IMAGES OUT --recipe squiddle                                    # a recipe fills the slots
+    linecaster transcribe OUT2 --pages OUT/pages --repair-only --recognition lightonocr-3-0.8b
                                                 # the repair pass over page records written before
-    uv run pipelines/transcribe.py serve --layout pp-doclayoutv3 ...    # linecaster serve with the presets named
-    uv run pipelines/transcribe.py ray start --head --num-gpus 8        # then --on ray --tasks 64
+    linecaster transcribe serve --layout pp-doclayoutv3 ...    # linecaster serve with the presets named
+    linecaster transcribe ray start --head --num-gpus 8        # then --on ray --tasks 64
     ... --on hf-jobs --namespace NS --commit <sha> --tasks 64
 
 ``linecaster.execution.run`` has the options every pipeline shares; ``--recipe`` fills the slots.
+
+**Page engines.** A vendor's service runs inside the vendor's image (the preset's ``serve.image``): the pipeline
+runs there too, in its own uv environment, and the service in the image's own environments (``VendorServer`` leaves
+the pipeline's out of its environment). Its entrypoint listens on the image's ports, so one task per machine starts
+it; more tasks share one service with --recognition-endpoint. On HF Jobs the Job's image is the preset's
+``serve.image`` unless --image is given; it needs uv (the vLLM and OXR images have it, the Falcon-OCR image does
+not).
 
 **Vision-language models.** The server is the preset's release (vLLM: linecaster's ``VLLM_VERSION`` unless the preset names another; SGLang:
 its ``serve.version``, with the preset's ``server_packages``): the one on ``PATH`` or in the image when it is that
 release (``--server-env auto``, the default: vLLM's image at linecaster's pin serves every preset on it), else in an
 environment uv builds once per machine (``--server-env uv`` always; ``path`` takes the one there, whatever it is).
 
---recognition takes a chat preset of the catalog (``linecaster presets``; ``id``) or a Hugging Face
+--recognition takes a chat preset of the catalog (``linecaster presets list``; ``id``) or a Hugging Face
 id (that model's page preset, with --layout its region preset where it has one). On HF Jobs the server runs
 in the Job's image: the one the preset was validated with (its ``serve.image``) unless --image is given. It
 has ``uv``, Python 3.12 and ``vllm`` on PATH, so the pipeline runs in the uv environment the executor builds
@@ -101,6 +112,7 @@ from linecaster.components.formulas.formula_recognizer import FormulaRecognizer
 from linecaster.components.recognition.line_recognizer import LineRecognizer
 from linecaster.components.recognition.page_recognizer import PageRecognizer, RegionRecognizer
 from linecaster.components.servers.serve import VLMServer
+from linecaster.components.servers.service import VendorServer
 from linecaster.components.tables.table_recognizer import TableRecognizer
 from linecaster.components.writers.files import PAGE_FILE_EXTENSIONS, PageFileWriter
 from linecaster.components.writers.items import ItemDocumentWriter, ItemTextWriter, parse_texts
@@ -166,7 +178,11 @@ def options(ap):
     ap.add_argument("--endpoint-for", action="append", default=[], metavar="STEP=URL",
                     help="a different server for one step")
     vlm = ap.add_argument_group("vision-language models")
-    vlm.add_argument("--recognition-endpoint", help="a running OpenAI-compatible server for the model")
+    vlm.add_argument("--recognition-endpoint",
+                     help="a running server for the model: an OpenAI-compatible one (.../v1), or a page engine's "
+                          "service (its base URL)")
+    vlm.add_argument("--boot-timeout", type=int, default=1800,
+                     help="seconds a page engine's service may take to start")
     vlm.add_argument("--gpu-memory-utilization", type=float, default=None)
     vlm.add_argument("--no-speculative", action="store_true", help="plain decoding where the spec has a draft")
     vlm.add_argument("--initial-window", type=int, default=8)
@@ -182,25 +198,27 @@ def options(ap):
                           "pages that stopped at max_tokens and have none yet; the others are written unchanged")
 
 
-def reads_pages(a) -> bool:
-    """Whether --recognition names a vision-language model (a chat preset, or a Hugging Face id, which has a
-    slash), which reads pages or regions itself; a line recognizer reads the lines the steps before it find. A page
-    engine's preset is a ``PipelineConfigError`` that names its own pipeline script."""
+def reader(a) -> str:
+    """What --recognition names: ``"vlm"`` (a chat preset, or a Hugging Face id, which has a slash: a
+    vision-language model reads pages or regions itself), ``"page"`` (a page engine's preset) or ``"lines"`` (a
+    line recognizer reads the lines the steps before it find)."""
     from linecaster.catalog.registry import catalog, entry_id
 
     if not a.recognition:
-        return False
+        return "lines"
     c = catalog()
     pid = entry_id(a.recognition, "preset")
     if pid not in c.presets:
-        return "/" in a.recognition
+        return "vlm" if "/" in a.recognition else "lines"
     preset = c.preset(pid)
     if preset.engine == CHAT_ENGINE:
-        return True
-    if preset.capabilities.unit == "page":
-        raise PipelineConfigError(f"transcribe: {pid} is a page engine's preset: uv run pipelines/transcribe_page.py "
-                                  f"IMAGES OUT --recognition {pid} (or uv run launch.py {pid} IMAGES OUT)")
-    return False
+        return "vlm"
+    return "page" if preset.page_preset else "lines"
+
+
+def reads_pages(a) -> bool:
+    """Whether a vision-language model reads the pages (``reader``)."""
+    return reader(a) == "vlm"
 
 
 def chosen(a) -> dict[str, str]:
@@ -208,6 +226,8 @@ def chosen(a) -> dict[str, str]:
     the ``Chat`` backend), only the layout model that finds its regions."""
     if reads_pages(a):
         return {"layout": a.layout} if a.layout else {}
+    if reader(a) == "page":
+        return {"recognition": a.recognition}
     picks = {"layout": a.layout, "lines": a.lines, "recognition": a.recognition, "tables": a.tables,
              "formulas": a.formulas}
     return {step: preset for step, preset in picks.items() if preset}
@@ -230,8 +250,11 @@ def sets(a) -> dict[str, dict]:
 
 def models(a) -> list[dict]:
     over = sets(a)
-    return [{"name": step, "preset": preset, **({"overrides": over[step]} if step in over else {})}
-            for step, preset in chosen(a).items()]
+    found = [{"name": step, "preset": preset, **({"overrides": over[step]} if step in over else {})}
+             for step, preset in chosen(a).items()]
+    if reader(a) == "page" and a.recognition_endpoint:           # a service that runs already: the engine asks there
+        found[0]["overrides"] = {**found[0].get("overrides", {}), "endpoint": a.recognition_endpoint}
+    return found
 
 
 def after_recognition(a, over: dict) -> list:
@@ -274,7 +297,7 @@ def line_by_line(a, script: str) -> list:
     missing = [f"--{s}" for s in ("layout", "lines") if not getattr(a, s)]
     if missing:
         raise PipelineConfigError(f"transcribe: {a.recognition} reads lines: pick {' and '.join(missing)} "
-                                  "(`linecaster presets` lists the presets; --layout single-region reads the page "
+                                  "(`linecaster presets list` lists the presets; --layout single-region reads the page "
                                   "as one region)")
     given = [f"--{o.replace('_', '-')}" for o in ("recognition_endpoint", "repair_only", "no_repetition_detection",
                                                   "no_speculative") if getattr(a, o)]
@@ -339,11 +362,32 @@ def by_a_vlm(a, script: str):
     return steps + after_recognition(a, over) + servers, {"image": spec.job_image, "engines": regions}
 
 
+def by_a_page_engine(a, script: str):
+    """A page engine reads the whole page (``PageRecognizer`` on the engine, hosted by its package's server), with
+    the service its preset names (``VendorServer``) unless --recognition-endpoint names a running one; returns the
+    components and what a Job needs (the service's image)."""
+    from linecaster.catalog.registry import catalog
+
+    given = [f"--{s}" for s in ("layout", "lines", "tables", "formulas") if getattr(a, s)]
+    if given:
+        raise PipelineConfigError(f"transcribe: {a.recognition} is a page engine and reads the page itself: leave "
+                                  f"out {' and '.join(given)}")
+    p = catalog().preset(a.recognition.partition("@")[0])
+    b, servers = run.engines(a, models(a), script)
+    steps = [run.reader(a), PageRecognizer(b["recognition"])]
+    if p.serve is not None and not a.recognition_endpoint:
+        # last: the service starts before the engine loads (components warm up as the stream reaches them, the last first)
+        servers.append(VendorServer(a.recognition, boot_timeout=a.boot_timeout, server_env=run.server_env(a)))
+    return (steps + after_recognition(a, sets(a)) + servers,
+            {"image": p.serve.image if p.serve is not None else None, "engines": True})
+
+
 def pipeline(a, script: str):
     if not a.recognition:
-        raise PipelineConfigError("transcribe: pick --recognition (`linecaster presets --step recognition` lists the "
-                                  "presets): a vision-language model, or a line recognizer with --layout and --lines")
-    return by_a_vlm(a, script) if reads_pages(a) else line_by_line(a, script)
+        raise PipelineConfigError("transcribe: pick --recognition (`linecaster presets list --step recognition` "
+                                  "lists the presets): a vision-language model, a page engine, or a line recognizer "
+                                  "with --layout and --lines")
+    return {"vlm": by_a_vlm, "page": by_a_page_engine, "lines": line_by_line}[reader(a)](a, script)
 
 
 #: what a recipe for this pipeline names (``linecaster.catalog.schema.RecipeDoc.pipeline``) and its slots

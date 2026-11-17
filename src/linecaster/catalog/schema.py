@@ -269,7 +269,7 @@ class PresetDoc(_Doc):
 
     @property
     def page_preset(self) -> bool:
-        """Whether one model reads the whole page (``recognition`` with ``unit: page``; ``launch.py`` runs it)."""
+        """Whether one model reads the whole page (``recognition`` with ``unit: page``)."""
         return self.step == "recognition" and self.capabilities.unit == "page"
 
 
@@ -297,7 +297,7 @@ class RecipeDoc(_Doc):
     schema_: Literal["linecaster.recipe"] = Field(alias="schema")
     id: str
     pipeline: str = Field(description="the pipeline it fills, by its versioned id, e.g. transcribe.v1 "
-                                      "(pipelines/transcribe.py)")
+                                      "(linecaster transcribe)")
     presets: dict[str, str] = Field(description="slot -> preset id")
     options: dict[str, Any] = Field(default_factory=dict, description="the pipeline's options, by name")
     provenance: Provenance = Field(default_factory=Provenance)

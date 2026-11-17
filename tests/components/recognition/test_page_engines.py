@@ -1,5 +1,5 @@
 """Page engines: ``PageRecognizer`` on an in-process engine, ``VendorServer`` (the service a page preset names),
-the page pipeline script (``pipelines/transcribe_page.py``, in the describe mode) and launching a page engine's
+the transcribe pipeline with a page engine's preset (in the describe mode) and launching a page engine's
 preset. With the fake page engine and a fake service; the engines themselves are tested in their packages."""
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ from linecaster.core.page import page_of
 from linecaster.components.recognition.page_recognizer import PageRecognizer
 from linecaster.components.servers.service import VendorServer
 from linecaster.errors import PipelineConfigError, ServerError
-from linecaster.templates import transcribe_page
+from linecaster.templates import transcribe as transcribe_page
 from linecaster.execution import run
 from linecaster.execution.provenance import functional_component
 from linecaster.testing import check_engine, fake_service, sample_documents
@@ -110,10 +110,10 @@ def test_the_page_pipeline_starts_the_preset_s_service():
     assert "VendorServer" not in [type(b).__name__ for b in _components(["--recognition", "indra-ocr"])]
 
 
-def test_the_page_pipeline_takes_page_engines_only():
-    with pytest.raises(PipelineConfigError, match="chat preset"):
-        _components(["--recognition", "lightonocr-2-1b"])
-    with pytest.raises(PipelineConfigError, match="does not read whole pages"):
+def test_a_page_engine_reads_the_page_itself():
+    with pytest.raises(PipelineConfigError, match="is a page engine and reads the page itself: leave out --lines"):
+        _components(["--recognition", "indra-ocr", "--lines", "pp-ocrv6-medium-det"])
+    with pytest.raises(PipelineConfigError, match="reads lines: pick --layout and --lines"):
         _components(["--recognition", "kraken-ppocrv6-medium"])
 
 

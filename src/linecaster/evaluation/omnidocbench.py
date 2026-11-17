@@ -425,7 +425,7 @@ def page_id(entry: dict) -> str:
 
 def entries(path) -> Iterator[tuple[str, dict]]:
     """``(page id, entry)`` for each entry of OmniDocBench's ground-truth JSON (a list of pages; a local path or any
-    fsspec URI): the rows of a table ``pipelines/import_transcriptions.py`` reads with ``--data-key`` (each entry's
+    fsspec URI): the rows of a table ``linecaster import`` reads with ``--data-key`` (each entry's
     JSON) and the importer ``omnidocbench-import``."""
     import json
 

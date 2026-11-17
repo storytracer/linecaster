@@ -335,21 +335,21 @@ class ImageParquetReader(Sampled, Contracted, ParquetReader):
             rows, in the tables' order, are divided over the tasks in equal shards (with ``task_per_item`` by item),
             and ``auto_tasks`` counts them. A row's image is read with the other sample rows of its row group. The
             first row of an id that is listed twice. Excludes ``max_pages``. Default: every row.
-        reuse_folder: where ``ImageFilesWriter`` writes the images (``pipelines/harvest.py``: ``OUT/images``): a
+        reuse_folder: where ``ImageFilesWriter`` writes the images (``linecaster harvest``: ``OUT/images``): a
             page whose file is already there is read from it instead of from the source
             (``linecaster.components.readers.existing``: one listing per item), so a resumed harvest does not fetch it
             again; its record is complete and says ``image.extra["reused"]``. A copy that cannot be read is fetched
             from the source. An item's listing that takes over ``LISTING_TIMEOUT`` (60 s) or fails is a warning and a
             stat (``reuse_listing_timeouts``, ``reuse_listing_errors``), and its pages are fetched again. Default:
             none.
-        reuse_index: the index of earlier harvests' page images (``pipelines/harvest.py --reuse-from``:
+        reuse_index: the index of earlier harvests' page images (``linecaster harvest --reuse-from``:
             ``OUT/logs/reuse-from.parquet``, ``linecaster.components.readers.earlier``): a page whose source URL an earlier
             harvest fetched is read from its copy there (checked by ``sha256``) after this run's own copy
             (``reuse_folder``) and before a fetch, and written into this run's folder; its record says
             ``image.extra["reused_from"]`` and ``["reused_from_uri"]``.
         task_per_item: the tasks divide the items (the ``item_key`` values, needs it; an item's rows need not be
             together), not the rows, and ``auto_tasks`` is one task per item: each item whole in its task, a task that
-            fails costs one item (``pipelines/harvest.py``). Default: rows in equal shards.
+            fails costs one item (``linecaster harvest``). Default: rows in equal shards.
         paths_file, glob_pattern, recursive, file_progress, doc_progress: datatrove's ``ParquetReader`` arguments.
         shuffle_files: read the files of a task's shard in random order.
         http_policy: an HTTP policy file (``linecaster.net.policy``): settings for every host of the image URLs

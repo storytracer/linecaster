@@ -59,7 +59,7 @@ def preset_page(c: Catalog, pid: str) -> str:
     if body:
         lines += [body, ""]
     if p.page_preset:
-        lines += ["```bash", f"uv run launch.py {pid} IMAGES OUT", "```", ""]
+        lines += ["```bash", f"linecaster transcribe IMAGES OUT --recognition {pid}", "```", ""]
     rows = [("Step", p.step + (f" (reads {p.capabilities.unit}s)" if p.capabilities.unit else "")),
             ("Engine", f"[`{p.engine}`](../../engines/{p.engine}.md)")]
     if p.model is not None:
@@ -145,7 +145,7 @@ def engine_page(c: Catalog, e: code.Engine, out: Path, links: Links) -> str:
 
 def pipeline_page(c: Catalog, pl: code.Pipeline, out: Path, links: Links) -> str:
     template = f"linecaster.templates.{pl.template.stem}"
-    lines = [f"# {pl.id}", "", f"*Pipeline · [`{pl.source.name}`]({links.to(pl.source, out / 'pipelines')}) · "
+    lines = [f"# {pl.id}", "", f"*Pipeline · `{pl.command}` · "
                                f"template [`{template}`]({links.to(pl.template, out / 'pipelines')})*", "", _md(pl.doc), ""]
     if pl.slots:
         lines += ["## Slots", "", "Each slot takes a preset of that step; a recipe fills them all.", "",
@@ -168,11 +168,9 @@ def recipe_page(c: Catalog, rid: str) -> str:
                              f"{rc.pipeline}.md) · {rc.support}*", ""]
     if body:
         lines += [body, ""]
-    lines += ["```bash", f"uv run launch.py {rid} IMAGES OUT", "```", "",
-              f"Its script, [`recipes/{rid}.py`]({GITHUB}/recipes/{rid}.py), is its environment: the engine packages "
-              "its presets need. It runs without a checkout too:", "",
-              "```bash", f"uv run https://raw.githubusercontent.com/storytracer/linecaster/main/recipes/{rid}.py IMAGES OUT",
-              "```", ""]
+    lines += ["```bash", f"linecaster transcribe IMAGES OUT --recipe {rid}", "```", "",
+              "A slot named on the command line replaces the recipe's preset there, and the run record lists it as "
+              "an override.", ""]
     lines += _table(("Slot", "Preset"), [(slot, f"[`{ref}`](../{preset_path(c, ref.rsplit('@', 1)[0])})")
                                          for slot, ref in rc.presets.items()])
     if rc.options:

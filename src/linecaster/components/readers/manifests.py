@@ -107,7 +107,7 @@ class ManifestReader(Sampled, Contracted, BaseDiskReader):
       tasks in equal shards (``linecaster.components.readers.tables``), so one table works with any number of tasks.
 
     ``auto_tasks`` is the task count for about ``ITEMS_PER_TASK`` items per task, or one item per task with
-    ``task_per_item`` (``pipelines/harvest.py``), which ``linecaster.execution.run`` uses for a pipeline without engines.
+    ``task_per_item`` (``linecaster harvest``), which ``linecaster.execution.run`` uses for a pipeline without engines.
 
     A manifest is one entry, so an item's pages stay in one task (``whole_items``). An entry that is a IIIF
     Collection stands for its manifests, each an item named by its own link (a table's ``item_key`` does not apply
@@ -162,15 +162,15 @@ class ManifestReader(Sampled, Contracted, BaseDiskReader):
         http_policy: an HTTP policy file (``linecaster.net.policy``): settings per host, with ``http`` between its
             root and its hosts, for every request (manifests, images, OCR files).
         default_metadata: goes into every page's metadata.
-        task_per_item: ``auto_tasks`` gives one task per item (``pipelines/harvest.py``); default about
+        task_per_item: ``auto_tasks`` gives one task per item (``linecaster harvest``); default about
             ``ITEMS_PER_TASK`` items per task.
-        reuse_folder: where ``ImageFilesWriter`` writes the images (``pipelines/harvest.py``: ``OUT/images``): a
+        reuse_folder: where ``ImageFilesWriter`` writes the images (``linecaster harvest``: ``OUT/images``): a
             page whose file is already there is read from it instead of from the source
             (``linecaster.components.readers.existing``); the manifest is still read. An item's listing that takes over
             ``LISTING_TIMEOUT`` (60 s) or fails is a warning and a stat (``reuse_listing_timeouts``,
             ``reuse_listing_errors``), and its pages are fetched again. Not with ``existing_ocr`` (its OCR files would
             need fetching anyway).
-        reuse_index: the index of earlier harvests' page images (``pipelines/harvest.py --reuse-from``:
+        reuse_index: the index of earlier harvests' page images (``linecaster harvest --reuse-from``:
             ``OUT/logs/reuse-from.parquet``, ``linecaster.components.readers.earlier``): a page whose source URL an earlier
             harvest fetched is read from its copy there (checked by ``sha256``) after this run's own copy
             (``reuse_folder``) and before a fetch (looked up per item), and written into this run's folder; its record says

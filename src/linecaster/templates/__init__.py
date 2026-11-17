@@ -1,5 +1,5 @@
 """The pipeline templates, each in a file of this package named like its pipeline script and its pipeline id
-(``linecaster.templates.transcribe``: ``pipelines/transcribe.py``, ``transcribe.v1``).
+(``linecaster.templates.transcribe``: ``linecaster transcribe``, ``transcribe.v1``).
 
 A template has its command line's help text (its docstring), the options it adds (``options(ap)``), the engines the
 parsed options ask for (``models(a)``), its components (``pipeline(a, script)``), its pipeline id (``PIPELINE``) and,
@@ -27,7 +27,8 @@ from linecaster.errors import PipelineConfigError
 
 #: pipeline ids of earlier releases and the pipeline that took them over: recipes and run records that name one
 #: still find their template (compatibility: a retired id stays registered)
-RETIRED = {"transcribe_modular.v1": "transcribe.v1", "transcribe_vlm.v1": "transcribe.v1"}
+RETIRED = {"transcribe_modular.v1": "transcribe.v1", "transcribe_vlm.v1": "transcribe.v1",
+           "transcribe_page.v1": "transcribe.v1"}
 
 
 def current(pipeline_id: str) -> str:

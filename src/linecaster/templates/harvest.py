@@ -15,16 +15,16 @@ resume of that folder with other --reuse-from folders is an ordinary resume. Pag
 (OUT/logs/reuse-from.parquet: source URL, copy, sha256; the newest folder wins), each task looks up only its own URLs
 there, and a page read from an earlier copy says ``image.extra.reused_from``; not with --existing-ocr.
 
-    uv run pipelines/harvest.py --manifests items.parquet --manifest-key manifest_url --item-key item_id OUT \
+    linecaster harvest --manifests items.parquet --manifest-key manifest_url --item-key item_id OUT \
         --rate-limit 5/1 --existing-ocr
-    uv run pipelines/harvest.py --items pages.parquet --item-key lccn OUT --http-policy http-policy.yaml \
+    linecaster harvest --items pages.parquet --item-key lccn OUT --http-policy http-policy.yaml \
         --resource marcxml=https://catalog.example.org/{item}/marcxml
-    uv run pipelines/harvest.py --items files-v2.parquet --item-key item OUT2 --reuse-from OUT --reuse-from TOPUP
-    uv run pipelines/harvest.py --parquet pages.parquet --item-key book --sequence-key page --image-key url OUT \
+    linecaster harvest --items files-v2.parquet --item-key item OUT2 --reuse-from OUT --reuse-from TOPUP
+    linecaster harvest --parquet pages.parquet --item-key book --sequence-key page --image-key url OUT \
         --rate-limit 150/60 --rate-limit 3/1
-    uv run pipelines/harvest.py ... SMOKE --rate-limit 150/60 --rate-limit 3/1 --max-pages 2000     # a smoke test
-    uv run pipelines/transcribe.py --pages OUT/pages OUT2 --recipe ...                 # keeps the metadata
-    uv run pipelines/transcribe.py OUT/images OUT2 --item-from-parent --recipe ...   # or the plain folder
+    linecaster harvest ... SMOKE --rate-limit 150/60 --rate-limit 3/1 --max-pages 2000     # a smoke test
+    linecaster transcribe --pages OUT/pages OUT2 --recipe ...                 # keeps the metadata
+    linecaster transcribe OUT/images OUT2 --item-from-parent --recipe ...   # or the plain folder
 
 OUT/images/<item>/<page>.<ext> as the server sent them; with --existing-ocr OUT/ocr/<item>/<page>.xml|.html; the
 manifests as fetched in OUT/manifests/<item>.json|.xml; page records in OUT/pages/<rank>.jsonl.gz (``image.uri`` the
@@ -109,5 +109,5 @@ def pipeline(a, script: str) -> list:
     ]
 
 
-#: the pipeline's id (its docs page; ``launch.py`` finds scripts by it); no slots, so no recipes
+#: the pipeline's id (its docs page); no slots, so no recipes
 PIPELINE = "harvest.v1"

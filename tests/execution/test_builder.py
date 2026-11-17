@@ -561,15 +561,33 @@ def test_one_page_in_this_process(tmp_path: Path, capsys):
         run.check(ap, ap.parse_args(["images", "out", "--after", "LineAssigner"]))
 
 
-def test_linecaster_page_finds_the_script():
-    from linecaster.cli import page_command
+def test_a_verb_runs_its_pipeline_in_the_pipelines_environment(monkeypatch):
+    """``linecaster <verb> ...`` goes on in the pipelines' environment (uv with its script and lock); once there, it
+    runs the pipeline template of the verb with the arguments as given."""
+    import os
 
-    cmd = page_command("p.png", "out", ["--recipe", "squiddle", "--files", "out/files"])
-    assert cmd[:3] == ["uv", "run", "--script"] and cmd[3].endswith("pipelines/transcribe.py")
-    assert cmd[4:] == ["--page", "p.png", "out", "--recipe", "squiddle", "--files", "out/files"]
-    assert page_command("p.png", "out", [], "transcribe.v1")[3].endswith("pipelines/transcribe.py")
-    with pytest.raises(PipelineConfigError):
-        page_command("p.png", "out", [], "nope.v1")
+    from linecaster import cli
+    from linecaster.execution import run
+
+    cmd = cli.environment_command("pipeline", ["transcribe", "IN", "OUT", "--recipe", "squiddle"])
+    assert cmd[:5] == ["uv", "run", "--quiet", "--locked", "--script"]
+    assert cmd[5].endswith("environments/linecaster-pipeline.py") and cmd[6:] == ["transcribe", "IN", "OUT", "--recipe", "squiddle"]
+    assert cli.environment_command("kraken", ["serve"])[5].endswith("environments/linecaster-kraken.py")
+    assert cli.environment_command("no-such", ["serve"]) is None
+    execs, runs = [], []
+    monkeypatch.setattr(os, "execvpe", lambda file, args, env: execs.append((file, args, env.get(cli.ENVIRONMENT))))
+    monkeypatch.setattr(run, "main", lambda script, doc, options, models, build, pid, slots, argv: runs.append((pid, argv)))
+    monkeypatch.delenv(cli.ENVIRONMENT, raising=False)
+    cli.main(["bind", "P", "OUT"])
+    assert execs[0][0] == "uv" and execs[0][1][6:] == ["bind", "P", "OUT"] and execs[0][2] == "pipeline"
+    monkeypatch.setenv(cli.ENVIRONMENT, "pipeline")                     # in the environment: the pipeline itself
+    cli.main(["import", "OUT", "--importer", "alto-import"])
+    cli.main(["score", "RUN", "TRUTH", "--benchmark", "b.yaml", "--on", "ray", "--tasks", "8"])
+    assert runs[-2:] == [("import_transcriptions.v1", ["OUT", "--importer", "alto-import"]),
+                         ("score.v1", ["RUN/scores", "--pages", "RUN/pages", "--ground-truth", "TRUTH", "--benchmark",
+                                       "b.yaml", "--on", "ray", "--tasks", "8"])]
+    with pytest.raises(SystemExit, match="usage: linecaster presets list"):
+        cli.main(["presets"])
 
 
 def test_the_cut_keeps_the_pipelines_item_shards_and_its_file_system():
