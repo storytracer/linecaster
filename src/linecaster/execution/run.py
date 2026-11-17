@@ -584,9 +584,20 @@ def recipe(script: str, recipe_id: str) -> None:
     main(script, description, options, template.models, build, template.PIPELINE, template.SLOTS)
 
 
+def ray_cli(args: list[str]) -> None:
+    """Ray's own command line (``ray start``, ``ray status``, ...) in this environment, so a cluster's nodes run the
+    packages its runs are launched with."""
+    os.environ.setdefault(RAY_UV, "0")
+    from ray.scripts.scripts import main as cli
+
+    sys.argv = ["ray", *args]
+    sys.exit(cli())
+
+
 def main(script: str, description: str | None, options: Callable, models: Callable, build: Callable,
-         pipeline_id: str | None = None, slots: dict[str, str] | None = None) -> None:
-    """Gives a pipeline script its command line: a run on any executor, ``serve`` for its models, ``ray`` for Ray's.
+         pipeline_id: str | None = None, slots: dict[str, str] | None = None, argv: list[str] | None = None) -> None:
+    """Gives a pipeline its command line (``linecaster <verb>``, or a script of a downstream project): a run on any
+    executor, ``serve`` for its models, ``ray`` for Ray's.
 
     ``ray ...`` runs Ray's own command line in the script's environment; ``serve ...`` starts ``linecaster serve``
     with the script's models; anything else is a run: the options are parsed (a recipe given with ``--recipe``
@@ -604,6 +615,7 @@ def main(script: str, description: str | None, options: Callable, models: Callab
             Jobs' container image; whether a Job installs the script's engine packages or linecaster alone).
         pipeline_id: the script's pipeline id (``PIPELINE``, e.g. ``transcribe.v1``), which recipes name.
         slots: slot -> option name (``SLOTS``): the options a recipe fills with its presets.
+        argv: the command line's arguments; default ``sys.argv[1:]``.
 
     Example:
         from linecaster.execution import run
@@ -614,13 +626,9 @@ def main(script: str, description: str | None, options: Callable, models: Callab
         if __name__ == "__main__":
             run.main(__file__, __doc__, options, models, pipeline, PIPELINE, SLOTS)
     """
-    argv = sys.argv[1:]
+    argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["ray"]:
-        os.environ.setdefault(RAY_UV, "0")
-        from ray.scripts.scripts import main as ray_cli
-
-        sys.argv = ["ray", *argv[1:]]
-        sys.exit(ray_cli())
+        ray_cli(argv[1:])
     if argv[:1] == ["python"]:              # a Ray worker in this script's environment (worker_env)
         os.execv(sys.executable, [sys.executable, *argv[1:]])
     try:

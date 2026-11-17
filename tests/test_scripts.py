@@ -272,7 +272,7 @@ def test_every_engine_package_has_its_environment():
     from linecaster.execution.environments import environment_of, script_of
 
     packages = {p.parent.name for p in ROOT.glob("engines/*/pyproject.toml")} - {"mediawiki"}   # an importer: in-process
-    assert {p.name for p in (ROOT / "environments").glob("*.py")} == {f"linecaster-{n}.py" for n in packages}
+    assert {p.name for p in (ROOT / "environments").glob("*.py")} == {f"linecaster-{n}.py" for n in packages | {"pipeline"}}
     for name in sorted(packages):
         script = script_of(name)
         deps = {_name(d) for d in script_metadata(script).get("dependencies", [])}

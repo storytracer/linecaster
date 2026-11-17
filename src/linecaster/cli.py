@@ -482,7 +482,113 @@ def _ground_truth_parsers(sub) -> None:
     bi.set_defaults(handler=_benchmark_init)
 
 
+#: the verbs: each runs a pipeline, the pipeline template of this id (``linecaster.templates``), and takes the
+#: pipelines' options (``IN OUT ... --on local|ray|hf-jobs``)
+VERBS = {"transcribe": "transcribe.v1", "harvest": "harvest.v1", "convert": "convert.v1", "bind": "bind.v1",
+         "import": "import_transcriptions.v1", "score": "score.v1"}
+#: set in an environment the command started itself in (``_in_environment``): its name
+ENVIRONMENT = "LINECASTER_ENVIRONMENT"
+#: options that make ``linecaster score`` a pipeline over tasks; without them it scores in this process
+SCORE_AS_PIPELINE = ("--on", "--tasks", "--workers")
+
+
+def environment_command(name: str, args: list[str]) -> list[str] | None:
+    """The command that runs ``linecaster ARGS`` in the environment ``name`` (``pipeline``, or an engine package's):
+    uv with the environment's script and lock; ``None`` when linecaster is installed without its repository."""
+    from linecaster.execution.environments import script_of
+
+    script = script_of(name)
+    return None if script is None else ["uv", "run", "--quiet", "--locked", "--script", str(script), *args]
+
+
+def _in_environment(name: str, args: list[str]) -> None:
+    """Go on as ``linecaster ARGS`` in the environment ``name``: this process becomes uv's, which builds the
+    environment on its first use. Returns when this already is that environment, or when there is no script for it
+    (the command then runs where it is)."""
+    import os
+
+    if os.environ.get(ENVIRONMENT) == name:
+        return
+    cmd = environment_command(name, args)
+    if cmd is None:
+        return
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}       # the environment's own, not this one
+    os.execvpe(cmd[0], cmd, {**env, ENVIRONMENT: name})
+
+
+def _verb(verb: str, rest: list[str]) -> None:
+    """``linecaster <verb> ...``: the pipeline of that name, in the pipelines' environment."""
+    _in_environment("pipeline", [verb, *rest])
+    from linecaster import templates
+    from linecaster.execution import run
+    from linecaster.execution.environments import script_of
+
+    template = templates.template(VERBS[verb])
+    script = script_of("pipeline") or __file__
+    sys.argv = [f"linecaster {verb}", *rest]                   # the usage line names the command
+    run.main(str(script), template.__doc__, template.options, template.models, template.pipeline,
+             getattr(template, "PIPELINE", None), getattr(template, "SLOTS", None), argv=rest)
+
+
+def _score_pipeline(argv: list[str]) -> list[str]:
+    """``linecaster score RUN TRUTH ...`` as the score pipeline's arguments: OUT (``--out``, default RUN/scores),
+    the run's page records, the ground truth, and the rest as given."""
+    ap = argparse.ArgumentParser(prog="linecaster score", add_help=False)
+    ap.add_argument("run")
+    ap.add_argument("truth")
+    ap.add_argument("--out")
+    a, rest = ap.parse_known_args(argv)
+    run_folder = a.run.rstrip("/")
+    pages = run_folder if run_folder.endswith("/pages") else f"{run_folder}/pages"
+    return [a.out or f"{run_folder}/scores", "--pages", pages, "--ground-truth", a.truth, *rest]
+
+
+def _server(argv: list[str]) -> None:
+    """``linecaster server start ...``: ``linecaster serve`` in the environment of the engine package its presets
+    are in. A server hosts the engines of one package; presets of several need a server each."""
+    if argv[:1] != ["start"]:
+        sys.exit("usage: linecaster server start --preset NAME=ID ... [--port PORT] (the options of linecaster serve)")
+    args = argv[1:]
+    from linecaster.catalog.registry import engine_spec
+    from linecaster.execution.environments import environment_of
+
+    refs = [args[i + 1].split("=", 1)[1] for i, x in enumerate(args[:-1]) if x == "--preset" and "=" in args[i + 1]]
+    names = {environment_of(engine_spec(ref, installed=False, served=True)[0]) for ref in refs} - {None}
+    if len(names) > 1:
+        raise PipelineConfigError(f"the presets are in the engine packages {', '.join(sorted(names))}: a server hosts "
+                                  "one package's engines; start one for each")
+    for name in names:
+        _in_environment(name, ["serve", *args])
+    main(["serve", *args])
+
+
 def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    head = argv[0] if argv else None
+    try:
+        if head == "score" and any(x == o or x.startswith(o + "=") for x in argv for o in SCORE_AS_PIPELINE):
+            return _verb("score", _score_pipeline(argv[1:]))
+        if head in VERBS and head != "score":
+            return _verb(head, argv[1:])
+        if head == "ray":                                      # Ray's own commands, with the pipelines' packages
+            _in_environment("pipeline", argv)
+            from linecaster.execution import run
+
+            return run.ray_cli(argv[1:])
+        if head == "python":                                   # a Ray worker started in an environment's script
+            import os
+
+            os.execv(sys.executable, [sys.executable, *argv[1:]])
+        if head == "server":
+            return _server(argv[1:])
+    except LinecasterError as e:
+        print(e, file=sys.stderr)
+        sys.exit(exit_code(e))
+    if head in ("presets", "sample"):                          # nouns with one action: say it
+        action = {"presets": "list", "sample": "write"}[head]
+        if argv[1:2] != [action]:
+            sys.exit(f"usage: linecaster {head} {action} ...")
+        argv = [head, *argv[2:]]
     ap = argparse.ArgumentParser(prog="linecaster")
     sub = ap.add_subparsers(dest="command", required=True)
     s = sub.add_parser("serve", help="host engines over HTTP (for components with a Served backend)")
