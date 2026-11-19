@@ -119,7 +119,11 @@ def previous_record(out: str) -> dict | None:
     from linecaster.catalog import yamlio
 
     folder = get_datafolder(out)
-    if not folder.exists(RUN_RECORD):
+    try:
+        there = folder.exists(RUN_RECORD)
+    except KeyError:        # a bucket folder deleted seconds ago lists as empty, which huggingface_hub's file
+        there = False       # system answers with a KeyError where it means "not there" (2.4.0)
+    if not there:
         return None
     records = []
     for name in [RUN_RECORD, *folder.glob("run-*.yaml")]:
