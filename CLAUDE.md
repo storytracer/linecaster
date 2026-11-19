@@ -118,6 +118,15 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   reserves, is never listed in a pipeline by hand, and ends with its task however the task ends
   (`linecaster.guard`). `--endpoint` names a server that runs already. Two runs on one machine then never collide.
   The exception is a vendor's service image, whose ports are fixed inside the image.
+- **A vision-language model's server comes from its makers' image where the machine can run it, and from uv
+  elsewhere** (`--server-env auto`): the server on `PATH` at the preset's release (a Job in the image), else the
+  preset's image in a container (Docker with the NVIDIA runtime), else the release built by uv. One preset names
+  one server release whichever way it is obtained; a preset that installs into its server is built by uv, in an
+  environment of its own. The image is what the server's makers test, and clusters without Docker still run.
+- **A server's behaviour does not depend on the machine's toolchain.** vLLM starts with
+  `VLLM_USE_FLASHINFER_SAMPLER=0` everywhere, a uv-built server sees none of the machine's cuDNN, and a server's
+  compilers are limited by the machine's free memory (`MAX_JOBS`). The same page then reads the same on every
+  machine, and no start-up takes a machine down (NOTES.md).
 - **No environment folders: an environment is a uv script with its lock** (`environments/linecaster-<name>.py`):
   `linecaster-pipeline.py` for the pipelines, and one for each engine package. A script holds no code (it is the
   `linecaster` command with the environment's packages), and it is never named `<package>.py`, which Python would

@@ -16,12 +16,12 @@ from loguru import logger
 from linecaster.errors import CatalogError, PipelineConfigError, ServerError
 from linecaster.core.contract import Contracted
 
-#: vLLM's switch for its FlashInfer sampler, which compiles its kernels when it is first used (JIT) and so needs a
-#: CUDA toolkit (``nvcc``); without one vLLM fails at its first request ("Could not find nvcc")
+#: vLLM's switch for its FlashInfer sampler. linecaster turns it off on every machine: it draws tokens differently
+#: from vLLM's own sampler, and it compiles its kernels when it is first used, so which of the two ran (or whether
+#: the server started at all) would depend on the machine's CUDA toolkit
 FLASHINFER_SAMPLER = "VLLM_USE_FLASHINFER_SAMPLER"
-#: variables that name a CUDA toolkit
-CUDA_TOOLKIT_VARS = ("CUDA_HOME", "CUDA_PATH")
-_flashinfer_logged = False
+#: the variable FlashInfer (and torch's builds) read for the number of compilers run at once
+COMPILE_JOBS = "MAX_JOBS"
 
 
 class EngineServer(Contracted, PipelineStep):
@@ -121,14 +121,15 @@ class VLMServer(Contracted, PipelineStep):
     ``revision_flag: false`` (the server cannot be given ``--revision`` and loads the default branch) the component
     refuses to start unless the default branch's files equal the pinned revision's (``check_default_branch``); the
     preset's ``server_env`` goes into the server's environment. With OTLP configured, vLLM traces too
-    (``tracing_args``). On a machine without a CUDA toolkit (no ``nvcc`` on the server's ``PATH``, neither
-    ``CUDA_HOME`` nor ``CUDA_PATH`` set) vLLM starts with ``VLLM_USE_FLASHINFER_SAMPLER=0`` (``flashinfer_env``),
-    unless that variable is set already: FlashInfer's sampler compiles its kernels at first use and fails without
-    ``nvcc``. A server that does not start fails the task (``ServerError``).
+    (``tracing_args``). vLLM starts with ``VLLM_USE_FLASHINFER_SAMPLER=0`` on every machine (``flashinfer_env``),
+    unless that variable is set already: a preset's tokens are then drawn by the same sampler wherever it runs. A
+    server may compile kernels as it starts (FlashInfer's, for some models), one compiler per core unless told
+    otherwise; it gets ``MAX_JOBS`` sized to the machine's free memory (``compile_env``). A server that does not
+    start fails the task (``ServerError``).
 
-    The server listens on ``port`` (8000 for ``Chat`` by default), so two runs on one machine collide unless each
-    gets its own port and its own GPU (``CUDA_VISIBLE_DEVICES``): a second vLLM on a GPU that one already uses does
-    not get its memory share, and a second server on the same port does not start.
+    The server listens on a free loopback port its task reserves (``reserve``), so two runs on one machine do not
+    collide; they still need a GPU each (``CUDA_VISIBLE_DEVICES``): a second vLLM on a GPU that one already uses
+    does not get its memory share.
 
     Its kind is ``server`` and its unit ``any``: it touches no part. Like ``EngineServer``, it goes **last** in the
     pipeline (after the writer): datatrove chains generators, and only the last one lives until every page is
@@ -136,7 +137,7 @@ class VLMServer(Contracted, PipelineStep):
 
     Args:
         spec: the chat preset's adapter (``linecaster.engines.chat.chat_model``) or the preset's ref (``id``).
-        port: the port the server listens on; ``Chat`` without an endpoint asks on 8000.
+        port: the port the server listens on; default a free one the task reserves.
         host: the address the server binds to; default loopback only.
         gpu_memory_utilization: the share of GPU memory the server may take (for SGLang ``--mem-fraction-static``);
             default the preset's flags alone. The deployment's choice.
@@ -153,7 +154,10 @@ class VLMServer(Contracted, PipelineStep):
             above), ``"uv"`` (its release, ``spec.server_version``, with the preset's ``server_packages``, in an
             environment uv builds once per machine: ``linecaster.components.servers.provision``; the server then runs
             outside this interpreter's environment, its environment's ``bin`` first on ``PATH``), or ``"auto"``:
-            the one on ``PATH`` when it is the preset's release (an image at linecaster's vLLM pin), else uv's.
+            ``"docker"`` (the preset's image, ``serve.image``, in a container of this task's:
+            ``linecaster.components.servers.container``), or ``"auto"``: the one on ``PATH`` when it is the
+            preset's release (a Job that runs in the image), else the image where the machine has Docker with the
+            NVIDIA runtime and the preset installs nothing into its server, else uv's.
     """
 
     type = "🔠 - LINECASTER"
@@ -166,8 +170,8 @@ class VLMServer(Contracted, PipelineStep):
                  extra_args: list[str] | None = None, vllm: str = "vllm", boot_timeout: int = 1800,
                  outside_venv: bool = False, python: str = "python3", server_env: str = "path"):
         super().__init__()
-        if server_env not in ("path", "uv", "auto"):
-            raise PipelineConfigError(f"VLMServer: server_env {server_env!r} (path, uv or auto)")
+        if server_env not in ("path", "uv", "docker", "auto"):
+            raise PipelineConfigError(f"VLMServer: server_env {server_env!r} (path, uv, docker or auto)")
         if isinstance(spec, str):
             from linecaster.engines.chat import chat_model
 
@@ -259,23 +263,36 @@ class VLMServer(Contracted, PipelineStep):
         return ["--otlp-traces-endpoint", endpoint], {"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": protocol}
 
     def flashinfer_env(self) -> dict[str, str]:
-        """``{"VLLM_USE_FLASHINFER_SAMPLER": "0"}`` for vLLM on a machine without a CUDA toolkit: no ``nvcc`` on the
-        server's ``PATH`` and neither ``CUDA_HOME`` nor ``CUDA_PATH`` set, unless the variable is set already (in
-        this environment or the preset's ``server_env``); else nothing."""
+        """``{"VLLM_USE_FLASHINFER_SAMPLER": "0"}`` for vLLM, on every machine, unless the variable is set already
+        (in this environment or the preset's ``server_env``); else nothing."""
         import os
-        import shutil
 
         if self.server != "vllm" or FLASHINFER_SAMPLER in os.environ:
             return {}
         if FLASHINFER_SAMPLER in (getattr(self.spec, "server_env", None) or {}):
             return {}
-        if any(os.environ.get(v) for v in CUDA_TOOLKIT_VARS) or shutil.which("nvcc", path=self.server_path()):
-            return {}
         return {FLASHINFER_SAMPLER: "0"}
+
+    def compile_env(self) -> dict[str, str]:
+        """``{"MAX_JOBS": n}``: how many compilers a server may run at once when it builds kernels as it starts,
+        by the machine's free memory (``provision.compile_jobs``); nothing when the variable is set already or
+        the memory is not known."""
+        import os
+
+        from linecaster.components.servers.provision import compile_jobs
+
+        if COMPILE_JOBS in os.environ or COMPILE_JOBS in (getattr(self.spec, "server_env", None) or {}):
+            return {}
+        jobs = compile_jobs()
+        return {COMPILE_JOBS: str(jobs)} if jobs else {}
 
     def launch_command(self, python: str | None = None) -> list[str]:
         """``command()``, behind ``env [-u VIRTUAL_ENV PATH=...] [spec.server_env...]`` when either applies; with
-        vLLM's tracing arguments (``tracing_args``) when OTLP is configured, and ``flashinfer_env()``."""
+        vLLM's tracing arguments (``tracing_args``) when OTLP is configured, ``flashinfer_env()`` and
+        ``compile_env()``. A server environment built by uv gets its own CUDA toolkit and libraries, and none of
+        the machine's cuDNN (``provision.ld_library_path``)."""
+        if self.server_env == "docker":
+            return self.container_command()
         cmd = self.command(python)
         args, trace_env = self.tracing_args()
         if args:
@@ -292,10 +309,24 @@ class VLMServer(Contracted, PipelineStep):
             libs = ld_library_path(self._env_dir, os.environ.get("LD_LIBRARY_PATH"))
             toolkit = {**({"CUDA_HOME": home} if home else {}), **({"LD_LIBRARY_PATH": libs} if libs else {})}
         env = [f"{k}={v}" for k, v in {**toolkit, **(getattr(self.spec, "server_env", None) or {}), **trace_env,
-                                       **self.flashinfer_env()}.items()]
+                                       **self.flashinfer_env(), **self.compile_env()}.items()]
         if self.outside_venv:
             env = ["-u", "VIRTUAL_ENV", f"PATH={self.server_path()}", *env]
         return ["env", *env, *cmd] if env else cmd
+
+    def container_command(self) -> list[str]:
+        """``docker run`` for the preset's server in its image (``container.run_command``): the same server
+        command, flags and environment as outside a container."""
+        from linecaster.components.servers import container
+
+        args, trace_env = self.tracing_args()
+        env = {**(getattr(self.spec, "server_env", None) or {}), **trace_env, **self.flashinfer_env(),
+               **self.compile_env()}
+        if self.server == "vllm":
+            entrypoint, rest = "vllm", self.command()[1:]
+        else:
+            entrypoint, rest = "python3", self.command("python3")[1:]
+        return container.run_command(self.spec.job_image, entrypoint, [*rest, *args], self.port, env)
 
     #: where server images usually keep their Python, tried after every python on the server's PATH
     SERVER_PYTHONS = ("/opt/sglang/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3")
@@ -325,9 +356,18 @@ class VLMServer(Contracted, PipelineStep):
         raise ServerError(f"no {self.python} with sglang (outside_venv={self.outside_venv}); PATH={path}; "
                            f"tried: {tried or 'none found'}")
 
+    def in_a_container(self) -> bool:
+        """Whether the preset's server can run from its image as it is: the preset names an image and installs
+        nothing into the server (no ``server_packages``, no setup script)."""
+        spec = self.spec
+        return bool(getattr(spec, "job_image", None)) and not spec.server_packages() \
+            and not getattr(spec, "serve_setup", lambda: None)()
+
     def found_here(self) -> str:
-        """``"path"`` when the server on this machine's ``PATH`` (vLLM's ``vllm``, SGLang in an image's Python) has
-        the preset's release, else ``"uv"``."""
+        """Where ``auto`` takes the server from: ``"path"`` when the server on this machine's ``PATH`` (vLLM's
+        ``vllm``, SGLang in an image's Python) has the preset's release; else ``"docker"`` when the machine runs
+        GPU containers and the preset's server needs nothing but its image; else ``"uv"``."""
+        from linecaster.components.servers import container
         from linecaster.components.servers.provision import found_release, release_of
 
         want = getattr(self.spec, "server_version", None)
@@ -338,10 +378,13 @@ class VLMServer(Contracted, PipelineStep):
             except ServerError:
                 python = None
         here = found_release(self.server, self.server_path(), python)
-        mode = "path" if want and here == release_of(want) else "uv"
-        logger.info("{server} {want}: {how}", server=self.server, want=want,
-                    how=f"the one here ({here})" if mode == "path" else
-                    f"built by uv (here: {here or 'none'})")
+        if want and here == release_of(want):
+            mode, how = "path", f"the one here ({here})"
+        elif self.in_a_container() and container.usable():
+            mode, how = "docker", f"its image {self.spec.job_image}"
+        else:
+            mode, how = "uv", f"built by uv (here: {here or 'none'})"
+        logger.info("{server} {want}: {how}", server=self.server, want=want, how=how)
         return mode
 
     def install_commands(self, python: str, uv: str = "uv") -> list[list[str]]:
@@ -359,6 +402,12 @@ class VLMServer(Contracted, PipelineStep):
             check_default_branch(spec.model, spec.revision, getattr(spec, "pin_ignore", ()))
         if self.server_env == "auto":                       # the server here if it is the preset's release
             self.server_env = self.found_here()
+        if self.server_env == "docker":
+            if not self.in_a_container():
+                raise PipelineConfigError(f"{spec.model}: its server cannot run from an image as it is (the preset "
+                                          "names no image, or installs packages into the server); use "
+                                          "--server-env uv")
+            return None
         if self.server_env == "uv":                         # the server's packages are part of its environment
             from linecaster.components.servers.provision import server_env
 
@@ -388,14 +437,14 @@ class VLMServer(Contracted, PipelineStep):
         from linecaster.serving.process import Launched, endpoint
 
         python = self.prepare()
-        global _flashinfer_logged
-        if self.flashinfer_env() and not _flashinfer_logged:
-            logger.info("no CUDA toolkit here (no nvcc on PATH, no CUDA_HOME or CUDA_PATH): vLLM starts with "
-                        "{var}=0, since FlashInfer's sampler would compile its kernels with nvcc", var=FLASHINFER_SAMPLER)
-            _flashinfer_logged = True
         if self._lock is None:
             self.reserve()
-        server = Launched(self.launch_command(python), f"{self.server} for {self.spec.model}")
+        cleanup = None
+        if self.server_env == "docker":
+            from linecaster.components.servers.container import cleanup_command
+
+            cleanup = cleanup_command(self.port)
+        server = Launched(self.launch_command(python), f"{self.server} for {self.spec.model}", cleanup=cleanup)
         try:
             server.start()
         except OSError as e:

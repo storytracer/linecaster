@@ -13,6 +13,7 @@ It imports nothing of linecaster: it starts in a moment, in any environment that
 from __future__ import annotations
 
 import collections
+import json
 import os
 import signal
 import subprocess
@@ -27,11 +28,15 @@ TAIL_LINES = 40
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    tail = None
-    if args[:1] == ["--tail"]:
-        tail, args = args[1], args[2:]
+    tail = cleanup = None
+    while args[:1] in (["--tail"], ["--cleanup"]) and len(args) >= 2:
+        if args[0] == "--tail":
+            tail = args[1]
+        else:
+            cleanup = json.loads(args[1])
+        args = args[2:]
     if args[:1] != ["--"] or len(args) < 2:
-        sys.exit("usage: python -m linecaster.guard [--tail FILE] -- COMMAND ...")
+        sys.exit("usage: python -m linecaster.guard [--tail FILE] [--cleanup JSON-COMMAND] -- COMMAND ...")
     stopping = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopping.set())     # the group's SIGTERM reaches the guard too
     signal.signal(signal.SIGINT, signal.SIG_IGN)                 # a Ctrl-C is the task's to handle
@@ -75,6 +80,12 @@ def main(argv: list[str] | None = None) -> int:
             with open(tail, "wb") as f:
                 f.writelines(lines)
         except OSError:
+            pass
+    if cleanup:                                # what the command started outside the group (a container)
+        try:
+            subprocess.run(cleanup, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=12, check=False, start_new_session=True)
+        except (OSError, subprocess.TimeoutExpired):
             pass
     if code is None:
         _signal_group(signal.SIGKILL)          # ends the guard as well: nothing is left to do

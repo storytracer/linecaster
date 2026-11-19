@@ -8,7 +8,8 @@ tables. This tutorial runs one on a folder of page images.
 - Python 3.12 and [uv](https://docs.astral.sh/uv/) 0.13.6 or newer
 - a folder of page images, here `scans/`
 - an NVIDIA GPU
-- the `vllm` command on your `PATH`, or let linecaster build an environment for it with uv
+- nothing for the model's server: linecaster runs vLLM's own image where the machine has Docker with the NVIDIA
+  runtime, and builds vLLM with uv where it does not
 
 ## 1. Get linecaster
 

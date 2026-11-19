@@ -52,6 +52,12 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 
 ### Added
 
+- A vision-language model's server from its own image: `--server-env docker` runs the preset's image (vLLM's
+  `vllm/vllm-openai:v<release>` unless the preset names another) in a container of the task's, on a port the task
+  reserved, removed with its task. `--server-env auto`, the default, takes it where the machine has Docker with the
+  NVIDIA runtime and the preset installs nothing into its server, and builds the server with uv elsewhere. On such
+  a machine a run that used a uv-built server until now pulls the image on its first run.
+
 - `linecaster transcribe` writes page files for a vision-language model and a page engine too (`--files DIR
   --formats md`: the model's Markdown as it gave it), and takes the rule-based steps after them where the model
   gives regions and lines.
@@ -78,6 +84,17 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 
 ### Changed outputs
 
+- `deepseek-ocr`, `deepseek-ocr-2` and `unlimited-ocr` run on vLLM 0.29.0 (was linecaster's 0.30.0, on which their
+  server does not start: vLLM's DeepEncoder kernel fails in Triton from 0.30.0 on). Not measured on ground truth
+  against the earlier runs.
+
+- vLLM starts with `VLLM_USE_FLASHINFER_SAMPLER=0` on every machine (before: only where there was no CUDA
+  toolkit). FlashInfer's sampler draws tokens differently from vLLM's own, so a preset with a temperature above 0
+  (the LightOnOCR presets, `dots-mocr`, `glm-ocr`, `olmocr-2-7b-1025-fp8`, `minicpm-ocr-1.0`) could read a page
+  differently on a machine with a toolkit, and with a toolkit older than FlashInfer needs the server did not start.
+  Texts from a machine that used FlashInfer's sampler may differ from those it writes now. Setting the variable
+  yourself still wins.
+
 - `minicpm-ocr-1.0` runs on vLLM 0.34.0 (was 0.33.0, on which a server built from PyPI could not load the model:
   it requires a transformers older than the one that knows the model type). Not measured on ground truth.
 
@@ -86,6 +103,12 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
   transformers 5.12.1 (were 1.32.0 and 5.23.0 in `transcribe_modular.py`). The recipe's own versions are unchanged.
 
 ### Fixed
+
+- A vLLM or SGLang server that uv built no longer picks up parts of a cuDNN installed on the machine: a newer one
+  there stopped the first convolution (`CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH`, met with `paddleocr-vl-1.6`).
+- A server that compiles kernels as it starts (FlashInfer's, for the DeepSeek-OCR models) runs as many compilers
+  at once as the machine's free memory allows (`MAX_JOBS`, one per 10 GB), not one per core, which could take all
+  of a machine's memory. Setting `MAX_JOBS` yourself still wins.
 
 - A preset whose server runs a setup script (`nemotron-3.5-parse`, which installs NVIDIA's vLLM plugin under NVIDIA's
   constraints) gets a server environment of its own when uv builds it. Before, the script installed into the

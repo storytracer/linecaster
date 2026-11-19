@@ -34,6 +34,19 @@ answers, not how well it reads. 17 read all 33 pages as they were; 5 did not sta
   (transformers 5.22.2, torch 2.14.0) the preset read all 33 pages, 237 regions, every answer ended by `stop`. The
   preset still names 0.33.0: the version is the maintainer's decision, and 0.34.0 is not measured on ground truth.
 - **FlashInfer's sampler** was off in every run (`VLLM_USE_FLASHINFER_SAMPLER=0`), as on 17 Nov.
+- **Decided by the maintainer (19 Nov) and built**: FlashInfer's sampler off on every machine; a server's
+  compilers limited by free memory (`MAX_JOBS`, one per 10 GB); a uv-built server shielded from the machine's
+  cuDNN; the DeepSeek family on vLLM 0.29.0, as the recipe they follow (not the Triton switch); `minicpm-ocr-1.0` on
+  0.34.0; and a server from its image where the machine has Docker with the NVIDIA runtime (`--server-env auto`),
+  uv elsewhere, engine packages always uv. Docker-only was considered and not chosen: clusters without Docker would
+  lose vision-language models, a Job cannot start containers, and presets that install into their server would
+  each need an image of their own.
+- **Validated after the change, with no variable set by hand**: `paddleocr-vl-1.6` on the uv-built 0.30.0 with the
+  shield (33 pages, 94 s); `deepseek-ocr` on a uv-built 0.29.0 (33 pages, 544 s with the environment's build and
+  FlashInfer's kernels at the limited number of compilers); `deepseek-ocr-2` and `unlimited-ocr` in the image
+  `vllm/vllm-openai:v0.29.0` (33 pages each; 597 s with the image's download, 228 s without; no container left,
+  the cache's files owned by the user). The image has torch 2.13.0 and Triton 3.7.1 at 0.30.0, as the uv-built
+  environment: the DeepEncoder fault is vLLM's, not an installation's.
 - **Not validated**: an x86_64 machine, and vLLM's own images, for every point above.
 
 ## One command line, every model behind a server (2026-11-17, decided by the maintainer; aarch64 machine with a GB10 GPU)

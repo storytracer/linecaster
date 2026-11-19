@@ -114,7 +114,9 @@ number of tasks or the backend.
   by hand. They are the last items of a stage's list: datatrove chains generators, and only the last one lives
   until every page is written. When a task starts, each server reserves a free loopback port
   (`linecaster.execution.servers.point_to_servers`): `linecaster serve` is handed the bound socket, so the port is
-  its own from then on; vLLM and SGLang get a port number that a lock file keeps other linecaster tasks off. The
+  its own from then on; vLLM and SGLang get a port number that a lock file keeps other linecaster tasks off (in a
+  container, `linecaster.components.servers.container`, as on the machine: the container uses the host's network
+  and is named after its port). The
   task's `Served` and `Chat` backends, built without an endpoint, are then pointed to those ports. A server runs
   under `linecaster.guard`, which ends it and everything it started when the task's process ends, however it ends.
   `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the pinned checkpoint

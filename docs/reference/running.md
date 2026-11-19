@@ -20,7 +20,23 @@ Everywhere, a model runs behind a server that its task starts and stops:
 - An engine package's models run behind `linecaster serve`, one server for each package a run's presets need,
   in the package's own environment (`environments/linecaster-<package>.py` and its lock; uv builds it on a
   machine's first use and reuses it afterwards).
-- A vision-language model runs behind vLLM or SGLang.
+- A vision-language model runs behind vLLM or SGLang, at the release its preset names. Where that server comes
+  from is `--server-env`:
+
+  | `--server-env` | The server |
+  |---|---|
+  | `auto` (default) | the first of the three below that applies |
+  | `path` | the one on `PATH`, when it is the preset's release: a Job that runs in the server's image |
+  | `docker` | the preset's image (vLLM's own `vllm/vllm-openai:v<release>` unless the preset names another), in a container of the task's; needs Docker with the NVIDIA runtime |
+  | `uv` | the release from PyPI, in an environment uv builds once on the machine |
+
+  A preset that installs packages into its server (a plugin, a patched build) is built by uv, not run from an
+  image. In a container the server has its image's CUDA libraries and compiler; the Hugging Face cache is the
+  machine's, and the server runs as the user who started the run. Built by uv, the server gets a CUDA toolkit
+  from PyPI and none of a cuDNN installed on the machine.
+- vLLM starts with `VLLM_USE_FLASHINFER_SAMPLER=0` everywhere, so a preset's tokens are drawn by the same sampler
+  on every machine. A server that compiles kernels as it starts runs as many compilers at once as the free memory
+  allows (`MAX_JOBS`, one per 10 GB). Either variable, set in the environment, is left as it is.
 - Every server listens on a free loopback port of its own, which the task reserves when it starts. Two runs on one
   machine, or several tasks of one run, never meet on a port, and no port is named anywhere. A vendor's service
   image is the exception: it listens on the ports fixed inside the image, so one task per machine starts it.

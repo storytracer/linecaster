@@ -11,6 +11,7 @@ answers, and an end that comes with the task's.
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import signal
 import socket
@@ -85,10 +86,14 @@ class Launched:
         cmd: the server's command line.
         what: what it is, for messages (``linecaster serve``, ``vllm for <model>``).
         pass_fds: file descriptors the server inherits (a bound socket).
+        cleanup: a command the guard runs once the server has ended, for what the server started outside its
+            process group (a container).
     """
 
-    def __init__(self, cmd: list[str], what: str = "server", pass_fds: tuple[int, ...] = ()):
+    def __init__(self, cmd: list[str], what: str = "server", pass_fds: tuple[int, ...] = (),
+                 cleanup: list[str] | None = None):
         self.cmd, self.what, self.pass_fds = list(cmd), what, tuple(pass_fds)
+        self.cleanup = list(cleanup) if cleanup else None
         self.proc: subprocess.Popen | None = None
         self._tail: str | None = None
         self._said = ""
@@ -96,7 +101,8 @@ class Launched:
     def start(self) -> "Launched":
         fd, self._tail = tempfile.mkstemp(prefix="linecaster-server-", suffix=".log")
         os.close(fd)
-        guard = [sys.executable, "-m", "linecaster.guard", "--tail", self._tail, "--", *self.cmd]
+        guard = [sys.executable, "-m", "linecaster.guard", "--tail", self._tail,
+                 *(["--cleanup", json.dumps(self.cleanup)] if self.cleanup else []), "--", *self.cmd]
         self.proc = subprocess.Popen(guard, stdin=subprocess.PIPE, stdout=2, start_new_session=True,
                                      pass_fds=self.pass_fds)
         return self

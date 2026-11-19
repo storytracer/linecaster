@@ -86,14 +86,62 @@ def test_a_server_finds_its_environment_s_cuda_libraries_after_the_machine_s(tmp
 
 def test_auto_serves_with_the_server_here_only_at_the_preset_s_release(monkeypatch):
     """``--server-env auto``: vLLM's image at linecaster's pin serves a pinned preset; a preset that names another
-    release, or a machine without vLLM, gets uv's."""
+    release, or a machine without vLLM, gets the preset's image in a container where the machine runs GPU
+    containers, else uv's."""
+    from linecaster.components.servers import container
     from linecaster.components.servers.serve import VLMServer
 
+    monkeypatch.setattr(container, "usable", lambda docker="docker": False)
     monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.30.0")
     assert VLMServer("dots-mocr", server_env="auto").found_here() == "path"          # the pin: 0.30.0
     assert VLMServer("lightonocr-2-1b", server_env="auto").found_here() == "uv"     # names 0.26.0
     monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: None)
     assert VLMServer("dots-mocr", server_env="auto").found_here() == "uv"           # no vLLM here
+    monkeypatch.setattr(container, "usable", lambda docker="docker": True)         # Docker with the NVIDIA runtime
+    assert VLMServer("dots-mocr", server_env="auto").found_here() == "docker"
+    assert VLMServer("lightonocr-2-1b", server_env="auto").found_here() == "docker"
+    assert VLMServer("nemotron-3.5-parse", server_env="auto").found_here() == "uv"  # installs a plugin: not as it is
+    monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.30.0")
+    assert VLMServer("dots-mocr", server_env="auto").found_here() == "path"          # in the image already
+
+
+def test_a_server_in_a_container_is_the_tasks_own(monkeypatch, tmp_path):
+    from linecaster.components.servers import container
+    from linecaster.components.servers.serve import FLASHINFER_SAMPLER, VLMServer
+    from linecaster.errors import PipelineConfigError
+
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    monkeypatch.setenv("HF_TOKEN", "a-secret")
+    monkeypatch.setenv("MAX_JOBS", "2")
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    monkeypatch.delenv(FLASHINFER_SAMPLER, raising=False)
+    server = VLMServer("lightonocr-2-1b", port=40123, server_env="docker")
+    assert server.prepare() is None
+    cmd = server.launch_command()
+    image = cmd.index("vllm/vllm-openai:v0.26.0")
+    assert cmd[:2] == ["docker", "run"] and cmd[image - 2:image] == ["--entrypoint", "vllm"]
+    assert cmd[image + 1:] == server.command()[1:]                              # the same server command
+    before = cmd[:image]
+    assert before[before.index("--name") + 1] == "linecaster-server-40123"
+    assert before[before.index("--gpus") + 1] == "all" and "--rm" in before
+    assert f"{tmp_path / 'hf'}:/hf" in before and "HF_HOME=/hf" in before
+    assert "HF_TOKEN" in before and not any("a-secret" in part for part in cmd)   # by name: no value in a command
+    assert f"{FLASHINFER_SAMPLER}=0" in before
+    assert container.cleanup_command(40123) == ["docker", "rm", "-f", "linecaster-server-40123"]
+    assert container.gpus("1, 3") == '"device=1,3"'
+    with pytest.raises(PipelineConfigError, match="--server-env uv"):
+        VLMServer("nemotron-3.5-parse", server_env="docker").prepare()
+
+
+def test_the_guard_cleans_up_after_its_command(tmp_path):
+    import subprocess
+    import sys
+
+    mark = tmp_path / "cleaned"
+    subprocess.run([sys.executable, "-m", "linecaster.guard", "--cleanup", json.dumps(["touch", str(mark)]),
+                    "--", "true"], stdin=subprocess.PIPE, timeout=60, check=False,
+                   start_new_session=True)          # the guard signals its own process group
+    assert mark.exists()
 
 
 def test_found_release_reads_the_server_s_own_version(monkeypatch, tmp_path):
@@ -102,3 +150,17 @@ def test_found_release_reads_the_server_s_own_version(monkeypatch, tmp_path):
     exe.chmod(0o755)
     assert provision.found_release("vllm", str(tmp_path)) == "0.30.0"
     assert provision.found_release("vllm", str(tmp_path / "none")) is None
+
+
+def test_a_server_environment_does_not_see_the_machines_cudnn(tmp_path, monkeypatch):
+    lib = tmp_path / "lib" / "python3.12" / "site-packages" / "nvidia" / "cudnn" / "lib"
+    lib.mkdir(parents=True)
+    for name in ("libcudnn.so.9", "libcudnn_cnn.so.9"):
+        (lib / name).touch()
+    machine = {"libcudnn.so.9", "libcudnn_cnn.so.9", "libcudnn_engines_tensor_ir.so.9", "libcudnn.so.8"}
+    shield = provision.cudnn_shield(tmp_path, machine)             # the part only the machine has, same major
+    assert sorted(p.name for p in Path(shield).iterdir()) == ["libcudnn_engines_tensor_ir.so.9"]
+    assert provision.cudnn_shield(tmp_path, {"libcudnn.so.9"}) is None          # nothing to hide
+    assert provision.cudnn_shield(tmp_path / "none", machine) is None           # no cuDNN of its own
+    monkeypatch.setattr(provision, "machine_cudnn", lambda: machine)
+    assert provision.ld_library_path(tmp_path, "/compat").split(":")[:2] == [shield, "/compat"]

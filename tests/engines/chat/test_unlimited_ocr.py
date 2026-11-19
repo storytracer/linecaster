@@ -161,7 +161,7 @@ def test_serve_block_runs_sglang_after_installing_and_checking(monkeypatch):
     monkeypatch.setattr("subprocess.run", lambda cmd, **kw: calls.append(("run", cmd[:6])))
 
     class Launched:
-        def __init__(self, cmd, what="server", pass_fds=()):
+        def __init__(self, cmd, what="server", pass_fds=(), cleanup=None):
             calls.append(("engine", what.split()[0], cmd))
 
         def start(self):

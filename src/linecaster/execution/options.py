@@ -62,11 +62,12 @@ def parser(description: str | None) -> argparse.ArgumentParser:
     g.add_argument("--endpoint", default=None,
                    help="a running server for the engines (default: each task starts its own, one per engine "
                         "package its presets need)")
-    g.add_argument("--server-env", choices=["auto", "uv", "path"], default="auto",
-                   help="where a model's server (vLLM, SGLang) comes from: auto (the one on PATH or in the image "
-                        "when it is the preset's release, e.g. vLLM's image at linecaster's pin; else built by uv), "
-                        "uv (the preset's release, built by uv once per machine) or path (the one there, whatever "
-                        "its release)")
+    g.add_argument("--server-env", choices=["auto", "docker", "uv", "path"], default="auto",
+                   help="where a model's server (vLLM, SGLang) comes from: auto (the one on PATH when it is the "
+                        "preset's release, as in a Job that runs in the server's image; else the preset's image "
+                        "in a container, where the machine has Docker with the NVIDIA runtime; else built by "
+                        "uv), docker (the preset's image), uv (the preset's release, built by uv once per "
+                        "machine) or path (the one there, whatever its release)")
     g = ap.add_argument_group("Ray")
     g.add_argument("--address", default="auto",
                    help="the Ray cluster: auto (the one on this machine, or RAY_ADDRESS), HOST:6379 or ray://HOST:10001")
