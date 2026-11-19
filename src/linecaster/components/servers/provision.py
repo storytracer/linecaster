@@ -16,6 +16,8 @@ that has the server already (HF Jobs) uses its own (``--server-env path``).
   (``[nvcc,cccl,cudart]``, so every part is one release), laid out as a toolkit (``lib64``, the libraries' linker
   names); the server gets it as ``CUDA_HOME`` (``cuda_home``), and the environment's CUDA libraries on
   ``LD_LIBRARY_PATH`` (``ld_library_path``).
+* **A preset's setup script** (``serve_setup``: a plugin installed into the server's Python as the server starts)
+  makes the environment that preset's own, so the packages it installs or replaces reach no other preset.
 * **Where**: ``LINECASTER_SERVER_ENVS``, else ``~/.cache/linecaster/servers``; one folder per server, release,
   packages and Python, ready once it holds ``.ready``. Tasks on one machine build it once: the others wait on its
   lock.
@@ -70,10 +72,12 @@ def resolved_at(package: str, version: str) -> str:
     return (first.date() + dt.timedelta(days=1)).isoformat() + "T00:00:00Z"
 
 
-def env_name(server: str, version: str, packages: list[list[str]] = (), python: str = PYTHON) -> str:
-    """The environment's folder name: server, release and a hash of everything that goes in."""
+def env_name(server: str, version: str, packages: list[list[str]] = (), python: str = PYTHON,
+             setup: str | None = None) -> str:
+    """The environment's folder name: server, release and a hash of everything that goes in, a preset's setup
+    script included (it installs into the environment, which is then that script's alone)."""
     key = json.dumps([server, release_of(version), [list(p) for p in packages], python]
-                     + (["toolkit"] if server in TOOLKIT else []))
+                     + (["toolkit"] if server in TOOLKIT else []) + ([{"setup": setup}] if setup else []))
     return f"{server}-{release_of(version)}-{hashlib.sha256(key.encode()).hexdigest()[:12]}"
 
 
@@ -90,16 +94,18 @@ def install_commands(server: str, version: str, packages: list[list[str]], folde
 
 
 def server_env(server: str, version: str, packages: list[list[str]] = (), python: str = PYTHON,
-               uv: str = "uv") -> Path:
+               uv: str = "uv", setup: str | None = None) -> Path:
     """The environment with ``server`` at ``version`` (and ``packages``), built here unless it is already; its
-    folder (the server's commands in ``bin``)."""
+    folder (the server's commands in ``bin``). A preset whose server runs a ``setup`` script before it starts gets
+    an environment of its own: the script installs into it, and no other preset's server may find its packages
+    changed."""
     if server not in PACKAGES:
         raise ServerError(f"no server environment for {server!r} (vllm or sglang)")
     if not version:
         raise ServerError(f"{server}: the preset names no version to install")
     root = envs_root()
     root.mkdir(parents=True, exist_ok=True)
-    folder = root / env_name(server, version, packages, python)
+    folder = root / env_name(server, version, packages, python, setup)
     if (folder / ".ready").exists():
         return folder
     with open(root / f"{folder.name}.lock", "w") as lock:

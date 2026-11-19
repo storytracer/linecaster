@@ -84,6 +84,11 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 
 ### Fixed
 
+- A preset whose server runs a setup script (`nemotron-3.5-parse`, which installs NVIDIA's vLLM plugin under NVIDIA's
+  constraints) gets a server environment of its own when uv builds it. Before, the script installed into the
+  environment every vLLM preset of that release shares and replaced torch, transformers and the CUDA libraries in
+  it for all of them.
+
 - A recipe's server started by a task loaded each model twice: the recipe's models were added to those the task
   named. This affected `--backend served` runs of a recipe script, and Ray runs of one.
 

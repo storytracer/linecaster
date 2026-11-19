@@ -58,6 +58,8 @@ def test_an_environment_is_built_once(monkeypatch, tmp_path):
     assert provision.cuda_home(a) == str(a / "cuda")
     assert provision.server_env("vllm", "0.30.0") == a and len(ran) == 2          # ready: nothing runs again
     assert provision.server_env("vllm", "0.30.0", [["fastokens==0.3.2"]]) != a     # other packages, other folder
+    own = provision.server_env("vllm", "0.30.0", setup="uv pip install a-plugin")   # a setup script installs into
+    assert own != a and provision.server_env("vllm", "0.30.0", setup="uv pip install a-plugin") == own  # its own
 
 
 def test_a_failed_build_says_why(monkeypatch, tmp_path):

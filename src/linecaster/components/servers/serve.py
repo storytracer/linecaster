@@ -364,7 +364,9 @@ class VLMServer(Contracted, PipelineStep):
 
             self.outside_venv = True
 
-            folder = server_env(self.server, getattr(spec, "server_version", None), spec.server_packages())
+            setup = getattr(spec, "serve_setup", lambda: None)() if self.server == "vllm" else None
+            folder = server_env(self.server, getattr(spec, "server_version", None), spec.server_packages(),
+                                setup=setup)
             self._env_dir = str(folder)
             if self.server == "vllm":
                 self.vllm = str(folder / "bin" / "vllm")
