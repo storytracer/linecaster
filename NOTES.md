@@ -2,6 +2,40 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Every vLLM preset on one machine (2026-11-19; aarch64 machine with a GB10 GPU, 33 pages of mixed samples)
+
+All 22 vLLM presets through `linecaster transcribe ... --recognition <preset> --files ... --formats md`, each with
+the server uv built for it (vLLM 0.26.0, 0.30.0, 0.33.0). No ground truth: this shows that a preset starts and
+answers, not how well it reads. 17 read all 33 pages as they were; 5 did not start. What stopped them:
+
+- **A setup script changed the shared environment (linecaster's fault, fixed).** `nemotron-3.5-parse` installs
+  NVIDIA's vLLM plugin under NVIDIA's constraints as its server starts. It installed into the environment all vLLM
+  0.30.0 presets share and replaced torch (2.13.0 by 2.11.0), transformers, Hugging Face Hub and the CUDA libraries
+  there. A preset with a setup script now has an environment of its own. The presets that ran after it on the
+  changed environment were run again on a clean one.
+- **`paddleocr-vl-1.6`: the machine's own cuDNN.** The machine has cuDNN 9.21 installed system-wide, the
+  environment cuDNN 9.20 from PyPI. The PyPI wheel has no `libcudnn_engines_tensor_ir.so.9`; cuDNN opens it by name,
+  finds the machine's, and the first convolution fails (`CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH`). With an empty
+  file of that name first on `LD_LIBRARY_PATH` the preset read all pages. Set for the whole run, the same variable
+  broke ONNX Runtime's cuDNN in the PaddleX layout server, which uses the machine's: a fix belongs to the vLLM
+  server's environment alone. Not built.
+- **`deepseek-ocr`, `deepseek-ocr-2`, `unlimited-ocr`: a Triton kernel in vLLM.** vLLM's DeepEncoder attention
+  kernel reads a plain module-level float, which Triton (3.7.1 with vLLM 0.30.0) refuses ("Cannot access global
+  variable LOG2E from within @jit'ed function"). vLLM 0.33.0 has the same code. With
+  `TRITON_ALLOW_NON_CONSTEXPR_GLOBALS=1` all three read all pages. Whether vLLM's own image avoids it was not
+  established (no Docker here). Not built into the presets.
+- **FlashInfer's kernel build takes the machine's memory.** For DeepSeek-OCR's decoder vLLM has FlashInfer compile
+  a kernel (`fused_moe`) as the server starts: one CUDA compiler per core, 20 here, each at 8 to 9 GB, 106 GB
+  together on a machine with 121 GB. `MAX_JOBS=4` keeps it to four; the build then took most of the run's 856 s,
+  once (later presets reused it). linecaster sets no limit: open.
+- **`minicpm-ocr-1.0`: no vLLM 0.33.0 that loads it.** vLLM 0.33.0 has the model class but requires transformers
+  below 5.21, and the model type is known from 5.21. With transformers 5.21.1 put into the environment, vLLM's
+  processor code fails against it (`find_best_resize() missing ... 'downsample_mode'`). On vLLM 0.34.0
+  (transformers 5.22.2, torch 2.14.0) the preset read all 33 pages, 237 regions, every answer ended by `stop`. The
+  preset still names 0.33.0: the version is the maintainer's decision, and 0.34.0 is not measured on ground truth.
+- **FlashInfer's sampler** was off in every run (`VLLM_USE_FLASHINFER_SAMPLER=0`), as on 17 Nov.
+- **Not validated**: an x86_64 machine, and vLLM's own images, for every point above.
+
 ## One command line, every model behind a server (2026-11-17, decided by the maintainer; aarch64 machine with a GB10 GPU)
 
 The README's rewrite showed that the front door was the mechanism (`uv run pipelines/<script>.py`, `launch.py`,
