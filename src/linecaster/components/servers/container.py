@@ -11,7 +11,8 @@ preset that installs packages into the server.
   ``docker run``, which passes the signal on, and removes the container by name whatever happened
   (``linecaster.guard --cleanup``).
 * **The model cache is the machine's.** The Hugging Face cache is mounted, and the server runs as the user who
-  started the run, so what it downloads belongs to that user.
+  started the run, so what it downloads belongs to that user. An image need not know that user id: the
+  environment names the user (``USER``), which is where libraries look first.
 * **No credential in a command line.** ``HF_TOKEN`` is passed by name; Docker reads its value from the environment.
 * **GPUs**: all of them, or those ``CUDA_VISIBLE_DEVICES`` names.
 """
@@ -25,6 +26,9 @@ from pathlib import Path
 
 #: variables passed into the container by name (their values never appear in a command line)
 PASSED = ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HF_HUB_OFFLINE", "HF_ENDPOINT")
+#: the user's name in the container: its user id is the machine's and need not be in the image's passwd file, and
+#: a library that asks for the user's name (torch, for its cache folder) then fails unless the environment names one
+USER = "linecaster"
 #: where the Hugging Face cache is mounted in the container
 CACHE = "/hf"
 
@@ -67,7 +71,7 @@ def run_command(image: str, entrypoint: str, args: list[str], port: int | None, 
     Hugging Face cache and ``env`` (and the ``PASSED`` variables that are set, by name)."""
     cmd = [docker, "run", "--rm", "--init", "--name", name_for(port), "--network", "host", "--ipc", "host",
            "--gpus", gpus(os.environ.get("CUDA_VISIBLE_DEVICES")),
-           "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+           "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp", "-e", f"USER={USER}", "-e", f"LOGNAME={USER}",
            "-v", f"{hf_cache()}:{CACHE}", "-e", f"HF_HOME={CACHE}"]
     for var in PASSED:
         if os.environ.get(var):

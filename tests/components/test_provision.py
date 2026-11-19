@@ -125,6 +125,7 @@ def test_a_server_in_a_container_is_the_tasks_own(monkeypatch, tmp_path):
     assert before[before.index("--name") + 1] == "linecaster-server-40123"
     assert before[before.index("--gpus") + 1] == "all" and "--rm" in before
     assert f"{tmp_path / 'hf'}:/hf" in before and "HF_HOME=/hf" in before
+    assert "USER=linecaster" in before and "LOGNAME=linecaster" in before       # a user id the image may not know
     assert "HF_TOKEN" in before and not any("a-secret" in part for part in cmd)   # by name: no value in a command
     assert f"{FLASHINFER_SAMPLER}=0" in before
     assert container.cleanup_command(40123) == ["docker", "rm", "-f", "linecaster-server-40123"]
