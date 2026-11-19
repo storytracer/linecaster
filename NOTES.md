@@ -47,6 +47,11 @@ answers, not how well it reads. 17 read all 33 pages as they were; 5 did not sta
   `vllm/vllm-openai:v0.29.0` (33 pages each; 597 s with the image's download, 228 s without; no container left,
   the cache's files owned by the user). The image has torch 2.13.0 and Triton 3.7.1 at 0.30.0, as the uv-built
   environment: the DeepEncoder fault is vLLM's, not an installation's.
+- **A killed task and its container**: a run on the image `vllm/vllm-openai:v0.30.0`, its task ended with
+  SIGKILL while the server loaded: the container was gone 3 s later, no guard left, the GPU free. (The guard removes
+  the container as soon as the task is gone; waiting for `docker run` to pass the signal on took the whole grace
+  period of 30 s in a first attempt.) What does stay behind a killed task is the idle manager process of the
+  executor's progress counts (`multiprocess.Manager`), which holds no GPU and no port: open.
 - **Not validated**: an x86_64 machine, and vLLM's own images, for every point above.
 
 ## One command line, every model behind a server (2026-11-17, decided by the maintainer; aarch64 machine with a GB10 GPU)

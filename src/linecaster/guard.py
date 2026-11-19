@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
         pass
     if proc.poll() is None:
         _signal_group(signal.SIGTERM)
+        _clean(cleanup)                        # a container does not wait for the grace period
         try:
             proc.wait(GRACE)
         except subprocess.TimeoutExpired:
@@ -81,17 +82,23 @@ def main(argv: list[str] | None = None) -> int:
                 f.writelines(lines)
         except OSError:
             pass
-    if cleanup:                                # what the command started outside the group (a container)
-        try:
-            subprocess.run(cleanup, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           timeout=12, check=False, start_new_session=True)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+    _clean(cleanup)
     if code is None:
         _signal_group(signal.SIGKILL)          # ends the guard as well: nothing is left to do
         return 137
     _signal_group(signal.SIGTERM)              # what the command left behind in the group
     return code if code >= 0 else 128 - code
+
+
+def _clean(cleanup: list[str] | None) -> None:
+    """Run the cleanup command: it removes what the command started outside the group (a container)."""
+    if not cleanup:
+        return
+    try:
+        subprocess.run(cleanup, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=12, check=False, start_new_session=True)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def _signal_group(sig: int) -> None:
