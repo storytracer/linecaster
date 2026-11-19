@@ -78,6 +78,9 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 
 ### Changed outputs
 
+- `minicpm-ocr-1.0` runs on vLLM 0.34.0 (was 0.33.0, on which a server built from PyPI could not load the model:
+  it requires a transformers older than the one that knows the model type). Not measured on ground truth.
+
 - Tesseract presets run with Pillow 12.3.0, the version the `squiddle` recipe's lock holds, where
   `transcribe_modular.py` had 13.0.0; PaddleX presets outside the recipe run with ONNX Runtime 1.29.0 and
   transformers 5.12.1 (were 1.32.0 and 5.23.0 in `transcribe_modular.py`). The recipe's own versions are unchanged.
