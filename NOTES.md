@@ -2,6 +2,35 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Every vLLM preset on an x86_64 machine, built by uv and in containers (2026-11-19; x86_64 machine with an RTX 4000 SFF Ada, 20 GB)
+
+The same 33 sample pages and 22 vLLM presets as on the aarch64 machine below, twice: every server built by uv
+(`--server-env uv`), then with `--server-env auto` on the machine with Docker and the NVIDIA runtime installed. Pages
+were read from an object-storage bucket and everything written back to it. The machine has no CUDA toolkit and no
+cuDNN of its own. No ground truth: this shows that a preset starts and answers.
+
+- **The core suite** passes there (3,243 tests), and the `squiddle` recipe read 7 pages from the bucket in 53 s.
+- **Built by uv: 20 of 22 read all pages**, `paddleocr-vl-1.6`, the DeepSeek family on vLLM 0.29.0 (FlashInfer's
+  kernels built with the compiler from PyPI, limited by memory) and `minicpm-ocr-1.0` on 0.34.0 among them.
+- **In containers: the same 20** (`vllm/vllm-openai` v0.26.0, v0.29.0, v0.30.0, v0.34.0), no container left behind.
+- **The two that fail there fail for the GPU, both ways.** `nemotron-3.5-parse`: NVIDIA's flags ask for
+  FlashAttention 3, which vLLM refuses on this card ("FA3 is only supported on devices with compute capability
+  9.x"); it ran on the GB10. `qwen3.5-9b`: out of memory at load on 20 GB.
+- **A fault of the container option, found here and fixed**: the v0.26.0 image (Ubuntu 22.04) has no user with the
+  machine's user id, and torch fails when it asks for the user's name (`getpwuid(): uid not found`); the newer
+  images happen to have one. The container's environment now names the user.
+- **Containers start more slowly.** For `lightonocr-3-0.8b-plain` the first pages came 1.5 min after the start with
+  the uv-built server and 3 min in the container (221 s against 115 s in all); for the larger models the two are
+  close (dots-ocr 472 s against 496 s). Supposed, not confirmed: the container loses vLLM's compile caches when it
+  ends, since they are inside it. Open.
+- **Bucket output floods the terminal** with the Hugging Face library's upload progress bars;
+  `HF_HUB_DISABLE_PROGRESS_BARS=1` was set by hand for these runs. Open.
+- **A run into a bucket folder that existed and was emptied does not start**: huggingface_hub 2.4.0's file system
+  raises `KeyError` from `exists()` there (its listing of the folder comes back empty and is not kept), where a
+  folder that never existed answers "no". A file put into the folder gets past it. Guarding one call in linecaster
+  moved the failure to the next `exists()`, so nothing was changed: it needs a fix at the file system, or upstream.
+- **Not validated**: a Ray cluster, HF Jobs.
+
 ## Every vLLM preset on one machine (2026-11-19; aarch64 machine with a GB10 GPU, 33 pages of mixed samples)
 
 All 22 vLLM presets through `linecaster transcribe ... --recognition <preset> --files ... --formats md`, each with
