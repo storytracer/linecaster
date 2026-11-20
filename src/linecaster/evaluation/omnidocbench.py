@@ -1,6 +1,6 @@
 """OmniDocBench's formats (opendatalab/OmniDocBench, its end-to-end evaluation), so that its own evaluation, run by
-whoever exports, scores a linecaster run against any linecaster ground truth (``export``, ``linecaster export
-omnidocbench``); linecaster runs none of OmniDocBench's code:
+whoever exports, scores a linecaster run against any linecaster ground truth (``export``,
+``linecaster ground-truth export omnidocbench``); linecaster runs none of OmniDocBench's code:
 
 * ``truth_page``: a ground truth's page as one entry of OmniDocBench's ground-truth JSON: its elements in reading
   order (``layout_dets``: ``category_type``, ``order``, ``anno_id``, ``ignore``, the text, a table's ``html``, a display

@@ -118,7 +118,7 @@ one subject each and link to the page that explains it.
 | **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag). Rates are reported per stratum. |
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
 | **split** | A named share of a ground truth's items (`test`, `train`). Every page of an item is in the same split. |
-| **export** | A ground truth and a run written as another project's benchmark files (`linecaster export omnidocbench`). |
+| **export** | A ground truth and a run written as another project's benchmark files (`linecaster ground-truth export omnidocbench`). |
 
 ## Running at scale
 

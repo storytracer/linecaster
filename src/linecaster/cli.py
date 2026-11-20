@@ -403,9 +403,10 @@ def _benchmark_init(a) -> None:
 
 
 def _ground_truth_parsers(sub) -> None:
-    """``linecaster ground-truth check|publish`` and ``linecaster benchmark init``."""
-    tr = sub.add_parser("ground-truth", help="ground truths' page records: check what they hold (check), publish them as a "
-                                      "Hugging Face dataset (publish) (docs/reference/evaluation.md)")
+    """``linecaster ground-truth check|export|publish`` and ``linecaster benchmark init``."""
+    tr = sub.add_parser("ground-truth", help="ground truths' page records: check what they hold (check), write them "
+                                             "and a run in an external benchmark's formats (export), publish them "
+                                             "as a Hugging Face dataset (publish) (docs/reference/evaluation.md)")
     tsub = tr.add_subparsers(dest="action", required=True)
     tc = tsub.add_parser("check", help="per page and in total: lines, boxes outside the image, reading order, "
                                        "conventions' coverage, illegible characters, languages, scripts, directions, "
@@ -415,6 +416,20 @@ def _ground_truth_parsers(sub) -> None:
     tc.add_argument("--ids", help="a file of page ids (one per line): only these pages")
     tc.add_argument("--json", metavar="OUT", help="also write the report as JSON to OUT")
     tc.set_defaults(handler=_truth_check)
+    ex = tsub.add_parser("export", help="a ground truth and a run in an external benchmark's formats, for its own "
+                                        "evaluation to score (omnidocbench)")
+    ex.add_argument("format", choices=["omnidocbench"], help="the benchmark's formats")
+    ex.add_argument("out", help="the folder the export goes to (its README says how to score it)")
+    ex.add_argument("--ground-truth", dest="truth", required=True, help="the ground truth's page records (a folder: local or fsspec URI)")
+    ex.add_argument("--pages", required=True, help="the run's page records")
+    ex.add_argument("--transcription", default="ocr_new", help="the run's transcription")
+    ex.add_argument("--ground-truth-transcription", default="ground_truth", help="the ground truth's transcription")
+    ex.add_argument("--ids", help="a file of page ids (one per line): only these pages")
+    ex.add_argument("--tables", choices=["data", "all"], default="data",
+                    help="which tables are tables, on both sides: data (printed as tables; linecaster.evaluation.tables) "
+                         "or all")
+    ex.add_argument("--strategy", help="an output strategy applied to every text of both sides (e.g. nfc)")
+    ex.set_defaults(handler=_export)
     tp = tsub.add_parser("publish", help="the page records as Hub-ready Parquet (a row per page: id, item, image, "
                                          "text, the page record) with a generated dataset card")
     tp.add_argument("truth", help="the ground truth's page records")
@@ -621,19 +636,6 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--preset", help="the preset measured (its id), when the run follows no recipe")
     sc.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")
     sc.add_argument("--out", help="where scores.parquet and evidence.yaml go; default RUN/scores")
-    ex = sub.add_parser("export", help="a ground truth and a run in an external benchmark's formats, for its own "
-                                       "evaluation to score (omnidocbench)")
-    ex.add_argument("format", choices=["omnidocbench"], help="the benchmark's formats")
-    ex.add_argument("out", help="the folder the export goes to (its README says how to score it)")
-    ex.add_argument("--ground-truth", dest="truth", required=True, help="the ground truth's page records (a folder: local or fsspec URI)")
-    ex.add_argument("--pages", required=True, help="the run's page records")
-    ex.add_argument("--transcription", default="ocr_new", help="the run's transcription")
-    ex.add_argument("--ground-truth-transcription", default="ground_truth", help="the ground truth's transcription")
-    ex.add_argument("--ids", help="a file of page ids (one per line): only these pages")
-    ex.add_argument("--tables", choices=["data", "all"], default="data",
-                    help="which tables are tables, on both sides: data (printed as tables; linecaster.evaluation.tables) "
-                         "or all")
-    ex.add_argument("--strategy", help="an output strategy applied to every text of both sides (e.g. nfc)")
     _ground_truth_parsers(sub)
     ev = sub.add_parser("evidence", help="evidence records: check (validate) or compare (side by side, only those "
                                          "scored the same way)")
@@ -695,8 +697,6 @@ def main(argv: list[str] | None = None) -> None:
             _score(a)
         elif a.command == "evidence":
             _evidence(a)
-        elif a.command == "export":
-            _export(a)
         elif a.command in ("ground-truth", "benchmark"):
             a.handler(a)
     except LinecasterError as e:            # the exit code (2: a pipeline that cannot run)

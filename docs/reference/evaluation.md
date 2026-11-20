@@ -282,13 +282,13 @@ codepoint`, marked not comparable with evidence/3 where a hash is missing); `lin
 file of any version, and `linecaster evidence compare` puts evidence records side by side, only those scored the same
 way (benchmark, policy, output strategy, lanes by hash, unit, word metrics, element metrics).
 
-## Export to OmniDocBench (`linecaster export omnidocbench`)
+## Export to OmniDocBench (`linecaster ground-truth export omnidocbench`)
 
 linecaster runs no external benchmark's code: it writes a ground truth and a run in the benchmark's formats, and the
 benchmark's own evaluation scores them, where and how its owners run it. For OmniDocBench (opendatalab/OmniDocBench,
 its end-to-end evaluation):
 
-    linecaster export omnidocbench OUT --ground-truth TRUTH/pages --pages RUN/pages [--ids IDS] [--tables data] [--strategy nfc]
+    linecaster ground-truth export omnidocbench OUT --ground-truth TRUTH/pages --pages RUN/pages [--ids IDS] [--tables data] [--strategy nfc]
 
 `OUT` holds `truth.json` (OmniDocBench's ground-truth JSON), `predictions/<page id>.md` (a page the run lacks or failed
 on: an empty prediction), `export.yaml` (what was exported and with what) and a `README.md` naming OmniDocBench's own
