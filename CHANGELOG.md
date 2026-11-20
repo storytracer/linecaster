@@ -13,6 +13,9 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 
 ### Upgrade notes
 
+`python tools/codemod_0_14.py PATH` rewrites the commands, templates and pipeline ids below in scripts, YAML and
+Markdown, and lists the lines that need a decision (`launch.py`, `pipelines/score.py`, fixed ports).
+
 - **`uv run pipelines/<script>.py` is `linecaster <verb>`.** `transcribe_modular.py`, `transcribe_vlm.py` and
   `transcribe_page.py` are `linecaster transcribe` (what `--recognition` names decides: a vision-language model, a
   page engine, or a line recognizer with `--layout` and `--lines`); `harvest.py`, `convert.py` and `bind.py` are
@@ -40,7 +43,8 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
   from a run record. *What to do:* build the backends without an endpoint, or name the endpoint of a server that
   runs already.
 - **Commands renamed.** `linecaster presets` is `linecaster presets list`; `linecaster sample` is `linecaster
-  sample write`; `linecaster page IMAGE OUT` is `linecaster transcribe --page IMAGE OUT`; a pipeline script's
+  sample write`; `linecaster export` is `linecaster ground-truth export`; `linecaster page IMAGE OUT` is
+  `linecaster transcribe --page IMAGE OUT`; a pipeline script's
   `serve` is `linecaster server start --preset NAME=ID ...`, and its `ray` is `linecaster ray`. *Who:* scripts that
   call these. *What to do:* rename.
 - **Pipeline ids.** `transcribe_modular.v1`, `transcribe_vlm.v1` and `transcribe_page.v1` are `transcribe.v1`; the
@@ -56,7 +60,12 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
   `vllm/vllm-openai:v<release>` unless the preset names another) in a container of the task's, on a port the task
   reserved, removed with its task. `--server-env auto`, the default, takes it where the machine has Docker with the
   NVIDIA runtime and the preset installs nothing into its server, and builds the server with uv elsewhere. On such
-  a machine a run that used a uv-built server until now pulls the image on its first run.
+  a machine a run that used a uv-built server until now pulls the image on its first run. What a server compiles
+  as it starts is kept on the machine, a folder per image.
+- `--on ray` without a cluster: Ray is started on the machine for the run (loopback, no dashboard, every CPU and
+  GPU) and ends with it, so a machine with several GPUs gives each a task. A task there reserves an equal share
+  of the machine by default. A cluster named by `--address` or `RAY_ADDRESS` that does not answer is a message
+  that says so, not a traceback.
 
 - `linecaster transcribe` writes page files for a vision-language model and a page engine too (`--files DIR
   --formats md`: the model's Markdown as it gave it), and takes the rule-based steps after them where the model
@@ -64,6 +73,10 @@ packages combine in one run. The `squiddle` recipe writes the same page files as
 - `environments/linecaster-<package>.py` with locks: one environment for each engine package and one for the
   pipelines (`linecaster-pipeline.py`). A machine without a checkout gets an environment as a generated script
   (`linecaster.execution.environments.script_text`), which a Job's tasks build.
+- An installation without the repository builds its environments itself: the package carries each environment's
+  pinned versions (`linecaster catalog environments` writes them from the locks), and the command generates the
+  environment's script from them, with linecaster and its engine packages at the commit it was installed from.
+- `tools/codemod_0_14.py` (see the upgrade notes).
 - `linecaster.guard`: a server ends with the task that started it, also when the task is killed. A server that does
   not start stops the run with the last lines it wrote.
 - `linecaster serve --socket-fd FD`: the server listens on a socket the task bound.

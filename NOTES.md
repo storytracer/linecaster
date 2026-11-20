@@ -2,6 +2,27 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Containers keep what they compile, Ray starts itself, environments without a clone (2026-11-20; aarch64 machine with a GB10 GPU)
+
+- **Why containers started more slowly (the open point below): confirmed.** A server's container had `/tmp` as its
+  home folder, so what vLLM compiles at its start (torch's compiled graphs, Triton's and FlashInfer's kernels) was
+  lost with the container. The home folder is now a folder on the machine, one per image. Measured with
+  `lightonocr-3-0.8b-plain` in the `vllm/vllm-openai:v0.30.0` image, 33 sample pages, twice in a row from an empty
+  folder: the engine's start took 127 s, then 55 s (graph capturing 61 s, then 12 s; compilation 7.6 s, then
+  0.4 s); the whole run 250 s, then 168 s. Not measured on the x86_64 machine.
+- **`--on ray` with no cluster running**: the same preset and pages. Ray was started on the machine, the task
+  reserved 12 CPUs, 48 GiB and the GPU, its server ran in a container, 33 pages in 172 s, and afterwards no Ray
+  process and no container was left. Not validated: a machine with more than one GPU (the share of the machine
+  per task is tested with numbers only), and a cluster of several nodes.
+- **Environments without a clone: built, not validated end to end.** The scripts generated from the package data
+  resolve with uv (the pipelines', kraken's, PaddleX's and Surya's, with the repository's packages taken from a
+  pushed commit of the last release). An installation of this branch with `uv tool install git+...` needs the
+  branch pushed and was not tried; the docs still install from a clone. Without a clone `--on ray` on other nodes
+  and `--on hf-jobs` are not expected to work yet: both take the run's code from a checkout.
+- **Upload progress bars with bucket output**: left as they are. `HF_HUB_DISABLE_PROGRESS_BARS` would also silence
+  the model downloads of the servers a task starts, which people watch; switching off only the uploads needs a
+  decision by the maintainer.
+
 ## Every vLLM preset on an x86_64 machine, built by uv and in containers (2026-11-19; x86_64 machine with an RTX 4000 SFF Ada, 20 GB)
 
 The same 33 sample pages and 22 vLLM presets as on the aarch64 machine below, twice: every server built by uv
@@ -21,8 +42,8 @@ cuDNN of its own. No ground truth: this shows that a preset starts and answers.
   images happen to have one. The container's environment now names the user.
 - **Containers start more slowly.** For `lightonocr-3-0.8b-plain` the first pages came 1.5 min after the start with
   the uv-built server and 3 min in the container (221 s against 115 s in all); for the larger models the two are
-  close (dots-ocr 472 s against 496 s). Supposed, not confirmed: the container loses vLLM's compile caches when it
-  ends, since they are inside it. Open.
+  close (dots-ocr 472 s against 496 s). Supposed then: the container loses vLLM's compile caches when it
+  ends, since they are inside it (confirmed and fixed, see the entry above).
 - **Bucket output floods the terminal** with the Hugging Face library's upload progress bars;
   `HF_HUB_DISABLE_PROGRESS_BARS=1` was set by hand for these runs. Open.
 - **A run into a bucket folder that existed and was emptied does not start**: huggingface_hub 2.4.0's file system
@@ -101,11 +122,7 @@ The README's rewrite showed that the front door was the mechanism (`uv run pipel
   `presets list` and `sample write` nouns; page engines in `transcribe`; preset ids as served backends in Python.
   Internally a stage's server components are still the last items of its list (datatrove's last generator lives
   longest); the templates and `Pipeline` add them.
-- **Not built yet**: Ray started on the machine when no cluster runs (today `--on ray` without one is an uncaught
-  `ConnectionError`, and the default reservation of 12 CPUs and 48 GiB per task is not sized to the machine);
-  installation without a clone (the environments' pins as package data, the commit from the installation's
-  record); `linecaster ground-truth export` (still `linecaster export`); the merged `score` keeps its one-process
-  form without `--on`, `--tasks` or `--workers`; a codemod for downstream scripts.
+- **Kept as it is**: the merged `score` has its one-process form without `--on`, `--tasks` or `--workers`.
 - **A fault found on the way**: a recipe script's `serve`, started by a task, got the recipe's models in addition
   to those the task named, and `linecaster serve` loaded every entry, so each model was loaded twice (fixed in
   `run.serve` and `serving.app`). Earlier served timings of recipe scripts include that.
