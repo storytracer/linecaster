@@ -228,14 +228,23 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
                                      title=f"{title}/{stage.name}" if many else title, note=run_notes(a),
                                      retry_failed=getattr(a, "retry_failed", False))
         elif a.on == "ray":
-            if servers or (not many and (has_engines(a) or getattr(a, "gpu_tasks", False))):
-                from linecaster.execution.ray import RayGPUExecutor as Ray
-            else:                                    # a stage without models (an item stage, a harvest) needs no GPU
-                from linecaster.execution.ray import RayExecutor as Ray
+            from linecaster.execution.ray import RayExecutor, RayGPUExecutor
 
-            previous = Ray(stage.pipeline, tasks=stage.tasks, workers=min(a.workers or stage.tasks, stage.tasks),
-                           cpus_per_task=a.cpus_per_task or 12, mem_per_cpu_gb=a.mem_per_cpu_gb,
-                           mem_per_task_gb=getattr(a, "mem_per_task_gb", None),
+            # a stage without models (an item stage, a harvest) needs no GPU
+            Ray = (RayGPUExecutor if servers or (not many and (has_engines(a) or getattr(a, "gpu_tasks", False)))
+                   else RayExecutor)
+
+            at_once = min(a.workers or stage.tasks, stage.tasks)
+            cpus, memory = a.cpus_per_task or DEFAULT_CPUS_PER_TASK, getattr(a, "mem_per_task_gb", None)
+            if started_here() and not a.cpus_per_task and memory is None:   # this machine alone: an equal share
+                import ray
+
+                resources = ray.cluster_resources()
+                gpus = int(resources.get("GPU", 0))
+                share = min(at_once, gpus) if Ray is not RayExecutor and gpus else at_once
+                cpus, memory = own_share(share, resources, a.mem_per_cpu_gb)
+            previous = Ray(stage.pipeline, tasks=stage.tasks, workers=at_once,
+                           cpus_per_task=cpus, mem_per_cpu_gb=a.mem_per_cpu_gb, mem_per_task_gb=memory,
                            check_fit=getattr(a, "fit_check", True), logging_dir=logs, depends=previous)
         else:
             from linecaster.execution.jobs import GPUJobsExecutor, JobsExecutor
@@ -429,13 +438,54 @@ def here(path: str | None) -> str | None:
 def connect_ray(address: str, script: str | None = None, worker: str = "script") -> None:
     """Joins the Ray cluster at ``address`` (``--address``: ``auto``, the cluster on this machine or ``RAY_ADDRESS``;
     ``host:6379``; ``ray://host:10001``), unless this process has joined one already, with the workers'
-    environment (``worker_env``). Ray's own ``uv run`` support is off (``RAY_UV``): it would start the workers with
-    ``uv run`` in the driver's folder, where a uv project replaces the script's environment."""
+    environment (``worker_env``). With ``auto`` and no cluster running, Ray is started on this machine for this run
+    (``started_here``): on the loopback address, without a dashboard, with every CPU and GPU of the machine, and
+    it ends with this process. A cluster that was named and does not answer is a ``PipelineConfigError``. Ray's own
+    ``uv run`` support is off (``RAY_UV``): it would start the workers with ``uv run`` in the driver's folder,
+    where a uv project replaces the script's environment."""
     os.environ.setdefault(RAY_UV, "0")
     import ray
 
-    if not ray.is_initialized():
-        ray.init(address=address, runtime_env=worker_env(script, worker) or None)
+    if ray.is_initialized():
+        return
+    env = worker_env(script, worker) or None
+    try:
+        ray.init(address=address, runtime_env=env)
+    except ConnectionError as e:
+        named = address if address != "auto" else os.environ.get("RAY_ADDRESS")
+        if named:
+            raise PipelineConfigError(
+                f"no Ray cluster answers at {named} (--address{', from RAY_ADDRESS' if address == 'auto' else ''}): "
+                "start it (linecaster ray start --head on its head node), or leave --address and RAY_ADDRESS out "
+                "to run on this machine alone") from e
+        from loguru import logger
+
+        logger.info("Ray: no cluster is running on this machine; starting Ray here for this run (it ends with the run)")
+        ray.init(runtime_env=env, include_dashboard=False)
+        _STARTED[0] = True
+
+
+#: whether this process started its own Ray (``connect_ray``)
+_STARTED = [False]
+
+
+def started_here() -> bool:
+    """Whether the Ray this process uses is one it started on this machine for the run."""
+    return _STARTED[0]
+
+
+#: the most a task reserves by default: CPUs, and GiB of memory for each of them
+DEFAULT_CPUS_PER_TASK = 12
+
+
+def own_share(at_once: int, resources: dict[str, float], mem_per_cpu_gb: float = 4) -> tuple[int, float]:
+    """What a task reserves by default on a Ray this run started: (CPUs, GiB of memory), an equal share of the
+    machine (``resources``: ``ray.cluster_resources()``) for ``at_once`` tasks, at most ``DEFAULT_CPUS_PER_TASK``
+    CPUs with ``mem_per_cpu_gb`` each. The run's tasks then fit the machine whatever its size."""
+    at_once = max(1, at_once)
+    cpus = max(1, min(DEFAULT_CPUS_PER_TASK, int(resources.get("CPU", 1) // at_once)))
+    memory = resources.get("memory", 0) / 2**30 / at_once
+    return cpus, round(min(cpus * mem_per_cpu_gb, memory), 2) if memory else cpus * mem_per_cpu_gb
 
 
 def _given(ap: argparse.ArgumentParser, argv: list[str], dest: str) -> bool:

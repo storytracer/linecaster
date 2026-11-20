@@ -132,6 +132,48 @@ def test_connect_ray_joins_the_given_cluster_once(monkeypatch):
     assert calls == [("ray-head:6379", None)]
 
 
+def test_ray_starts_on_this_machine_when_no_cluster_runs(monkeypatch):
+    """``--address auto`` without a cluster: Ray is started here for the run, without a dashboard; a cluster that
+    was named and does not answer is an error that says what to do."""
+    import ray
+
+    from linecaster.errors import PipelineConfigError
+    from linecaster.execution import run
+
+    calls = []
+
+    def init(address=None, runtime_env=None, **kwargs):
+        calls.append((address, kwargs))
+        if address is not None:
+            raise ConnectionError("Could not find any running Ray instance")
+
+    monkeypatch.setattr(ray, "is_initialized", lambda: False)
+    monkeypatch.setattr(ray, "init", init)
+    monkeypatch.setattr(run, "_STARTED", [False])
+    monkeypatch.delenv("RAY_ADDRESS", raising=False)
+    run.connect_ray("auto")
+    assert calls == [("auto", {}), (None, {"include_dashboard": False})] and run.started_here()
+    monkeypatch.setattr(run, "_STARTED", [False])
+    with pytest.raises(PipelineConfigError, match="no Ray cluster answers at ray-head:6379"):
+        run.connect_ray("ray-head:6379")
+    monkeypatch.setenv("RAY_ADDRESS", "other:6379")
+    with pytest.raises(PipelineConfigError, match="other:6379.*RAY_ADDRESS"):
+        run.connect_ray("auto")
+    assert not run.started_here()
+
+
+def test_a_task_s_share_of_a_machine():
+    """On a Ray this run started, a task reserves an equal share of the machine, never more than the default."""
+    from linecaster.execution.run import own_share
+
+    gib = 2**30
+    assert own_share(1, {"CPU": 20, "memory": 80 * gib, "GPU": 1}) == (12, 48)       # the default, where it fits
+    assert own_share(1, {"CPU": 16, "memory": 40 * gib, "GPU": 1}) == (12, 40)       # less memory than the default
+    assert own_share(4, {"CPU": 32, "memory": 200 * gib, "GPU": 4}) == (8, 32)       # four GPUs: a quarter each
+    assert own_share(64, {"CPU": 8, "memory": 16 * gib}) == (1, 0.25)                # more tasks than CPUs
+    assert own_share(1, {"CPU": 4}) == (4, 16)
+
+
 def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch):
     """A script's job uploads its checkout and starts each worker as ``uv run --locked <script> python``; ``node``
     leaves the workers in the node's Python."""

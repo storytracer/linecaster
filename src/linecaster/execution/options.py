@@ -70,9 +70,11 @@ def parser(description: str | None) -> argparse.ArgumentParser:
                         "machine) or path (the one there, whatever its release)")
     g = ap.add_argument_group("Ray")
     g.add_argument("--address", default="auto",
-                   help="the Ray cluster: auto (the one on this machine, or RAY_ADDRESS), HOST:6379 or ray://HOST:10001")
+                   help="the Ray cluster: auto (the one on this machine, or RAY_ADDRESS; with neither, Ray is started "
+                        "on this machine for the run), HOST:6379 or ray://HOST:10001")
     g.add_argument("--cpus-per-task", type=int, default=None,
-                   help="CPUs a task reserves on its Ray node (default: 12, or the pipeline's own share; start the "
+                   help="CPUs a task reserves on its Ray node (default: 12, or the pipeline's own share; on a Ray the "
+                        "run started itself, an equal share of the machine, at most 12; start the "
                         "workers with ray start --num-cpus at least this)")
     g.add_argument("--mem-per-cpu-gb", type=float, default=4,
                    help="memory a task reserves per CPU, in GiB (ignored with --mem-per-task-gb)")

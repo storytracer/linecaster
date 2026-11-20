@@ -32,7 +32,8 @@ Everywhere, a model runs behind a server that its task starts and stops:
 
   A preset that installs packages into its server (a plugin, a patched build) is built by uv, not run from an
   image. In a container the server has its image's CUDA libraries and compiler; the Hugging Face cache is the
-  machine's, and the server runs as the user who started the run. Built by uv, the server gets a CUDA toolkit
+  machine's, the server runs as the user who started the run, and what it compiles as it starts is kept on the
+  machine for the image's next start (`containers/<image>` in the folder of the server environments). Built by uv, the server gets a CUDA toolkit
   from PyPI and none of a cuDNN installed on the machine.
 - vLLM starts with `VLLM_USE_FLASHINFER_SAMPLER=0` everywhere, so a preset's tokens are drawn by the same sampler
   on every machine. A server that compiles kernels as it starts runs as many compilers at once as the free memory
@@ -73,13 +74,22 @@ linecaster transcribe scans/ out/ --recipe squiddle --on ray --tasks 64
 
 A cluster is not tied to particular models: each task starts the servers its presets need on its node.
 
+One machine with several GPUs needs no cluster started by hand. With no cluster running on the machine (and none
+named by `--address` or `RAY_ADDRESS`), `--on ray` starts Ray there for the run: on the loopback address, without
+a dashboard, with every CPU and GPU of the machine, ending with the run. Each GPU then gets a task.
+
+```bash
+linecaster transcribe scans/ out/ --recognition lightonocr-3-0.8b --on ray
+```
+
 Images, output and the logging folder must be on storage every machine can reach, such as an `s3://` bucket.
 
 Each task reserves one GPU, `--cpus-per-task` CPUs (default 12) and memory: `--mem-per-cpu-gb` GiB per CPU
 (default 4, so 48 GiB), or `--mem-per-task-gb` GiB whatever its CPUs. Start every worker with at least that much
 (`ray start --num-cpus`, `--memory`, `--num-gpus`). Before it submits anything, a launch checks that a live node can
 run a task, and stops with what a task needs and what the nodes have. It also logs how many tasks fit at once.
-`--no-fit-check` leaves the check out, for a cluster that adds nodes on demand. Each task sizes its thread pools
+`--no-fit-check` leaves the check out, for a cluster that adds nodes on demand. On a Ray the run started itself,
+a task reserves by default an equal share of the machine, at most those defaults, so the tasks always fit. Each task sizes its thread pools
 (OpenMP, BLAS, OpenCV, torch) to its CPUs, not to the machine's.
 
 On Kubernetes, one Deployment can run the head and another the workers:
@@ -326,7 +336,8 @@ stopped the first, and the launch fails with that task's error; a launch that le
 Ray job does not end as succeeded. A new launch removes the marker. Before it submits a task, a Ray launch checks
 that a live node has what a task reserves (`--cpus-per-task`; `--mem-per-task-gb`, else `--mem-per-cpu-gb` per CPU;
 one GPU for a stage with models) and stops with a `PipelineConfigError` if none has, where Ray would keep the tasks
-waiting without an error; `--no-fit-check` leaves the check out, for a cluster that adds nodes on demand. A task sizes
+waiting without an error; `--no-fit-check` leaves the check out, for a cluster that adds nodes on demand. On a Ray the run started itself,
+a task reserves by default an equal share of the machine, at most those defaults, so the tasks always fit. A task sizes
 the native thread pools to the CPUs it may use (`linecaster.execution.cpus`: its Ray CPUs, else the cgroup's CPU quota),
 and so do the worker counts a launch derives "one per CPU".
 
