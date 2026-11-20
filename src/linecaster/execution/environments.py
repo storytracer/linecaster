@@ -1,10 +1,20 @@
 """The environments engines run in: each engine package has one of its own, a uv script with a lock
 (``environments/linecaster-<name>.py``; not ``<name>.py``, which Python would import in the library's place) that runs ``linecaster serve`` with the package installed. OCR libraries pin versions
 that conflict, so no single environment holds them all; a task starts one server per environment its presets need.
+
+An installation without the repository (``uv tool install git+...``) has no scripts and no locks. It has their
+content instead, as package data (``pins/<name>.json``, written by ``linecaster catalog environments`` from each
+script and its lock, and checked by ``tests/test_scripts.py``): ``found`` then gives the environment as a
+generated script, with linecaster and its engine packages from the repository's archive at the commit the
+installation came from and every other package at the lock's version.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
+#: the environments' pins as package data: one JSON file per environment (``pins``)
+PINS = Path(__file__).resolve().parent / "pins"
 
 #: the module prefix of an engine package's engines (``linecaster_kraken:KrakenRecognitionEngine``)
 PREFIX = "linecaster_"
@@ -61,3 +71,83 @@ def written(text: str) -> Path:
         tmp.write_text(text, encoding="utf-8")
         tmp.replace(path)
     return path
+
+
+def names(repo: Path | None = None) -> list[str]:
+    """The environments of the checkout ``repo`` (default: this one), by name."""
+    if repo is None:
+        from linecaster.catalog import code
+
+        repo = code.REPO
+    return sorted(p.stem.removeprefix("linecaster-") for p in (Path(repo) / "environments").glob("linecaster-*.py"))
+
+
+def pins(name: str, repo: Path | None = None) -> dict | None:
+    """What the environment ``name`` installs, from its script and lock in the checkout: ``requirements`` (the
+    repository's own packages as its archive at a commit to fill in, ``linecaster.execution.jobs.ON_DISK``),
+    ``constraints`` (the lock's versions), ``overrides`` and ``python`` (the script's ``requires-python``).
+    ``None`` when there is no such script."""
+    script = script_of(name, repo)
+    if script is None:
+        return None
+    from linecaster.execution.jobs import ON_DISK, dependencies, script_metadata
+
+    return {"python": script_metadata(script).get("requires-python"),
+            **dependencies(ON_DISK, str(script), ray=True).as_dict()}
+
+
+def write_pins(repo: Path | None = None, out: Path | None = None) -> list[Path]:
+    """Writes every environment's pins as package data (``linecaster catalog environments``); files of
+    environments that are gone are removed."""
+    out = Path(out or PINS)
+    out.mkdir(parents=True, exist_ok=True)
+    kept = []
+    for name in names(repo):
+        path = out / f"{name}.json"
+        path.write_text(json.dumps(pins(name, repo), indent=1) + "\n", encoding="utf-8")
+        kept.append(path)
+    for stale in set(out.glob("*.json")) - set(kept):
+        stale.unlink()
+    return kept
+
+
+def installed_ref() -> str:
+    """The commit this installation of linecaster came from: the commit of a git installation, or of the
+    repository's archive (what a generated environment installs), as its installation record names it
+    (``direct_url.json``); else the release's tag (``v<version>``)."""
+    import re
+    from importlib import metadata
+
+    try:
+        record = json.loads(metadata.distribution("linecaster").read_text("direct_url.json") or "{}")
+    except (metadata.PackageNotFoundError, ValueError):
+        record = {}
+    commit = (record.get("vcs_info") or {}).get("commit_id")
+    if not commit:
+        m = re.search(r"/archive/([0-9a-f]{7,40})\.(?:tar\.gz|zip)", record.get("url") or "")
+        commit = m.group(1) if m else None
+    if commit:
+        return commit
+    from linecaster import __version__
+
+    return f"v{__version__}"
+
+
+def packaged_text(name: str | None, ref: str | None = None, folder: Path | None = None) -> str | None:
+    """The environment ``name`` as a uv script made from the package data: the repository's packages at ``ref``
+    (default ``installed_ref()``). ``None`` when the package data has no such environment."""
+    path = Path(folder or PINS) / f"{name}.json"
+    if name is None or not path.is_file():
+        return None
+    from linecaster.execution.jobs import ON_DISK, Dependencies
+
+    held = json.loads(path.read_text(encoding="utf-8"))
+    ref = ref or installed_ref()
+    requirements = [r.replace(ON_DISK, ref) for r in held["requirements"]]
+    return Dependencies(requirements, held["constraints"], held["overrides"]).script(BODY, held.get("python"))
+
+
+def found(name: str | None) -> Path | str | None:
+    """The environment ``name`` where this linecaster runs: its script in the checkout, else its generated script's
+    text (``packaged_text``); ``None`` when there is neither."""
+    return script_of(name) or packaged_text(name)

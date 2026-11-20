@@ -215,6 +215,12 @@ A machine without a checkout (an HF Job) gets an engine package's environment as
 run's commit, every other package at the version the environment's lock holds, the script's overrides carried along.
 A task writes it to the user's cache under a name made from its text, so uv builds it once.
 
+An installation without the repository works the same way. The package carries what each script and its lock hold
+(`linecaster/execution/pins/<name>.json`, written by `linecaster catalog environments`; a test fails when it is
+stale), and the command generates an environment's script from it: the repository's packages from its archive at
+the commit the installation came from (its installation record, else the release's tag), every other package at
+the lock's version.
+
 torch is never a dependency of the core. Only `linecaster-kraken` pins it (`torch==2.14.0`: kraken's upper bound is
 `<=2.14`, and the PyPI 2.14 wheels are the CUDA 13 build on Linux, aarch64 and x86_64). Each lock's torch is fixed
 in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:

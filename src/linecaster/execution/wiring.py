@@ -111,7 +111,8 @@ def engines(a: argparse.Namespace, models: list[dict], script: str, window: int 
     from linecaster.backends import InProcess, Served
     from linecaster.components.servers.serve import EngineServer
     from linecaster.catalog.registry import in_process_only
-    from linecaster.execution.environments import environment_of, script_of, script_text
+    from linecaster.execution.environments import environment_of, script_text
+    from linecaster.execution.environments import found as found_here
 
     def built_in(m: dict) -> bool:
         try:
@@ -144,7 +145,7 @@ def engines(a: argparse.Namespace, models: list[dict], script: str, window: int 
             commit = getattr(a, "commit", None)
             found = script_text(name, commit) if name and commit and not getattr(a, "describe_only", False) else None
         else:
-            found = script_of(name) or script                   # in no engine package: the pipeline's own environment
+            found = found_here(name) or script                  # in no engine package: the pipeline's own environment
         servers.append(EngineServer(hosted, script=str(found) if found else None))
     return backends, servers
 

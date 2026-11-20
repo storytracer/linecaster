@@ -321,6 +321,11 @@ def _catalog(a) -> None:
 
         for path in formats.write_schemas(*([a.out] if a.out else [])):
             print(path)
+    elif a.action == "environments":
+        from linecaster.execution.environments import write_pins
+
+        for path in write_pins():
+            print(path)
     elif a.action == "pin":
         from linecaster.catalog import pin
 
@@ -484,11 +489,15 @@ SCORE_AS_PIPELINE = ("--on", "--tasks", "--workers")
 
 def environment_command(name: str, args: list[str]) -> list[str] | None:
     """The command that runs ``linecaster ARGS`` in the environment ``name`` (``pipeline``, or an engine package's):
-    uv with the environment's script and lock; ``None`` when linecaster is installed without its repository."""
-    from linecaster.execution.environments import script_of
+    uv with the environment's script and lock, or, installed without the repository, with the script generated
+    from the package data; ``None`` when there is no such environment."""
+    from linecaster.execution.environments import packaged_text, script_of, written
 
     script = script_of(name)
-    return None if script is None else ["uv", "run", "--quiet", "--locked", "--script", str(script), *args]
+    if script is not None:
+        return ["uv", "run", "--quiet", "--locked", "--script", str(script), *args]
+    text = packaged_text(name)
+    return None if text is None else ["uv", "run", "--quiet", "--script", str(written(text)), *args]
 
 
 def _in_environment(name: str, args: list[str]) -> None:
@@ -604,7 +613,7 @@ def main(argv: list[str] | None = None) -> None:
     m = sub.add_parser("presets", help="the catalog's presets")
     m.add_argument("--step", default=None)
     c = sub.add_parser("catalog", help="pin models, verify and index the catalog (docs/reference/catalog.md)")
-    c.add_argument("action", choices=["verify", "show", "index", "pin", "schemas"])
+    c.add_argument("action", choices=["verify", "show", "index", "pin", "schemas", "environments"])
     c.add_argument("ref", nargs="?", help="show: a preset or recipe id; pin: a model id")
     c.add_argument("--hf", help="pin: Hugging Face repo")
     c.add_argument("--github", help="pin: GitHub owner/name")

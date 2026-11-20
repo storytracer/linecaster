@@ -131,9 +131,10 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   `linecaster-pipeline.py` for the pipelines, and one for each engine package. A script holds no code (it is the
   `linecaster` command with the environment's packages), and it is never named `<package>.py`, which Python would
   import in the library's place. The machine is the executor's business (`--on`), not an environment's.
-- **After changing a script's metadata: `uv lock --script <script>`**; `tests/test_scripts.py` checks pins,
-  sources, locks and wheels for both architectures (aarch64 and x86_64). uv's `required-environments` does not work
-  in scripts, so the test does it.
+- **After changing a script's metadata: `uv lock --script <script>`, then `linecaster catalog environments`**
+  (the locks' versions as package data, from which an installation without the repository builds its
+  environments); `tests/test_scripts.py` checks pins, sources, locks, the package data and wheels for both
+  architectures (aarch64 and x86_64). uv's `required-environments` does not work in scripts, so the test does it.
 - **A script lists only what it needs itself, with a comment saying why; a source is declared by the package that
   needs it** (the kraken fork by linecaster-kraken, the OpenCV stub by linecaster-paddlex;
   `tests/test_scripts.py`). `uv lock` applies the sources of path and git dependencies too; only `uv run --with`

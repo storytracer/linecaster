@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from linecaster.execution.jobs import REPO as REPO_URL
 from linecaster.execution.jobs import _name, dependencies, script_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -256,3 +257,57 @@ def test_an_environment_goes_to_a_job_as_a_script_of_its_own(tmp_path, monkeypat
     cmd = serve_command([{"name": "recognition", "preset": "kraken-ppocrv6-medium"}], script=text, socket_fd=7)
     assert cmd[:8] == ["env", "-u", "VIRTUAL_ENV", "uv", "run", "--quiet", "--script", str(path)]
     assert cmd[8:] == ["serve", "--socket-fd", "7", "--max-queue", "16", "--preset", "recognition=kraken-ppocrv6-medium"]
+
+
+def test_the_packaged_pins_are_current(tmp_path):
+    """The package data an installation without the repository builds its environments from is what the scripts
+    and their locks hold now (``linecaster catalog environments`` writes it)."""
+    from linecaster.execution import environments
+
+    fresh = {p.name: p.read_text() for p in environments.write_pins(out=tmp_path)}
+    held = {p.name: p.read_text() for p in environments.PINS.glob("*.json")}
+    assert fresh == held, "run: linecaster catalog environments"
+
+
+def test_an_installation_without_the_repository_builds_its_environments(tmp_path, monkeypatch):
+    """Without a checkout an environment is a script generated from the package data: the repository's packages
+    from its archive at the commit the installation came from, every other package at the lock's version, Ray
+    kept for the pipelines."""
+    import json
+    from importlib import metadata
+
+    from linecaster import cli
+    from linecaster.execution import environments
+
+    class Installed:
+        def __init__(self, record):
+            self.record = record
+
+        def read_text(self, name):
+            return json.dumps(self.record) if name == "direct_url.json" and self.record is not None else None
+
+    def installed(record):
+        monkeypatch.setattr(metadata, "distribution", lambda name: Installed(record))
+
+    installed({"url": "https://example.org/linecaster", "vcs_info": {"vcs": "git", "commit_id": "a" * 40}})
+    assert environments.installed_ref() == "a" * 40                              # installed from git
+    installed({"url": f"https://example.org/linecaster/archive/{'b' * 40}.tar.gz", "archive_info": {}})
+    assert environments.installed_ref() == "b" * 40                              # inside a generated environment
+    installed(None)
+    from linecaster import __version__
+
+    assert environments.installed_ref() == f"v{__version__}"                     # a release: its tag
+
+    installed({"url": "https://example.org/linecaster", "vcs_info": {"vcs": "git", "commit_id": "a" * 40}})
+    monkeypatch.setattr(environments, "script_of", lambda name, repo=None: None)   # no checkout
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    text = environments.found("pipeline")
+    assert f'"linecaster[ray,nvimgcodec,rapidfuzz] @ {REPO_URL}/archive/{"a" * 40}.tar.gz"' in text
+    assert 'requires-python = ">=3.12,<3.13"' in text and "constraint-dependencies" in text
+    assert "{commit}" not in text and text.endswith(environments.BODY)
+    assert f"archive/{'a' * 40}.tar.gz#subdirectory=engines/kraken" in environments.found("kraken")
+    assert environments.found("no-such") is None and environments.found(None) is None
+    cmd = cli.environment_command("pipeline", ["transcribe", "IN", "OUT"])
+    assert cmd[:4] == ["uv", "run", "--quiet", "--script"] and cmd[5:] == ["transcribe", "IN", "OUT"]
+    assert Path(cmd[4]).read_text() == text and str(tmp_path) in cmd[4]
+    assert cli.environment_command("no-such", []) is None

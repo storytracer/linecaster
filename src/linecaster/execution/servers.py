@@ -60,7 +60,7 @@ def own_servers(components: list) -> list:
     already."""
     from linecaster.backends import Chat, Served
     from linecaster.components.servers.serve import EngineServer, VLMServer
-    from linecaster.execution.environments import environment_of, script_of
+    from linecaster.execution.environments import environment_of, found
 
     if any(getattr(c, "kind", None) == "server" for c in components):
         return []
@@ -79,6 +79,6 @@ def own_servers(components: list) -> list:
                 hosted.append({"name": backend.model, "preset": backend.preset})
     servers = []
     for name, hosted in groups.items():
-        script = script_of(name)
+        script = found(name)
         servers.append(EngineServer(hosted, script=str(script) if script else None))
     return servers + vlm                          # the model's server last: it starts first

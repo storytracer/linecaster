@@ -54,14 +54,15 @@ class Dependencies:
     constraints: list[str] = field(default_factory=list)
     overrides: list[str] = field(default_factory=list)
 
-    def script(self, body: str) -> str:
+    def script(self, body: str, python: str | None = None) -> str:
         """A uv script (PEP 723 inline metadata, then ``body``) whose environment is these dependencies: its
         ``dependencies`` the requirements, its ``[tool.uv]`` ``constraint-dependencies`` and
-        ``override-dependencies`` the constraints and overrides."""
+        ``override-dependencies`` the constraints and overrides; ``python``: its ``requires-python``, where the
+        machine and not an image chooses the interpreter."""
         def array(key: str, items: list[str]) -> list[str]:
             return [f"{key} = ["] + [f"    {json.dumps(i)}," for i in items] + ["]"]
 
-        lines = array("dependencies", self.requirements)
+        lines = ([f"requires-python = {json.dumps(python)}"] if python else []) + array("dependencies", self.requirements)
         if self.constraints or self.overrides:
             lines += ["", "[tool.uv]"]
             lines += array("constraint-dependencies", self.constraints) if self.constraints else []
@@ -85,6 +86,11 @@ def resolve_commit(commit: str) -> str:
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else commit
 
 
+#: in place of a commit: the files as they are on disk, and this placeholder in the URLs, for whoever fills in the
+#: commit later (``linecaster.execution.environments.pins``)
+ON_DISK = "{commit}"
+
+
 def at_commit(path: str | Path, commit: str | None) -> str:
     """The text of ``path`` as it is at linecaster ``commit``, so a Job's dependencies come from the commit it
     installs and not from whatever the checkout holds now. A file outside the checkout (a downstream project's own), or a
@@ -97,7 +103,7 @@ def at_commit(path: str | Path, commit: str | None) -> str:
         rel = path.relative_to(ROOT).as_posix()
     except ValueError:
         return path.read_text()
-    if commit:
+    if commit and commit != ON_DISK:
         r = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{rel}"], capture_output=True, text=True)
         if r.returncode == 0:
             return r.stdout
@@ -263,7 +269,8 @@ def needs_commit(script: str | Path | None) -> bool:
     return any("path" in s for s in (x for v in sources.values() for x in (v if isinstance(v, list) else [v])))
 
 
-def dependencies(commit: str | None, script: str | Path | None = None, engines: bool = True) -> Dependencies:
+def dependencies(commit: str | None, script: str | Path | None = None, engines: bool = True,
+                 ray: bool = False) -> Dependencies:
     """What a Job installs to run ``script`` (a pipeline script, linecaster's or a downstream project's), as
     ``Dependencies``: requirements with every source spelled out as a URL, since ``uv run`` outside a project
     ignores ``[tool.uv.sources]``; the lock's versions as constraints; the script's overrides. ``commit`` is the
@@ -285,7 +292,8 @@ def dependencies(commit: str | None, script: str | Path | None = None, engines: 
       lock's version (``name==version``), so the Job resolves what the lock holds; none without a lock.
     * Overrides: the script's ``[tool.uv] override-dependencies`` (a lock that needs one to resolve: a package whose
       declared bound linecaster overrides).
-    * linecaster without its ``ray`` extra: a Job does not use Ray.
+    * linecaster without its ``ray`` extra: a Job does not use Ray. ``ray=True`` keeps it (an environment built on
+      a machine, which may run ``--on ray``).
 
     ``engines=False`` (a VLM pipeline whose image brings vLLM, or a CPU pipeline): linecaster with the script's
     extras and the sources its packages need, no engines, the constraints of what those reach; without a script,
@@ -312,7 +320,7 @@ def dependencies(commit: str | None, script: str | Path | None = None, engines: 
             raise PipelineConfigError(f"{where}: cannot read the requirement {req!r}")
         name = _name(m["name"])
         extras = tuple(e.strip() for e in (m["extras"] or "").split(",") if e.strip())
-        if name == "linecaster":
+        if name == "linecaster" and not ray:
             extras = tuple(e for e in extras if e != "ray")
         if not engines and name != "linecaster":
             continue
