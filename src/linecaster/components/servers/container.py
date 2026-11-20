@@ -13,6 +13,9 @@ preset that installs packages into the server.
 * **The model cache is the machine's.** The Hugging Face cache is mounted, and the server runs as the user who
   started the run, so what it downloads belongs to that user. An image need not know that user id: the
   environment names the user (``USER``), which is where libraries look first.
+* **What a server compiles is kept.** The container's home folder is a folder on the machine, one per image
+  (``<server environments>/containers/<image>``): the kernels and graphs a server compiles at its first start
+  (torch, Triton, FlashInfer) are there at the next one, as they are for a server built by uv.
 * **No credential in a command line.** ``HF_TOKEN`` is passed by name; Docker reads its value from the environment.
 * **GPUs**: all of them, or those ``CUDA_VISIBLE_DEVICES`` names.
 """
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import functools
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -31,6 +35,8 @@ PASSED = ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HF_HUB_OFFLINE", "HF_ENDPOINT")
 USER = "linecaster"
 #: where the Hugging Face cache is mounted in the container
 CACHE = "/hf"
+#: the container's home folder: the machine's folder for the image (``home_for``)
+HOME = "/home/linecaster"
 
 
 @functools.lru_cache(maxsize=None)
@@ -54,6 +60,16 @@ def hf_cache() -> str:
     return str(home)
 
 
+def home_for(image: str) -> str:
+    """The machine's folder that is the home folder of ``image``'s containers, created if missing: one per image,
+    since what one release compiles is not another's."""
+    from linecaster.components.servers.provision import envs_root
+
+    home = envs_root() / "containers" / re.sub(r"[^A-Za-z0-9._-]+", "-", image).strip("-")
+    home.mkdir(parents=True, exist_ok=True)
+    return str(home)
+
+
 def gpus(visible: str | None) -> str:
     """Docker's ``--gpus`` value for ``CUDA_VISIBLE_DEVICES``: ``all`` when it is not set."""
     devices = ",".join(d.strip() for d in (visible or "").split(",") if d.strip())
@@ -68,10 +84,12 @@ def name_for(port: int | None) -> str:
 def run_command(image: str, entrypoint: str, args: list[str], port: int | None, env: dict[str, str] | None = None,
                 docker: str = "docker") -> list[str]:
     """``docker run`` for a server: ``entrypoint args`` in ``image``, on the host's network, with the GPUs, the
-    Hugging Face cache and ``env`` (and the ``PASSED`` variables that are set, by name)."""
+    Hugging Face cache, the image's home folder and ``env`` (and the ``PASSED`` variables that are set, by
+    name)."""
     cmd = [docker, "run", "--rm", "--init", "--name", name_for(port), "--network", "host", "--ipc", "host",
            "--gpus", gpus(os.environ.get("CUDA_VISIBLE_DEVICES")),
-           "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp", "-e", f"USER={USER}", "-e", f"LOGNAME={USER}",
+           "--user", f"{os.getuid()}:{os.getgid()}", "-e", f"USER={USER}", "-e", f"LOGNAME={USER}",
+           "-v", f"{home_for(image)}:{HOME}", "-e", f"HOME={HOME}",
            "-v", f"{hf_cache()}:{CACHE}", "-e", f"HF_HOME={CACHE}"]
     for var in PASSED:
         if os.environ.get(var):

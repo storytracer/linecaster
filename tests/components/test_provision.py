@@ -111,6 +111,7 @@ def test_a_server_in_a_container_is_the_tasks_own(monkeypatch, tmp_path):
     from linecaster.errors import PipelineConfigError
 
     monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    monkeypatch.setenv("LINECASTER_SERVER_ENVS", str(tmp_path / "servers"))
     monkeypatch.setenv("HF_TOKEN", "a-secret")
     monkeypatch.setenv("MAX_JOBS", "2")
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
@@ -126,6 +127,8 @@ def test_a_server_in_a_container_is_the_tasks_own(monkeypatch, tmp_path):
     assert before[before.index("--gpus") + 1] == "all" and "--rm" in before
     assert f"{tmp_path / 'hf'}:/hf" in before and "HF_HOME=/hf" in before
     assert "USER=linecaster" in before and "LOGNAME=linecaster" in before       # a user id the image may not know
+    home = tmp_path / "servers" / "containers" / "vllm-vllm-openai-v0.26.0"     # what the server compiles is kept,
+    assert f"{home}:/home/linecaster" in before and "HOME=/home/linecaster" in before and home.is_dir()   # per image
     assert "HF_TOKEN" in before and not any("a-secret" in part for part in cmd)   # by name: no value in a command
     assert f"{FLASHINFER_SAMPLER}=0" in before
     assert container.cleanup_command(40123) == ["docker", "rm", "-f", "linecaster-server-40123"]
