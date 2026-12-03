@@ -2,6 +2,23 @@
 
 Measurements, decisions and open questions, newest first.
 
+## The 0.14 branch from GitHub and on Hugging Face Jobs (2026-12-03; aarch64 machine with a GB10 GPU; Jobs on `l40sx1`)
+
+The branch pushed, two sample pages, the `squiddle` recipe.
+
+- **An installation without a clone, from GitHub itself** (`uv tool install --python 3.12 git+<repository>@<branch>`):
+  `catalog verify`, the recipe locally (47 s with the environments' first build) and with `--on ray`; the page files
+  of the checkout's run, and the run record names the installed commit.
+- **`--on hf-jobs`, launched from the checkout and from that installation** (which takes the commit it was
+  installed from): one Job each, images and output in a bucket. The Job installed the pipelines' environment, built
+  the two engine packages' environments from the commit's archive, started both servers (39 s) and finished in
+  1 min 47 s and 1 min 45 s. The page files are those of the local run on the aarch64 machine.
+- **Queues**: a Job on `l4x1` waited 12 minutes for hardware and was cancelled; on `l40sx1` the first waited 12
+  minutes and the second 31. Nothing reports a flavor's availability (`hf jobs hardware` lists specs only).
+- **Found: a cancelled Job is launched again while its launching command runs** (datatrove's executor treats it as
+  ended without its task done). Stop the command first; running.md says so.
+- **Not validated on Jobs**: several tasks and Jobs at once, a Job with several GPUs, a vision-language model.
+
 ## A Ray cluster of one node, started by hand (2026-12-03; x86_64 machine with an RTX 4000 SFF Ada, 20 GB)
 
 `linecaster ray start --head --num-gpus 1`, then the `squiddle` recipe on twelve sample pages against it, with

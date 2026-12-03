@@ -123,6 +123,9 @@ linecaster transcribe s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> --re
 ```
 
 `--workers` Jobs run at once. `--flavor l4x4 --gpus 4` runs four tasks per Job. `--dry-run` launches nothing.
+A Job waits until its flavor has hardware free, without being billed, and another flavor may start sooner. To stop a
+run, stop the launching command before cancelling its Jobs: while it runs, it launches a Job again that ended
+without finishing its task, a cancelled one included.
 How a Job gets its dependencies is in [HF Jobs helpers](#hf-jobs-helpers).
 
 ### Slurm
