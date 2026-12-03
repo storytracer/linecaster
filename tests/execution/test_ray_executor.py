@@ -173,6 +173,8 @@ def test_a_task_s_share_of_a_machine():
     assert own_share(4, {"CPU": 32, "memory": 200 * gib, "GPU": 4}) == (8, 32)       # four GPUs: a quarter each
     assert own_share(64, {"CPU": 8, "memory": 16 * gib}) == (1, 0.25)                # more tasks than CPUs
     assert own_share(1, {"CPU": 4}) == (4, 16)
+    cpus, memory = own_share(1, {"CPU": 20, "memory": 40.607 * gib, "GPU": 1})       # less than 4 GiB per CPU:
+    assert (cpus, memory) == (12, 40.6) and memory * gib <= 40.607 * gib             # never more than there is
 
 
 def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch, tmp_path):

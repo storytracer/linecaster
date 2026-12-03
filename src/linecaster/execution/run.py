@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 from collections.abc import Callable
@@ -529,7 +530,8 @@ def own_share(at_once: int, resources: dict[str, float], mem_per_cpu_gb: float =
     at_once = max(1, at_once)
     cpus = max(1, min(DEFAULT_CPUS_PER_TASK, int(resources.get("CPU", 1) // at_once)))
     memory = resources.get("memory", 0) / 2**30 / at_once
-    return cpus, round(min(cpus * mem_per_cpu_gb, memory), 2) if memory else cpus * mem_per_cpu_gb
+    # rounded down: a share rounded up is more than the machine has, and no task fits it
+    return cpus, math.floor(min(cpus * mem_per_cpu_gb, memory) * 100) / 100 if memory else cpus * mem_per_cpu_gb
 
 
 def _given(ap: argparse.ArgumentParser, argv: list[str], dest: str) -> bool:
