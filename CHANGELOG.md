@@ -6,10 +6,15 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.14.0 (2026-12-03)
+
 One command line and every model behind a server. `linecaster transcribe`, `harvest`, `convert`, `bind`, `import`
 and `score` replace the pipeline scripts, the recipe scripts and `launch.py`; every engine of an engine package runs
 behind a server its task starts, in the package's own environment and on a port of its own, so presets of any
 packages combine in one run. The `squiddle` recipe writes the same page files as in 0.13.1 (two pages compared).
+Engine packages need `linecaster>=0.14,<0.15` (kraken, paddlex, tesseract, surya, indra, services 0.2.6; mediawiki
+0.2.4). Tried on an aarch64 and an x86_64 machine with one GPU each, on a Ray cluster of one node and on Hugging
+Face Jobs with one Job; not tried on a machine with several GPUs or a Ray cluster of several nodes (NOTES.md).
 
 ### Upgrade notes
 

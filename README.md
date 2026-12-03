@@ -270,7 +270,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.13.1`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.14.0`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 

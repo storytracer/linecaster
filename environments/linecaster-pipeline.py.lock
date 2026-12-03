@@ -723,7 +723,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.13.4"
+version = "0.14.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -797,7 +797,7 @@ docs = [
 
 [[package]]
 name = "linecaster-mediawiki"
-version = "0.2.3"
+version = "0.2.4"
 source = { editable = "../engines/mediawiki" }
 dependencies = [
     { name = "linecaster" },
@@ -808,7 +808,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "linecaster", specifier = ">=0.13,<0.14" },
+    { name = "linecaster", specifier = ">=0.14,<0.15" },
     { name = "lxml", specifier = ">=5" },
     { name = "rapidfuzz", specifier = ">=3.9" },
     { name = "wikitextprocessor", git = "https://github.com/tatuylonen/wikitextprocessor?rev=6f96ddf5f3466707f1869fe6618390fd77dfd109" },
