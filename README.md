@@ -56,13 +56,13 @@ ground truth.
 You need Python 3.12 and [uv](https://docs.astral.sh/uv/) 0.13.6 or newer. An NVIDIA GPU is recommended.
 
 ```bash
-git clone https://github.com/storytracer/linecaster
-cd linecaster
-uv tool install --editable .
+uv tool install --python 3.12 git+https://github.com/storytracer/linecaster
 ```
 
 That gives you the `linecaster` command. There is nothing else to install: each OCR library has its own
 environment with pinned versions, which uv builds the first time a run needs it. Models download on first use.
+To work on linecaster itself, clone the repository and run `uv tool install --editable .` in the clone.
+`@v<version>` after the address installs one release.
 
 The three examples below go from simple to flexible: one model for the whole page, a model for each step, and a
 tested combination under a name.

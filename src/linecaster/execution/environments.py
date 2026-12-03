@@ -151,10 +151,11 @@ def installed_ref() -> str:
     return f"v{__version__}"
 
 
-def packaged_dependencies(name: str | None, ref: str | None = None, folder: Path | None = None):
+def packaged_dependencies(name: str | None, ref: str | None = None, folder: Path | None = None, ray: bool = True):
     """What the environment ``name`` installs, from the package data, as ``linecaster.execution.jobs.Dependencies``
-    with its ``python``: the repository's packages at ``ref`` (default ``installed_ref()``). ``None`` when the
-    package data has no such environment."""
+    with its ``python``: the repository's packages at ``ref`` (default ``installed_ref()``). ``ray=False``:
+    linecaster without its ``ray`` extra (a Job does not use Ray; the constraints only bound what is installed).
+    ``None`` when the package data has no such environment."""
     path = Path(folder or PINS) / f"{name}.json"
     if name is None or not path.is_file():
         return None
@@ -163,6 +164,12 @@ def packaged_dependencies(name: str | None, ref: str | None = None, folder: Path
     held = json.loads(path.read_text(encoding="utf-8"))
     ref = ref or installed_ref()
     requirements = [r.replace(ON_DISK, ref) for r in held["requirements"]]
+    if not ray:
+        import re
+
+        requirements = [re.sub(r"^(linecaster)\[([^\]]*)\]", lambda m: m.group(1) + "".join(
+            f"[{x}]" for x in [",".join(e for e in m.group(2).split(",") if e != "ray")] if x), r)
+            for r in requirements]
     return Dependencies(requirements, held["constraints"], held["overrides"]), held.get("python")
 
 

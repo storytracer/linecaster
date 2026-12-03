@@ -219,7 +219,15 @@ An installation without the repository works the same way. The package carries w
 (`linecaster/execution/pins/<name>.json`, written by `linecaster catalog environments`; a test fails when it is
 stale), and the command generates an environment's script from it: the repository's packages from its archive at
 the commit the installation came from (its installation record, else the release's tag), every other package at
-the lock's version.
+the lock's version. It has no engine package's source either, so the package also carries each of their engines' class
+and capabilities (`linecaster/catalog/engines.json`, written and checked the same way): a preset finds its
+package's environment, and a recipe's pipeline is the one a checkout builds. With `--on ray` its workers run the
+generated pipelines' environment, and with `--on hf-jobs` its Jobs install the commit it came from, at the pins of
+the package data.
+
+A Ray job's workers run in the folder the job was launched in where the machine has it (the launching machine, or
+one that shares its filesystem), so a relative path of the command line names the same folder in every task; Ray's
+own folder for a worker holds only the job's code.
 
 torch is never a dependency of the core. Only `linecaster-kraken` pins it (`torch==2.14.0`: kraken's upper bound is
 `<=2.14`, and the PyPI 2.14 wheels are the CUDA 13 build on Linux, aarch64 and x86_64). Each lock's torch is fixed

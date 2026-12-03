@@ -13,13 +13,12 @@ An NVIDIA GPU is recommended: the models run much faster on one.
 ## 1. Get linecaster
 
 ```bash
-git clone https://github.com/storytracer/linecaster
-cd linecaster
-uv tool install --editable .
+uv tool install --python 3.12 git+https://github.com/storytracer/linecaster
 ```
 
 This gives you the `linecaster` command. Nothing else needs installing: each OCR library has its own environment,
 which uv builds the first time a run needs it.
+To work on linecaster itself, clone the repository and run `uv tool install --editable .` in the clone.
 If you followed [Run a vision-language model](vlm.md), you have it already.
 
 ## 2. See what you can combine

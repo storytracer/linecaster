@@ -2,6 +2,30 @@
 
 Measurements, decisions and open questions, newest first.
 
+## An installation without a clone, end to end (2026-12-03; aarch64 machine with a GB10 GPU)
+
+`uv tool install --python 3.12 git+<repository>@<branch>` gave the command in seconds (the core is light). Run from
+a folder outside any checkout, two sample pages:
+
+- **What did not work, and is fixed.** (1) No preset of an engine package ran: without the packages' source an
+  engine id was not mapped to its class, so the preset had no environment and its server was started from the
+  command line's own module as a uv script; `catalog verify` reported a stale index for the same reason (the
+  recipe's pipeline hash differed). The engines' classes and capabilities are package data now. (2) `--on ray`
+  hung: the package's own folder became the workers' working directory, where `secrets.py` hid the standard
+  library's. The workers run the generated pipelines' environment. (3) The run record named no commit.
+- **Found on the way, in a checkout too: `--on ray` with relative paths read no page** (`scans/ out/` were looked up
+  in Ray's folder for the worker; earlier Ray runs here had absolute or bucket paths). Workers now run in the launch
+  folder where the machine has it.
+- **Validated with the fixes**, the installation made from an archive of the fixed commit served on the machine in
+  GitHub's place (the commit was not pushed): the `squiddle` recipe locally and with `--on ray` (kraken's and
+  PaddleX's servers, each in its generated environment), with page files byte for byte those of a run from the
+  checkout; `lightonocr-2-1b` in vLLM's image; `catalog verify`. The run record names the commit.
+- **Not validated**: the same from GitHub itself once the commit is pushed; `--on hf-jobs` from such an
+  installation beyond its dry run (the Jobs' packages are the checkout's, at the installed commit); a Ray cluster
+  of several nodes, where a node without the launch folder keeps Ray's folder and relative paths mean nothing.
+- **Python**: without `--python 3.12` uv installs the command with the newest Python it has (3.13 here). The verbs
+  run in their generated environments (3.12) either way; the other commands then run on 3.13, which is untested.
+
 ## Containers keep what they compile, Ray starts itself, environments without a clone (2026-11-20; aarch64 machine with a GB10 GPU)
 
 - **Why containers started more slowly (the open point below): confirmed.** A server's container had `/tmp` as its
@@ -18,7 +42,7 @@ Measurements, decisions and open questions, newest first.
   resolve with uv (the pipelines', kraken's, PaddleX's and Surya's, with the repository's packages taken from a
   pushed commit of the last release). An installation of this branch with `uv tool install git+...` needs the
   branch pushed and was not tried; the docs still install from a clone. Without a clone `--on ray` on other nodes
-  and `--on hf-jobs` are not expected to work yet: both take the run's code from a checkout.
+  and `--on hf-jobs` are not expected to work yet: both take the run's code from a checkout. Tried on 2026-12-03, above.
 - **Upload progress bars with bucket output**: left as they are. `HF_HUB_DISABLE_PROGRESS_BARS` would also silence
   the model downloads of the servers a task starts, which people watch; switching off only the uploads needs a
   decision by the maintainer.

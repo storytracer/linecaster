@@ -312,6 +312,9 @@ def test_an_installation_without_the_repository_builds_its_environments(tmp_path
     assert "{commit}" not in text and text.endswith(environments.BODY)
     assert f"archive/{'a' * 40}.tar.gz#subdirectory=engines/kraken" in environments.found("kraken")
     assert environments.found("no-such") is None and environments.found(None) is None
+    job = environments.packaged_dependencies("pipeline", "c" * 40, ray=False)[0]     # what its Jobs install
+    assert job.requirements[0] == f'linecaster[nvimgcodec,rapidfuzz] @ {REPO_URL}/archive/{"c" * 40}.tar.gz'
+    assert job.constraints and environments.packaged_dependencies("no-such") is None
     cmd = cli.environment_command("pipeline", ["transcribe", "IN", "OUT"])
     assert cmd[:4] == ["uv", "run", "--quiet", "--script"] and cmd[5:] == ["transcribe", "IN", "OUT"]
     assert Path(cmd[4]).read_text() == text and str(tmp_path) in cmd[4]

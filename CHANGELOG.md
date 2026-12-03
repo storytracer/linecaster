@@ -21,8 +21,9 @@ Markdown, and lists the lines that need a decision (`launch.py`, `pipelines/scor
   page engine, or a line recognizer with `--layout` and `--lines`); `harvest.py`, `convert.py` and `bind.py` are
   the verbs of their names; `import_transcriptions.py` is `linecaster import`; `score.py` is `linecaster score RUN
   TRUTH --benchmark B` with `--on`, `--tasks` or `--workers`. *Who:* everyone who runs a pipeline. *What to do:*
-  install the command from a clone (`uv tool install --editable .`, or `uv run linecaster ...` inside it) and
-  replace the command; the options are the same.
+  install the command (`uv tool install --python 3.12 git+https://github.com/storytracer/linecaster`; in a clone
+  `uv tool install --editable .`, or `uv run linecaster ...` inside it) and replace the command; the options are
+  the same.
 - **`uv run launch.py NAME IN OUT` and `uv run recipes/<id>.py IN OUT` are gone.** A recipe is
   `linecaster transcribe IN OUT --recipe <id>`, a page preset `linecaster transcribe IN OUT --recognition <id>`.
   A recipe script no longer runs from its URL. *Who:* runs of `squiddle` and of page presets. *What to do:* use the
@@ -76,6 +77,10 @@ Markdown, and lists the lines that need a decision (`launch.py`, `pipelines/scor
 - An installation without the repository builds its environments itself: the package carries each environment's
   pinned versions (`linecaster catalog environments` writes them from the locks), and the command generates the
   environment's script from them, with linecaster and its engine packages at the commit it was installed from.
+  It also carries the engine packages' engines (class and capabilities), so a preset finds its package's
+  environment without the package's source; `--on ray` starts its workers in the generated pipelines' environment,
+  and `--on hf-jobs` installs the commit it came from. Its run records name that commit.
+- `linecaster --help` names the verbs.
 - `tools/codemod_0_14.py` (see the upgrade notes).
 - `linecaster.guard`: a server ends with the task that started it, also when the task is killed. A server that does
   not start stops the run with the last lines it wrote.
@@ -85,6 +90,9 @@ Markdown, and lists the lines that need a decision (`launch.py`, `pipelines/scor
 
 ### Changed
 
+- `--on ray`: a worker runs in the folder the job was launched in where the machine has it, so relative paths
+  (`scans/ out/`) name the same folders in every task. They were looked up in Ray's own folder for the worker, where
+  a run found no page.
 - Several runs, or several tasks of one run, share a machine: their servers no longer meet on ports 8000 and 8100.
 - `linecaster traces` prints tables (with rich, a new dependency of the core): aligned columns that fit the
   terminal, no symbols, the components that take next to no time per page in one line, the trace id in a column of

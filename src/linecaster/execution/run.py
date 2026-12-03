@@ -310,7 +310,7 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
         from linecaster.execution.jobs import dependencies
 
         if own_module(script):                # installed without the repository: the pipelines' environment's pins
-            held = packaged_dependencies("pipeline", a.commit)
+            held = packaged_dependencies("pipeline", a.commit, ray=False)
             if held is None:
                 raise PipelineConfigError("--on hf-jobs: this installation has no pins for the pipelines' "
                                           "environment (linecaster's package data)")
