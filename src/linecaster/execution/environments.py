@@ -151,9 +151,10 @@ def installed_ref() -> str:
     return f"v{__version__}"
 
 
-def packaged_text(name: str | None, ref: str | None = None, folder: Path | None = None) -> str | None:
-    """The environment ``name`` as a uv script made from the package data: the repository's packages at ``ref``
-    (default ``installed_ref()``). ``None`` when the package data has no such environment."""
+def packaged_dependencies(name: str | None, ref: str | None = None, folder: Path | None = None):
+    """What the environment ``name`` installs, from the package data, as ``linecaster.execution.jobs.Dependencies``
+    with its ``python``: the repository's packages at ``ref`` (default ``installed_ref()``). ``None`` when the
+    package data has no such environment."""
     path = Path(folder or PINS) / f"{name}.json"
     if name is None or not path.is_file():
         return None
@@ -162,7 +163,14 @@ def packaged_text(name: str | None, ref: str | None = None, folder: Path | None 
     held = json.loads(path.read_text(encoding="utf-8"))
     ref = ref or installed_ref()
     requirements = [r.replace(ON_DISK, ref) for r in held["requirements"]]
-    return Dependencies(requirements, held["constraints"], held["overrides"]).script(BODY, held.get("python"))
+    return Dependencies(requirements, held["constraints"], held["overrides"]), held.get("python")
+
+
+def packaged_text(name: str | None, ref: str | None = None, folder: Path | None = None) -> str | None:
+    """The environment ``name`` as a uv script made from the package data: the repository's packages at ``ref``
+    (default ``installed_ref()``). ``None`` when the package data has no such environment."""
+    held = packaged_dependencies(name, ref, folder)
+    return None if held is None else held[0].script(BODY, held[1])
 
 
 def found(name: str | None) -> Path | str | None:

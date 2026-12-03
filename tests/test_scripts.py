@@ -350,3 +350,13 @@ def test_an_installation_without_the_repository_knows_the_engine_packages(monkey
     # the command line passes its own module as the run's script there: no uv script, so no environment
     assert not environments.is_script(wiring.__file__) and not environments.is_script(None)
     assert environments.is_script(ROOT / "environments" / "linecaster-pipeline.py")
+
+
+def test_the_command_s_help_names_every_verb(capsys):
+    """The verbs are dispatched before the parser of the other commands, so its help names them itself."""
+    from linecaster import cli
+
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    out = capsys.readouterr().out
+    assert all(verb in out for verb in cli.VERBS) and "server start" in out and "linecaster ray" in out

@@ -1,6 +1,7 @@
 """RayExecutor and RayGPUExecutor: a run stops at an error that is not the pages' and fails with unfinished tasks;
 each GPU task finds its GPU and moves its servers to their own port; a launch checks that a node can run a task, and
 a task sizes its thread pools to its CPUs."""
+import os
 from pathlib import Path
 
 import pytest
@@ -186,7 +187,7 @@ def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch, tmp_path)
     env = run.worker_env(str(script))
     assert env["working_dir"] == str(root)
     assert env["py_executable"] == "uv run --quiet --locked environments/linecaster-pipeline.py python"
-    assert env["env_vars"] == {run.CODE_ROOT_ENV: str(root)}
+    assert env["env_vars"] == {run.CODE_ROOT_ENV: str(root), run.LAUNCH_DIR_ENV: str(Path.cwd())}
     assert run.worker_env(str(script), "node") == {} == run.worker_env(None)
     # installed without the repository, the command line's module is the script: the generated environment, alone
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
@@ -212,6 +213,13 @@ def test_the_python_pass_through_runs_the_script_s_interpreter(tmp_path):
     out = subprocess.run([sys.executable, str(script), "python", "-c", "import sys; print(sys.executable)"],
                          capture_output=True, text=True, check=True).stdout.strip()
     assert out == sys.executable
+    # in the folder the job was launched in, where this machine has it; else where Ray put the worker
+    launch = tmp_path / "launch"
+    launch.mkdir()
+    for folder, where in ((launch, launch), (tmp_path / "gone", tmp_path)):
+        out = subprocess.run([sys.executable, str(script), "python", "-c", "import os; print(os.getcwd())"], cwd=tmp_path,
+                             capture_output=True, text=True, check=True, env={**os.environ, "LINECASTER_LAUNCH_DIR": str(folder)})
+        assert out.stdout.strip() == str(where)
 
 
 def _stop_executor(tmp_path, monkeypatch, outcome):
@@ -291,5 +299,8 @@ def test_a_worker_finds_the_driver_s_script_in_its_copy_of_the_code(tmp_path, mo
     assert run.here(str(copy / "recipes" / "squiddle.py")) == str(copy / "recipes" / "squiddle.py")
     cmd = serve_command([], script="/work/code/abc/recipes/squiddle.py")
     assert cmd[:5] == ["uv", "run", "--quiet", "--script", str(copy / "recipes" / "squiddle.py")]
+    monkeypatch.chdir(tmp_path)                       # a worker that moved to the launch folder (worker_python)
+    monkeypatch.setenv(run.WORKING_DIR_ENV, str(copy))
+    assert run.here("/work/code/abc/recipes/squiddle.py") == str(copy / "recipes" / "squiddle.py")
     monkeypatch.delenv(run.CODE_ROOT_ENV)
     assert run.here("/work/code/abc/recipes/squiddle.py") == "/work/code/abc/recipes/squiddle.py"

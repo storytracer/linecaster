@@ -268,8 +268,14 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
 def check_commit(a: argparse.Namespace, script: str | None) -> None:
     """``--on hf-jobs`` needs ``--commit`` for linecaster's own scripts (``jobs.needs_commit``): their Jobs install
     linecaster at that commit. A downstream project's script outside the checkout that takes linecaster from a git tag,
-    branch or rev runs without one."""
+    branch or rev runs without one, and so does a linecaster installed without its repository, whose Jobs install
+    the commit (or release) it came from."""
     if a.on != "hf-jobs":
+        return
+    from linecaster.execution.environments import installed_ref, own_module
+
+    if own_module(script):                    # installed without the repository: the commit it was installed from
+        a.commit = a.commit or installed_ref()
         return
     if a.commit:
         from linecaster.execution.jobs import resolve_commit
@@ -300,9 +306,17 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
     components = p.components
     deps = None
     if a.on == "hf-jobs":
+        from linecaster.execution.environments import own_module, packaged_dependencies
         from linecaster.execution.jobs import dependencies
 
-        deps = dependencies(a.commit, script, engines)
+        if own_module(script):                # installed without the repository: the pipelines' environment's pins
+            held = packaged_dependencies("pipeline", a.commit)
+            if held is None:
+                raise PipelineConfigError("--on hf-jobs: this installation has no pins for the pipelines' "
+                                          "environment (linecaster's package data)")
+            deps = held[0]
+        else:
+            deps = dependencies(a.commit, script, engines)
     if a.dry_run:
         rec = record(a, p, script, argv, deps, image or a.image)
         print(json.dumps({**plan(a, components, deps, image or a.image, p.stages), "plan": p.describe(), "record": rec},
@@ -420,22 +434,40 @@ def worker_env(script: str | None, worker: str = "script") -> dict:
         if text is None:
             return {}
         generated = written(text, alone=True)
-        return {"working_dir": str(generated.parent),
+        return {"working_dir": str(generated.parent), "env_vars": {LAUNCH_DIR_ENV: os.getcwd()},
                 "py_executable": f"uv run --quiet --script {shlex.quote(generated.name)} python"}
     root = code_root(script)
     rel = Path(script).resolve().relative_to(root).as_posix()
     return {"working_dir": str(root), "py_executable": f"uv run --quiet --locked {shlex.quote(rel)} python",
-            "excludes": [".venv/", ".git/", "**/__pycache__/"], "env_vars": {CODE_ROOT_ENV: str(root)}}
+            "excludes": [".venv/", ".git/", "**/__pycache__/"],
+            "env_vars": {CODE_ROOT_ENV: str(root), LAUNCH_DIR_ENV: os.getcwd()}}
 
 
 #: where a Ray job's code was on its driver: a worker finds the same files in Ray's working directory (``here``)
 CODE_ROOT_ENV = "LINECASTER_CODE_ROOT"
+#: the folder a Ray job was launched in: its workers run there where the folder exists (``worker_python``)
+LAUNCH_DIR_ENV = "LINECASTER_LAUNCH_DIR"
+#: Ray's working directory of a worker that moved to the launch folder: where ``here`` finds the job's code
+WORKING_DIR_ENV = "LINECASTER_WORKING_DIR"
+
+
+def worker_python(args: list[str]) -> None:
+    """``<script> python ARGS``, the command of a Ray worker in a script's environment (``worker_env``): this
+    environment's Python with ARGS, in the folder the job was launched in when this machine has it (the machine
+    that launched it, or one that shares its filesystem). A relative path of the command line (``scans/``,
+    ``out/``) then names the same folder in every task as at the launch; Ray's own folder for the worker holds
+    only the job's code."""
+    launch = os.environ.get(LAUNCH_DIR_ENV)
+    if launch and os.path.isdir(launch):
+        os.environ[WORKING_DIR_ENV] = os.getcwd()
+        os.chdir(launch)
+    os.execv(sys.executable, [sys.executable, *args])
 
 
 def here(path: str | None) -> str | None:
     """``path`` on this machine: a path under the job's code on its driver (``CODE_ROOT_ENV``, set for a Ray job's
-    workers by ``worker_env``) is the same file in the worker's working directory (Ray's copy of that code, the
-    worker's current folder); any other path, or one that exists here, as it is."""
+    workers by ``worker_env``) is the same file in the worker's working directory (Ray's copy of that code:
+    ``WORKING_DIR_ENV``, else the worker's current folder); any other path, or one that exists here, as it is."""
     root = os.environ.get(CODE_ROOT_ENV)
     if not path or not root or os.path.exists(path):
         return path
@@ -443,7 +475,7 @@ def here(path: str | None) -> str | None:
         rel = Path(path).relative_to(root)
     except ValueError:
         return path
-    local = Path.cwd() / rel
+    local = Path(os.environ.get(WORKING_DIR_ENV) or Path.cwd()) / rel
     return str(local) if local.exists() else path
 
 
@@ -655,7 +687,7 @@ def main(script: str, description: str | None, options: Callable, models: Callab
     if argv[:1] == ["ray"]:
         ray_cli(argv[1:])
     if argv[:1] == ["python"]:              # a Ray worker in this script's environment (worker_env)
-        os.execv(sys.executable, [sys.executable, *argv[1:]])
+        worker_python(argv[1:])
     try:
         if argv[:1] == ["serve"]:
             return serve(argv[1:], options, models, pipeline_id, slots)

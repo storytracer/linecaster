@@ -483,6 +483,14 @@ def _ground_truth_parsers(sub) -> None:
 #: pipelines' options (``IN OUT ... --on local|ray|hf-jobs``)
 VERBS = {"transcribe": "transcribe.v1", "harvest": "harvest.v1", "convert": "convert.v1", "bind": "bind.v1",
          "import": "import_transcriptions.v1", "score": "score.v1"}
+#: what ``linecaster --help`` says first: the verbs and the nouns that are not subcommands of its parser
+OVERVIEW = f"""\
+pipelines (each with its own --help):
+  linecaster {{{",".join(VERBS)}}} IN OUT ... [--on local|ray|hf-jobs]
+
+servers and clusters:
+  linecaster server start --preset NAME=ID ...   a server for presets, in their engine package's environment
+  linecaster ray ...                             Ray's own commands, with the pipelines' packages"""
 #: set in an environment the command started itself in (``_in_environment``): its name
 ENVIRONMENT = "LINECASTER_ENVIRONMENT"
 #: options that make ``linecaster score`` a pipeline over tasks; without them it scores in this process
@@ -577,9 +585,9 @@ def main(argv: list[str] | None = None) -> None:
 
             return run.ray_cli(argv[1:])
         if head == "python":                                   # a Ray worker started in an environment's script
-            import os
+            from linecaster.execution import run
 
-            os.execv(sys.executable, [sys.executable, *argv[1:]])
+            run.worker_python(argv[1:])
         if head == "server":
             return _server(argv[1:])
     except LinecasterError as e:
@@ -590,8 +598,9 @@ def main(argv: list[str] | None = None) -> None:
         if argv[1:2] != [action]:
             sys.exit(f"usage: linecaster {head} {action} ...")
         argv = [head, *argv[2:]]
-    ap = argparse.ArgumentParser(prog="linecaster")
-    sub = ap.add_subparsers(dest="command", required=True)
+    ap = argparse.ArgumentParser(prog="linecaster", formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description=OVERVIEW)
+    sub = ap.add_subparsers(dest="command", required=True, title="other commands")
     s = sub.add_parser("serve", help="host engines over HTTP (for components with a Served backend)")
     s.add_argument("--config", help="JSON file: {\"models\": [{\"name\", \"preset\", \"overrides\"} or "
                                     "{\"name\", \"spec\", \"kwargs\"}, optional \"max_queue\"]}")
