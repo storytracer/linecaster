@@ -53,7 +53,7 @@ def version() -> str:
 @lru_cache(maxsize=1)
 def commit() -> dict[str, Any] | None:
     """The linecaster commit this process runs: from the installation's PEP 610 ``direct_url.json`` (installed
-    from git), else from the source checkout it is imported from (``dirty: true`` with uncommitted changes to
+    from git, or from the repository's archive at a commit), else from the source checkout it is imported from (``dirty: true`` with uncommitted changes to
     tracked files). None when neither says."""
     from importlib.metadata import PackageNotFoundError, distribution
 
@@ -63,11 +63,16 @@ def commit() -> dict[str, Any] | None:
         raw = None
     if raw:
         try:
-            vcs = json.loads(raw).get("vcs_info") or {}
+            record = json.loads(raw)
         except ValueError:
-            vcs = {}
+            record = {}
+        vcs = record.get("vcs_info") or {}
         if vcs.get("commit_id"):
             return {"commit": vcs["commit_id"]}
+        # the repository's archive at a commit: what an environment generated without the checkout installs
+        archive = re.search(r"/archive/([0-9a-f]{40})\.(?:tar\.gz|zip)", record.get("url") or "")
+        if archive:
+            return {"commit": archive.group(1)}
     return git_state(Path(__file__).resolve().parent)
 
 

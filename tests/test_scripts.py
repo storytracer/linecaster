@@ -293,6 +293,11 @@ def test_an_installation_without_the_repository_builds_its_environments(tmp_path
     assert environments.installed_ref() == "a" * 40                              # installed from git
     installed({"url": f"https://example.org/linecaster/archive/{'b' * 40}.tar.gz", "archive_info": {}})
     assert environments.installed_ref() == "b" * 40                              # inside a generated environment
+    from linecaster.execution import provenance
+
+    provenance.commit.cache_clear()
+    assert provenance.commit() == {"commit": "b" * 40}                           # which a run record names
+    provenance.commit.cache_clear()
     installed(None)
     from linecaster import __version__
 
