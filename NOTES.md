@@ -2,6 +2,24 @@
 
 Measurements, decisions and open questions, newest first.
 
+## A Ray cluster of one node, started by hand (2026-12-03; x86_64 machine with an RTX 4000 SFF Ada, 20 GB)
+
+`linecaster ray start --head --num-gpus 1`, then the `squiddle` recipe on twelve sample pages against it, with
+`--cpus-per-task 12 --mem-per-task-gb 24` (the node has 20 CPUs and 40.7 GiB, so the default of 48 GiB per task is
+refused by the fit check, as designed). Ray 2.59.
+
+- **Each run gave the page files of the local run**: `--on ray --tasks 4` (found on the machine; one task at a
+  time on the one GPU), the same again (all four tasks already done, nothing run), `--address` naming the
+  cluster, the run submitted with `linecaster ray job submit`, and an installation without a clone. The cluster
+  was still up after the runs, and `ray stop` left no process.
+- **Ray's token.** The head listens on the machine's network address (`--node-ip-address 127.0.0.1` is replaced
+  by it), and Ray guards it with the token in `~/.ray/auth_token` when there is one: a run with `--on ray` and
+  no cluster had written it here, and by Ray's code `ray start` writes none and then starts unguarded (not run). A run that finds the cluster on its machine sends the token
+  by itself; a named address, `ray status` and `ray job submit` only with `RAY_AUTH_MODE=token`. Without it a
+  named cluster looked absent ("no Ray cluster answers"); the error names the variable now.
+- **Not validated**: tasks on several nodes, a worker joining from another machine, storage shared between
+  machines, more than one GPU.
+
 ## The 0.14 branch on an x86_64 machine (2026-12-03; x86_64 machine with an RTX 4000 SFF Ada, 20 GB)
 
 The branch with the fixes of the entry below, twelve sample pages, relative paths.

@@ -74,6 +74,13 @@ linecaster transcribe scans/ out/ --recipe squiddle --on ray --tasks 64
 
 A cluster is not tied to particular models: each task starts the servers its presets need on its node.
 
+A head started this way listens on the machine's network address, not on loopback. Ray guards it with a token
+when the machine has one (`~/.ray/auth_token`: `linecaster ray get-auth-token --generate` writes it, as does a run
+with `--on ray` and no cluster); without one the head starts unguarded, with Ray's warning. A run on the head's
+machine finds the cluster and sends the token by itself. Everything that names the cluster needs `RAY_AUTH_MODE=token` in its
+environment: `--address` or `RAY_ADDRESS`, `linecaster ray status`, `linecaster ray job submit`, and a worker that
+joins from another machine, which also needs the token itself (`RAY_AUTH_TOKEN` or `RAY_AUTH_TOKEN_PATH`).
+
 One machine with several GPUs needs no cluster started by hand. With no cluster running on the machine (and none
 named by `--address` or `RAY_ADDRESS`), `--on ray` starts Ray there for the run: on the loopback address, without
 a dashboard, with every CPU and GPU of the machine, ending with the run. Each GPU then gets a task.

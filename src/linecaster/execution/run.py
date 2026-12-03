@@ -61,6 +61,8 @@ from linecaster.serving import model_args  # one place builds the arguments of l
 RUN_RECORD = "run.yaml"
 #: Ray's own `uv run` support does not handle scripts (workers come up without the script's packages)
 RAY_UV = "RAY_ENABLE_UV_RUN_RUNTIME_ENV"
+#: Ray's variable for its authentication: ``token`` makes this process send the cluster's token
+RAY_AUTH_MODE = "RAY_AUTH_MODE"
 
 
 def serve(argv: list[str], options: Callable, models: Callable, pipeline_id: str | None = None,
@@ -487,7 +489,8 @@ def connect_ray(address: str, script: str | None = None, worker: str = "script")
     (``started_here``): on the loopback address, without a dashboard, with every CPU and GPU of the machine, and
     it ends with this process. A cluster that was named and does not answer is a ``PipelineConfigError``. Ray's own
     ``uv run`` support is off (``RAY_UV``): it would start the workers with ``uv run`` in the driver's folder,
-    where a uv project replaces the script's environment."""
+    where a uv project replaces the script's environment. Ray sends its token to a cluster it finds on this machine
+    but to a named one only with ``RAY_AUTH_MODE=token``, so the error for a named cluster says so."""
     os.environ.setdefault(RAY_UV, "0")
     import ray
 
@@ -499,10 +502,13 @@ def connect_ray(address: str, script: str | None = None, worker: str = "script")
     except ConnectionError as e:
         named = address if address != "auto" else os.environ.get("RAY_ADDRESS")
         if named:
+            token = "" if os.environ.get(RAY_AUTH_MODE, "").lower() == "token" else (
+                f"; a cluster that asks for a token answers a named address only with {RAY_AUTH_MODE}=token set "
+                "here (the token in ~/.ray/auth_token, RAY_AUTH_TOKEN or RAY_AUTH_TOKEN_PATH)")
             raise PipelineConfigError(
                 f"no Ray cluster answers at {named} (--address{', from RAY_ADDRESS' if address == 'auto' else ''}): "
                 "start it (linecaster ray start --head on its head node), or leave --address and RAY_ADDRESS out "
-                "to run on this machine alone") from e
+                f"to run on this machine alone{token}") from e
         from loguru import logger
 
         logger.info("Ray: no cluster is running on this machine; starting Ray here for this run (it ends with the run)")

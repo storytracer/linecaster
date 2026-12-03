@@ -155,8 +155,14 @@ def test_ray_starts_on_this_machine_when_no_cluster_runs(monkeypatch):
     run.connect_ray("auto")
     assert calls == [("auto", {}), (None, {"include_dashboard": False})] and run.started_here()
     monkeypatch.setattr(run, "_STARTED", [False])
-    with pytest.raises(PipelineConfigError, match="no Ray cluster answers at ray-head:6379"):
+    monkeypatch.delenv("RAY_AUTH_MODE", raising=False)
+    with pytest.raises(PipelineConfigError, match="no Ray cluster answers at ray-head:6379.*RAY_AUTH_MODE=token"):
         run.connect_ray("ray-head:6379")
+    monkeypatch.setenv("RAY_AUTH_MODE", "token")                 # the token was sent: the hint would mislead
+    with pytest.raises(PipelineConfigError, match="no Ray cluster answers at ray-head:6379") as e:
+        run.connect_ray("ray-head:6379")
+    assert "RAY_AUTH_MODE" not in str(e.value)
+    monkeypatch.delenv("RAY_AUTH_MODE")
     monkeypatch.setenv("RAY_ADDRESS", "other:6379")
     with pytest.raises(PipelineConfigError, match="other:6379.*RAY_ADDRESS"):
         run.connect_ray("auto")
