@@ -54,6 +54,12 @@ def is_script(path: str | Path | None) -> bool:
         return False
 
 
+def own_module(path: str | Path | None) -> bool:
+    """Whether ``path`` is a file of the linecaster package itself: the command line of an installation without
+    the repository names its own module as a run's script, having no pipeline script."""
+    return path is not None and Path(__file__).resolve().parents[1] in Path(path).resolve().parents
+
+
 def script_text(name: str, commit: str, repo: Path | None = None) -> str | None:
     """The environment ``name`` as a uv script that needs no checkout: linecaster and the engine package from the
     repository's archive at ``commit``, every other package at the version the environment's lock holds, its
@@ -67,15 +73,17 @@ def script_text(name: str, commit: str, repo: Path | None = None) -> str | None:
     return dependencies(commit, str(script)).script(BODY)
 
 
-def written(text: str) -> Path:
+def written(text: str, alone: bool = False) -> Path:
     """The file of a generated environment script, in the user's cache under a name made from its text: the same
-    environment is the same file on every run, so uv builds it once."""
+    environment is the same file on every run, so uv builds it once. ``alone``: in a folder that holds nothing
+    else (what a Ray job uploads as its workers' code)."""
     import hashlib
     import os
 
     folder = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "linecaster" / "environments"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"linecaster-{hashlib.sha256(text.encode()).hexdigest()[:16]}.py"
+    name = f"linecaster-{hashlib.sha256(text.encode()).hexdigest()[:16]}"
+    path = folder / name / "linecaster-environment.py" if alone else folder / f"{name}.py"
+    path.parent.mkdir(parents=True, exist_ok=True)
     if not path.is_file():
         tmp = path.with_suffix(f".{os.getpid()}.tmp")
         tmp.write_text(text, encoding="utf-8")

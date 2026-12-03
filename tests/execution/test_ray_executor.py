@@ -174,7 +174,7 @@ def test_a_task_s_share_of_a_machine():
     assert own_share(1, {"CPU": 4}) == (4, 16)
 
 
-def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch):
+def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch, tmp_path):
     """A script's job uploads its checkout and starts each worker as ``uv run --locked <script> python``; ``node``
     leaves the workers in the node's Python."""
     import ray
@@ -182,16 +182,23 @@ def test_a_job_s_workers_run_the_script_s_own_environment(monkeypatch):
     from linecaster.execution import run
 
     root = Path(__file__).resolve().parents[2]
-    env = run.worker_env(str(root / "pipelines" / "transcribe.py"))
+    script = root / "environments" / "linecaster-pipeline.py"
+    env = run.worker_env(str(script))
     assert env["working_dir"] == str(root)
-    assert env["py_executable"] == "uv run --quiet --locked pipelines/transcribe.py python"
+    assert env["py_executable"] == "uv run --quiet --locked environments/linecaster-pipeline.py python"
     assert env["env_vars"] == {run.CODE_ROOT_ENV: str(root)}
-    assert run.worker_env(str(root / "pipelines" / "transcribe.py"), "node") == {} == run.worker_env(None)
+    assert run.worker_env(str(script), "node") == {} == run.worker_env(None)
+    # installed without the repository, the command line's module is the script: the generated environment, alone
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    env = run.worker_env(run.__file__)
+    assert env["py_executable"] == "uv run --quiet --script linecaster-environment.py python"
+    assert [p.name for p in Path(env["working_dir"]).iterdir()] == ["linecaster-environment.py"]
+    assert "linecaster[ray," in (Path(env["working_dir"]) / "linecaster-environment.py").read_text()
     calls = []
     monkeypatch.setattr(ray, "is_initialized", lambda: bool(calls))
     monkeypatch.setattr(ray, "init", lambda address, runtime_env=None: calls.append(runtime_env))
-    run.connect_ray("auto", str(root / "recipes" / "squiddle.py"))
-    assert calls[0]["py_executable"] == "uv run --quiet --locked recipes/squiddle.py python"
+    run.connect_ray("auto", str(script))
+    assert calls[0]["py_executable"] == "uv run --quiet --locked environments/linecaster-pipeline.py python"
 
 
 def test_the_python_pass_through_runs_the_script_s_interpreter(tmp_path):

@@ -405,11 +405,23 @@ def worker_env(script: str | None, worker: str = "script") -> dict:
     """The runtime environment of a job's Ray workers. ``script``: the job's code (``code_root``) as Ray's
     ``working_dir``, and each worker started as ``uv run --locked <script> python ...`` there: the script's own
     locked environment, built on the node by uv the first time and reused (the script runs its ``python``
-    pass-through, ``main``). ``node`` (or no script): nothing, the workers run the Python the node's Ray runs."""
+    pass-through, ``main``). A ``script`` inside linecaster itself (the command line of a linecaster installed without
+    its repository): the pipelines' environment generated from the package data, in a folder of its own
+    (``linecaster.execution.environments.packaged_text``). ``node`` (or no script): nothing, the workers run the
+    Python the node's Ray runs."""
     if worker != "script" or not script:
         return {}
     import shlex
 
+    from linecaster.execution.environments import own_module, packaged_text, written
+
+    if own_module(script):
+        text = packaged_text("pipeline")
+        if text is None:
+            return {}
+        generated = written(text, alone=True)
+        return {"working_dir": str(generated.parent),
+                "py_executable": f"uv run --quiet --script {shlex.quote(generated.name)} python"}
     root = code_root(script)
     rel = Path(script).resolve().relative_to(root).as_posix()
     return {"working_dir": str(root), "py_executable": f"uv run --quiet --locked {shlex.quote(rel)} python",
