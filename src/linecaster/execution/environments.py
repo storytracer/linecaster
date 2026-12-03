@@ -44,6 +44,16 @@ def script_of(name: str | None, repo: Path | None = None) -> Path | None:
     return script if script is not None and script.is_file() else None
 
 
+def is_script(path: str | Path | None) -> bool:
+    """Whether the file at ``path`` is a uv script (it has inline metadata), which uv can run as an environment.
+    The command line of an installation without the repository passes its own module as a run's script, which is
+    none."""
+    try:
+        return path is not None and "# /// script" in Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def script_text(name: str, commit: str, repo: Path | None = None) -> str | None:
     """The environment ``name`` as a uv script that needs no checkout: linecaster and the engine package from the
     repository's archive at ``commit``, every other package at the version the environment's lock holds, its

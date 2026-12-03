@@ -1,0 +1,144 @@
+{
+ "falcon.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-services",
+  "target": "linecaster_services:FalconRecognitionEngine"
+ },
+ "import.mediawiki.v1": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "reading_order",
+    "lines",
+    "text"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-mediawiki",
+  "target": "linecaster_mediawiki:MediaWikiImporter"
+ },
+ "indra.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-indra",
+  "target": "linecaster_indra:IndraRecognitionEngine"
+ },
+ "kraken.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "text",
+    "words",
+    "word_confidences",
+    "line_confidences"
+   ],
+   "unit": "line"
+  },
+  "package": "linecaster-kraken",
+  "target": "linecaster_kraken:KrakenRecognitionEngine"
+ },
+ "oxr.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-services",
+  "target": "linecaster_services:OxrRecognitionEngine"
+ },
+ "paddlex.formulas.v1": {
+  "capabilities": {
+   "produces": [
+    "formulas",
+    "latex"
+   ],
+   "unit": "region"
+  },
+  "package": "linecaster-paddlex",
+  "target": "linecaster_paddlex:PaddleFormulaEngine"
+ },
+ "paddlex.layout.v1": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "reading_order"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-paddlex",
+  "target": "linecaster_paddlex:PaddleLayoutEngine"
+ },
+ "paddlex.lines.v1": {
+  "capabilities": {
+   "produces": [
+    "lines"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-paddlex",
+  "target": "linecaster_paddlex:PaddleLineEngine"
+ },
+ "paddlex.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "text",
+    "words",
+    "line_confidences"
+   ],
+   "unit": "line"
+  },
+  "package": "linecaster-paddlex",
+  "target": "linecaster_paddlex:PaddleRecognitionEngine"
+ },
+ "paddlex.tables.v1": {
+  "capabilities": {
+   "produces": [
+    "tables",
+    "html"
+   ],
+   "unit": "region"
+  },
+  "package": "linecaster-paddlex",
+  "target": "linecaster_paddlex:PaddleTableEngine"
+ },
+ "surya.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "html"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-surya",
+  "target": "linecaster_surya:SuryaRecognitionEngine"
+ },
+ "tesseract.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "text",
+    "words",
+    "word_confidences",
+    "line_confidences"
+   ],
+   "unit": "line"
+  },
+  "package": "linecaster-tesseract",
+  "target": "linecaster_tesseract:TesseractRecognitionEngine"
+ }
+}

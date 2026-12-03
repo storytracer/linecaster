@@ -324,7 +324,9 @@ def _catalog(a) -> None:
     elif a.action == "environments":
         from linecaster.execution.environments import write_pins
 
-        for path in write_pins():
+        from linecaster.catalog.code import write_engines
+
+        for path in [*write_pins(), write_engines()]:
             print(path)
     elif a.action == "pin":
         from linecaster.catalog import pin

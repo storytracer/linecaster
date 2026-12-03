@@ -14,8 +14,16 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-#: the repository checkout this package lives in (``None`` when installed from a wheel)
-REPO = Path(__file__).resolve().parents[3]
+def _checkout() -> Path | None:
+    root = Path(__file__).resolve().parents[3]
+    return root if (root / "pyproject.toml").is_file() and (root / "engines").is_dir() else None
+
+
+#: the repository checkout this package lives in (``None`` when installed from a wheel, an archive or git)
+REPO = _checkout()
+
+#: the engine packages' engines as package data (``packaged_engines``), for an installation without the checkout
+ENGINES = Path(__file__).resolve().parent / "engines.json"
 
 
 @dataclass
@@ -113,8 +121,11 @@ def _options(cls: ast.ClassDef, classes: dict | None = None) -> list[Option]:
     return out
 
 
-def engines(repo: Path = REPO) -> dict[str, Engine]:
+def engines(repo: Path | None = REPO) -> dict[str, Engine]:
+    """The engines the checkout ``repo`` holds, by id, read from their source; none without a checkout."""
     found = {}
+    if repo is None:
+        return found
     core = repo / "src" / "linecaster" / "engines" / "chat"
     if core.exists():
         classes = _classes(core)
@@ -142,6 +153,34 @@ def engines(repo: Path = REPO) -> dict[str, Engine]:
             found[eid] = Engine(eid, target, meta["project"]["name"], f, _doc(cls), _class_value(cls, "step"),
                                 _class_value(cls, "capabilities") or {}, _options(cls, {**core_classes, **classes}))
     return found
+
+
+def packaged_engines(repo: Path | None = REPO) -> dict[str, dict]:
+    """What an installation without the checkout has to know about the engine packages' engines, none of which is
+    installed where a pipeline is built: per engine id its class (``target``, ``module:Class``, whose module names
+    the package's environment), its ``package`` and its ``capabilities``. From the checkout ``repo``; linecaster's
+    own engines are not listed (they are importable)."""
+    return {eid: {"target": e.target, "package": e.package, "capabilities": e.capabilities}
+            for eid, e in sorted(engines(repo).items()) if e.package != "linecaster"}
+
+
+def write_engines(repo: Path | None = REPO, out: Path | None = None) -> Path:
+    """Writes ``packaged_engines`` as package data (``linecaster catalog environments``)."""
+    import json
+
+    out = Path(out or ENGINES)
+    out.write_text(json.dumps(packaged_engines(repo), indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return out
+
+
+def package_engines() -> dict[str, dict]:
+    """The engine packages' engines where this linecaster runs (as ``packaged_engines``): from the checkout, else
+    from the package data."""
+    if REPO is not None:
+        return packaged_engines(REPO)
+    import json
+
+    return json.loads(ENGINES.read_text(encoding="utf-8")) if ENGINES.is_file() else {}
 
 
 def _arguments(fn: ast.FunctionDef) -> list[Option]:
@@ -202,7 +241,7 @@ def pipelines(repo: Path | None = REPO) -> dict[str, Pipeline]:
     return found
 
 
-def recipe_packages(recipe_id: str, c=None, repo: Path = REPO) -> set[str]:
+def recipe_packages(recipe_id: str, c=None, repo: Path | None = REPO) -> set[str]:
     """The engine packages the presets of the recipe ``recipe_id`` need: recipe -> presets ->
     engines -> the packages that provide them (``engines``); linecaster's own engines need none."""
     from linecaster.catalog.registry import catalog
@@ -217,7 +256,7 @@ def recipe_packages(recipe_id: str, c=None, repo: Path = REPO) -> set[str]:
     return packages
 
 
-def install_hint(engine: str, repo: Path = REPO) -> str:
+def install_hint(engine: str, repo: Path | None = REPO) -> str:
     """What runs an engine that is not installed here, for an error message: the engine package that provides it
     (``engines/*/pyproject.toml``) and its environment; ``""`` when the repository does not say (an installed
     linecaster without its checkout, or an unknown engine)."""

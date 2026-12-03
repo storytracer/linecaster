@@ -58,14 +58,15 @@ def _preset_produces(ref: str) -> tuple[str, ...] | None:
 
 @lru_cache(maxsize=None)
 def _engine_produces(spec: str) -> tuple[str, ...] | None:
-    """The ``capabilities`` an engine class declares, read from its source where the repository has it (nothing
-    imported), else from the class."""
+    """The ``capabilities`` an engine class declares, read from its source where the repository has it, else
+    from the package data for an engine package's (nothing imported), else from the class."""
     from linecaster.catalog import code
 
-    if code.REPO is not None and (code.REPO / "engines").is_dir():
-        for e in code.engines().values():
-            if e.target == spec:
-                return tuple(e.capabilities.get("produces") or ()) or None
+    described = ([(e.target, e.capabilities) for e in code.engines().values()] if code.REPO is not None
+                 else [(e["target"], e["capabilities"]) for e in code.package_engines().values()])
+    for target, capabilities in described:
+        if target == spec:
+            return tuple(capabilities.get("produces") or ()) or None
     try:
         from linecaster.backends import resolve
 

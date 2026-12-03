@@ -311,3 +311,37 @@ def test_an_installation_without_the_repository_builds_its_environments(tmp_path
     assert cmd[:4] == ["uv", "run", "--quiet", "--script"] and cmd[5:] == ["transcribe", "IN", "OUT"]
     assert Path(cmd[4]).read_text() == text and str(tmp_path) in cmd[4]
     assert cli.environment_command("no-such", []) is None
+
+
+def test_the_packaged_engines_are_current(tmp_path):
+    """The package data an installation without the repository knows the engine packages' engines by is what
+    their sources say now (``linecaster catalog environments`` writes it)."""
+    from linecaster.catalog import code
+
+    assert code.write_engines(out=tmp_path / "engines.json").read_text() == code.ENGINES.read_text(), \
+        "run: linecaster catalog environments"
+
+
+def test_an_installation_without_the_repository_knows_the_engine_packages(monkeypatch):
+    """Without a checkout no engine package's source is at hand, and none is installed where a pipeline is built:
+    the package data names each engine's class, so a preset finds its package's environment and a recipe's
+    pipeline is the one the checkout builds (the index's hash)."""
+    from linecaster.catalog import code
+    from linecaster.catalog.registry import Catalog, engine_spec
+    from linecaster.core import model
+    from linecaster.execution import environments, wiring
+
+    here = Catalog().recipe_pipeline("squiddle")["pipeline_sha256"]
+    monkeypatch.setattr(code, "REPO", None)
+    model._engine_produces.cache_clear()
+    try:
+        spec = engine_spec("kraken-ppocrv6-medium", installed=False, served=True)[0]
+        assert spec == "linecaster_kraken:KrakenRecognitionEngine" and environments.environment_of(spec) == "kraken"
+        assert environments.script_of("kraken") is None and "linecaster-kraken @ " in environments.found("kraken")
+        assert Catalog().recipe_pipeline("squiddle")["pipeline_sha256"] == here
+        assert code.engines(None) == {} and code.install_hint("kraken.recognition.v1", None) == ""
+    finally:
+        model._engine_produces.cache_clear()
+    # the command line passes its own module as the run's script there: no uv script, so no environment
+    assert not environments.is_script(wiring.__file__) and not environments.is_script(None)
+    assert environments.is_script(ROOT / "environments" / "linecaster-pipeline.py")

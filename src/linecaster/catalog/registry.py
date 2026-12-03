@@ -971,8 +971,8 @@ def engine_spec(ref: str, installed: bool = True, served: bool = False) -> tuple
     if r.engine not in known and not installed:
         from linecaster.catalog import code
 
-        sources = code.engines() if code.REPO is not None else {}
-        known = {**known, r.engine: sources[r.engine].target if r.engine in sources else r.engine}
+        sources = code.package_engines()             # the checkout's, else the package data's
+        known = {**known, r.engine: sources[r.engine]["target"] if r.engine in sources else r.engine}
     if r.engine not in known:
         from linecaster.catalog.code import install_hint
 

@@ -472,8 +472,11 @@ def test_chat_components_record_the_preset_model_and_revision():
     assert provenance.functional_component(other) == provenance.functional_component(component)
 
 
-def test_engines_carry_presets(monkeypatch):
+def test_engines_carry_presets(monkeypatch, tmp_path):
     import linecaster.catalog.registry as registry
+
+    script = tmp_path / "recipe.py"
+    script.write_text("# /// script\n# dependencies = []\n# ///\n")
 
     class R:
         ref, sha256 = "rec", SHA
@@ -481,12 +484,14 @@ def test_engines_carry_presets(monkeypatch):
     monkeypatch.setattr(registry, "engine_spec", lambda ref, installed=True, served=False: ("pkg:Rec", {"weights": {"model": "m"}}, R()))
     models = [{"name": "recognition", "preset": "rec"}, {"name": "layout", "spec": "pkg:Layout"}]
     a = _args("images", "out")
-    backends, servers = run.engines(a, models, "recipe.py")
+    backends, servers = run.engines(a, models, str(script))
     rec = backends["recognition"]
     assert (rec.engine, rec.preset, rec.model, rec.endpoint) == ("pkg:Rec", "rec", "recognition", None)
     assert backends["layout"].preset is None
     (server,) = servers                                    # engines of no engine package: the script's own environment
-    assert server.script == "recipe.py" and [m["name"] for m in server.models] == ["recognition", "layout"]
+    assert server.script == str(script) and [m["name"] for m in server.models] == ["recognition", "layout"]
+    (server,) = run.engines(a, models, run.__file__)[1]    # no uv script (installed without the repository):
+    assert server.script is None                           # the server runs with this interpreter
     assert server.models[0]["kwargs"] == {"weights": {"model": "m"}} and server.models[0]["preset_sha256"] == SHA
     assert run.model_args(run.preset_models(models))[:2] == ["--preset", "recognition=rec"]
 
