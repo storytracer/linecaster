@@ -96,6 +96,36 @@ Markdown, and lists the lines that need a decision (`launch.py`, `pipelines/scor
   `transcribe_modular.py` had 13.0.0; PaddleX presets outside the recipe run with ONNX Runtime 1.29.0 and
   transformers 5.12.1 (were 1.32.0 and 5.23.0 in `transcribe_modular.py`). The recipe's own versions are unchanged.
 
+## 0.13.4 (2026-11-23)
+
+A fix for resource harvests from APIs that label their answers with a `+json` or `+xml` content type. Nothing to
+change in code that runs on 0.13.3.
+
+### Fixed
+
+- A resource served with a content type that ends in `+json` or `+xml` (`application/hal+json`,
+  `application/problem+json`, `application/atom+xml`) is kept with the extension `.json` or `.xml`. It was kept as
+  `.bin` unless its kind or URL named the format, so the pages of a paged answer (`--follow`) from a HAL API were
+  `<name>_00001.bin`. Its record's `ext` says the same; copies already written keep their names.
+
+## 0.13.3 (2026-11-23)
+
+Paged answers in a resource harvest, and two settings of an HTTP policy for hosts that ask for one request at a
+time. Nothing to change in code that runs on 0.13.2.
+
+### Added
+
+- Paged answers in a resource harvest: `pipelines/harvest.py --items ... --follow KIND=PATH` (`ResourceReader`'s
+  `follow`) fetches a resource of that kind page after page, reading each next page's URL from the page itself at
+  the JSON path given (`search=_links.next.href` for HAL links, a cursor or scroll link alike), until a page names
+  none. Every page is kept as served, with a record that says its page number and the page that named it. With
+  `--reuse` an answer that broke off goes on from the pages already there, and starts again from its first page
+  when the server's cursor has run out.
+- `max_in_flight` in an HTTP policy (and `HTTPFetcher`): the most requests to a host under way at once, per
+  worker. The rate limits only space the moments requests go out; with `max_in_flight: 1` they go out strictly one
+  after the other, and one that is being retried holds the next back.
+- `retry_jitter` in an HTTP policy: a random share added to each wait between attempts. The default stays none.
+
 ## 0.13.2 (2026-11-19)
 
 Fixes for the servers of vision-language models, found by starting every vLLM preset on one machine: five did not
