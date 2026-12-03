@@ -399,7 +399,7 @@ One annotator made all of it: people (kind `human`) with `ground_truth`, else th
 `omnidocbench`, step `transcription`; the source has `format` `omnidocbench`. The importer fits the transcription to
 the page image like every importer, except where the size the entry states is the image's transposed (width for
 height): its coordinates are then the image's, and the stated size is kept (`omnidocbench__stated_size`).
-`truth_page` writes a ground truth as such an entry ([evaluation](evaluation.md#export-to-omnidocbench-linecaster-export-omnidocbench)),
+`truth_page` writes a ground truth as such an entry ([evaluation](evaluation.md#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)),
 and `from_omnidocbench` reads it back with its texts, roles (as far as its categories tell them apart), order,
 tables and formulas.
 

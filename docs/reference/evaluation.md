@@ -30,7 +30,7 @@ run's page records ─────► transcription (ocr_new) ──────
 linecaster holds the tools and the formats; ground truths, benchmarks and evidence are data and live elsewhere. An
 external benchmark's code never runs inside linecaster: its ground truth is read by an importer, so linecaster's
 scorer can score models on its pages, and a ground truth and a run are written as its files by an exporter, so its own
-evaluation scores them unchanged ([export](#export-to-omnidocbench-linecaster-export-omnidocbench)).
+evaluation scores them unchanged ([export](#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)).
 
 Scoring is `linecaster.evaluation` (import-light, like `linecaster.data`); its alignment needs the extra
 `linecaster[rapidfuzz]`.
