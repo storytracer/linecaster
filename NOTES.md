@@ -2,6 +2,27 @@
 
 Measurements, decisions and open questions, newest first.
 
+## The 0.14 branch on an x86_64 machine (2026-12-03; x86_64 machine with an RTX 4000 SFF Ada, 20 GB)
+
+The branch with the fixes of the entry below, twelve sample pages, relative paths.
+
+- **The suites pass**: the core suite (3,271 tests), the engine scripts' and engine packages' tests, `catalog
+  verify`, the strict docs build. On the first run, right after the environment was built, the two Ctrl-C tests
+  (`tests/execution/test_interrupt.py`) failed under `-n auto`; they pass alone and in a second full run.
+- **The `squiddle` recipe**: locally (48 s) and with `--on ray` and no cluster, the same page files; no Ray process
+  left.
+- **The container's home folder (the open point of 2026-11-20): confirmed here.** `lightonocr-3-0.8b-plain` in the
+  `vllm/vllm-openai:v0.30.0` image, twice in a row from an empty folder: the server's start took 149 s, then 72 s
+  (torch.compile 8.8 s, then 0.7 s); the whole run 169 s, then 86 s. The folder holds 112 MB afterwards, and no
+  container was left.
+- **An installation without a clone** (from an archive of the commit served on the machine, as below): `catalog
+  verify`, and the recipe locally and with `--on ray`, with the page files of the checkout's run.
+- **Found here and fixed: a task's share of the machine's memory was rounded up.** With `--on ray` and no cluster a
+  task reserves an equal share; on a machine whose Ray memory (40.6 GiB here) is below the default of 48 GiB the
+  share is all of it, and rounded to two decimals it was sometimes more than the node has, so no task fit. It is
+  rounded down now.
+- **Not validated**: more than one GPU, and a Ray cluster of several nodes.
+
 ## An installation without a clone, end to end (2026-12-03; aarch64 machine with a GB10 GPU)
 
 `uv tool install --python 3.12 git+<repository>@<branch>` gave the command in seconds (the core is light). Run from
@@ -33,7 +54,7 @@ a folder outside any checkout, two sample pages:
   lost with the container. The home folder is now a folder on the machine, one per image. Measured with
   `lightonocr-3-0.8b-plain` in the `vllm/vllm-openai:v0.30.0` image, 33 sample pages, twice in a row from an empty
   folder: the engine's start took 127 s, then 55 s (graph capturing 61 s, then 12 s; compilation 7.6 s, then
-  0.4 s); the whole run 250 s, then 168 s. Not measured on the x86_64 machine.
+  0.4 s); the whole run 250 s, then 168 s. Not measured on the x86_64 machine. Measured there on 2026-12-03, above.
 - **`--on ray` with no cluster running**: the same preset and pages. Ray was started on the machine, the task
   reserved 12 CPUs, 48 GiB and the GPU, its server ran in a container, 33 pages in 172 s, and afterwards no Ray
   process and no container was left. Not validated: a machine with more than one GPU (the share of the machine

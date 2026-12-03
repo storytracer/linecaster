@@ -93,6 +93,8 @@ Markdown, and lists the lines that need a decision (`launch.py`, `pipelines/scor
 - `--on ray`: a worker runs in the folder the job was launched in where the machine has it, so relative paths
   (`scans/ out/`) name the same folders in every task. They were looked up in Ray's own folder for the worker, where
   a run found no page.
+- `--on ray` without a cluster: a task's share of the machine's memory is rounded down. Rounded up it could be
+  more than the machine has, and the launch stopped with no node fitting a task.
 - Several runs, or several tasks of one run, share a machine: their servers no longer meet on ports 8000 and 8100.
 - `linecaster traces` prints tables (with rich, a new dependency of the core): aligned columns that fit the
   terminal, no symbols, the components that take next to no time per page in one line, the trace id in a column of
