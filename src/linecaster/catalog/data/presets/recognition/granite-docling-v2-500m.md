@@ -28,8 +28,16 @@ chat preset that is not sampling; a preset of its own would name the other route
 - A completion cut off inside an element (at `max_tokens`, or by repetition detection) is read up to its last
   complete elements and counted (`granite_docling__doclang`: `truncated`); one that cannot be read at all stays
   text.
-- vLLM's repetition detection is on, as for every chat preset; not checked on DocLang completions, whose tables of
-  empty cells repeat short patterns.
+- vLLM's repetition detection is on, as for every chat preset; not checked on DocLang completions with tables of
+  empty cells, which repeat short patterns.
+- The build's precompiled FlashAttention kernels do not run on every GPU: where the machine's NVIDIA driver is older
+  than the toolchain they were built with and the GPU is none they were compiled for, the server stops as it
+  starts ("the provided PTX was compiled with an unsupported toolchain"; seen on a GB10 with driver 580). There a
+  server started by hand with `--attention-backend FLASHINFER` (kernels compiled on the machine) and named with
+  `--recognition-endpoint` reads the pages.
 
-Experimental: not measured on ground truth; the fixed route makes it slower than the routed model and may read
-sparse pages differently. Not run on HF Jobs.
+Experimental. The fixed route makes it slower than the routed model, and it reads empty and nearly empty pages
+worse: on the fine route the model answered some of them with a counting loop, which repetition detection ends and
+which is no DocLang, so the completion stays the page's text (finish reason `repetition`); on the coarse route
+most of these pages got a short answer. Read on a GPU of an aarch64 machine only, on a server started by hand
+(NOTES.md); not run on HF Jobs.

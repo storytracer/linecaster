@@ -16,4 +16,5 @@ then the VLM on each region) and gives the VLM alone for single elements. The pi
   prefix caching, no multimodal processor cache, one image per prompt.
 - The completion is stored verbatim.
 
-Experimental: not measured on ground truth.
+Experimental. Read on a GPU of an aarch64 machine only (NOTES.md). On whole pages the VLM alone loses much against
+the pipeline; some completions end in a loop or at the token cap.

@@ -20,7 +20,13 @@ Granite Docling V2 2B, following the model card and the uv-scripts recipe `grani
 - A completion cut off inside an element (at `max_tokens`, or by repetition detection) is read up to its last
   complete elements and counted (`granite_docling__doclang`: `truncated`); one that cannot be read at all stays
   text.
-- vLLM's repetition detection is on, as for every chat preset; not checked on DocLang completions, whose tables of
-  empty cells repeat short patterns.
+- vLLM's repetition detection is on, as for every chat preset; not checked on DocLang completions with tables of
+  empty cells, which repeat short patterns.
+- The build's precompiled FlashAttention kernels do not run on every GPU: where the machine's NVIDIA driver is older
+  than the toolchain they were built with and the GPU is none they were compiled for, the server stops as it
+  starts ("the provided PTX was compiled with an unsupported toolchain"; seen on a GB10 with driver 580). There a
+  server started by hand with `--attention-backend FLASHINFER` (kernels compiled on the machine) and named with
+  `--recognition-endpoint` reads the pages.
 
-Experimental: not measured on ground truth. Not run on HF Jobs.
+Experimental. Read on a GPU of an aarch64 machine only, on a server started by hand (NOTES.md); not run on HF
+Jobs.

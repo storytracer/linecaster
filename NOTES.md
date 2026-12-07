@@ -2,12 +2,13 @@
 
 Measurements, decisions and open questions, newest first.
 
-## Five more models of a public OCR leaderboard: PaddleOCR-VL-1.8, PP-DocLayoutV4, Granite Docling V2, Falcon OCR v1.5 (2026-12-07; aarch64 machine with a GB10 GPU, CPU only)
+## Five more models of a public OCR leaderboard: PaddleOCR-VL-1.8, PP-DocLayoutV4, Granite Docling V2, Falcon OCR v1.5 (2026-12-07; aarch64 machine with a GB10 GPU)
 
 Three leaderboard rows the catalog lacked (PaddleOCR-VL-1.8, Granite Docling V2 2B, Falcon OCR v1.5), as their
-drivers ran them, and Granite Docling V2 500M, which the leaderboard does not have. **No server of these presets
-was started and no model of theirs read a page here**: what follows was checked on the CPU, against fake servers,
-and against the leaderboard's published outputs. Reading pages with them on a GPU is still to do.
+drivers ran them, and Granite Docling V2 500M, which the leaderboard does not have. Checked first on the CPU,
+against fake servers and against the leaderboard's published outputs (the decisions below), then on the GPU on
+the 60-page sample of historical book scans (the runs below). **Falcon OCR v1.5 read no page**: its vendor image is
+for x86_64.
 
 Decisions:
 
@@ -41,23 +42,59 @@ Decisions:
 - **Granite Docling's server**: no vLLM release serves the model (the newest is 0.34.0). The presets install the
   build the reference script pins (`0.34.1rc1.dev394+g74fe4c1b3`, from that commit's wheel index) and
   `transformers==5.23.0` over vLLM 0.34.0 in a uv-built server environment. The environment built on the aarch64
-  machine (44 s with warm caches: that build, transformers 5.23.0, torch 2.14.0); the server was not started.
+  machine (44 s with warm caches: that build, transformers 5.23.0, torch 2.14.0).
 - **Granite Docling V2 500M reads every page on the fine route.** Its makers choose 64 or 256 tokens a tile per
   page with the model's density router, a pass of its vision encoder in the client. That is a model in the
   pipeline's process, which linecaster does not have; the alternatives are an engine package that hosts the router,
   or a fixed route. The preset fixes the fine route (more tokens: slower, and the dense pages it is meant for are
-  read as intended); the coarse route is what a request without the setting gets. Not measured either way.
+  read as intended); the coarse route is what a request without the setting gets. The runs below show the price:
+  empty pages loop on the fine route.
 - **Falcon OCR v1.5 is pinned at the commit that released its weights** (`d259a7fb`), and served from the vendor
   image the leaderboard's driver ran (`...@sha256:d0b4120b...`), which ships them: the driver checked the image's
   `model.safetensors` against the v1.5 sha256, the pin's. The image's other model files were not compared with the
   repository's (for the earlier pin they were). The route is the direct one (`skip_layout`), the leaderboard's
   choice and the card's advice; the driver's cap of 8,192 output tokens is the image's.
 
-Not verified: any of the six presets on a GPU, here or on HF Jobs; the PaddleX pipeline against a real vLLM server
-(it ran against a fake one: ten regions of a sample page, each one request, temperature 0, at most 4,096 tokens);
-PP-DocLayoutV4 on the CUDA provider; whether ONNX Runtime and Paddle Inference give the same PP-DocLayoutV4 boxes;
-vLLM's repetition detection on DocLang completions, with or without MTP speculative decoding; the Granite Docling
-build on an x86_64 machine; the Falcon OCR v1.5 image (x86_64 only).
+Runs on the 60-page sample, one task, scored the leaderboard's way with a clone of its scoring harness
+(`normalize_outputs` post-processing 3, `score_dataset`: normalization 2026-11-30a, scorer 3.0), next to the
+leaderboard's own raw outputs for the same pages. CER reading, micro over all pages:
+
+| Preset | linecaster | leaderboard, same 60 pages | text identical to the leaderboard's | leaderboard, 2,165 pages |
+|---|---|---|---|---|
+| `paddleocr-vl-1.8-doclayoutv4` | 0.0336 | 0.0336 | 50 of 60 pages | 0.0236 |
+| `granite-docling-v2-2b` | 0.0218 | 0.0215 | 49 of 60 pages (the raw DocLang: 35) | 0.0302 |
+| `granite-docling-v2-500m` (every page on the fine route) | 0.0273 | not on the leaderboard | - | - |
+| the 500M model on the coarse route (requests sent by hand) | 0.0283 | - | - | - |
+| `paddleocr-vl-1.8` (the VLM alone) | 0.1714 | no such row | - | - |
+
+- `paddleocr-vl-1.8-doclayoutv4`: PaddleX's pipeline against vLLM 0.30.0 (uv-built), the layout model on the CUDA
+  provider. Of the 52 pages with reference text, 45 have the leaderboard's page CER; the others differ by at most
+  0.0012. So the ONNX export on ONNX Runtime and one page at a time read these pages as the driver's Paddle
+  Inference and 64 pages at once did. No region stopped at the token cap; the requests' tokens and finish reasons
+  are recorded. A page took 1.9 s (median), all its regions in flight; the server was ready after 44 s.
+- **The Granite Docling presets' server does not start on this machine as the presets start it.** The build's
+  precompiled FlashAttention kernels fail at the first forward pass: "CUDA error: the provided PTX was compiled
+  with an unsupported toolchain" (NVIDIA driver 580.142, CUDA 13.0; vLLM 0.34.0's own kernels run here). Both
+  models ran on a server started by hand, the preset's command with `--attention-backend FLASHINFER` (kernels
+  compiled on the machine), named with `--recognition-endpoint`. Whether the build's kernels run on other GPUs was
+  not tried here; the leaderboard's job ran the same build on an x86_64 machine.
+- `granite-docling-v2-2b`: every completion finished (`stop`) and read as DocLang: 507 regions, 15 formulas, the
+  boxes placed on the page. One page differs from the leaderboard's by 0.07 page CER (a caption read with other
+  boxes and one line twice), the others by at most 0.007. 60 pages in 70 s with the server running.
+- `granite-docling-v2-500m`: the server honors the route (a page of 7,499 prompt tokens on the fine route has
+  1,931 on the coarse one; a request that names none gets the coarse route). On the fine route 4 of the 60 pages,
+  all empty or nearly empty, were answered with a counting loop that repetition detection ended; such a completion
+  is no DocLang (one element, never closed) and stays the page's text. On the coarse route 3 of these 4 pages got a
+  short answer and 1 looped. These pages have no reference text, so the two routes' CER is about the same here;
+  the router the model's makers run would be expected to send such pages on the coarse route. 60 pages in 44 s.
+- `paddleocr-vl-1.8` on whole pages: 2 completions ended by repetition detection, 2 at the token cap (scored as
+  they are). The model's makers do not read pages this way.
+- PP-DocLayoutV4 on the CUDA provider against the CPU provider, ten pages: the same regions and labels, boxes within
+  4.1 px on pages of about 2,000 by 3,000 px. It finds a region on an empty page where PP-DocLayoutV3 finds none.
+
+Not verified: any of the six presets on HF Jobs or on an x86_64 machine; Falcon OCR v1.5 at all (its image is for
+x86_64); the Granite Docling build's own attention kernels (the presets' default) on any GPU; vLLM's repetition
+detection on DocLang tables; `pp-doclayoutv4` followed by line detection and a line recognizer.
 
 Licenses: PaddleOCR-VL-1.8, PP-DocLayoutV4, Granite Docling V2 and Falcon OCR are Apache-2.0.
 

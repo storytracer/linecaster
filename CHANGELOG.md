@@ -9,8 +9,11 @@ the tags; the first is `v0.1.0`.
 Presets for five more models: PaddleOCR-VL-1.8 (alone, and as its makers' two-stage pipeline with PP-DocLayoutV4),
 PP-DocLayoutV4 as a layout step, Granite Docling V2 2B and 500M, and Falcon OCR v1.5. Nothing to change in code that
 runs on 0.14.0. The scorer, the ground-truth exchange and the rendering policy are as in 0.14.0. Engine packages:
-`linecaster-paddlex` and `linecaster-services` 0.2.7. The new presets' servers were not started for this release
-(NOTES.md): what was checked is named there.
+`linecaster-paddlex` and `linecaster-services` 0.2.7. Tried on an aarch64 machine with one GPU, on a 60-page sample
+(NOTES.md): `paddleocr-vl-1.8-doclayoutv4` and `granite-docling-v2-2b` read it as their reference runs did. Not
+tried: Falcon OCR v1.5 (its image is for x86_64), an x86_64 machine, Hugging Face Jobs. The Granite Docling presets'
+server did not start on that machine by itself (its build's attention kernels against the machine's driver); the
+preset cards say how the pages were read.
 
 ### Added
 

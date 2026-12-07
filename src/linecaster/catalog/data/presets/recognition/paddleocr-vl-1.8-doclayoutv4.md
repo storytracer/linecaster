@@ -28,4 +28,4 @@ package `linecaster-paddlex`) calls PaddleX's pipeline and reimplements none of 
 
 `paddleocr-vl-1.8` is the VLM alone on the whole page; `pp-doclayoutv4` the layout model as a step of its own.
 
-Experimental: not measured on ground truth. Not run on HF Jobs.
+Experimental. Read on a GPU of an aarch64 machine only (NOTES.md); not run on HF Jobs.
