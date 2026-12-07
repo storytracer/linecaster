@@ -21,9 +21,11 @@ numbers, running heads and feet, footnotes, side notes; the VLM reads them eithe
 The page's Markdown is the transcription's raw output and its text, verbatim; the blocks PaddleX parsed (label,
 box, content, in reading order) are kept as the extension field ``paddleocr_vl__blocks``, and the page deformation
 PP-DocLayoutV4 estimates as ``paddleocr_vl__warp_params`` where PaddleX reports it. From a wrapper around the
-pipeline's client: the requests of the page, their completion tokens and how many stopped at the token cap
-(``paddleocr_vl__requests``, ``paddleocr_vl__capped_regions``); ``finish_reason`` is ``length`` when a region's
-answer was cut off, else ``stop``. A failed request is the page's error.
+pipeline's client: the requests of the page (``regions``; ``paddleocr_vl__requests``), their prompt and completion
+tokens, summed, how many stopped at the token cap (``paddleocr_vl__capped_regions``) and the time from the page's
+first request to its last answer (``model_seconds``: the model's share of the step's ``seconds``, the rest its
+layout model and the crops); ``finish_reason`` is ``length`` when a region's answer was cut off, else ``stop``. A
+failed request is the page's error.
 
 One page goes through the pipeline at a time (the server calls an engine serially); its regions are in flight
 together (``max_concurrency``).
@@ -32,6 +34,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 from typing import ClassVar
 
 import numpy as np
@@ -173,13 +176,16 @@ class PaddleOCRVLEngine:
         engine, self._traces = self, True
 
         async def create(*args, **kwargs):
+            started = time.perf_counter()
             answer = await inner(*args, **kwargs)
             calls = engine._calls
             if calls is not None:
                 choice = (getattr(answer, "choices", None) or [None])[0]
                 usage = getattr(answer, "usage", None)
                 calls.append({"finish_reason": getattr(choice, "finish_reason", None),
-                              "tokens": getattr(usage, "completion_tokens", None)})
+                              "tokens": getattr(usage, "completion_tokens", None),
+                              "prompt_tokens": getattr(usage, "prompt_tokens", None),
+                              "started": started, "ended": time.perf_counter()})
             return answer
 
         completions.create = create
@@ -224,7 +230,12 @@ class PaddleOCRVLEngine:
         t = Transcription(source=source, **extensions)
         measurements = {}
         if calls is not None:
-            measurements = {"completion_tokens": tokens, "finish_reason": finish}
+            prompt = sum(int(c.get("prompt_tokens") or 0) for c in calls)
+            measurements = {"prompt_tokens": prompt, "completion_tokens": tokens, "finish_reason": finish,
+                            "regions": len(calls)}
+            timed = [c for c in calls if "started" in c]
+            if timed:                             # the model's share of the page's time: first request to last answer
+                measurements["model_seconds"] = round(max(c["ended"] for c in timed) - min(c["started"] for c in timed), 4)
         a = t.add_annotator(Annotator(
             kind="model", step=self.step, name=self.name, engine=self.engine_id, revision=self.revision,
             backend=f"paddlex {getattr(self, 'version', None)} {o.pipeline} (onnxruntime, vLLM {o.endpoint})",
@@ -233,7 +244,8 @@ class PaddleOCRVLEngine:
                       "use_chart_recognition": o.use_chart_recognition,
                       "use_seal_recognition": o.use_seal_recognition},
             measurements=measurements))
-        out = t.add_output(RawOutput(annotator=a, content=markdown, finish_reason=finish, completion_tokens=tokens))
+        out = t.add_output(RawOutput(annotator=a, content=markdown, finish_reason=finish, completion_tokens=tokens,
+                                     prompt_tokens=measurements.get("prompt_tokens")))
         ids = []
         for i, text in enumerate(markdown.split("\n")):
             line = t.add_line(a, f"l{i}", output=out)

@@ -214,9 +214,13 @@ class ModelComponent(PageComponent):
 
     @staticmethod
     def _record_request(t: Transcription, row: dict) -> None:
-        """A served step's time from its request being built to its (last) answer (measurement ``request_seconds``)."""
+        """A served step's time from its request being built to its (last) answer (measurement ``request_seconds``),
+        and when it was built (``datetime``) where the server's answer does not say when the step started (a model
+        server that is not linecaster's)."""
         if t.annotators and "built" in row:
             t.annotators[-1].measurements["request_seconds"] = round(time.perf_counter() - row["built"], 4)
+            if "began" in row:
+                t.annotators[-1].measurements.setdefault("datetime", row["began"])
 
     @staticmethod
     def _record_decoder(t: Transcription, px) -> None:
@@ -372,6 +376,7 @@ class ModelComponent(PageComponent):
             forget_last()
             body = self._request(row)
             row["built"] = time.perf_counter()
+            row["began"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             if (decoded := last_decode()) is not None:  # the request was built from the pixels (a chat adapter)
                 row["decoded"] = decoded[0]
                 self._decoded(*decoded)

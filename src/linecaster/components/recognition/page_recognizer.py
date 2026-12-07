@@ -702,6 +702,8 @@ class RegionRecognizer(PageRecognizer):
         measured = {**tokens, "regions": len(regions), "failed": len(failed), "decoder": state["decoded"].decoder}
         if "built" in state:                       # the page's requests: from the first built to the last answer
             measured["request_seconds"] = round(time.perf_counter() - state["built"], 4)
+        if "began" in state:
+            measured["datetime"] = state["began"]
         t.annotators[ai].measurements = measured
         set_page(doc, page, self.primary)
         self.stat_update("regions", value=len(regions))
@@ -720,6 +722,7 @@ class RegionRecognizer(PageRecognizer):
         state, region = item.row["state"], item.row["region"]
         if "built" in item.row:                    # the page's requests: from the first built to the last answer
             state["built"] = min(state.get("built", item.row["built"]), item.row["built"])
+            state["began"] = min(state.get("began", item.row["began"]), item.row["began"])
         state["out"][region.id] = {"error": item.error} if item.error is not None else item.out
         usage = (item.out or {}).get("usage") or {}
         self.notify(state["doc"], "done", region=region.id, error=item.error,

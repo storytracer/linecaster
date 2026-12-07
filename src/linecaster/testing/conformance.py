@@ -16,7 +16,7 @@ ENGINE_ID = re.compile(r"[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){1,2}\.v[0-9]+"
 #: a part any declared part of the transcription accounts for (``source``, ``language``, ``extra``)
 ANY = frozenset({"*"})
 #: what varies from run to run in a step's record
-VARYING = ("seconds", "datetime")
+VARYING = ("seconds", "datetime", "model_seconds")
 
 
 # ------------------------------------------------------------------------------------- what changed, by part
