@@ -25,9 +25,11 @@ Granite Docling V2 2B, following the model card and the uv-scripts recipe `grani
 - The build's precompiled FlashAttention kernels do not run on every GPU. They are compiled for one GPU generation
   (`sm_80`) with CUDA 13.2; on a GPU of another generation the NVIDIA driver compiles their PTX (version 9.2)
   itself, and a driver from before CUDA 13.2 refuses it: the server stops as it starts ("the provided PTX was
-  compiled with an unsupported toolchain"; seen on a GB10 with driver 580, which is CUDA 13.0's). There a server
-  started by hand with `--attention-backend FLASHINFER` (kernels compiled on the machine) and named with
-  `--recognition-endpoint` reads the pages.
+  compiled with an unsupported toolchain"; seen on a GB10 with driver 580, which is CUDA 13.0's). Two ways read
+  the pages there: NVIDIA's CUDA 13.2 compatibility libraries (the package `cuda-compat-13-2`, or its files
+  unpacked anywhere) on `LD_LIBRARY_PATH`, which the preset's server inherits, so the run is the preset's own; or
+  a server started by hand with `--attention-backend FLASHINFER` (kernels compiled on the machine) and named with
+  `--recognition-endpoint`.
 
 Experimental. Read on a GPU of an aarch64 machine only, on a server started by hand (NOTES.md); not run on HF
 Jobs.

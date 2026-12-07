@@ -80,10 +80,15 @@ leaderboard's own raw outputs for the same pages. CER reading, micro over all pa
   machine code for `sm_80` only and PTX of version 9.2 (CUDA 13.2's; vLLM 0.34.0's kernels, which run here: 9.0),
   read with `cuobjdump`; the GB10 is compute capability 12.1, so the driver has to compile the PTX and this one
   cannot. A driver that comes with CUDA 13.2 or later should take it, and a GPU the `sm_80` code runs on as it is
-  (the same generation) should not need the PTX at all: neither was tried. Both
-  models ran on a server started by hand, the preset's command with `--attention-backend FLASHINFER` (kernels
-  compiled on the machine), named with `--recognition-endpoint`. Whether the build's kernels run on other GPUs was
-  not tried here; the leaderboard's job ran the same build on an x86_64 machine.
+  (the same generation) should not need the PTX at all: neither was tried. **NVIDIA's CUDA 13.2 compatibility
+  libraries make the preset run as it is**: the files of `cuda-compat-13-2` (595.91.07; `libcuda`, the PTX
+  compiler) unpacked in a folder and named first on `LD_LIBRARY_PATH`, which a task's server inherits. With them
+  `linecaster transcribe --recognition granite-docling-v2-2b` started its own server on the build's kernels and
+  read the sample: CER reading 0.0219, text identical to the leaderboard's on 50 of 60 pages, every completion
+  finished. Without them, both models ran on a server started by hand, the preset's command with
+  `--attention-backend FLASHINFER` (kernels compiled on the machine), named with `--recognition-endpoint` (the
+  table's rows). Whether the build's kernels run on other GPUs was not tried here; the leaderboard's job ran the
+  same build on an x86_64 machine.
 - `granite-docling-v2-2b`: every completion finished (`stop`) and read as DocLang: 507 regions, 15 formulas, the
   boxes placed on the page. One page differs from the leaderboard's by 0.07 page CER (a caption read with other
   boxes and one line twice), the others by at most 0.007. 60 pages in 70 s with the server running.
