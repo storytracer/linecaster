@@ -534,7 +534,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.14.2"
+version = "0.15.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -602,7 +602,7 @@ docs = [
 
 [[package]]
 name = "linecaster-indra"
-version = "0.2.6"
+version = "0.2.7"
 source = { editable = "../engines/indra" }
 dependencies = [
     { name = "indra-ocr" },
@@ -614,7 +614,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "indra-ocr", specifier = "==1.1.2" },
-    { name = "linecaster", specifier = ">=0.14,<0.15" },
+    { name = "linecaster", specifier = ">=0.15,<0.16" },
     { name = "numpy" },
     { name = "pillow", specifier = ">=11" },
 ]

@@ -726,7 +726,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.14.2"
+version = "0.15.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -789,7 +789,7 @@ docs = [
 
 [[package]]
 name = "linecaster-falcon"
-version = "0.2.7"
+version = "0.2.8"
 source = { editable = "../engines/falcon" }
 dependencies = [
     { name = "falcon-perception" },
@@ -801,7 +801,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "falcon-perception", url = "https://github.com/tiiuae/Falcon-Perception/archive/c457916c9974efbacfa91f0f6ecc2c49c6543e56.tar.gz" },
-    { name = "linecaster", specifier = ">=0.14,<0.15" },
+    { name = "linecaster", specifier = ">=0.15,<0.16" },
     { name = "numpy" },
     { name = "pillow", specifier = ">=11" },
 ]

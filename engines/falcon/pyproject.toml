@@ -1,12 +1,12 @@
 [project]
 name = "linecaster-falcon"
-version = "0.2.7"
+version = "0.2.8"
 description = "Falcon OCR engines for linecaster: TII's falcon-perception inference engine on whole pages"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
-    "linecaster>=0.14,<0.15",
+    "linecaster>=0.15,<0.16",
     # TII's inference engine for Falcon Perception and Falcon OCR (Apache-2.0), at the commit that released Falcon OCR
     # v1.5: the archive in [tool.uv.sources] below, which uv lock applies to every script that installs this package.
     # It brings torch (>=2.11), which the environment pins (environments/linecaster-falcon.py)

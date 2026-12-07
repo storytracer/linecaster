@@ -2,6 +2,110 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Recipes by component, PP-DocLayoutV4 before line detection, imported text, Wikisource's unmapped classes, a decision model (2026-12-07; aarch64 machine with a GB10 GPU)
+
+**Recipes named after their components.** `squiddle` is `kraken-ppocrv6-medium-doclayoutv3`; two more fill the same
+pipeline with PP-DocLayoutV4, and with Tesseract. A 60-page sample of historical book scans, one task, scored a public
+OCR leaderboard's way (its harness, normalization 2026-11-30a, scorer 3.0) on each page's Markdown file:
+
+| Recipe | CER, all pages | 60 pages took | Recognition a page |
+|---|---|---|---|
+| `kraken-ppocrv6-medium-doclayoutv3` | 0.0269 | 75 s | 0.74 s |
+| `kraken-ppocrv6-medium-doclayoutv4` | 0.0234 | 69 s | 0.72 s |
+| `tesseract-best-eng-doclayoutv4` | 0.0485 | 101 s | 1.29 s |
+| the same, no GPU (`CUDA_VISIBLE_DEVICES=`) | 0.0485 | 120 s | 1.71 s |
+
+- **PP-DocLayoutV4 before line detection reads the same lines** as PP-DocLayoutV3 (1,628 on the 60 pages: line
+  detection is on the whole page) and assigns them otherwise: 422 regions against 449, the same text on 54 pages.
+  The page it gains most on is one PP-DocLayoutV3 called a single picture (15 lines dropped, 288 characters read
+  now).
+- **Empty pages**: on five of the sample's pages without anything printed PP-DocLayoutV4 returns one `text` region
+  as large as the page (confidence 0.49 to 0.92), PP-DocLayoutV3 none. No line is found there, so the page has no
+  text and its files are empty; the region stays in the record. On two pages with a faint plate it returns nothing
+  where PP-DocLayoutV3 returns a picture.
+- **Tesseract on the CPU**: the whole recipe without a GPU took 2.0 s a page (20 Arm cores, one task, start-up
+  included): layout 0.80 s, line detection 0.68 s, Tesseract 1.71 s a page, steps overlapping between pages. The
+  text is the same as with the layout and line models on the GPU. The sample is in French, German, Latin and
+  English; the recipe's recognizer is English.
+
+**The steps after recognition on an imported text.** `linecaster transcribe --pages DIR --after BLOCK` did not do
+it: it built the whole pipeline (a recognition preset was required, its servers started) and fetched the page
+images again. `--pages` without `--recognition` is now the rule-based steps alone. What they do depends on what
+the record holds ([running](docs/reference/running.md#the-steps-after-recognition-on-any-text)):
+
+- **A line recognizer's record** (regions, lines with boxes): paragraphs from geometry, the recipes' case.
+- **A model's regions** (a region preset, a grounding or document model): a region is a paragraph.
+- **A page as text** (most whole-page presets, a page engine, an imported plain text): lines without boxes and no
+  regions. `unicode-paragraphs` made such a page one paragraph, and `flow` then joined the whole page, a page
+  number included ("— 24 —le tissu"); `linked-document` alone composed an empty document. Now a blank line ends a
+  paragraph, and a page without paragraphs is composed from its lines.
+- **Decision: a row end inside such a paragraph is taken for a line end of the print.** That is right for a
+  library's OCR text (twenty pages of one tried: paragraphs at its blank lines, "dis-/appointed" joined) and wrong
+  for a model that writes a table or a list a row each without blank lines: `flow` joins those rows. A whole-page
+  model's 60 pages (1,818 newlines, 906 blank lines) came out as their paragraphs.
+- **Scoring does not read the paragraphs.** The OmniDocBench export writes a run's page from its regions and
+  lines (a page without regions: as the model wrote it) and applies only a strategy of character rules to both
+  sides (`nfc`, `latin-historic`); `unicode-marks` and `flow` need a document and are refused there. OmniDocBench's
+  text score compares letters and digits only, so a hyphen at a line's end and the line end cost nothing there.
+
+**English Wikisource: what the unmapped classes hold.** 150,941 Page: pages of 730 scanned books, read from the dump
+of 2026-11-01 (four `pages-articles` parts; every page is in it at the revision first read). Read again with 0.14.2
+the pages give the text they gave under 0.10 on 150,939 of them, and the same 1,870,909 occurrences of 653 classes
+no rule names. Each class was then checked with the importer itself: up to 24 pages a class, the page read with
+the element and without it; the difference is what the element gives the page's text.
+
+- **518 classes are typography, layout or nothing**: 68 print no text (spacing, rules, anchors), 450 have their
+  text in the page text as the HTML has it. The other 135 were looked at: most differ only by the letters' case
+  their CSS gives them (as printed), by zero-width characters, by dot leaders the rule `dot-leaders` leaves out,
+  or by text a template hides for alignment (`{{ht}}`, `{{0}}`).
+- **Found in the importer, not in the classes**:
+  - *link trails*: the letters right after a link were dropped. A template that ends in a category link
+    (`{{dropinitial|F|fl="}}`) lost the rest of its word: `"F! since never more` for `"FAREWELL!`;
+  - *a role lost to a nested paragraph*: Wikisource's heading templates say `role="heading"`, and the builder
+    wraps their text in a paragraph, which was read as a paragraph of its own; the same for list items and
+    captions;
+  - *the Index's style sheet* was taken in and never applied: a book's own uppercase headings and captions, the
+    dashes and spaces after its run-in headings;
+  - *text CSS generates* (`::after`) was not read at all.
+- **Decisions**:
+  - *The long s and ligatures stay as the editors wrote them.* 4,798 ſ on 123 pages of 6 books (4,664 through
+    `{{ls}}`, the class `typographic-long-s`) and 211 ﬁ and ﬂ on 119 pages of 15 books stand against the wiki's rule
+    and against what every page's record declared. The text is the source's; the record now says what the text
+    embodies (those pages leave `long-s` or `ligatures` out of `source.normalized`). A strategy or lane with
+    `long-s` and `ligatures` writes s, fi and fl on both sides.
+  - *An initial set as a picture is its letter* (the picture's `alt`), a new decision `text`: 455 initials on 448
+    pages read "N address" for "AN address".
+  - *Headings need no rule*: HTML's ARIA role is enough once the nested paragraph keeps it. A heading without
+    `aria-level` is level 2, ARIA's default.
+  - *A generated leader is no text* (one mark repeated at least four times), as the conventions already leave out
+    the templates' dot leaders.
+- **What changes in the 150,941 pages** (0.14.2's reading against this release's): the text of 2,258 pages of 119
+  books; about 24,400 characters change case and about 5,100 are added (about 1,000 dashes before list
+  entries, the dots 620 empty cells print, the letters after initials and links). Roles: headings 937 to 5,244, captions 1,780 to
+  4,874, list items 0 to 19,431, pictures 38,190 to 37,735, paragraphs 736,245 to 709,408; header and footer
+  regions as before.
+- **Not fixed**:
+  - *numbered lists' markers* (`wst_olist`, 384 lists on 232 pages, and plain `#` lists): the numbers come from CSS
+    counters and `::marker`, which the importer does not generate, so "(a)" or "1." is on the page and not in the
+    text;
+  - *`{{TOC page listing}}` between a table's rows* loses its label ("PAGE");
+  - *12 pages print a template's name* ("Template:fine#", "Template:ts}vbm"): calls of templates that do not exist
+    or were left unclosed, as MediaWiki prints them; the text meant there is not on the page;
+  - *a space the editors typed after an image initial* stays ("O NCE upon a time": about 70 places).
+
+**A decision model as a tagger** (`davanstrien/ocr-decision-0.8b`, Apache-2.0, Qwen3.5-0.8B). vLLM 0.30.0 serves it
+as it is; the card's own server (flide) was not needed. One request a question, one token, `logprobs` with the top
+20: both answer letters were always among them. On six sample pages and three questions the probabilities are the
+card's own transformers code's within 0.013 (the same 725 to 885 prompt tokens a request); blank pages answer the
+card's text question with 0.17 to 0.18 and text pages with 0.79 to 0.84, the calibrated range the card describes.
+A whole-page model's stored transcription of the page that loops is `loop` at 0.84 and `extra` at 0.75; its 14
+characters for a blank page are `extra` at 0.67 to 0.74.
+
+Not verified: any of this on an x86_64 machine or on HF Jobs; the recipes on more than the 60 pages; the Tesseract
+recipe on English pages alone; the decision tagger's answers against ground truth, its thresholds and its
+throughput; the paragraphs step on a model that writes line by line; rebuilding a published ground truth from the
+new reading.
+
 ## Falcon OCR v1.5 on its makers' open inference engine, without the vendor's image (2026-12-07; aarch64 machine with a GB10 GPU)
 
 `falcon-ocr-1.5` ran the vendor's service in its Docker image: an x86_64 image with fixed ports, Python 3.10 and no

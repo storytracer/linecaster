@@ -6,6 +6,86 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.15.0 (2026-12-07)
+
+Recipes are named after their components, an imported text gets the steps after recognition, English Wikisource is
+read closer to the printed page, run records say more, and a decision model answers yes/no questions about a page
+and its transcription. One thing to change: the recipe `squiddle` is now `kraken-ppocrv6-medium-doclayoutv3`. Engine
+packages need `linecaster>=0.15,<0.16` (kraken, tesseract, surya, indra 0.2.7; paddlex, services, falcon 0.2.8;
+mediawiki 0.2.5). Tried on an aarch64 machine with one GPU, on a 60-page sample of historical book scans and on
+150,941 Wikisource pages read from a dump; not tried on an x86_64 machine or on Hugging Face Jobs (NOTES.md).
+
+### Upgrade notes
+
+- **The recipe `squiddle` is `kraken-ppocrv6-medium-doclayoutv3`.** A recipe is named after its components, the recognizer and the layout
+  model. *Who:* runs and scripts that name `--recipe squiddle`. *What to do:* name
+  `--recipe kraken-ppocrv6-medium-doclayoutv3`. Its presets and options are the same and it reads the same text; its
+  `pipeline_sha256` is another one, since a page record names the recipe.
+- **Engine packages**: install the versions above; their range is `linecaster>=0.15,<0.16`.
+
+### Added
+
+- **Recipes** `kraken-ppocrv6-medium-doclayoutv4` (the recipe above with PP-DocLayoutV4 as its layout model) and
+  `tesseract-best-eng-doclayoutv4` (that one with Tesseract's English model as its recognizer).
+- **The steps after recognition on any page records**: `linecaster transcribe OUT --pages DIR` without
+  `--recognition` runs `--hierarchy`, `--paragraphs` and `--document` and writes the files and item texts, with no
+  model, no server and no image read; `--transcription NAME` names the records' transcription (an import's). An
+  imported plain text (`text-import`) gets the paragraphs, the resolved division marks and the flowed text of a new
+  reading ([running](docs/reference/running.md#the-steps-after-recognition-on-any-text)).
+- **A decision model as a tagger**: the engine `tagging.decision.v1` and the presets `ocr-decision-0.8b` (`blank`,
+  `has_table`, `has_equation`, of a page) and `ocr-decision-0.8b-check` (`extra`, `omission`, `loop`, of a page's
+  transcription), on `davanstrien/ocr-decision-0.8b` behind an OpenAI-compatible server (vLLM 0.30.0 serves it).
+  The probability of yes, from the two answer letters' log-probabilities at the model's calibration temperature, is
+  the classification's `confidence` (the probability of the value recorded) and in the page's raw output. The six
+  schemes are property schemes of the data model (`linecaster.data.PROPERTIES`), each with its vocabulary.
+- **The OmniDocBench export writes every scheme a ground-truth page records on the page** (a classification of
+  the page itself: a tagger's `blank`, its `language`) as a page attribute, next to `tables` and `formulas`, so that
+  OmniDocBench's `filter` selects by it.
+- **Conventions' decision `text`**: something that is no text in the source and stands for text on the page (an
+  initial set as a picture) is read as the text an attribute holds (`alt`).
+- **Run records**: a chat step (a vision-language model on pages or regions) records when its request was built
+  (`datetime`); `paddlex.recognition.paddleocr-vl.v1` records its `prompt_tokens`, its `regions` and the time from
+  the page's first request to its last answer (`model_seconds`, a new measurement: the model's share of the step's
+  `seconds`), and its raw output its prompt tokens. Every panel preset then has `finish_reason`, `prompt_tokens`,
+  `completion_tokens` and its steps' times; a line recognizer's steps have times and no tokens.
+- `linecaster-mediawiki intake --siteinfo` reads the file a dump ships (`<wiki>-<date>-siteinfo-namespaces.json.gz`:
+  gzipped, in the API's first format).
+
+### Changed outputs
+
+- **`unicode-paragraphs` on a text without geometry** (an imported plain text, a model's page read as lines): a
+  line without text, a blank line, ends a paragraph (the break `gap`); such a page was one paragraph. Pages with
+  line boxes read as before.
+- **`linked-document` on a page without regions and without paragraphs** composes the page from its lines, a
+  block for each run of lines between blank ones; it composed an empty document, and `--document` alone wrote
+  empty Markdown and text files for a whole-page model's output.
+- **The HTML importer** (`html-import`, and `import.mediawiki.v1` through it):
+  - a heading (`h1` to `h6`, the ARIA role `heading`), a caption and a list item keep their role when their text
+    is in a paragraph of its own inside them; they were read as paragraphs (in a page's header and footer the text
+    stays furniture);
+  - the strings a CSS `::before` or `::after` rule's `content` generates are text (a dash after a run-in heading,
+    the dots a style sheet prints in an empty cell); counters, list markers and leaders are not generated;
+  - what the conventions declare of the source's transcription is checked on each page: a normalization of
+    characters the page's text does not embody is left out of that page's `source.normalized` and counted in the
+    importer's new measurement `not_normalized` (a page with ſ under conventions that say `long-s`).
+- **The MediaWiki importer** (`linecaster-mediawiki` 0.2.5):
+  - the letters right after a link are text (`[[dog]]s` reads "dogs"), after a link that prints nothing too: the
+    rest of a word after a template's category link was lost (`{{dropinitial|F|fl="}}AREWELL!` read `"F!`);
+  - the style sheet of a page's Index (`Index:<file>/styles.css`) applies to the page, as ProofreadPage applies it;
+  - an unframed, unaligned picture inside an inline element is an `img` in its line, with its `alt`.
+- **The conventions `enwikisource`** (another `conventions_sha256`): the caption of `{{class figure}}` is a
+  caption (`class-figure-captions`), and an initial set as a picture is its letter (`initial-pictures`). On 150,941
+  pages of 730 scanned books read from the dump of 2026-11-01, against the same pages read with 0.14.2: the text
+  changes on 2,258 pages of 119 books (about 24,400 characters change case, by their book's style sheet, and about
+  5,100 are added: letters after initials, dashes, the dots of empty cells); 4,307 more regions are headings,
+  3,094 more captions, 19,431 list items, 455 fewer pictures; 123 pages no longer declare `long-s` and 119 no
+  longer `ligatures` (NOTES.md).
+
+### Fixed
+
+- `linecaster-mediawiki intake` read a namespace's `subpages` and `content` flags as false from a siteinfo in the
+  API's first format, where a flag is a key with an empty string.
+
 ## 0.14.2 (2026-12-07)
 
 Falcon OCR v1.5 without the vendor's image: `falcon-ocr-1.5` runs on the inference engine the model's makers publish,
