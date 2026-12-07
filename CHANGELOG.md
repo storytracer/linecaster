@@ -6,6 +6,8 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.14.1 (2026-12-07)
+
 Presets for four more models: PaddleOCR-VL-1.8 as its makers' two-stage pipeline with PP-DocLayoutV4,
 PP-DocLayoutV4 as a layout step, Granite Docling V2 2B, and Falcon OCR v1.5. Nothing to change in code that runs on
 0.14.0. The scorer, the ground-truth exchange and the rendering policy are as in 0.14.0. Engine packages:
