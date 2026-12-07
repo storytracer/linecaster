@@ -76,7 +76,11 @@ leaderboard's own raw outputs for the same pages. CER reading, micro over all pa
   are recorded. A page took 1.9 s (median), all its regions in flight; the server was ready after 44 s.
 - **The Granite Docling preset's server does not start on this machine as the preset starts it.** The build's
   precompiled FlashAttention kernels fail at the first forward pass: "CUDA error: the provided PTX was compiled
-  with an unsupported toolchain" (NVIDIA driver 580.142, CUDA 13.0; vLLM 0.34.0's own kernels run here). Both
+  with an unsupported toolchain" (NVIDIA driver 580.142, CUDA 13.0). The build's kernels (`_vllm_fa2_C`) hold
+  machine code for `sm_80` only and PTX of version 9.2 (CUDA 13.2's; vLLM 0.34.0's kernels, which run here: 9.0),
+  read with `cuobjdump`; the GB10 is compute capability 12.1, so the driver has to compile the PTX and this one
+  cannot. A driver that comes with CUDA 13.2 or later should take it, and a GPU the `sm_80` code runs on as it is
+  (the same generation) should not need the PTX at all: neither was tried. Both
   models ran on a server started by hand, the preset's command with `--attention-backend FLASHINFER` (kernels
   compiled on the machine), named with `--recognition-endpoint`. Whether the build's kernels run on other GPUs was
   not tried here; the leaderboard's job ran the same build on an x86_64 machine.
