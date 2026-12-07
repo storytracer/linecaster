@@ -26,6 +26,7 @@ package `linecaster-paddlex`) calls PaddleX's pipeline and reimplements none of 
 - One page goes through the pipeline at a time, its regions together. The recipe hands PaddleX 64 pages at once;
   a page's result does not depend on that.
 
-`paddleocr-vl-1.8` is the VLM alone on the whole page; `pp-doclayoutv4` the layout model as a step of its own.
+`pp-doclayoutv4` is the layout model as a step of its own. There is no preset of the VLM alone on a whole page: the
+card gives the VLM alone for single elements, and on whole pages it read far worse than the pipeline (NOTES.md).
 
 Experimental. Read on a GPU of an aarch64 machine only (NOTES.md); not run on HF Jobs.

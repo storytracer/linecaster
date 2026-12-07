@@ -1,17 +1,16 @@
-"""Adapter ``granite-docling``: Granite Docling V2's DocLang answer (presets ``granite-docling-v2-2b`` and
-``granite-docling-v2-500m``; the model card, and the reference script uv-scripts/ocr
-``granite-docling-v2-saturate.py`` at 6635315).
+"""Adapter ``granite-docling``: Granite Docling V2's DocLang answer (preset ``granite-docling-v2-2b``; the model
+card, and the reference script uv-scripts/ocr ``granite-docling-v2-saturate.py`` at 6635315).
 
 * message = the page image, then ``settings.prompt`` (``<doclang>``: the whole page);
 * the image RGB-converted and ``thumbnail``-ed (LANCZOS; down only) so its longest side is at most
   ``settings.image.longest_side_px``, sent as PNG. The cap is the reference script's: the card renders pages at
   144 DPI, and a larger scan makes the processor cut many more tiles, on which the model drops text;
 * ``skip_special_tokens`` false (in the preset's sampling): DocLang's tags and location values are special tokens,
-  which vLLM's default strips;
-* ``settings.fine_route`` (``granite-docling-v2-500m`` only): the tokens a tile gets, sent with every request as
-  ``mm_processor_kwargs`` (true: 256, false: 64). The 500M model's makers choose it page by page with the model's
-  density router, a pass of its vision encoder in the client, which this adapter does not run (the pipeline's
-  process holds no model): the route is the preset's, the same for every page.
+  which vLLM's default strips.
+
+The 500M model of the family is not served by this adapter: its makers choose the tokens a tile gets page by page
+with the model's density router, a pass of its vision encoder in the client before each request, and the
+pipeline's process holds no model (NOTES.md).
 
 The model answers in DocLang, an XML markup: one element per block in reading order (``text``, ``heading``,
 ``list``, ``table`` in OTSL cells, ``formula`` in LaTeX, ``picture`` with its class, ``page_header``, ``footnote``,
@@ -258,22 +257,14 @@ class GraniteDoclingAdapter(ChatAdapter):
     def target_longest(self) -> int:
         return int(self.config["image"]["longest_side_px"])
 
-    @property
-    def fine_route(self) -> bool | None:
-        """The 500M model's route for every page (``settings.fine_route``); ``None``: the request names none."""
-        return self.config.get("fine_route")
-
     def request(self, image: bytes) -> dict:
         b64, _ = png_thumbnail(image, self.target_longest)
-        body = {
+        return {
             "model": self.served_name,
             "messages": [{"role": "user", "content": [data_url("image/png", b64),
                                                       {"type": "text", "text": self.prompt}]}],
             **self.sampling,
         }
-        if self.fine_route is not None:
-            body["mm_processor_kwargs"] = {"fine_route": bool(self.fine_route)}
-        return body
 
     def parse(self, body: dict, backend: str | None = None) -> Transcription:
         """The structured transcription (``read``), boxes on the 512 grid until ``place``."""
@@ -286,7 +277,6 @@ class GraniteDoclingAdapter(ChatAdapter):
         return place(t, width, height)
 
     def settings(self) -> dict[str, Any]:
-        route = {} if self.fine_route is None else {"fine_route": bool(self.fine_route)}
         return {**super().settings(), "prompt": self.prompt, "order": "image, then text",
                 "image": {"format": "png", "longest_side_px": self.target_longest,
-                          "resize": "thumbnail (down only), LANCZOS"}, **route}
+                          "resize": "thumbnail (down only), LANCZOS"}}

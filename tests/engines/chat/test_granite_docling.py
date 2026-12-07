@@ -57,15 +57,7 @@ def test_request_is_image_then_prompt_png_downscaled_only(size, expected):
     im = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
     assert im.format == "PNG" and im.mode == "RGB" and im.size == expected
     assert (b["temperature"], b["max_tokens"], b["skip_special_tokens"]) == (0.0, 16384, False)
-    assert "mm_processor_kwargs" not in b                         # the 2B model has one route
-
-
-def test_the_500m_preset_names_its_route_with_every_request():
-    spec = chat_model("granite-docling-v2-500m")
-    b = spec.request(image(800, 600))
-    assert b["mm_processor_kwargs"] == {"fine_route": True} and spec.settings()["fine_route"] is True
-    assert "--trust-request-mm-kwargs" in spec.vllm_args(0.8)
-    assert "--trust-request-mm-kwargs" not in chat_model(MODEL).vllm_args(0.8)
+    assert set(b) == {"model", "messages", "temperature", "max_tokens", "skip_special_tokens", "repetition_detection"}
 
 
 def test_serve_args_and_server_match_the_card():

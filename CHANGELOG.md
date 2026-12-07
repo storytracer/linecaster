@@ -6,22 +6,22 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
-Presets for five more models: PaddleOCR-VL-1.8 (alone, and as its makers' two-stage pipeline with PP-DocLayoutV4),
-PP-DocLayoutV4 as a layout step, Granite Docling V2 2B and 500M, and Falcon OCR v1.5. Nothing to change in code that
-runs on 0.14.0. The scorer, the ground-truth exchange and the rendering policy are as in 0.14.0. Engine packages:
+Presets for four more models: PaddleOCR-VL-1.8 as its makers' two-stage pipeline with PP-DocLayoutV4,
+PP-DocLayoutV4 as a layout step, Granite Docling V2 2B, and Falcon OCR v1.5. Nothing to change in code that runs on
+0.14.0. The scorer, the ground-truth exchange and the rendering policy are as in 0.14.0. Engine packages:
 `linecaster-paddlex` and `linecaster-services` 0.2.7. Tried on an aarch64 machine with one GPU, on a 60-page sample
 (NOTES.md): `paddleocr-vl-1.8-doclayoutv4` and `granite-docling-v2-2b` read it as their reference runs did. Not
-tried: Falcon OCR v1.5 (its image is for x86_64), an x86_64 machine, Hugging Face Jobs. The Granite Docling presets'
+tried: Falcon OCR v1.5 (its image is for x86_64), an x86_64 machine, Hugging Face Jobs. The Granite Docling preset's
 server did not start on that machine by itself (its build's attention kernels against the machine's driver); the
-preset cards say how the pages were read.
+preset's card says how the pages were read.
 
 ### Added
 
-- **PaddleOCR-VL-1.8**: the model entry `paddleocr-vl-1.8` and two presets. `paddleocr-vl-1.8` is the VLM alone on
-  the whole page, the request and server of `paddleocr-vl-1.6`. `paddleocr-vl-1.8-doclayoutv4` is the page as the
-  model's makers read it: PaddleX's own pipeline `PaddleOCR-VL-1.8` (PP-DocLayoutV4, then the VLM on every region,
-  PaddleX's Markdown), with footnotes and side notes kept in the Markdown, following the uv-scripts recipe
-  `paddleocr-vl-1.8.py`.
+- **PaddleOCR-VL-1.8**: the model entry `paddleocr-vl-1.8` and the preset `paddleocr-vl-1.8-doclayoutv4`, the page
+  as the model's makers read it: PaddleX's own pipeline `PaddleOCR-VL-1.8` (PP-DocLayoutV4, then the VLM on every
+  region, PaddleX's Markdown), with footnotes and side notes kept in the Markdown, following the uv-scripts recipe
+  `paddleocr-vl-1.8.py`. There is no preset of the VLM alone on a whole page, which its makers do not advise
+  (NOTES.md).
 - The page engine `paddlex.recognition.paddleocr-vl.v1` (`linecaster-paddlex`) behind that preset: it runs PaddleX's
   pipeline and reimplements none of it, with the layout model a pin of the catalog on ONNX Runtime (the preset's
   `submodels`) and the VLM behind the vLLM server `VendorServer` starts on the preset's model pin. The page's
@@ -30,16 +30,15 @@ preset cards say how the pages were read.
 - **PP-DocLayoutV4** as a layout preset, `pp-doclayoutv4` (model entry `pp-doclayoutv4-onnx`): `paddlex.layout.v1`
   takes the model's quadrilateral as a region's polygon and PaddleX's list as the reading order, with
   PaddleOCR-VL-1.8's post-processing (the settings of `pp-doclayoutv3`).
-- **Granite Docling V2**: the model entries and presets `granite-docling-v2-2b` and `granite-docling-v2-500m`, and
-  the chat adapter `granite-docling`. The request follows the model card and the uv-scripts recipe
-  `granite-docling-v2-saturate.py` (the page scaled down to 2,048 px, the prompt `<doclang>`, temperature 0, at most
-  16,384 tokens). The adapter reads the DocLang answer with docling-core into regions with their roles and boxes,
-  lines, tables with their cells, formulas (inline ones on their spans) and pictures with the class the model
-  gave; a completion cut off inside an element is read up to its last complete elements. Their server is a vLLM
-  build no release has yet (`0.34.1rc1.dev394`, with `transformers==5.23.0`), which the presets install into a
-  uv-built environment of vLLM 0.34.0. `granite-docling-v2-500m` sends every page on the fine route (256 tokens a
-  tile): the model's makers choose the route per page with a pass of the model's vision encoder in the client,
-  which linecaster's pipeline, holding no model, does not run.
+- **Granite Docling V2 2B**: the model entry and preset `granite-docling-v2-2b`, and the chat adapter
+  `granite-docling`. The request follows the model card and the uv-scripts recipe `granite-docling-v2-saturate.py`
+  (the page scaled down to 2,048 px, the prompt `<doclang>`, temperature 0, at most 16,384 tokens). The adapter
+  reads the DocLang answer with docling-core into regions with their roles and boxes, lines, tables with their
+  cells, formulas (inline ones on their spans) and pictures with the class the model gave; a completion cut off
+  inside an element is read up to its last complete elements. Its server is a vLLM build no release has yet
+  (`0.34.1rc1.dev394`, with `transformers==5.23.0`), which the preset installs into a uv-built environment of vLLM
+  0.34.0. The 500M model of the family has no preset: its makers choose a page's vision tokens with a model in the
+  client, which linecaster's pipeline does not run (NOTES.md).
 - **Falcon OCR v1.5**: a second pin of the model entry `falcon-ocr` (the commit that released the v1.5 weights) and
   the preset `falcon-ocr-1.5`: the vendor image that ships those weights, on its direct route (`skip_layout`), which
   the v1.5 card recommends. `falcon-ocr` stays the earlier weights on the layout route.
