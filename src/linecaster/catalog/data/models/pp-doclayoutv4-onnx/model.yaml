@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: pp-doclayoutv4-onnx
+version: PP-DocLayoutV4
+source:
+  kind: hf
+  ref: PaddlePaddle/PP-DocLayoutV4_onnx
+pins:
+- revision: 70eac53301e3c064b848e7c9ec89b30a6f8d65ff
+  pinned: 2026-12-07
+  files:
+    inference.onnx: sha256:88729081d05408c7435a0c8766dc62f03d655767cca220bae00742e7a0cdf49a
+  card: upstream/70eac53301e3c064b848e7c9ec89b30a6f8d65ff/README.md
+  card_sha256: sha256:9fab8ed9598d10dce2bd7f3f49849918713c5f514a033f5636652e18b764dfb6
+license: Apache-2.0
+languages:
+- eng
+- zho
+- mul
+scripts: []
+derived_from:
+- ref: PaddlePaddle/PP-DocLayoutV4
+  relation: converted

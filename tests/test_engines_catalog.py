@@ -78,7 +78,7 @@ def test_capabilities_use_the_vocabulary(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     """With the engines installed, verify also checks that every preset's engine is registered."""
-    assert len(ENGINE_PRESETS) == 31
+    assert len(ENGINE_PRESETS) == 32
     assert Catalog().verify() == []
 
 
@@ -136,7 +136,7 @@ def test_names_resolve_through_the_catalog():
 def test_layout_labels_are_the_codes_mapping():
     from linecaster_paddlex.layout import LABEL_MAP
 
-    for pid in ("pp-doclayoutv3", "pp-doclayout-plus-l"):
+    for pid in ("pp-doclayoutv3", "pp-doclayoutv4", "pp-doclayout-plus-l"):
         labels = catalog().preset(pid).labels
         assert labels and labels == {k: LABEL_MAP[k] for k in labels}
         assert "number" not in labels                # placed by position (page header or footer)
@@ -145,7 +145,8 @@ def test_layout_labels_are_the_codes_mapping():
 def test_layout_presets_state_the_model_defaults():
     from linecaster_paddlex.layout import MODEL_DEFAULTS
 
-    for pid, name in (("pp-doclayoutv3", "PP-DocLayoutV3"), ("pp-doclayout-plus-l", "PP-DocLayout_plus-L")):
+    for pid, name in (("pp-doclayoutv3", "PP-DocLayoutV3"), ("pp-doclayoutv4", "PP-DocLayoutV4"),
+                      ("pp-doclayout-plus-l", "PP-DocLayout_plus-L")):
         o = engine_class("paddlex.layout.v1").Options(**catalog().preset(pid).options)
         assert (o.threshold, o.merge_mode) == (MODEL_DEFAULTS[name]["threshold"], MODEL_DEFAULTS[name]["merge_mode"])
 

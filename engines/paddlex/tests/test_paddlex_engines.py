@@ -7,7 +7,7 @@ from linecaster.engines.api import model_entry, weights_of
 from linecaster.testing import check_engine
 from linecaster_paddlex import (PaddleFormulaEngine, PaddleLayoutEngine, PaddleLineEngine, PaddleRecognitionEngine,
                                 PaddleTableEngine)
-from linecaster_paddlex.layout import PaddleLayout
+from linecaster_paddlex.layout import PaddleLayout, regions_from_boxes
 from linecaster_paddlex.recognizer import line_rectangle
 from linecaster_paddlex.tables import cells_from_html, parse_structure
 from linecaster_paddlex.weights import catalog_weights, check, model_id
@@ -16,10 +16,11 @@ from linecaster_paddlex.weights import catalog_weights, check, model_id
 @pytest.mark.network
 @pytest.mark.parametrize("engine, options", [
     (PaddleLayoutEngine, {"model_name": "PP-DocLayoutV3"}),
+    (PaddleLayoutEngine, {"model_name": "PP-DocLayoutV4"}),
     (PaddleLineEngine, {"model_name": "PP-OCRv6_tiny_det"}),
     (PaddleRecognitionEngine, {"model_name": "PP-OCRv6_tiny_rec"}),
     (PaddleTableEngine, {}),
-], ids=["layout", "lines", "recognition", "tables"])
+], ids=["layout", "layout-v4", "lines", "recognition", "tables"])
 def test_conformance_on_the_cpu(engine, options):
     out = check_engine(engine, options={**options, "device": "cpu"})
     assert out.annotators[-1].revision
@@ -78,3 +79,17 @@ def test_regions_without_learned_order_follow_reading_order(reading_order, direc
     layout.direction = None
     regions = layout.analyze(np.zeros((1400, 1000, 3), dtype=np.uint8), direction)
     assert [r.id for r in sorted(regions, key=lambda r: r.order)] == expected
+
+
+def test_a_quadrilateral_is_the_region_s_polygon_and_the_list_is_the_order():
+    """PP-DocLayoutV4: one quadrilateral per box, an ``order`` on every box (``None`` for some), the list in order."""
+    boxes = [{"label": "number", "score": 0.9, "coordinate": [10, 10, 60, 40], "order": 1,
+              "quad": np.array([[10.4, 10.2], [60.1, 11.0], [59.8, 40.3], [10.0, 39.6]])},
+             {"label": "header", "score": 0.9, "coordinate": [100, 10, 300, 40], "order": None,
+              "quad": np.array([[100.0, 10.0], [300.0, 10.0], [300.0, 40.0], [100.0, 40.0]])},
+             {"label": "text", "score": 0.9, "coordinate": [10, 100, 300, 500], "order": 2}]
+    regions, learned = regions_from_boxes(boxes, page_height=1000)
+    assert learned and [r.order for r in regions] == [0, 1, 2]
+    assert [r.label for r in regions] == ["page_header", "page_header", "text"]
+    assert regions[0].polygon.tolist() == [[10.4, 10.2], [60.1, 11.0], [59.8, 40.3], [10.0, 39.6]]
+    assert len(regions[2].polygon) == 4                                  # no quadrilateral: the rectangle

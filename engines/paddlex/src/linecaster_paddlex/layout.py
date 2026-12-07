@@ -1,7 +1,8 @@
 """Layout analysis with PaddleX's PP-DocLayout models.
 
 ``PP-DocLayoutV3`` (default) predicts region polygons and the reading order itself; PaddleX hands
-its boxes back already sorted by that order. ``PP-DocLayout_plus-L`` (PP-StructureV3's layout
+its boxes back already sorted by that order. ``PP-DocLayoutV4`` (PaddleOCR-VL-1.8's layout model, the same 25
+classes) does the same with one quadrilateral per region. ``PP-DocLayout_plus-L`` (PP-StructureV3's layout
 model) only gives boxes, so its regions are ordered by linecaster: plain XY-cut (``reading_order="xy-cut"``, the
 default) or XY-Cut++ (``"xy-cut++"``, which also reads the labels).
 """
@@ -72,12 +73,14 @@ LABEL_MAP = {
 #: PaddleX's own post-processing for each model (class index -> value): PP-StructureV3's per-class
 #: score thresholds for PP-DocLayout_plus-L, PaddleOCR-VL-1.5's uniform threshold and per-class
 #: box-merge modes for PP-DocLayoutV3 (``large`` keeps the enclosing box for chart, display and
-#: inline formula, doc and paragraph title; ``union`` elsewhere).
+#: inline formula, doc and paragraph title; ``union`` elsewhere), which PaddleOCR-VL-1.8's pipeline keeps for
+#: PP-DocLayoutV4.
 PLUS_L_THRESHOLDS = {0: 0.3, 1: 0.5, 2: 0.4, 3: 0.5, 4: 0.5, 5: 0.5, 6: 0.5, 7: 0.3, 8: 0.5, 9: 0.5, 10: 0.5, 11: 0.5,
                      12: 0.5, 13: 0.5, 14: 0.5, 15: 0.45, 16: 0.5, 17: 0.5, 18: 0.5, 19: 0.5}
 V3_MERGE_MODES = {i: ("large" if i in (3, 5, 6, 15, 17) else "union") for i in range(25)}
 MODEL_DEFAULTS = {
     "PP-DocLayoutV3": {"threshold": 0.3, "merge_mode": V3_MERGE_MODES},
+    "PP-DocLayoutV4": {"threshold": 0.3, "merge_mode": V3_MERGE_MODES},
     "PP-DocLayout_plus-L": {"threshold": PLUS_L_THRESHOLDS, "merge_mode": "large"},
 }
 THRESHOLDS = PLUS_L_THRESHOLDS   # backwards-compatible name
@@ -87,10 +90,11 @@ def regions_from_boxes(boxes, page_height: float, header_zone: float = 0.15) -> 
     """Turn PaddleX layout boxes into ``Region``s with region labels.
 
     Returns the regions and whether the model ordered them: a model with learned reading order
-    (PP-DocLayoutV3) returns an ``order`` field on every box and PaddleX sorts the boxes by it, so
-    the list position is the reading order and is stored in ``Region.order``. Boxes without that
-    field are returned with ``order=None``. Polygons come from ``polygon_points`` when the model
-    gives them, else from the rectangle.
+    (PP-DocLayoutV3, PP-DocLayoutV4) returns an ``order`` field on every box and PaddleX sorts the boxes by it,
+    so the list position is the reading order and is stored in ``Region.order`` (PP-DocLayoutV4 gives some boxes,
+    such as a running head, no order of their own: PaddleX places them in the list all the same). Boxes without
+    that field are returned with ``order=None``. Polygons come from ``polygon_points`` (PP-DocLayoutV3) or
+    ``quad`` (PP-DocLayoutV4's quadrilateral) when the model gives them, else from the rectangle.
     """
     learned = len(boxes) > 0 and all("order" in b for b in boxes)
     regions = []
@@ -101,13 +105,15 @@ def regions_from_boxes(boxes, page_height: float, header_zone: float = 0.15) -> 
         if raw == "number":
             label = "page_header" if (y0 + y1) / 2 < header_zone * page_height else "page_footer"
         poly = box.get("polygon_points")
+        if poly is None:
+            poly = box.get("quad")
         polygon = np.asarray(poly, dtype=float) if poly is not None and len(poly) >= 3 else BBox(x0, y0, x1, y1).polygon
         regions.append(Region(label, polygon, float(box["score"]), i if learned else None, f"{raw}_{i}", raw_label=raw))
     return regions, learned
 
 
 class PaddleLayout:
-    """PP-DocLayoutV3 (default) region detection with the model's own reading order.
+    """PP-DocLayoutV3 (default) or PP-DocLayoutV4 region detection with the model's own reading order.
 
     Any PaddleX layout-detection model name works; models without learned order are ordered by
     ``reading_order``: ``xy-cut`` (plain XY-cut) or ``xy-cut++`` (XY-Cut++ on boxes, labels and the page size).
@@ -154,7 +160,7 @@ class PaddleLayout:
 class PaddleLayoutEngine:
     """linecaster engine for the layout step: adds regions (the model's own label, a ``role`` classification from its
     region label, ``LABEL_MAP``, a page number placed by position as a page header or footer) and a reading order
-    (PP-DocLayoutV3's own, or the order ``reading_order`` gives), all by one annotator.
+    (PP-DocLayoutV3's or PP-DocLayoutV4's own, or the order ``reading_order`` gives), all by one annotator.
     The model files: ``weights`` (a catalog pin) or the catalog's newest pin for ``model_name``
     (``weights.resolve``)."""
 
@@ -166,12 +172,14 @@ class PaddleLayoutEngine:
         model_config = ConfigDict(extra="forbid", protected_namespaces=())
 
         model_name: str = Field("PP-DocLayoutV3", description="PaddleX layout model (PP-DocLayoutV3: learned "
-                                                              "reading order and polygons; others: ordered by "
-                                                              "reading_order)")
+                                                              "reading order and polygons; PP-DocLayoutV4: learned "
+                                                              "reading order and quadrilaterals; others: ordered "
+                                                              "by reading_order)")
         device: str = Field("auto", description="auto, cpu, cuda, tensorrt or coreml (ONNX Runtime providers)")
         threshold: float | dict[int, float] | None = Field(
             None, description="score threshold, one or per class index; None: PaddleX's own for the model "
-                              "(PP-DocLayoutV3 0.3, PP-DocLayout_plus-L PP-StructureV3's per class)")
+                              "(PP-DocLayoutV3 and PP-DocLayoutV4 0.3, PP-DocLayout_plus-L PP-StructureV3's per "
+                              "class)")
         header_zone: float = Field(0.15, description="share of the page height from the top in which a page "
                                                      "number is a page header (below: a page footer)")
         nms: bool = Field(True, description="PaddleX's layout NMS")
@@ -184,8 +192,8 @@ class PaddleLayoutEngine:
             "xy-cut", description="the order of the regions of a model without learned reading order: xy-cut "
                                   "(plain recursive XY-cut on the boxes) or xy-cut++ (XY-Cut++, Liu et al. 2025: "
                                   "titles, figures, tables and cross-column text masked, the rest cut by density, "
-                                  "the masked regions matched back by label and distance); PP-DocLayoutV3 keeps its "
-                                  "own order")
+                                  "the masked regions matched back by label and distance); PP-DocLayoutV3 and "
+                                  "PP-DocLayoutV4 keep their own order")
         direction: Literal[DIRECTIONS] | None = Field(
             None, description="the writing direction the regions of a model without learned reading order are "
                               "ordered in (horizontal-rl: right to left; vertical-rl, vertical-lr: columns); None: "

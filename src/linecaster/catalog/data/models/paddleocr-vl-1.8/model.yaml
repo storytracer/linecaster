@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: paddleocr-vl-1.8
+version: PaddleOCR-VL-1.8
+source:
+  kind: hf
+  ref: PaddlePaddle/PaddleOCR-VL-1.8
+pins:
+- revision: ca6cbfe01cd8f7a226fdc4d0fcfed35f81695e0f
+  pinned: 2026-12-07
+  files:
+    model.safetensors: sha256:f81de9c1db9fa5efcc0e7b330ae139303293706c071bbaeea2b0e8cd21c66b61
+    tokenizer.json: sha256:c8a215a59183d0d0781adc33bacd3ce6162716f7fd568fb30234a74d69803a7d
+    tokenizer.model: sha256:34ef7db83df785924fb83d7b887b6e822a031c56e15cff40aaf9b982988180df
+  card: upstream/ca6cbfe01cd8f7a226fdc4d0fcfed35f81695e0f/README.md
+  card_sha256: sha256:fa140e6b92812e1d967c47efd97e2187c54332bd6eb861ebd7ed91aa198e2b88
+license: Apache-2.0
+languages:
+- eng
+- zho
+- mul
+scripts:
+- Latn
+- Hani
+params: 0.9B
+derived_from: []

@@ -16,7 +16,9 @@ dependencies = [
     "nvidia-curand>=10.4",
     "nvidia-cudnn-cu13>=9",
     "paddlepaddle>=3.2.2,<3.3",
-    "paddlex[ocr-core,ocr]>=3.7",
+    # 3.8 is the first release with PP-DocLayoutV4 and the PaddleOCR-VL-1.8 pipeline; genai-client: the pipeline's
+    # client of an OpenAI-compatible server (the openai package)
+    "paddlex[ocr-core,ocr,genai-client]>=3.8",
     "numpy",
     # PP-FormulaNet runs on PaddleX's transformers engine (Hugging Face transformers on torch)
     "transformers>=5",
