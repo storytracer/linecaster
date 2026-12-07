@@ -1,12 +1,13 @@
 # linecaster-paddlex
 
-linecaster engines for [PaddleX](https://github.com/PaddlePaddle/PaddleX)'s layout analysis, text-line detection, text recognition, table and formula recognition, on ONNX Runtime (formulas on torch). The package holds code only: the presets that configure these engines and the models they load (pinned, with their upstream cards) live in [linecaster's catalog](https://storytracer.github.io/linecaster/latest/catalog/).
+linecaster engines for [PaddleX](https://github.com/PaddlePaddle/PaddleX)'s layout analysis, text-line detection, text recognition, table and formula recognition, on ONNX Runtime (formulas on torch), and for its PaddleOCR-VL page pipeline, attached to a vLLM server. The package holds code only: the presets that configure these engines and the models they load (pinned, with their upstream cards) live in [linecaster's catalog](https://storytracer.github.io/linecaster/latest/catalog/).
 
 | Engine | Class | Step |
 |---|---|---|
 | [`paddlex.layout.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.layout.v1/) | `linecaster_paddlex:PaddleLayoutEngine` | layout: regions with labels and reading order |
 | [`paddlex.lines.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.lines.v1/) | `linecaster_paddlex:PaddleLineEngine` | lines: text lines with their geometry |
 | [`paddlex.recognition.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.recognition.v1/) | `linecaster_paddlex:PaddleRecognitionEngine` | recognition: the text of every line |
+| [`paddlex.recognition.paddleocr-vl.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.recognition.paddleocr-vl.v1/) | `linecaster_paddlex:PaddleOCRVLEngine` | recognition: a whole page through PaddleX's PaddleOCR-VL pipeline (the layout model, then the VLM on each region) |
 | [`paddlex.tables.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.tables.v1/) | `linecaster_paddlex:PaddleTableEngine` | tables: the structure of table regions |
 | [`paddlex.formulas.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/paddlex.formulas.v1/) | `linecaster_paddlex:PaddleFormulaEngine` | formulas: formula regions as LaTeX |
 

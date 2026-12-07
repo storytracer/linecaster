@@ -6,6 +6,70 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Presets for five more models: PaddleOCR-VL-1.8 (alone, and as its makers' two-stage pipeline with PP-DocLayoutV4),
+PP-DocLayoutV4 as a layout step, Granite Docling V2 2B and 500M, and Falcon OCR v1.5. Nothing to change in code that
+runs on 0.14.0. The scorer, the ground-truth exchange and the rendering policy are as in 0.14.0. Engine packages:
+`linecaster-paddlex` and `linecaster-services` 0.2.7. The new presets' servers were not started for this release
+(NOTES.md): what was checked is named there.
+
+### Added
+
+- **PaddleOCR-VL-1.8**: the model entry `paddleocr-vl-1.8` and two presets. `paddleocr-vl-1.8` is the VLM alone on
+  the whole page, the request and server of `paddleocr-vl-1.6`. `paddleocr-vl-1.8-doclayoutv4` is the page as the
+  model's makers read it: PaddleX's own pipeline `PaddleOCR-VL-1.8` (PP-DocLayoutV4, then the VLM on every region,
+  PaddleX's Markdown), with footnotes and side notes kept in the Markdown, following the uv-scripts recipe
+  `paddleocr-vl-1.8.py`.
+- The page engine `paddlex.recognition.paddleocr-vl.v1` (`linecaster-paddlex`) behind that preset: it runs PaddleX's
+  pipeline and reimplements none of it, with the layout model a pin of the catalog on ONNX Runtime (the preset's
+  `submodels`) and the VLM behind the vLLM server `VendorServer` starts on the preset's model pin. The page's
+  Markdown is the text; PaddleX's parsed blocks, the page's requests, their tokens and the regions cut off at the
+  token cap are kept next to it (`paddleocr_vl__blocks`, `paddleocr_vl__requests`, `paddleocr_vl__capped_regions`).
+- **PP-DocLayoutV4** as a layout preset, `pp-doclayoutv4` (model entry `pp-doclayoutv4-onnx`): `paddlex.layout.v1`
+  takes the model's quadrilateral as a region's polygon and PaddleX's list as the reading order, with
+  PaddleOCR-VL-1.8's post-processing (the settings of `pp-doclayoutv3`).
+- **Granite Docling V2**: the model entries and presets `granite-docling-v2-2b` and `granite-docling-v2-500m`, and
+  the chat adapter `granite-docling`. The request follows the model card and the uv-scripts recipe
+  `granite-docling-v2-saturate.py` (the page scaled down to 2,048 px, the prompt `<doclang>`, temperature 0, at most
+  16,384 tokens). The adapter reads the DocLang answer with docling-core into regions with their roles and boxes,
+  lines, tables with their cells, formulas (inline ones on their spans) and pictures with the class the model
+  gave; a completion cut off inside an element is read up to its last complete elements. Their server is a vLLM
+  build no release has yet (`0.34.1rc1.dev394`, with `transformers==5.23.0`), which the presets install into a
+  uv-built environment of vLLM 0.34.0. `granite-docling-v2-500m` sends every page on the fine route (256 tokens a
+  tile): the model's makers choose the route per page with a pass of the model's vision encoder in the client,
+  which linecaster's pipeline, holding no model, does not run.
+- **Falcon OCR v1.5**: a second pin of the model entry `falcon-ocr` (the commit that released the v1.5 weights) and
+  the preset `falcon-ocr-1.5`: the vendor image that ships those weights, on its direct route (`skip_layout`), which
+  the v1.5 card recommends. `falcon-ocr` stays the earlier weights on the layout route.
+- `falcon.recognition.v1`: the option `token_cap` (the output tokens the service gives a page at most; a page that
+  used them all is recorded with the finish reason `length`; `falcon-ocr-1.5` sets the image's 8,192).
+- docling-core in the pipeline environment (`environments/linecaster-pipeline.py`), where the chat adapters of the
+  Docling models read their answers.
+
+### Changed
+
+- The PaddleX environment holds PaddleX 3.8.0 (was 3.7.2), the first release with PP-DocLayoutV4 and the
+  PaddleOCR-VL-1.8 pipeline, and its `genai-client` extra (the `openai` package). No other package of the
+  environment moved. `pp-doclayoutv3` and `pp-doclayout-plus-l` gave the same regions on ten pages before and after
+  (NOTES.md), so the `squiddle` recipe's presets read as they did.
+- The `docling` extra needs docling-core 2.109 (was 2.95; the lock had 2.105.0): the release that reads DocLang as
+  Granite Docling's makers do.
+
+### Changed outputs
+
+- `falcon-ocr`: its hash changes because the preset states the new option `token_cap` (none); what it does is
+  unchanged.
+- `smoldocling-256m-preview` in a pipeline run: the extension field `smoldocling__markdown` is now filled, since the
+  pipeline environment has docling-core (it was empty there, with the error recorded). The page's text, the DocTags
+  as the model wrote them, is unchanged.
+- A DoclingDocument read with `docling-import`, and SmolDocling's Markdown field, are made by docling-core 2.109.0
+  where a lock had 2.105.0.
+
+### Fixed
+
+- `falcon.recognition.v1`: an answer without any text whose `json_result` names a failed request (the pipeline's own
+  request to its vLLM failed, and the service answered 200) is the page's error, not a page without text. A page
+  with text is kept as the service delivered it.
+
 ## 0.14.0 (2026-12-03)
 
 One command line and every model behind a server. `linecaster transcribe`, `harvest`, `convert`, `bind`, `import`

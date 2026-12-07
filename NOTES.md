@@ -2,6 +2,65 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Five more models of a public OCR leaderboard: PaddleOCR-VL-1.8, PP-DocLayoutV4, Granite Docling V2, Falcon OCR v1.5 (2026-12-07; aarch64 machine with a GB10 GPU, CPU only)
+
+Three leaderboard rows the catalog lacked (PaddleOCR-VL-1.8, Granite Docling V2 2B, Falcon OCR v1.5), as their
+drivers ran them, and Granite Docling V2 500M, which the leaderboard does not have. **No server of these presets
+was started and no model of theirs read a page here**: what follows was checked on the CPU, against fake servers,
+and against the leaderboard's published outputs. Reading pages with them on a GPU is still to do.
+
+Decisions:
+
+- **The leaderboard's PaddleOCR-VL-1.8 row is the two-stage pipeline**, not the VLM alone: its driver (the
+  uv-scripts recipe `paddleocr-vl-1.8.py` at fb8cceb) runs `paddleocr`'s `PaddleOCRVL(pipeline_version="v1.8")`
+  (PaddleX 3.8.0: PP-DocLayoutV4, then the VLM on each region behind vLLM 0.30.0), with footnotes and side notes
+  kept in the Markdown. `paddleocr-vl-1.8-doclayoutv4` is that; `paddleocr-vl-1.8` (the VLM alone, as
+  `paddleocr-vl-1.6`) has no row to compare with.
+- **PaddleX's pipeline is run, not ported** (`paddlex.recognition.paddleocr-vl.v1`), as `surya.recognition.v1` runs
+  its package: PaddleX's box filtering, block merging, crops, prompts and Markdown assembly are the pipeline's own
+  code. Its two differences from the driver: the layout model is the ONNX export on ONNX Runtime (the driver: the
+  Paddle format on Paddle Inference 3.4.0, which has no aarch64 GPU build), and one page goes through the pipeline at
+  a time (the driver: 64). vLLM's memory share is the recipe's default 0.7; the leaderboard's job set 0.85 on a
+  96 GB card.
+- **PaddleX 3.8.0 in the PaddleX environment** (was 3.7.2, which does not know PP-DocLayoutV4). Between the two
+  releases PaddleX's inference code changed in its layout module only, besides what is new. `pp-doclayoutv3` and
+  `pp-doclayout-plus-l` on ten pages of a 60-page sample of historical book scans, CPU provider: the page records'
+  regions, polygons, scores and orders identical under both (byte for byte, once dates and timings are left out).
+  Lines, tables and formulas were not compared: their PaddleX modules are the same files in both releases.
+- **PP-DocLayoutV4 on ONNX Runtime**: PaddleX returns one quadrilateral per box (`quad`), the boxes in reading
+  order, and for some boxes (a running head) no order of their own; the engine keeps the list's order, as for
+  PP-DocLayoutV3. It also returns the page's deformation estimate, which the layout preset does not use.
+- **Granite Docling's DocLang is read with docling-core, at the release the leaderboard's run had** (2.109.0). On
+  the leaderboard's 2,165 published completions of the 2B model: docling-core 2.109.0 gives the Markdown the
+  leaderboard scored on every page, 2.105.0 (the lock's until now) on 2,133 (it spaces inline formulas otherwise and
+  loses one inside a heading). The adapter read all 2,165 without an error: 20,986 regions, 178 tables, 441
+  formulas; its body text (furniture left out) equals the leaderboard's Markdown, compared on letters and digits,
+  on 2,153 pages. The other 12 are tables with merged cells, whose text the leaderboard's Markdown table repeats in
+  every column a cell spans. 14 blocks of 20,986 are text the model put in the furniture layer without calling it
+  a running head: the adapter makes them `header` or `footer` by their place on the page.
+- **Granite Docling's server**: no vLLM release serves the model (the newest is 0.34.0). The presets install the
+  build the reference script pins (`0.34.1rc1.dev394+g74fe4c1b3`, from that commit's wheel index) and
+  `transformers==5.23.0` over vLLM 0.34.0 in a uv-built server environment. The environment built on the aarch64
+  machine (44 s with warm caches: that build, transformers 5.23.0, torch 2.14.0); the server was not started.
+- **Granite Docling V2 500M reads every page on the fine route.** Its makers choose 64 or 256 tokens a tile per
+  page with the model's density router, a pass of its vision encoder in the client. That is a model in the
+  pipeline's process, which linecaster does not have; the alternatives are an engine package that hosts the router,
+  or a fixed route. The preset fixes the fine route (more tokens: slower, and the dense pages it is meant for are
+  read as intended); the coarse route is what a request without the setting gets. Not measured either way.
+- **Falcon OCR v1.5 is pinned at the commit that released its weights** (`d259a7fb`), and served from the vendor
+  image the leaderboard's driver ran (`...@sha256:d0b4120b...`), which ships them: the driver checked the image's
+  `model.safetensors` against the v1.5 sha256, the pin's. The image's other model files were not compared with the
+  repository's (for the earlier pin they were). The route is the direct one (`skip_layout`), the leaderboard's
+  choice and the card's advice; the driver's cap of 8,192 output tokens is the image's.
+
+Not verified: any of the six presets on a GPU, here or on HF Jobs; the PaddleX pipeline against a real vLLM server
+(it ran against a fake one: ten regions of a sample page, each one request, temperature 0, at most 4,096 tokens);
+PP-DocLayoutV4 on the CUDA provider; whether ONNX Runtime and Paddle Inference give the same PP-DocLayoutV4 boxes;
+vLLM's repetition detection on DocLang completions, with or without MTP speculative decoding; the Granite Docling
+build on an x86_64 machine; the Falcon OCR v1.5 image (x86_64 only).
+
+Licenses: PaddleOCR-VL-1.8, PP-DocLayoutV4, Granite Docling V2 and Falcon OCR are Apache-2.0.
+
 ## The 0.14 branch from GitHub and on Hugging Face Jobs (2026-12-03; aarch64 machine with a GB10 GPU; Jobs on `l40sx1`)
 
 The branch pushed, two sample pages, the `squiddle` recipe.
