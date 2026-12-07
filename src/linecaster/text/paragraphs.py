@@ -36,8 +36,10 @@ Decisions at a row end, in order:
   too, German capitalizes every noun, except after a division mark).
 
 Each decision is recorded on the paragraph it concerns (``linecaster.data.Decision``: a mark removed, a hyphen
-kept, a paragraph break, with its reason). Rows without geometry (a text-only transcription) are recomposed by the
-character rules alone: no paragraph breaks, a region is one paragraph, and only a division mark leaves it open.
+kept, a paragraph break, with its reason). Rows without geometry (a text-only transcription: a delivered plain
+text, a model's page) are recomposed by the character rules alone: a row without text (a blank line, how plain text
+ends a paragraph) is the one paragraph break (reason ``gap``), a region without one is one paragraph, and only a
+division mark leaves a paragraph open.
 
 On a ``Transcription`` (``region_rows``, ``paragraphs``, ``continuation``): a region's rows are its lines on each
 visual row (``Transcription.rows``), their texts as read; the
@@ -418,19 +420,28 @@ def reflow_rows(rows: Sequence[Row], rtl: bool = False, lexicon: Lexicon | None 
                 th: Thresholds = DEFAULT_THRESHOLDS) -> list[Paragraph]:
     """Join the rows of one region into paragraphs, each with its decisions. ``single`` (headings) makes one
     paragraph. ``rules`` makes the decisions that depend on characters (``Rules``). Rows without boxes (a
-    text-only transcription) make one paragraph, left open only by a division mark."""
+    text-only transcription) make one paragraph up to each row without text (a blank line: a paragraph break,
+    reason ``gap``), left open only by a division mark."""
     stats = stats if stats is not None else Stats()
-    rows = [r for r in rows if r.text.strip()]
+    given = list(rows)
+    rows = [r for r in given if r.text.strip()]
     if not rows:
         return []
     geometric = all(r.bbox is not None for r in rows)
-    single = single or not geometric
+    # without geometry: the rows that follow a blank line
+    after_blank = set() if geometric or single else {
+        id(r) for prev, r in zip(given, given[1:]) if r.text.strip() and not prev.text.strip()}
     m = Margins.of(rows, rtl, th) if geometric else None
     paragraphs: list[Paragraph] = []
     current: Paragraph | None = None
     for i, row in enumerate(rows):
         text = row.text.strip()
-        reason = None if current is None or single else break_reason(rows[i - 1], row, m, rtl, th)
+        if current is None or single:
+            reason = None
+        elif geometric:
+            reason = break_reason(rows[i - 1], row, m, rtl, th)
+        else:
+            reason = "gap" if id(row) in after_blank else None
         if current is None or reason is not None:
             if current is not None:
                 _close(current, rows)

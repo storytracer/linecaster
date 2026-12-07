@@ -15,4 +15,8 @@ strategy writes the text (`flow` joins the rows; `unicode-marks` resolves divisi
 - A paragraph without sentence-final punctuation that ends with a division mark or reaches the end margin
   continues in the next text region whose first row is not indented and starts with a letter, and, recomposing an
   item, on the next page; a region of digits only between them (a page number) does not close it.
-- Without geometry (a text-only transcription) a region is one paragraph.
+- Without geometry (a text-only transcription: an imported plain text, a model's page read as lines) a row
+  without text, a blank line, ends a paragraph (recorded as the break `gap`), and every other row end is taken for
+  a line end of the print; a region or page without a blank line is one paragraph. A text whose rows are no line
+  ends (a model that writes a table or a list a row each, without blank lines) is joined wrongly by `flow`: leave
+  the paragraphs step out for it.

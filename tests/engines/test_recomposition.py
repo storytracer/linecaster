@@ -200,18 +200,30 @@ def test_every_recomposition_threshold_is_an_option():
 # -------------------------------------------------------------------------------------------- text only
 
 def test_text_only_transcriptions_make_one_paragraph_per_region():
-    """Without geometry: a region (or a page without regions) is one paragraph, division marks by the Unicode
-    rules and the lexicon, no geometric paragraph breaks; only a mark leaves it open."""
-    t = Transcription()
-    a = t.add_annotator(Annotator(kind="file", step="transcription", name="text"))
-    for i, s in enumerate(["Die Untersuchung der Ab-", "lagerungen zeigt den Nord-", "Ostsee-Raum.", "", "Ein Absatz."]):
-        t.add_line(a, f"l{i}", text=s)
-    t.add_order(a, lines=[ln.id for ln in t.lines])
-    (t,) = UnicodeParagraphsEngine()([t])
+    """Without geometry: a region (or a page without regions) is one paragraph up to each row without text (a
+    blank line, a plain text's paragraph break), division marks by the Unicode rules and the lexicon; only a mark
+    leaves it open."""
+    def text_only(rows):
+        t = Transcription()
+        a = t.add_annotator(Annotator(kind="file", step="transcription", name="text"))
+        for i, s in enumerate(rows):
+            t.add_line(a, f"l{i}", text=s)
+        t.add_order(a, lines=[ln.id for ln in t.lines])
+        return UnicodeParagraphsEngine()([t])[0]
+
+    t = text_only(["Die Untersuchung der Ab-", "lagerungen zeigt den Nord-", "Ostsee-Raum.", "Ein Satz."])
     (p,) = t.paragraphs
-    assert p.region is None and p.id == "p0" and [r.lines for r in p.rows] == [["l0"], ["l1"], ["l2"], ["l4"]]
+    assert p.region is None and p.id == "p0" and [r.lines for r in p.rows] == [["l0"], ["l1"], ["l2"], ["l3"]]
     assert decisions(p) == []
-    assert written(t) == ["Die Untersuchung der Ablagerungen zeigt den Nord-Ostsee-Raum. Ein Absatz."]
+    assert written(t) == ["Die Untersuchung der Ablagerungen zeigt den Nord-Ostsee-Raum. Ein Satz."]
+    # a blank line ends the paragraph; several, or one at the page's head or foot, are no paragraphs of their own
+    t = text_only(["", "KOPF", "", "", "Die Untersuchung der Ab-", "lagerungen ist alt.", "", "Ein Absatz.", ""])
+    head, first, second = t.paragraphs
+    assert [p.id for p in t.paragraphs] == ["p0", "p1", "p2"]
+    assert [[r.lines for r in p.rows] for p in t.paragraphs] == [[["l1"]], [["l4"], ["l5"]], [["l7"]]]
+    assert decisions(head) == [] and decisions(first) == decisions(second) == [("paragraph_break", "gap", 0)]
+    assert written(t) == ["KOPF", "Die Untersuchung der Ablagerungen ist alt.", "Ein Absatz."]
+    assert written(t, "literal") == ["KOPF", "Die Untersuchung der Ab-\nlagerungen ist alt.", "Ein Absatz."]
     # regions without geometry in their lines: one paragraph each, continued by a division mark only
     t = Transcription()
     a = t.add_annotator(Annotator(step="layout", name="test"))

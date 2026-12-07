@@ -138,6 +138,23 @@ class DocumentBuilder:
         if None in paragraphs and not t.regions:          # a text-only page: its paragraphs without a region
             page.layer, page.region = "body", None
             self._add_paragraphs(page, None, "paragraph", paragraphs[None])
+        elif not t.regions and not page.recomposed:
+            # and without paragraphs: its lines as laid out, a block for each run of lines between lines without
+            # text (a plain text's blank lines)
+            page.layer, page.region = "body", None
+            runs: list[list[Line]] = [[]]
+            for ln in t.ordered_lines():
+                if hidden_line(t, ln, self.policy):
+                    continue
+                if (t.text_of(ln) or "").strip():
+                    runs[-1].append(ln)
+                elif runs[-1]:
+                    runs.append([])
+            for lines in runs:
+                text, spans = _region_text(t, lines)
+                if text.strip():
+                    self._block("paragraph", page, text, spans=spans,
+                                origins=[Origin(page=page_no, lines=[ln.id for ln in lines], span=[0, len(text)])])
         self._add_descriptions(page, None, described.pop(None, ()))
         return page_no
 

@@ -185,7 +185,9 @@ component):
 - `until=BLOCK` (`--until`): the components up to and including BLOCK, then a `PageJsonlWriter` into
   `<run_folder>/pages` (and the server components);
 - `after=BLOCK` (`--after`, with `--pages DIR`): the pipeline's `PageRecordReader`, then the components after BLOCK;
-  the reader declares the parts the components up to BLOCK add;
+  the reader declares the parts the components up to BLOCK add. The pipeline is still built whole (its models are
+  named, its servers start); for the rule-based steps alone, `linecaster transcribe` takes `--pages` without
+  `--recognition` ([Running](running.md#the-steps-after-recognition-on-any-text));
 - `taps={BLOCK: DIR}` (`--tap-after BLOCK DIR`, repeatable): a `Tap` observer writes every page record as it
   leaves BLOCK into `DIR/<rank>.jsonl.gz`.
 

@@ -95,3 +95,28 @@ def test_a_run_of_another_direction_is_one_isolate_whatever_its_formatting():
                                            '<i lang="de">ein <b>Wort</b></i>.</p>'))
     assert ('<p>The phrase <span dir="rtl">שלום <b>עולם</b></span> and <span lang="de"><i>ein </i><b><i>Wort</i></b>'
             '</span>.</p>') in to_html(build_document(t))
+
+
+def test_a_page_without_regions_is_composed_from_its_lines_as_laid_out():
+    """A text-only page (an imported plain text, a model's page read as lines) without paragraphs: a block for each
+    run of lines between blank ones, a row a line, no wrap (nothing says a row end is the layout's); with a
+    recomposition its paragraphs, their row ends wraps."""
+    from linecaster.data import Annotator, Transcription
+    from linecaster.document import build_document, to_markdown
+    from linecaster.document.strategy import apply
+    from linecaster.engines.paragraphs import UnicodeParagraphsEngine
+
+    t = Transcription()
+    a = t.add_annotator(Annotator(kind="file", step="transcription", name="text"))
+    for i, s in enumerate(["12 HEAD", "", "The nest is built of dead gras-", "ses and bents.", "", "A second one."]):
+        t.add_line(a, f"l{i}", text=s)
+    t.add_order(a, lines=[ln.id for ln in t.lines])
+    doc = build_document(t)
+    assert [b.text for b in doc.blocks] == ["12 HEAD", "The nest is built of dead gras-\nses and bents.", "A second one."]
+    assert [b.wraps for b in doc.blocks] == [[], [], []] and doc.blocks[1].origins[0].lines == ["l2", "l3"]
+    assert apply(doc, "unicode-marks+flow").blocks[1].text == doc.blocks[1].text         # no wrap: nothing joined
+    (t,) = UnicodeParagraphsEngine()([t])
+    doc = build_document(t)
+    assert [len(b.wraps) for b in doc.blocks] == [0, 1, 0]
+    assert to_markdown(apply(doc, "unicode-marks+flow")) == (
+        "12 HEAD\n\nThe nest is built of dead grasses and bents.\n\nA second one.")

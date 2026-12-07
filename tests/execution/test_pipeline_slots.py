@@ -70,6 +70,28 @@ def test_a_recipe_fills_the_rule_based_slots():
     assert stages[1][:4] == ["PageRecordReader", "ItemAssembler", "ParagraphBuilder", "DocumentComposer"]
 
 
+def test_page_records_without_a_model_get_the_rule_based_steps_alone():
+    """--pages without --recognition: the steps after recognition on the records' transcription (an import's), no
+    image read, no server; a model's options, or nothing to do, are refused."""
+    rules = ["--paragraphs", "unicode-paragraphs", "--document", "linked-document"]
+    (components,), plan = _stages(MODULAR, ["OUT", "--pages", "P", "--transcription", "ocr_original", *rules,
+                                        "--files", "F", "--strategy", "unicode-marks+flow"])
+    assert components == ["PageRecordReader", "ParagraphBuilder", "DocumentComposer", "RejectWriter", "PageFileWriter",
+                          "PageJsonlWriter"]
+    reader, paragraphs, document, _, files, _ = plan.stages[0].components
+    assert reader.fetch_images is False
+    assert {b.transcription for b in (paragraphs, document, files)} == {"ocr_original"}
+    (components,), _ = _stages(MODULAR, ["OUT", "--pages", "P", *rules, "--item-texts", "T", "--text", "flow:md"])
+    assert components[-5:] == ["ItemAssembler", "ParagraphBuilder", "DocumentComposer", "ItemDocumentWriter",
+                               "ItemTextWriter"]
+    for argv, message in [(["OUT", "--pages", "P"], "pick --hierarchy, --paragraphs or --document"),
+                          (["OUT", "--pages", "P", *rules, "--layout", "pp-doclayoutv3"], "no --recognition names one"),
+                          (["IN", "OUT", *rules], "pick --recognition"),
+                          (["IN", "OUT", *MODELS, "--transcription", "ocr_original"], "a model's reading is ocr_new")]:
+        with pytest.raises(PipelineConfigError, match=message):
+            run.describe(MODULAR, argv)
+
+
 def test_bind_takes_its_presets_and_texts():
     (components,), plan = _stages(BIND, ["P", "OUT", *PRESETS, "--text", "literal:txt", "--text", "nfc+flow:md", "--jsonl"])
     assert components == ["PageRecordReader", "RejectWriter", "ItemAssembler", "ParagraphBuilder", "DocumentComposer", "ItemDocumentWriter",

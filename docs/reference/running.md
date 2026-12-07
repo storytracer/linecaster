@@ -159,6 +159,40 @@ linecaster bind OUT2/pages OUT3 --paragraphs unicode-paragraphs --document linke
 The harvest writes each item's images into a folder of its own and one page record per page. `--item-shards`
 writes each item whole into one shard, which `linecaster bind` reads ([the item stage](pipelines.md#the-item-stage)).
 
+## The steps after recognition, on any text
+
+What follows recognition is rule-based and the same whoever read the text: `--hierarchy` (headings and their
+levels), `--paragraphs` (the rows grouped into paragraphs), `--document` (the page's document), then the page
+files (`--files`, written by `--strategy`) and the item texts (`--item-texts`, `--text`). A recipe names the three
+presets; a run without a recipe gets the ones its command names, and none by default.
+
+`linecaster transcribe` with `--pages` and no `--recognition` runs these steps alone on page records: no model, no
+server, no image read. So a text something else read, a library's own OCR imported with `linecaster import`, gets
+the same steps as a new reading:
+
+```bash
+linecaster import IMPORTED --parquet ocr.parquet --id-key page --item-key item --data-key text \
+  --importer text-import --set import.ground_truth=false --transcription ocr_original
+linecaster transcribe OUT --pages IMPORTED/pages --transcription ocr_original \
+  --paragraphs unicode-paragraphs --document linked-document \
+  --files OUT/files --formats md --strategy latin-historic+unicode-marks+flow
+```
+
+`--transcription` names the records' transcription the steps work on (`ocr_new` by default, a model's reading).
+The page records in `OUT/pages` are the ones read, with the paragraphs added.
+
+What the steps find depends on what a record holds:
+
+| Who read the text | The record | `--paragraphs unicode-paragraphs` | `flow`, `unicode-marks` in a strategy |
+|---|---|---|---|
+| a line recognizer after layout and line detection (the recipes) | regions, lines with boxes | paragraphs from geometry: indent, gap, short last row | join the rows of a paragraph; resolve the division mark at a row's end |
+| a model that returns regions (a region preset with `--layout`, a grounding model, a document model such as Granite Docling) | regions, each with the text the model wrote for it, no line boxes | a region is one paragraph, a blank line in it ends one | join what line breaks the model wrote inside a region |
+| a model or page engine that returns the page as text (most whole-page presets) | lines without boxes, no regions: the completion's lines, blank ones included | a paragraph for each run of lines between blank lines | join the rows of each run: right where a row is a printed line, wrong where the model writes a table or a list a row each |
+| an imported plain text (`text-import`) | as the row above | as the row above | as the row above: the rows are the printed lines |
+
+Without `--paragraphs`, `--document` composes a page as laid out: nothing is a wrap, and `flow` and
+`unicode-marks` then change nothing. Character rules (`latin-historic`, `nfc`) apply in every case.
+
 ## Samples
 
 A run reads a **sample** of its input with a sample rule: `--sample N` (at most N pages in all), `--sample-per-item K`

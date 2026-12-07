@@ -23,7 +23,8 @@ class DocumentComposer(RuleComponent):
     """Composes the document (``linecaster.document``) of a page or an item by a composition engine.
 
     Text regions are composed from their paragraphs when a ``ParagraphBuilder`` made them, else from their lines as laid
-    out (a diplomatic document). Reads ``regions`` and ``lines`` (and the paragraphs when there are); adds
+    out (a diplomatic document); a page without regions (an imported plain text, a model's page read as lines) the
+    same way: its paragraphs, else its lines, a block for each run between lines without text. Reads ``regions`` and ``lines`` (and the paragraphs when there are); adds
     ``document``; stat ``documents`` (pages) or ``items``. Composition is a rendering: the transcriptions are left
     as they are (no annotator is added), and the document travels with the page or item record only, it is not
     stored.

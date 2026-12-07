@@ -7,7 +7,7 @@ for the Index pages' style sheets and page lists) into wikitextprocessor's datab
 sheets wikitextprocessor's own dump parser leaves out (content model ``sanitized-css``: TemplateStyles), and writes the
 wiki's namespaces in wikitextprocessor's format. The namespaces come from ``--siteinfo`` (the API's
 ``meta=siteinfo&siprop=general|namespaces|namespacealiases|interwikimap``, which also has the aliases and the
-interwiki map) or else from the dump's own ``<siteinfo>`` header (names only). Nothing is fetched.
+interwiki map; the file a dump ships, ``<wiki>-<date>-siteinfo-namespaces.json.gz``, is one, read as it is) or else from the dump's own ``<siteinfo>`` header (names only). Nothing is fetched.
 """
 from __future__ import annotations
 
@@ -50,6 +50,11 @@ def siteinfo_from_dump(path: Path) -> dict:
     raise ValueError(f"{path}: no <siteinfo>")
 
 
+def _flag(entry: dict, key: str) -> bool:
+    """A flag of the API's: ``true`` (formatversion 2), or the key present with an empty string (formatversion 1)."""
+    return key in entry and entry[key] is not False
+
+
 def normalized_siteinfo(data: dict) -> dict:
     """The API's siteinfo (formatversion 1 or 2, with or without ``query``) as formatversion 2."""
     q = data.get("query", data)
@@ -57,8 +62,8 @@ def normalized_siteinfo(data: dict) -> dict:
     for k, v in q["namespaces"].items():
         i = int(k)
         namespaces[str(i)] = {"id": i, "name": v.get("name", v.get("*", "")), "canonical": v.get("canonical", ""),
-                              "case": v.get("case"), "content": bool(v.get("content")),
-                              "subpages": bool(v.get("subpages"))}
+                              "case": v.get("case"), "content": _flag(v, "content"),
+                              "subpages": _flag(v, "subpages")}
     aliases = [{"id": int(a["id"]), "alias": a.get("alias", a.get("*"))} for a in q.get("namespacealiases", [])]
     return {"general": q.get("general", {}), "namespaces": namespaces, "namespacealiases": aliases,
             "interwikimap": q.get("interwikimap", [])}
@@ -87,7 +92,7 @@ def intake(folder: Path, dumps: list[Path], siteinfo: Path | None = None, namesp
     from wikitextprocessor.dumpparser import process_dump
 
     folder.mkdir(parents=True, exist_ok=True)
-    info = normalized_siteinfo(json.loads(siteinfo.read_text())) if siteinfo else siteinfo_from_dump(dumps[0])
+    info = normalized_siteinfo(json.loads(_open(siteinfo).read())) if siteinfo else siteinfo_from_dump(dumps[0])
     (folder / "siteinfo.json").write_text(json.dumps(info, indent=1, ensure_ascii=False), encoding="utf-8")
     (folder / "namespaces.json").write_text(json.dumps(wtp_namespaces(info), indent=1, ensure_ascii=False),
                                             encoding="utf-8")
@@ -132,7 +137,8 @@ def main(argv: list[str] | None = None) -> None:
     it = sub.add_parser("intake", help="a wiki's dump into a site folder")
     it.add_argument("site", type=Path)
     it.add_argument("dumps", type=Path, nargs="+")
-    it.add_argument("--siteinfo", type=Path, help="the API's siteinfo JSON (with namespace aliases)")
+    it.add_argument("--siteinfo", type=Path, help="the API's siteinfo JSON (with namespace aliases), also as the "
+                    "dumps ship it: <wiki>-<date>-siteinfo-namespaces.json.gz")
     it.add_argument("--namespace", type=int, action="append", default=[],
                     help="a further namespace to read (a ProofreadPage Index namespace: its style sheets)")
     it.add_argument("--no-texvc", action="store_true", help="without MediaWiki's TeX checker (formulas as written)")

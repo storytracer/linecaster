@@ -442,3 +442,33 @@ def test_a_word_divided_within_a_page_is_two_joined_edits(site):
                                  "Page:Example.djvu/30").transcription
     assert [(e.kind, e.text) for e in t.edits] == [("joined", "furtherance")] * 2
     assert [t.text_of(ln) for ln in t.lines] == ["giue thee the furthe-", "rance of knowledge"]
+
+
+def test_the_siteinfo_a_dump_ships_is_read_as_it_is(tmp_path):
+    """``<wiki>-<date>-siteinfo-namespaces.json.gz``: gzipped, in the API's first format, where a flag is a key with
+    an empty string (``"subpages": ""``) and a namespace's name is under ``*``."""
+    import gzip
+    import json
+
+    from linecaster_mediawiki.intake import intake, normalized_siteinfo
+
+    api = {"query": {"general": {"lang": "en"}, "namespacealiases": [{"id": 104, "*": "Seite"}], "namespaces": {
+        "0": {"id": 0, "case": "first-letter", "subpages": "", "content": "", "*": ""},
+        "10": {"id": 10, "case": "first-letter", "canonical": "Template", "*": "Template"},
+        "104": {"id": 104, "case": "first-letter", "subpages": "", "canonical": "Page", "content": "", "*": "Page"}}}}
+    info = normalized_siteinfo(api)
+    assert info["namespaces"]["104"] == {"id": 104, "name": "Page", "canonical": "Page", "case": "first-letter",
+                                         "content": True, "subpages": True}
+    assert not info["namespaces"]["10"]["subpages"] and info["namespacealiases"] == [{"id": 104, "alias": "Seite"}]
+    second = {"namespaces": {"104": {"id": 104, "name": "Page", "canonical": "Page", "subpages": True, "content": False}}}
+    assert normalized_siteinfo(second)["namespaces"]["104"]["subpages"] is True
+    assert normalized_siteinfo(second)["namespaces"]["104"]["content"] is False
+    import bz2
+
+    dump = tmp_path / "dump.xml.bz2"
+    dump.write_bytes(bz2.compress(DUMP.encode("utf-8")))
+    shipped = tmp_path / "examplewiki-20260101-siteinfo-namespaces.json.gz"
+    with gzip.open(shipped, "wt", encoding="utf-8") as f:
+        json.dump(api, f)
+    folder = intake(tmp_path / "site", [dump], shipped, texvc=False)
+    assert json.loads((folder / "namespaces.json").read_text())["Page"]["subpages"] is True

@@ -43,6 +43,10 @@ any engine packages combine; --endpoint names a server that runs already.
     linecaster transcribe IMAGES OUT --recipe kraken-ppocrv6-medium-doclayoutv3   # a recipe fills the slots
     linecaster transcribe OUT2 --pages OUT/pages --repair-only --recognition lightonocr-3-0.8b
                                                 # the repair pass over page records written before
+    linecaster transcribe OUT2 --pages IMPORTED/pages --transcription ocr_original \
+        --paragraphs unicode-paragraphs --document linked-document \
+        --files OUT2/files --formats md --strategy latin-historic+unicode-marks+flow
+                                                # no model: the rule-based steps on an imported text
     linecaster transcribe serve --layout pp-doclayoutv3 ...    # linecaster serve with the presets named
     linecaster transcribe ray start --head --num-gpus 8        # then --on ray --tasks 64
     ... --on hf-jobs --namespace NS --commit <sha> --tasks 64
@@ -147,6 +151,9 @@ def options(ap):
                                             "(e.g. unicode-paragraphs; none: the page stays as laid out)")
     ap.add_argument("--document", help="document preset: the page's document, for md, txt, html and json "
                                           "(e.g. linked-document)")
+    ap.add_argument("--transcription", default="ocr_new", metavar="NAME",
+                    help="--pages without --recognition: the transcription of the page records the rule-based steps "
+                         "work on and the files are written from (default ocr_new; an import's, e.g. ocr_original)")
     ap.add_argument("--set", action="append", default=[], metavar="STEP.OPTION=VALUE",
                     help="an engine option over the preset's, e.g. recognition.batch_size=4; repeatable")
     ap.add_argument("--files", metavar="DIR", help="per-page files here, one per format (--formats, --naming, "
@@ -269,20 +276,21 @@ def after_recognition(a, over: dict) -> list:
     if unknown:
         raise PipelineConfigError(f"transcribe: unknown --formats {unknown}; choose from "
                                   f"{', '.join(PAGE_FILE_EXTENSIONS)}")
+    name = a.transcription
     return [
-        *([HierarchyDetector(a.hierarchy, options=over.get("hierarchy"))] if a.hierarchy else []),
-        *([ParagraphBuilder(a.paragraphs, options=over.get("paragraphs"))] if a.paragraphs else []),
-        *([DocumentComposer(a.document, options=over.get("document"), policy=a.policy)] if a.document else []),
+        *([HierarchyDetector(a.hierarchy, name, options=over.get("hierarchy"))] if a.hierarchy else []),
+        *([ParagraphBuilder(a.paragraphs, name, options=over.get("paragraphs"))] if a.paragraphs else []),
+        *([DocumentComposer(a.document, name, options=over.get("document"), policy=a.policy)] if a.document else []),
         # no files for a page a component failed on: OUT/rejects lists it, the page records keep it with its errors
-        *([PageFileWriter(a.files, formats=formats, furniture=a.furniture, skip_failed=True, suffix=a.suffix,
-                          policy=a.policy, strategy=a.strategy, **NAMING[a.naming])]
+        *([PageFileWriter(a.files, formats=formats, transcription=name, furniture=a.furniture, skip_failed=True,
+                          suffix=a.suffix, policy=a.policy, strategy=a.strategy, **NAMING[a.naming])]
           if a.files else []),
         run.pages(a),
         # after the page writers, the item stage: the ItemAssembler gathers each item's pages into an item record; with
         # several tasks the builder cuts here (the pages in item shards, then a stage over whole items)
-        *([ItemAssembler(), *([ParagraphBuilder(a.paragraphs, unit="item", options=over.get("paragraphs"))]
+        *([ItemAssembler(), *([ParagraphBuilder(a.paragraphs, name, unit="item", options=over.get("paragraphs"))]
                        if a.paragraphs else []),
-           DocumentComposer(a.document, unit="item", options=over.get("document"), policy=a.policy),
+           DocumentComposer(a.document, name, unit="item", options=over.get("document"), policy=a.policy),
            ItemDocumentWriter(a.item_texts, texts=[f"{s}:{f}" for s, f in texts], policy=a.policy),
            ItemTextWriter(a.item_texts, texts=[f"{s}:{f}" for s, f in texts], policy=a.policy)]
           if a.item_texts else []),
@@ -382,11 +390,32 @@ def by_a_page_engine(a, script: str):
             {"image": p.serve.image if p.serve is not None else None, "engines": True})
 
 
+def rules_only(a, script: str):
+    """No model: the rule-based steps picked (hierarchy, paragraphs, document) and the files and texts, on page
+    records an import or an earlier run wrote (``--pages``), read without their images: the steps after recognition
+    for a text something else read (a library's own OCR, imported with ``linecaster import``)."""
+    given = [f"--{o.replace('_', '-')}" for o in ("layout", "lines", "tables", "formulas", "recognition_endpoint",
+                                                  "repair_only") if getattr(a, o)]
+    if given:
+        raise PipelineConfigError(f"transcribe: {', '.join(given)} for a model, and no --recognition names one "
+                                  "(without it --pages runs the rule-based steps alone)")
+    if not (any(getattr(a, s) for s in RULE_SLOTS) or a.files or a.item_texts):
+        raise PipelineConfigError("transcribe: --pages without --recognition runs the rule-based steps on the page "
+                                  "records: pick --hierarchy, --paragraphs or --document, or --files or --item-texts")
+    return [run.reader(a, read_images=False), *after_recognition(a, sets(a))], {"image": None, "engines": False}
+
+
 def pipeline(a, script: str):
+    if not a.recognition and a.pages:
+        return rules_only(a, script)
     if not a.recognition:
         raise PipelineConfigError("transcribe: pick --recognition (`linecaster presets list --step recognition` "
                                   "lists the presets): a vision-language model, a page engine, or a line recognizer "
-                                  "with --layout and --lines")
+                                  "with --layout and --lines; or --pages alone, for the rule-based steps on page "
+                                  "records")
+    if a.transcription != "ocr_new":
+        raise PipelineConfigError("transcribe: --transcription names the page records' transcription for --pages "
+                                  "without --recognition; a model's reading is ocr_new")
     return {"vlm": by_a_vlm, "page": by_a_page_engine, "lines": line_by_line}[reader(a)](a, script)
 
 

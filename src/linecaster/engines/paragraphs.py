@@ -67,8 +67,9 @@ class UnicodeParagraphsEngine(RuleEngine):
     (a hyphen that may belong to the word). A paragraph left open at the end of a text region continues in the next
     one, and at the foot of a page on the next page of the item (a region of digits only between them, a page
     number, does not close it); the pages of an item share the lexicon, growing page by page in order. Without
-    geometry (a text-only transcription) a region is one paragraph, decided by the character rules alone. Covers
-    every script whose text runs in horizontal lines.
+    geometry (a text-only transcription: a delivered plain text, a model's page) the rows up to a row without
+    text (a blank line) are one paragraph, decided by the character rules alone. Covers every script whose text
+    runs in horizontal lines.
 
     Each page's paragraphs are ranges (``Paragraph``, ids ``<region id>_p<n>``, ``p<n>`` on a page without regions)
     by the call's annotator of that page, made anew by each call; each decision is recorded on its paragraph
