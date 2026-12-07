@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from linecaster.engines.api import model_entry, weights_of
-from linecaster.testing import check_engine
-from linecaster_paddlex import (PaddleFormulaEngine, PaddleLayoutEngine, PaddleLineEngine, PaddleRecognitionEngine,
-                                PaddleTableEngine)
+from linecaster.testing import check_engine, fake_service
+from linecaster_paddlex import (PaddleFormulaEngine, PaddleLayoutEngine, PaddleLineEngine, PaddleOCRVLEngine,
+                                PaddleRecognitionEngine, PaddleTableEngine)
+from linecaster_paddlex.paddleocr_vl import IGNORED, pipeline_config
 from linecaster_paddlex.layout import PaddleLayout, regions_from_boxes
 from linecaster_paddlex.recognizer import line_rectangle
 from linecaster_paddlex.tables import cells_from_html, parse_structure
@@ -93,3 +94,60 @@ def test_a_quadrilateral_is_the_region_s_polygon_and_the_list_is_the_order():
     assert [r.label for r in regions] == ["page_header", "page_header", "text"]
     assert regions[0].polygon.tolist() == [[10.4, 10.2], [60.1, 11.0], [59.8, 40.3], [10.0, 39.6]]
     assert len(regions[2].polygon) == 4                                  # no quadrilateral: the rectangle
+
+
+def _chat(body):
+    """An OpenAI-compatible answer to a region's request: its prompt, cut off for a table."""
+    prompt = next(c["text"] for c in body["messages"][0]["content"] if c["type"] == "text")
+    return {"id": "x", "object": "chat.completion", "created": 0, "model": body["model"],
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": f"read {prompt}"},
+                         "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 7, "total_tokens": 12}}
+
+
+_MODELS = {"object": "list", "data": [{"id": "PaddlePaddle/PaddleOCR-VL-1.8", "object": "model", "created": 0,
+                                       "owned_by": "test"}]}
+
+
+@pytest.mark.network
+def test_paddleocr_vl_conformance_with_the_layout_on_the_cpu():
+    """PaddleX's pipeline with PP-DocLayoutV4 on the CPU and a fake vLLM server for the VLM."""
+    with fake_service({"GET /v1/models": lambda b: _MODELS, "POST /v1/chat/completions": _chat}) as svc:
+        out = check_engine(PaddleOCRVLEngine, options={"endpoint": f"{svc.url}/v1", "device": "cpu"})
+        a = out.annotators[-1]
+        assert a.settings["layout"] == "PP-DocLayoutV4" and a.settings["layout_revision"]
+        assert out.outputs[0].content == out.text and isinstance(out.paddleocr_vl__blocks, list)
+        sent = [body for method, path, body in svc.requests if path == "/v1/chat/completions"]
+        assert out.paddleocr_vl__requests * 2 == len(sent)                    # check_engine calls twice
+        if sent:                                                              # the sample page's regions
+            assert a.measurements["finish_reason"] == "stop" == out.outputs[0].finish_reason
+            assert {b["model"] for b in sent} == {"PaddlePaddle/PaddleOCR-VL-1.8"}
+            assert all(b["temperature"] == 0 for b in sent)
+
+
+def test_paddleocr_vl_configuration_and_transcription():
+    config = pipeline_config("PaddleOCR-VL-1.8", "/models/layout", "http://127.0.0.1:8000/v1", "org/vlm",
+                             keep_labels=("footnote", "aside_text"), max_concurrency=8)
+    assert config["markdown_ignore_labels"] == ["number", "header", "header_image", "footer", "footer_image"]
+    layout, vlm = config["SubModules"]["LayoutDetection"], config["SubModules"]["VLRecognition"]
+    assert (layout["model_name"], layout["model_dir"], layout["threshold"]) == ("PP-DocLayoutV4", "/models/layout", 0.3)
+    assert vlm["genai_config"] == {"backend": "vllm-server", "server_url": "http://127.0.0.1:8000/v1",
+                                   "client_kwargs": {"model_name": "org/vlm"}, "max_concurrency": 8}
+    assert not (config["use_layout_deform"] or config["use_chart_recognition"] or config["use_seal_recognition"])
+    assert pipeline_config("PaddleOCR-VL-1.8", None, "u", "m")["markdown_ignore_labels"] == list(IGNORED)
+    with pytest.raises(ValueError, match="keep_labels"):
+        PaddleOCRVLEngine(keep_labels=("table",))
+    with pytest.raises(ValueError, match="not one of"):
+        PaddleOCRVLEngine(pipeline="PaddleOCR-VL-9")
+    with pytest.raises(ValueError, match="does not name the pinned weights"):
+        PaddleOCRVLEngine(submodel_weights={"PP-DocLayoutV4": weights_of("pp-doclayoutv3-onnx")})
+
+    engine = PaddleOCRVLEngine(weights=weights_of("paddleocr-vl-1.8"))
+    assert engine.served_name == "PaddlePaddle/PaddleOCR-VL-1.8" and engine.revision
+    calls = [{"finish_reason": "stop", "tokens": 30}, {"finish_reason": "length", "tokens": 4096}]
+    t = engine.transcription("# Title\n\ntext", [{"block_label": "doc_title"}], calls)
+    assert t.text == "# Title\n\ntext" == t.outputs[0].content
+    assert (t.paddleocr_vl__requests, t.paddleocr_vl__capped_regions) == (2, 1)
+    assert t.outputs[0].finish_reason == "length" and t.annotators[0].measurements["completion_tokens"] == 4126
+    untraced = engine.transcription("text", [])                       # a client the engine could not wrap
+    assert untraced.outputs[0].finish_reason is None and untraced.annotators[0].measurements == {}

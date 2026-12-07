@@ -93,6 +93,18 @@
   "package": "linecaster-paddlex",
   "target": "linecaster_paddlex:PaddleLineEngine"
  },
+ "paddlex.recognition.paddleocr-vl.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-paddlex",
+  "target": "linecaster_paddlex:PaddleOCRVLEngine"
+ },
  "paddlex.recognition.v1": {
   "capabilities": {
    "produces": [

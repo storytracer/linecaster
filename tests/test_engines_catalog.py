@@ -30,6 +30,7 @@ for _pkg in ("linecaster_kraken", "linecaster_paddlex", "linecaster_tesseract"):
 from linecaster.backends import InProcess, resolve  # noqa: E402
 from linecaster.catalog.registry import Catalog, catalog, engine_class, engine_ids  # noqa: E402
 from linecaster.catalog.schema import Capabilities  # noqa: E402
+from linecaster.core.component import ENGINE_OPERATIONAL  # noqa: E402
 
 ENGINES = {
     "kraken.recognition.v1": "linecaster_kraken:KrakenRecognitionEngine",
@@ -38,6 +39,7 @@ ENGINES = {
     "paddlex.recognition.v1": "linecaster_paddlex:PaddleRecognitionEngine",
     "paddlex.tables.v1": "linecaster_paddlex:PaddleTableEngine",
     "paddlex.formulas.v1": "linecaster_paddlex:PaddleFormulaEngine",
+    "paddlex.recognition.paddleocr-vl.v1": "linecaster_paddlex:PaddleOCRVLEngine",
     "tesseract.recognition.v1": "linecaster_tesseract:TesseractRecognitionEngine",
 }
 #: options added to an engine after some of its presets were released: (options, 1)
@@ -78,7 +80,7 @@ def test_capabilities_use_the_vocabulary(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     """With the engines installed, verify also checks that every preset's engine is registered."""
-    assert len(ENGINE_PRESETS) == 32
+    assert len(ENGINE_PRESETS) == 33
     assert Catalog().verify() == []
 
 
@@ -92,13 +94,13 @@ def test_preset_constructs_its_engine(pid):
     assert cls.engine_id == p.engine and cls.step == p.step
     model = cls(**b.kwargs)                         # constructed, not loaded
     assert model.weights == b.kwargs["weights"]
-    # the preset states every option but the device (and what its submodels replace), so it does not
-    # depend on code defaults; presets from before an option was added leave it out (its default keeps
+    # the preset states every option but the device, where a service is (and what its submodels replace), so it
+    # does not depend on code defaults; presets from before an option was added leave it out (its default keeps
     # the old behavior)
     replaced = {"submodel_revisions"} if p.submodels else set()
     later, upto = ADDED_LATER.get(p.engine, (set(), 0))
     unstated = later - set(p.options)          # a preset from before the option leaves it out
-    assert set(p.options) == set(cls.Options.model_fields) - {"device"} - replaced - unstated
+    assert set(p.options) == set(cls.Options.model_fields) - {"device"} - ENGINE_OPERATIONAL - replaced - unstated
     assert model.options.model_dump(exclude={"device"}) == cls.Options(**p.options).model_dump(exclude={"device"})
     assert Capabilities.model_validate(cls.capabilities).produces == p.capabilities.produces
 

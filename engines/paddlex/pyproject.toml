@@ -1,7 +1,7 @@
 [project]
 name = "linecaster-paddlex"
 version = "0.2.6"
-description = "PaddleX engines for linecaster: PP-DocLayout layout analysis, PP-OCRv6 text-line detection and PP-OCRv6 text recognition on ONNX Runtime"
+description = "PaddleX engines for linecaster: PP-DocLayout layout analysis, PP-OCRv6 text-line detection and text recognition on ONNX Runtime, and PaddleOCR-VL's page pipeline attached to a vLLM server"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -33,6 +33,7 @@ dependencies = [
 "paddlex.layout.v1" = "linecaster_paddlex:PaddleLayoutEngine"
 "paddlex.lines.v1" = "linecaster_paddlex:PaddleLineEngine"
 "paddlex.recognition.v1" = "linecaster_paddlex:PaddleRecognitionEngine"
+"paddlex.recognition.paddleocr-vl.v1" = "linecaster_paddlex:PaddleOCRVLEngine"
 "paddlex.tables.v1" = "linecaster_paddlex:PaddleTableEngine"
 "paddlex.formulas.v1" = "linecaster_paddlex:PaddleFormulaEngine"
 

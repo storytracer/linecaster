@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: paddleocr-vl-1.8-doclayoutv4
+step: recognition
+model:
+  id: paddleocr-vl-1.8
+  revision: ca6cbfe01cd8f7a226fdc4d0fcfed35f81695e0f
+submodels:
+  PP-DocLayoutV4:
+    id: pp-doclayoutv4-onnx
+    revision: 70eac53301e3c064b848e7c9ec89b30a6f8d65ff
+engine: paddlex.recognition.paddleocr-vl.v1
+options:
+  pipeline: PaddleOCR-VL-1.8
+  keep_labels:
+  - footnote
+  - aside_text
+  use_layout_deform: false
+  use_chart_recognition: false
+  use_seal_recognition: false
+  max_concurrency: null
+serve:
+  server: vllm
+  flags:
+  - --trust-remote-code
+  - --max-model-len
+  - '16384'
+  - --max-num-batched-tokens
+  - '16384'
+  - --no-enable-prefix-caching
+  - --mm-processor-cache-gb
+  - '0'
+  - --limit-mm-per-prompt
+  - '{"image": 1}'
+  - --gpu-memory-utilization
+  - '0.7'
+capabilities:
+  unit: page
+  produces:
+  - lines
+  - text
+  - markdown
+provenance:
+  derived_from:
+  - uv-scripts/ocr@fb8ccebbffbe2679293a08ccab9e0a98eaffadab:paddleocr-vl-1.8.py
+  - pypi:paddlex==3.8.0:paddlex/configs/pipelines/PaddleOCR-VL-1.8.yaml
+  - PaddlePaddle/PaddleOCR-VL-1.8@ca6cbfe01cd8f7a226fdc4d0fcfed35f81695e0f:README.md
+  created: 2026-12-07
+support: experimental
