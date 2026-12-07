@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: ocr-decision-0.8b
+version: ocr-decision-0.8b
+source:
+  kind: hf
+  ref: davanstrien/ocr-decision-0.8b
+pins:
+- revision: 2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7
+  pinned: 2026-12-07
+  files:
+    case_study_finepdfs.png: sha256:173c3bcc69c1b747ecfe55a8e5428861839f2ae699c017675f6721e7bc8a8468
+    hero_examples.png: sha256:75029b192495d3b3aa8528f854d6ec43cc47a736cc835b1c37a1614a45e23cfe
+    model.safetensors: sha256:1f6029a74dd12dcd987c48ea7c7e1f541aeb003e394cda6b0f96699807b5bd3f
+    tokenizer.json: sha256:5a41e6e9d92018a0d3b5dcdfc626e6563d993cef9c506928add7929b54a47e73
+  card: upstream/2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7/README.md
+  card_sha256: sha256:4c7e945d5667885f4c454b9356183ae026ad111e68813e6f34e1bdafddc2254e
+license: Apache-2.0
+languages:
+- eng
+- deu
+- fra
+- spa
+- ita
+- nld
+- por
+- lat
+- ukr
+- rus
+- zho
+- jpn
+- ara
+scripts: []
+params: 0.8B
+derived_from: []

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: has_equation
+description: Whether the page contains mathematical or chemical equations.
+targets:
+- page
+values:
+  yes:
+    definition: The page contains mathematical or chemical equations.
+    counts:
+    - a displayed equation
+    - a formula inside a line of text
+  no:
+    definition: The page contains no mathematical or chemical equation.
+answers:
+  yes: has_equation
+  no: not_has_equation
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the question its card asks'

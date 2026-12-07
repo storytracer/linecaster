@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: has_table
+description: Whether the page contains a table.
+targets:
+- page
+values:
+  yes:
+    definition: The page contains a table.
+    counts:
+    - a table with rules or without them
+    - a table that takes only part of the page
+  no:
+    definition: The page contains no table.
+answers:
+  yes: has_table
+  no: not_has_table
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the question its card asks'

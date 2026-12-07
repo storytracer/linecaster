@@ -218,7 +218,7 @@ def _builtin_options(engine: str) -> dict:
 
 
 #: built-in engines that are clients of chat servers: they conform against a fake one (tests/engines/test_tagging.py)
-CHAT_CLIENTS = {"tagging.chat.v1"}
+CHAT_CLIENTS = {"tagging.chat.v1", "tagging.decision.v1"}
 
 
 @pytest.mark.parametrize("engine", sorted(set(BUILTIN_ENGINES) - SERVED_ONLY - CHAT_CLIENTS))

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: omission
+description: Whether a block of the page's printed text is missing from a transcription of it.
+targets:
+- page
+values:
+  yes:
+    definition: A block of printed text on the page is missing from the transcription.
+    counts:
+    - a paragraph, a column or a table left out
+    - an empty transcription of a page with text
+  no:
+    definition: No block of the page's printed text is missing from the transcription.
+answers:
+  yes: omission
+  no: not_omission
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the question its card asks'

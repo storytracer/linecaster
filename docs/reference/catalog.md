@@ -446,7 +446,8 @@ rules of the recipe `kraken-ppocrv6-medium-doclayoutv3`: `working-image`, `ratio
 ### Taggers
 
 The engines of the `tagging` step (**taggers**, `linecaster.engines.tagging`) classify zones in property schemes
-(`rotated`, `tiny`, `multi_column`, `degraded`, `form`) and other closed schemes, by the schemes'
+(`rotated`, `tiny`, `multi_column`, `degraded`, `form`; of a page and its transcription `blank`, `has_table`,
+`has_equation`, `extra`, `omission`, `loop`) and other closed schemes, by the schemes'
 [vocabularies](#vocabulary-vocabulariesschemeyaml). They are built in and run in the pipeline's process, called as the
 model steps' engines are (`engine(image, transcription, page=None)`), and the `Tagger` runs them (by preset, or
 by engine spec `InProcess(...)`). A tagger records
@@ -471,6 +472,17 @@ output that holds the evidence.
   presets, revisions and sampling (never a server's address or key), the rules and each vocabulary's hash. The
   catalog ships no preset of it: which models make a panel, and in which order, is for a review of their answers to
   decide.
+- `tagging.decision.v1` (`DecisionTaggingEngine`, presets `ocr-decision-0.8b` and `ocr-decision-0.8b-check`): a
+  decision model behind an OpenAI-compatible chat server, annotator kind `model`. A decision model chooses between
+  listed options in one token: each scheme's question (the preset's `questions`, worded as the model's card words
+  them) is put to it with the page image, and for a question about a transcription with the page's text, and the
+  probability of yes is the softmax over the two answer letters' log-probabilities at the model's calibration
+  temperature. It classifies the page: `yes` at `threshold` or above, else `no`, with the probability of the
+  recorded value as the classification's `confidence`, and one raw output of format `json` per page that holds
+  every scheme's probability of yes, the two log-probabilities and the question. `ocr-decision-0.8b` asks about
+  the page before anything reads it (`blank`, `has_table`, `has_equation`), `ocr-decision-0.8b-check` about a
+  transcription of it (`extra`, `omission`, `loop`). The engine is the server's client (`endpoint`, operational);
+  the run starts the server itself (vLLM serves the model as it is).
 
 ### Scripts and dispatch
 

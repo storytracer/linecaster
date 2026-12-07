@@ -881,6 +881,7 @@ BUILTIN_ENGINES = {
     "document.linked.v1": "linecaster.engines:LinkedDocumentEngine",
     "tagging.geometry.v1": "linecaster.engines:GeometryTaggingEngine",
     "tagging.chat.v1": "linecaster.engines:ChatTaggingEngine",
+    "tagging.decision.v1": "linecaster.engines:DecisionTaggingEngine",
     **{eid: f"linecaster.engines:{cls.__name__}" for eid, cls in IMPORTERS.items()},
 }
 SERVED_ONLY = {"chat.v1"}

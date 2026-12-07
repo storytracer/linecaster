@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: extra
+description: Whether a transcription of the page contains text that is not printed on the page.
+targets:
+- page
+values:
+  yes:
+    definition: The transcription contains text that is not printed on the page.
+    counts:
+    - text a model made up
+    - the text of another page
+  no:
+    definition: Everything in the transcription is printed on the page.
+answers:
+  yes: extra
+  no: not_extra
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the question its card asks'

@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: ocr-decision-0.8b
+step: tagging
+model:
+  id: ocr-decision-0.8b
+  revision: 2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7
+engine: tagging.decision.v1
+options:
+  schemes:
+  - blank
+  - has_table
+  - has_equation
+  questions:
+    blank:
+      ask: "Is there printed text on this page?"
+      means: "no"
+      text: false
+    has_table:
+      ask: "The page contains a table."
+      means: "yes"
+      text: false
+    has_equation:
+      ask: "The page contains mathematical or chemical equations."
+      means: "yes"
+      text: false
+  temperature: 2.5
+  threshold: 0.5
+  max_side: 1024
+  jpeg_quality: 90
+  text_limit: 6000
+  top_logprobs: 20
+capabilities:
+  unit: page
+  produces:
+  - tags
+provenance:
+  derived_from:
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:README.md
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:audit_pdf.py
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:calibration.json
+  created: 2026-12-07
+support: experimental

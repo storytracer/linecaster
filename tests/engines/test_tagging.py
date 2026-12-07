@@ -335,3 +335,106 @@ def test_the_model_tagger_conforms(tmp_path):
             "schemes": ["degraded"], "cache": False,
             "panel": [{"model": "a", "url": server.url}, {"model": "b", "url": server.url}]})
     assert _tags(out, "degraded") == {"text_0": "no"}
+
+
+# ---------------------------------------------------------------------------------------- the decision tagger
+
+def _decision(logprobs_of):
+    """A fake decision model: ``logprobs_of(question, body)`` -> {token: logprob} of the answer's token."""
+    def answer(body):
+        text = body["messages"][1]["content"][-1]["text"]
+        asked = text.split("Question: ", 1)[1].split("\n", 1)[0]
+        top = logprobs_of(asked, body)
+        best = max(top, key=top.get)
+        out = completion(best.strip(), usage={"prompt_tokens": 700, "completion_tokens": 1})
+        out["choices"][0]["logprobs"] = {"content": [{"token": best, "logprob": top[best], "top_logprobs": [
+            {"token": k, "logprob": v} for k, v in sorted(top.items(), key=lambda kv: -kv[1])]}]}
+        return out
+    return answer
+
+
+def _decision_options(url, **more):
+    from linecaster.catalog.registry import engine_spec
+
+    return {**engine_spec("ocr-decision-0.8b")[1], "endpoint": url, "concurrency": 1, **more}
+
+
+def test_a_decision_model_s_probability_is_the_classification_s_confidence():
+    """One request per scheme, the model's prompt, one token; p(yes) from the two letters' log-probabilities at
+    the temperature; the classification with the probability of its value, the page's evidence as one raw output.
+    ``blank`` is the no of the model's question about printed text."""
+    from linecaster.engines import DecisionTaggingEngine
+
+    top = {"Is there printed text on this page?": {"A": -0.02, "B": -4.02, " A": -6.0, "C": -9.0},      # text: not blank
+           "The page contains a table.": {"B": -0.3, "A": -1.3},
+           "The page contains mathematical or chemical equations.": {" B": -0.05, "B": -5.0, "A": -3.05}}
+    image, t = _sample()
+    with fake_chat_server(_decision(lambda q, body: top[q])) as server:
+        e = DecisionTaggingEngine(**_decision_options(server.url))
+        e.load()
+        out = e(image, t)
+        bodies = list(server.requests)
+    a = out.annotators[-1]
+    assert (a.kind, a.step, a.engine, a.name) == ("model", "tagging", "tagging.decision.v1", "davanstrien/ocr-decision-0.8b")
+    assert a.revision == "2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7"
+    assert "endpoint" not in a.settings and "weights" not in a.settings and a.settings["temperature"] == 2.5
+    assert set(a.settings["vocabularies"]) == {"blank", "has_table", "has_equation"}
+    got = {c.scheme: (c.value, c.confidence, c.target) for c in out.classifications if c.annotator == len(out.annotators) - 1}
+    p_text = 1 / (1 + math.exp(-4.0 / 2.5))                     # the model's yes to "is there printed text"
+    p_table = 1 / (1 + math.exp(1.0 / 2.5))
+    p_eq = 1 / (1 + math.exp(-(-3.05 + 0.05) / 2.5))            # the likeliest spelling of B is " B"
+    assert got == {"blank": ("no", round(p_text, 4), ""), "has_table": ("no", round(1 - p_table, 4), ""),
+                   "has_equation": ("no", round(1 - p_eq, 4), "")}
+    (raw,) = [o for o in out.outputs if o.annotator == len(out.annotators) - 1]
+    evidence = json.loads(raw.content)
+    assert raw.format == "json" and evidence["blank"]["yes"] == pytest.approx(1 - p_text, abs=1e-6)
+    assert evidence["has_table"] == {"yes": pytest.approx(p_table, abs=1e-6), "question": "The page contains a table.",
+                                     "A": -1.3, "B": -0.3, "answer": "B"}
+    assert all(c.output == out.outputs.index(raw) for c in out.classifications if c.annotator == len(out.annotators) - 1)
+    assert a.measurements == {"tagged": {"blank": {"no": 1}, "has_equation": {"no": 1}, "has_table": {"no": 1}},
+                              "prompt_tokens": 2100, "completion_tokens": 3}
+    body = bodies[0]
+    assert (body["max_tokens"], body["logprobs"], body["top_logprobs"]) == (1, True, 20)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False} and body["model"] == "davanstrien/ocr-decision-0.8b"
+    system, user = body["messages"]
+    assert system["content"].startswith("Apply the question to the state.")
+    assert user["content"][0]["text"] == '<state>\n{\n  "page": "' and user["content"][1]["image_url"]["url"].startswith("data:image/jpeg")
+    assert user["content"][2]["text"].endswith("Answer with one letter: A, B.") and "ocr_transcription" not in user["content"][2]["text"]
+    sent = Image.open(io.BytesIO(base64.b64decode(user["content"][1]["image_url"]["url"].split(",", 1)[1])))
+    assert max(sent.size) <= 1024
+
+
+def test_a_question_about_a_transcription_sends_the_page_s_text_and_a_threshold_decides():
+    from linecaster.catalog.registry import engine_spec
+    from linecaster.engines import DecisionTaggingEngine
+
+    top = lambda q, body: {"A": -0.9, "B": -0.6} if "loop" in q else {"A": -0.1, "B": -3.0}
+    image, t = _sample()
+    options = {**engine_spec("ocr-decision-0.8b-check")[1], "concurrency": 1, "text_limit": 12, "threshold": 0.4}
+    assert DecisionTaggingEngine.reads(options) == ("image", "lines")
+    assert DecisionTaggingEngine.reads(engine_spec("ocr-decision-0.8b")[1]) == ("image",)
+    with fake_chat_server(_decision(top)) as server:
+        out = DecisionTaggingEngine(**options, endpoint=server.url)(image, t)
+        text = server.requests[0]["messages"][1]["content"][-1]["text"]
+    assert f'"ocr_transcription": {json.dumps(t.text[:12])}' in text
+    got = {c.scheme: c.value for c in out.classifications if c.target == "" and c.scheme in ("extra", "omission", "loop")}
+    assert got == {"extra": "yes", "omission": "yes", "loop": "yes"}        # p(loop) = 0.47, above the threshold 0.4
+
+
+def test_an_answer_without_both_letters_is_undecided_and_the_decision_tagger_conforms():
+    from linecaster.engines import DecisionTaggingEngine
+
+    image, t = _sample()
+    with fake_chat_server(_decision(lambda q, body: {"A": -0.1, "C": -4.0} if "table" in q else {"A": -3.0, "B": -0.1})) as server:
+        out = DecisionTaggingEngine(**_decision_options(server.url))(image, t)
+        conforming = check_engine(DecisionTaggingEngine, options=_decision_options(server.url))
+    assert {c.scheme for c in out.classifications if c.target == ""} >= {"blank", "has_equation"}
+    assert "has_table" not in {c.scheme for c in out.classifications}
+    assert out.annotators[-1].measurements["undecided"] == {"has_table": 1}
+    assert _tags(conforming, "blank") == {"": "yes"}
+    with pytest.raises(ValueError, match="no question for the schemes"):
+        DecisionTaggingEngine(schemes=["blank", "loop"], questions={"blank": {"ask": "Is there printed text on this page?"}})
+    with pytest.raises(PipelineConfigError, match="does not classify a page"):
+        DecisionTaggingEngine(schemes=["tiny"], questions={"tiny": {"ask": "Is it small?"}}, model="m").load()
+    with pytest.raises(ServerError):
+        DecisionTaggingEngine(**_decision_options("http://127.0.0.1:9/v1", retries=0, timeout=2))(image, t)

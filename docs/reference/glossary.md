@@ -177,7 +177,7 @@ Explained in the [data model](data-model.md).
 | **vocabulary** | A catalog entry that defines the values of one classification scheme. |
 | **property scheme** | A classification scheme whose values are `yes` and `no`: `degraded`, `tiny`, `rotated`, `multi_column`, `form`. |
 | **tag** | A classification in a property scheme, with its basis. No tag does not mean `no`. |
-| **tagger** | An engine of the `tagging` step: rules on geometry, or a panel of models. |
+| **tagger** | An engine of the `tagging` step: rules on geometry, a panel of models, or a decision model. |
 | **production** | How content was made: printed, typewritten, handwritten, stamped, born digital. |
 | **writing direction** | The direction a page or block is written in: `horizontal-lr`, `horizontal-rl`, `vertical-rl`, `vertical-lr`. |
 | **motivation** | Why an annotation was made (`segmenting`, `transcribing`, `classifying`, ...). The W3C Web Annotation term. |

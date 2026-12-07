@@ -14,8 +14,8 @@ class Tagger(RuleComponent):
     ``degraded``, ``form``, ...) by a tagging engine, in the pipeline's process.
 
     Each decision is a classification of the narrowest target (a line, a region, the page) by the engine's annotator,
-    with its evidence: the geometry tagger's measurements, or every panel member's answer, as raw outputs; where the
-    evidence does not decide, nothing is recorded. The page image is decoded for an engine that reads it (the model
+    with its evidence: the geometry tagger's measurements, every panel member's answer, or a decision model's
+    probabilities, as raw outputs; where the evidence does not decide, nothing is recorded. The page image is decoded for an engine that reads it (the model
     tagger, which shows the members the page and the target). Reads ``regions`` and ``lines`` (the model tagger: the
     page image and its targets); adds ``tags``. Stats: ``tagged`` and ``undecided`` (classifications recorded and
     targets left undecided, over all schemes). The engine gets the page's id (``page``), which review items name.
@@ -31,6 +31,7 @@ class Tagger(RuleComponent):
 
     Example:
         Tagger("geometry-tags")
+        Tagger("ocr-decision-0.8b", transcription="ground_truth", options={"endpoint": "http://127.0.0.1:8000/v1"})
         Tagger(InProcess("linecaster.engines:ChatTaggingEngine", schemes=["degraded"], panel=[...]))
     """
 

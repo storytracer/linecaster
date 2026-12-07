@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: blank
+description: Whether the page has no printed text.
+targets:
+- page
+values:
+  yes:
+    definition: There is no printed text on the page.
+    counts:
+    - an empty page
+    - a page with only a picture, a stain or a library's stamp without words
+    does_not_count:
+    - a page with a single line, a page number or a caption
+  no:
+    definition: There is printed text on the page.
+answers:
+  yes: blank
+  no: not_blank
+provenance:
+- >-
+  davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the question its card asks, "Is there
+  printed text on this page?", whose no is the yes of this scheme

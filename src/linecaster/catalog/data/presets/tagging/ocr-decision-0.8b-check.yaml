@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: ocr-decision-0.8b-check
+step: tagging
+model:
+  id: ocr-decision-0.8b
+  revision: 2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7
+engine: tagging.decision.v1
+options:
+  schemes:
+  - extra
+  - omission
+  - loop
+  questions:
+    extra:
+      ask: "Does this transcription contain text that is not printed on the page?"
+      means: "yes"
+      text: true
+    omission:
+      ask: "Is a block of printed text on this page missing from the transcription?"
+      means: "yes"
+      text: true
+    loop:
+      ask: "Is this transcription stuck in a loop, repeating a pattern again and again instead of reading new text?"
+      means: "yes"
+      text: true
+  temperature: 2.5
+  threshold: 0.5
+  max_side: 1024
+  jpeg_quality: 90
+  text_limit: 6000
+  top_logprobs: 20
+capabilities:
+  unit: page
+  produces:
+  - tags
+provenance:
+  derived_from:
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:README.md
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:audit_pdf.py
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:calibration.json
+  created: 2026-12-07
+support: experimental

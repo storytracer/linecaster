@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: loop
+description: Whether a transcription is stuck in a loop, repeating a pattern instead of reading new text.
+targets:
+- page
+values:
+  yes:
+    definition: The transcription is stuck in a loop, repeating a pattern again and again instead of reading new text.
+    does_not_count:
+    - a refrain or a table's repeated values, printed so on the page
+    counts:
+    - a word, a line or a group of lines repeated far beyond what the page prints
+  no:
+    definition: The transcription is not stuck in a loop.
+answers:
+  yes: loop
+  no: not_loop
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the question its card asks'

@@ -4,16 +4,19 @@ defined by its vocabulary in the catalog (``vocabularies/<scheme>.yaml``: a defi
 not). A **tagger** is an engine of the ``tagging`` step; it records what it decided as ``Classification`` s by its
 own annotator, and records nothing where its evidence does not decide: nothing is guessed into a record.
 
-Two taggers, the evidence ordered from most to least certain:
+Three taggers:
 
 * ``tagging.geometry.v1`` (``GeometryTaggingEngine``): what geometry decides, by rules (annotator kind ``rule``);
 * ``tagging.chat.v1`` (``ChatTaggingEngine``): a panel of vision-language models behind OpenAI-compatible chat
   servers (annotator kind ``model``), for what geometry cannot see (``degraded``, ``form``, an upside-down page) and
-  for what the rules left undecided.
+  for what the rules left undecided;
+* ``tagging.decision.v1`` (``DecisionTaggingEngine``): a decision model behind an OpenAI-compatible chat server
+  (annotator kind ``model``), which answers a yes/no question about the page, and about a transcription of it, in
+  one token, and whose probability of yes is recorded with the answer.
 
-Both are called like the model steps' engines, ``engine(image, transcription, page=None, **options)`` (the page image
-as an RGB array; the geometry tagger needs none), and both run in the pipeline's process (the chat tagger is a client
-of its servers). ``Tagger`` (``linecaster.components.tagging``) runs either by preset.
+All are called like the model steps' engines, ``engine(image, transcription, page=None, **options)`` (the page image
+as an RGB array; the geometry tagger needs none), and all run in the pipeline's process (the model taggers are
+clients of their servers). ``Tagger`` (``linecaster.components.tagging``) runs any of them by preset.
 
 **The geometry tagger.** Each classification is on the narrowest target its scheme is true of, with its evidence in
 the call's raw output (format ``json``, the engine's native result; each classification names it) and the page's
@@ -68,6 +71,28 @@ numbers in the annotator's measurements (``tagged``, ``undecided``, ``body_line_
   ``review_images``, the images the members saw) in ``review-<token>.jsonl``, one file per engine instance, so
   that workers never write one file together. A person's answers are corrections applied after the taggers.
 
+**The decision tagger** (``tagging.decision.v1``). A decision model is a small vision-language model trained to
+choose between listed options: the question is put to it with the options ``A`` (yes) and ``B`` (no), and it is
+asked for one token. Nothing is generated beyond it: the two letters' log-probabilities at that token are the
+answer.
+
+* *One request per scheme*, about the page: the model's own prompt (``SYSTEM``, a ``<state>`` that holds the page
+  image and, for a question about a transcription, the page's text as ``ocr_transcription``, then the question and
+  the two options), the image at most ``max_side`` on its longer side, as JPEG, as the model was trained and
+  evaluated. The questions are the preset's (``questions``: worded as the model's card words them, since a decision
+  model is sensitive to its wording); a question may ask the opposite of its scheme (``means: no``: the model's
+  yes to "Is there printed text on this page?" is ``blank``'s no).
+* *The probability*: ``p(yes) = 1 / (1 + exp(-(logprob(A) - logprob(B)) / temperature))``, the softmax over the two
+  letters at the calibration temperature the model's card gives (the difference of two log-probabilities is the
+  difference of their logits). The classification is ``yes`` at ``threshold`` or above, else ``no``.
+* *The record*: the classification (the page, the scheme, ``yes`` or ``no``) with its ``confidence``, the
+  probability of the value recorded (``p`` for a yes, ``1 - p`` for a no: at least ``threshold`` or
+  ``1 - threshold``), by the call's annotator (kind ``model``, the model and its revision, its settings the
+  questions, the temperature, the threshold and each vocabulary's hash); and one raw output for the page (format
+  ``json``, which every classification names): per scheme the probability of yes (``yes``), the two
+  log-probabilities, the letter the model wrote and the question asked. A page whose answer has not both letters
+  among the server's top log-probabilities is undecided for that scheme: nothing is recorded.
+
 Import-light, like the data model: the catalog (vocabularies, presets) is read when the engine loads.
 """
 from __future__ import annotations
@@ -106,6 +131,32 @@ REVIEW_SCHEMA = "linecaster.tagging-review/1"
 #: the answers every question takes besides the scheme's (``linecaster.catalog.vocabulary.NO_ANSWERS``)
 NO_ANSWERS = ("cannot_tell", "not_here")
 SETTLE_RULES = ("first_with_referee", "majority", "first")
+
+
+def post_chat(who: str, base_url: str, api_key_env: str | None, body: dict, timeout: float, retries: int) -> dict:
+    """``body`` to an OpenAI-compatible server's ``/chat/completions`` (``base_url``: its ``.../v1``); a failure sent
+    again ``retries`` times (after 1, 2, 4 ... seconds), then a ``ServerError`` naming ``who`` asked."""
+    headers = {"Content-Type": "application/json"}
+    if api_key_env:
+        key = os.environ.get(api_key_env)
+        if not key:
+            raise PipelineConfigError(f"{who}: the environment variable {api_key_env} is not set")
+        headers["Authorization"] = f"Bearer {key}"
+    data = json.dumps(body).encode()
+    url = base_url.rstrip("/") + "/chat/completions"
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code not in (408, 429, 500, 502, 503, 504) or attempt == retries:
+                raise ServerError(f"{who}: {url} answered {e.code}: {e.read()[:300]!r}") from None
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            if attempt == retries:
+                raise ServerError(f"{who}: {url} did not answer: {e}") from None
+        time.sleep(2 ** attempt)
+    raise ServerError(f"{who}: {url} did not answer")   # pragma: no cover - the loop returns or raises
 
 
 # ------------------------------------------------------------------------------------------------ geometry
@@ -880,29 +931,8 @@ class ChatTaggingEngine(RuleEngine):
         return got
 
     def _post(self, spec: Member, body: dict, o) -> dict:
-        """``body`` to the member's server's ``/chat/completions``; a failure sent again ``retries`` times (after 1,
-        2, 4 ... seconds), then a ``ServerError``."""
-        headers = {"Content-Type": "application/json"}
-        if spec.api_key_env:
-            key = os.environ.get(spec.api_key_env)
-            if not key:
-                raise PipelineConfigError(f"{self.engine_id}: the environment variable {spec.api_key_env} is not set")
-            headers["Authorization"] = f"Bearer {key}"
-        data = json.dumps(body).encode()
-        url = spec.url.rstrip("/") + "/chat/completions"
-        for attempt in range(o.retries + 1):
-            try:
-                req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-                with urllib.request.urlopen(req, timeout=o.timeout) as r:
-                    return json.loads(r.read())
-            except urllib.error.HTTPError as e:
-                if e.code not in (408, 429, 500, 502, 503, 504) or attempt == o.retries:
-                    raise ServerError(f"{self.engine_id}: {url} answered {e.code}: {e.read()[:300]!r}") from None
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-                if attempt == o.retries:
-                    raise ServerError(f"{self.engine_id}: {url} did not answer: {e}") from None
-            time.sleep(2 ** attempt)
-        raise ServerError(f"{self.engine_id}: {url} did not answer")   # pragma: no cover - the loop returns or raises
+        """``body`` to the member's server's ``/chat/completions`` (``post_chat``)."""
+        return post_chat(self.engine_id, spec.url, spec.api_key_env, body, o.timeout, o.retries)
 
     def _review(self, o, page, ref, box, scheme, rule, got, members, images) -> None:
         """An undecided item, as one JSON line of the instance's review file."""
@@ -921,3 +951,235 @@ class ChatTaggingEngine(RuleEngine):
             folder.mkdir(parents=True, exist_ok=True)
             with open(folder / f"review-{self._token}.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+
+# ------------------------------------------------------------------------------------------------ a decision model
+
+class Question(BaseModel):
+    """A scheme's question as a decision model is asked it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ask: str = Field(min_length=1, description="the question or statement put to the model, worded as its card "
+                                               "words it")
+    means: Literal["yes", "no"] = Field("yes", description="what the model's yes means for the scheme: its yes, or "
+                                                           "its no (a question that asks the opposite: printed text "
+                                                           "on the page, for blank)")
+    text: bool = Field(False, description="the question is about a transcription: the page's text is in the state "
+                                          "the model sees (ocr_transcription)")
+
+
+class DecisionTaggingEngine(RuleEngine):
+    """Classifies a page in property schemes by a decision model behind an OpenAI-compatible chat server: one
+    question per scheme, answered in one token, the probability of yes from the two answer letters'
+    log-probabilities at the model's calibration temperature.
+
+    The page (``""``) gets a classification per scheme, ``yes`` at ``threshold`` or above and ``no`` below, with
+    the probability of the value recorded as its ``confidence``; the page's raw output (format ``json``) holds, per
+    scheme, the probability of yes, the two log-probabilities, the letter written and the question. A question
+    about a transcription (``Question.text``: hallucinated text, a missing block, a loop) reads the page's text and
+    sends its first ``text_limit`` characters. The annotator (kind ``model``) names the model and its revision
+    (the preset's pin) and records the questions, the temperature, the threshold and each vocabulary's hash, never
+    the server's URL or key. Where the server's answer lacks one of the two letters among its top
+    log-probabilities, the scheme is undecided for the page: nothing is recorded. A request that fails after
+    ``retries`` is a ``ServerError``. The design is in the module's docstring (``linecaster.engines.tagging``).
+
+    Args:
+        **options: the engine's options, the fields of its ``Options`` model (described there); a preset's
+            ``options`` construct it."""
+
+    engine_id: ClassVar[str] = "tagging.decision.v1"
+    step = "tagging"
+    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["tags"]}
+    scripts: ClassVar[tuple[str, ...]] = ("*",)
+    reads_image: ClassVar[bool] = True
+    #: the model's instruction (its card's, and its training's)
+    SYSTEM: ClassVar[str] = ("Apply the question to the state. Choose exactly one of the listed options. "
+                             "Respond with only its uppercase letter, with no explanation or reasoning.")
+    #: the two options of a yes/no question, as the model was trained on them
+    OPTIONS: ClassVar[str] = ("Options:\nA. yes: the statement is true / the answer is yes\n"
+                              "B. no: the statement is false / the answer is no\n\nAnswer with one letter: A, B.")
+
+    class Options(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        schemes: list[str] = Field(min_length=1, description="the schemes it asks about: property schemes of the "
+                                                             "catalog that classify a page, each with a question")
+        questions: dict[str, Question] = Field(description="scheme -> its question (the model's card's wording, "
+                                                           "which answer means yes, whether it reads the text)")
+        temperature: float = Field(2.5, gt=0, description="the calibration temperature of the two letters' "
+                                                          "log-probabilities (the model's card's, for yes/no)")
+        threshold: float = Field(0.5, gt=0, lt=1, description="a probability of yes at or above it is yes")
+        max_side: int = Field(1024, ge=64, description="the page image's longer side at most, in pixels (the "
+                                                       "model's training and evaluation resolution)")
+        jpeg_quality: int = Field(90, ge=1, le=100, description="the quality of the JPEG the page is sent as")
+        text_limit: int = Field(6000, ge=1, description="a transcription's first characters sent with a question "
+                                                        "about it")
+        top_logprobs: int = Field(20, ge=2, le=20, description="the log-probabilities asked for at the answer's "
+                                                               "token; both letters must be among them")
+        weights: dict | None = Field(None, description="the model's pin (a preset's model: its source and "
+                                                       "revision), recorded")
+        model: str | None = Field(None, description="the name the server hosts the model under (default: the "
+                                                    "pin's Hugging Face id)")
+        endpoint: str = Field("http://127.0.0.1:8000/v1", description="the OpenAI-compatible server's base URL "
+                                                                      "(operational: not recorded)")
+        api_key_env: str | None = Field(None, description="the environment variable that holds the server's API "
+                                                          "key, if it needs one (operational; the key is never "
+                                                          "recorded)")
+        concurrency: int = Field(4, ge=1, description="questions in flight at once, within the page (operational)")
+        timeout: float = Field(300.0, gt=0, description="a request's timeout in seconds (operational)")
+        retries: int = Field(2, ge=0, description="a failed request is sent again this many times before it is a "
+                                                  "ServerError (operational)")
+
+        @model_validator(mode="after")
+        def _asked(self):
+            missing = sorted(set(self.schemes) - set(self.questions))
+            if missing:
+                raise ValueError(f"no question for the schemes {missing}")
+            return self
+
+    #: options that say where and how it runs, not what it answers: left out of the annotator's settings
+    OPERATIONAL: ClassVar[tuple[str, ...]] = ("endpoint", "api_key_env", "concurrency", "timeout", "retries",
+                                              "weights", "model")
+
+    def __init__(self, **options):
+        super().__init__(**options)
+        self._vocabularies: dict[str, str] = {}
+
+    @classmethod
+    def reads(cls, options: dict | None = None) -> tuple[str, ...]:
+        """The parts it reads: the page image, and the lines (the page's text) for a question about a
+        transcription."""
+        o = options or {}
+        questions = o.get("questions") or {}
+        text = any((q.get("text") if isinstance(q, dict) else getattr(q, "text", False))
+                   for s, q in questions.items() if s in (o.get("schemes") or questions))
+        return ("image", "lines") if text else ("image",)
+
+    def load(self) -> None:
+        """Resolves the schemes' vocabularies from the catalog (checked: property schemes that classify a page)."""
+        self._check(self.options)
+
+    def _check(self, o) -> None:
+        from linecaster.catalog.registry import catalog
+        from linecaster.data.transcription import PROPERTIES
+        from linecaster.errors import CatalogError
+
+        for scheme in o.schemes:
+            if scheme not in PROPERTIES:
+                raise PipelineConfigError(f"{self.engine_id}: {scheme} is no property scheme (yes or no)")
+            if scheme not in self._vocabularies:
+                try:
+                    c = catalog()
+                    if "page" not in c.vocabulary(scheme).targets:
+                        raise PipelineConfigError(f"{self.engine_id}: {scheme} does not classify a page")
+                    self._vocabularies[scheme] = c.vocabulary_sha256(scheme)
+                except CatalogError as e:
+                    raise PipelineConfigError(f"{self.engine_id}: {e}") from None
+
+    def _served(self, o) -> tuple[str, str | None]:
+        """The name the model is asked for by, and its revision."""
+        pin = o.weights or {}
+        ref = (pin.get("source") or {}).get("ref")
+        name = o.model or ref
+        if not name:
+            raise PipelineConfigError(f"{self.engine_id}: name the served model (the option model), or run a preset "
+                                      "that pins one")
+        return name, pin.get("revision")
+
+    def _image(self, image, o) -> str:
+        """The page as the model sees it: at most ``max_side`` on its longer side, a JPEG data URL."""
+        import base64
+        import io
+
+        from PIL import Image
+
+        img = Image.fromarray(image).convert("RGB")
+        img.thumbnail((o.max_side, o.max_side))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=o.jpeg_quality)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    def body(self, name: str, url: str, q: Question, text: str, o) -> dict:
+        """The request for one question: the model's prompt, one token, the top log-probabilities."""
+        state = (f'",\n  "ocr_transcription": {json.dumps(text[:o.text_limit])}\n}}\n</state>' if q.text
+                 else '"\n}\n</state>')
+        return {"model": name, "max_tokens": 1, "temperature": 0, "logprobs": True, "top_logprobs": o.top_logprobs,
+                "chat_template_kwargs": {"enable_thinking": False},
+                "messages": [{"role": "system", "content": self.SYSTEM},
+                             {"role": "user", "content": [
+                                 {"type": "text", "text": '<state>\n{\n  "page": "'},
+                                 {"type": "image_url", "image_url": {"url": url}},
+                                 {"type": "text", "text": f"{state}\n\nQuestion: {q.ask}\n\n{self.OPTIONS}"}]}]}
+
+    @staticmethod
+    def probability(response: dict, temperature: float) -> tuple[float | None, dict]:
+        """The probability of yes from a response's first token (None where one of the two letters is not among
+        its top log-probabilities), and what it was read from: the two log-probabilities, the letter written."""
+        choice = (response.get("choices") or [{}])[0]
+        tokens = ((choice.get("logprobs") or {}).get("content") or [{}])
+        top = {}
+        for entry in (tokens[0].get("top_logprobs") or []) if tokens else []:
+            letter = (entry.get("token") or "").strip()
+            if letter in ("A", "B") and letter not in top:          # the likeliest spelling of each letter
+                top[letter] = float(entry["logprob"])
+        seen = {"A": top.get("A"), "B": top.get("B"), "answer": (choice.get("message") or {}).get("content")}
+        if "A" not in top or "B" not in top:
+            return None, seen
+        return 1.0 / (1.0 + math.exp(-(top["A"] - top["B"]) / temperature)), seen
+
+    def __call__(self, image, t: Transcription, page: str | None = None, **options) -> Transcription:
+        """Adds the page's classifications; ``image`` is the page image (an RGB array)."""
+        o = self.configured(options)
+        if options or not self._vocabularies:
+            self._check(o)
+        if image is None:
+            raise PipelineConfigError(f"{self.engine_id}: the decision tagger needs the page image")
+        name, revision = self._served(o)
+        settings = o.model_dump(mode="json", exclude=set(self.OPERATIONAL))
+        settings["questions"] = {s: settings["questions"][s] for s in o.schemes}
+        settings["vocabularies"] = {s: self._vocabularies[s] for s in o.schemes}
+        a = t.add_annotator(Annotator(kind="model", step=self.step, name=name, engine=self.engine_id,
+                                      revision=revision, settings=settings))
+        url = self._image(image, o)
+        text = t.text if any(o.questions[s].text for s in o.schemes) else ""
+
+        def ask(scheme):
+            q = o.questions[scheme]
+            response = post_chat(self.engine_id, o.endpoint, o.api_key_env, self.body(name, url, q, text, o),
+                                 o.timeout, o.retries)
+            return response, self.probability(response, o.temperature)
+
+        if o.concurrency > 1 and len(o.schemes) > 1:
+            with ThreadPoolExecutor(max_workers=o.concurrency) as pool:
+                results = list(pool.map(ask, o.schemes))
+        else:
+            results = [ask(s) for s in o.schemes]
+        tally = _Tally()
+        tokens = {"prompt_tokens": 0, "completion_tokens": 0}
+        evidence, decided = {}, []
+        for scheme, (response, (p, seen)) in zip(o.schemes, results):
+            q = o.questions[scheme]
+            for key in tokens:
+                if isinstance((response.get("usage") or {}).get(key), int):
+                    tokens[key] += response["usage"][key]
+            entry = {"question": q.ask, "A": seen["A"], "B": seen["B"], "answer": seen["answer"]}
+            if p is None:
+                tally.skip(scheme)
+                evidence[scheme] = entry
+                continue
+            yes = p if q.means == "yes" else 1.0 - p             # the scheme's yes
+            value = "yes" if yes >= o.threshold else "no"
+            evidence[scheme] = {"yes": round(yes, 6), **entry}
+            decided.append((scheme, value, round(yes if value == "yes" else 1.0 - yes, 4)))
+            tally.tag(scheme, value)
+        out = t.add_output(RawOutput(annotator=a, content=json.dumps(evidence, ensure_ascii=False), format="json",
+                                     prompt_tokens=tokens["prompt_tokens"] or None,
+                                     completion_tokens=tokens["completion_tokens"] or None))
+        for scheme, value, confidence in decided:
+            t.classify(a, "", scheme, value, output=out, confidence=confidence)
+        m = t.annotators[a].measurements
+        m.update(tally.measurements())
+        m.update({k: v for k, v in tokens.items() if v})
+        return t

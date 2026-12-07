@@ -263,6 +263,12 @@ in the same scheme (the layout model and the hierarchy rules); none overwrites a
 | `rotated` | a property, `yes` or `no`: the content's text is turned or tilted by about 5 degrees or more | the geometry tagger, a model tagger |
 | `multi_column` | a property, `yes` or `no`: the content sits inside one column of a page laid out in columns | the geometry tagger, a model tagger |
 | `form` | a property, `yes` or `no`: the content is a field to fill in or a box to tick, or belongs to one | a model tagger |
+| `blank` | a property of a page, `yes` or `no`: there is no printed text on it | a decision model |
+| `has_table` | a property of a page, `yes` or `no`: it contains a table | a decision model |
+| `has_equation` | a property of a page, `yes` or `no`: it contains mathematical or chemical equations | a decision model |
+| `extra` | a property of a page's transcription, `yes` or `no`: it contains text that is not printed on the page | a decision model |
+| `omission` | a property of a page's transcription, `yes` or `no`: a block of the page's printed text is missing from it | a decision model |
+| `loop` | a property of a page's transcription, `yes` or `no`: it is stuck in a loop, repeating a pattern | a decision model |
 
 The annotator's own label is the region's `label`, not a classification; the mapping from it to a role is catalog
 data per engine (each engine's label map), applied by the annotator that made the region.
@@ -277,12 +283,18 @@ their answers share: a model tagger's questions are generated from them.
 
 **Property schemes** (`linecaster.data.PROPERTIES`: [`degraded`](../catalog/vocabularies/degraded.md),
 [`tiny`](../catalog/vocabularies/tiny.md), [`rotated`](../catalog/vocabularies/rotated.md),
-[`multi_column`](../catalog/vocabularies/multi_column.md), [`form`](../catalog/vocabularies/form.md)) say what
+[`multi_column`](../catalog/vocabularies/multi_column.md), [`form`](../catalog/vocabularies/form.md); of a page
+[`blank`](../catalog/vocabularies/blank.md), [`has_table`](../catalog/vocabularies/has_table.md) and
+[`has_equation`](../catalog/vocabularies/has_equation.md), of a page's transcription
+[`extra`](../catalog/vocabularies/extra.md), [`omission`](../catalog/vocabularies/omission.md) and
+[`loop`](../catalog/vocabularies/loop.md)) say what
 content is like, as `yes` or `no` (`Transcription.classify` refuses another value); a vocabulary's `answers` name the
 two answers a model is asked for after the property (`degraded`, `not_degraded`). They are a **tagger**'s, an engine
 of the `tagging` step (`linecaster.engines.tagging`), on the narrowest target the property is true of (a line, a
-region, the page), each with its evidence: the geometry tagger's measurements, or a panel of models' answers, as the
-annotator's raw outputs, which the classification names (`output`). Where the evidence does not decide, nothing is
+region, the page), each with its evidence: the geometry tagger's measurements, a panel of models' answers, or a
+decision model's probabilities, as the annotator's raw outputs, which the classification names (`output`). A
+decision model's classification also has its `confidence`: the probability of the value recorded (`p(yes)` for a
+`yes`, `1 - p(yes)` for a `no`). Where the evidence does not decide, nothing is
 recorded: a property is never guessed into a record, and `None` (no classification) is not `no`.
 
 **Writing systems.** `language`, `script` and `direction` are checked where they are made
