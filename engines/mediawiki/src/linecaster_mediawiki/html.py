@@ -4,8 +4,10 @@ linecaster's HTML importer.
 MediaWiki's rules this follows: a blank line ends a paragraph (inline elements open across it are closed and opened
 again, as browsers repair MediaWiki's output); block elements (``div``, ``table``, ``center``, ``blockquote``, lists,
 headings, ``hr``) end the paragraph around them; a line that starts with a space is preformatted; ``''``/``'''`` are
-italic and bold; ``[[link|label]]`` prints its label, a category link nothing, a file link a picture (with its
-caption where it is framed: ``thumb``, ``frame``); ``[url label]`` its label. Entities are decoded.
+italic and bold; ``[[link|label]]`` prints its label and the letters right after it (its trail: ``[[dog]]s``), a
+category link nothing but those letters, a file link a picture (with its caption where it is framed: ``thumb``,
+``frame``; inside an inline element, unframed and unaligned, an ``img`` in its line, with its ``alt``);
+``[url label]`` its label. Entities are decoded.
 
 MediaWiki's extensions, written as standard HTML the importer knows: Cite's ``<ref>`` is a DPUB-ARIA
 ``doc-footnote`` where its mark stands (a ``follow=`` note has the class ``mw-ref-follow``, a reuse of a named note
@@ -38,6 +40,8 @@ SILENT = frozenset({"references", "pagequality", "section", "templatedata", "ind
                     "includeonly", "onlyinclude", "nowiki-stub", "charinsert", "imagemap", "timeline", "score",
                     "syntaxhighlight-stub"})
 FRAMED = frozenset({"thumb", "thumbnail", "frame", "framed"})
+#: a file link's horizontal alignments: with one the picture is a block beside or between the text
+ALIGNED = frozenset({"left", "right", "center", "none"})
 PARAGRAPH = re.compile(r"\n[ \t]*\n\s*")
 PARTS = ("header", "body", "footer")
 EMPTY_NOWIKI = re.compile(r"<nowiki\s*/>|<nowiki\s*>\s*</nowiki\s*>", re.I)
@@ -444,28 +448,41 @@ class _Writer:
         self.close_block(saved)
 
     def link(self, n) -> None:
+        """A link prints its label; the letters right after it (its trail: ``[[dog]]s``) are text that follows, as
+        MediaWiki prints them, after a link that prints nothing too (a category's, the rest of the word it stands
+        in). A file is a picture: a block where it is framed or aligned (``thumb``, ``left``), else in the line
+        where it stands, as MediaWiki sets it, with its ``alt`` text."""
         args = n.largs
         title = _flat(args[0]) if args else ""
         if self.b.site.file_prefix.match(title) and not title.lstrip().startswith(":"):
             name = re.sub(r"^\s*:?\s*[^:]+:\s*", "", title).strip().replace(" ", "_")
             options = [_flat(a).strip() for a in args[1:]]
             framed = bool(FRAMED & {o.lower() for o in options})
+            alt = next((o.split("=", 1)[1].strip() for o in options if o.lower().startswith("alt=")), None)
+            img = {"src": f"File:{name}", **({"alt": alt} if alt else {})}
+            if not framed and not ALIGNED & {o.lower() for o in options} and self.inline:
+                etree.SubElement(self.ensure_p(), "img", img)        # inside an inline element: in the line
+                self.nodes(n.children)
+                return
             caption = args[-1] if framed and len(args) > 1 and _flat(args[-1]).strip().lower() not in FRAMED else None
             saved = self.open_block("figure")
-            etree.SubElement(self.container, "img", src=f"File:{name}")
+            etree.SubElement(self.container, "img", img)
             if caption is not None:
                 cap = self.open_block("figcaption")
                 self.nodes(caption)
                 self.close_block(cap)
             self.close_block(saved)
+            self.nodes(n.children)
             return
         if self.b.site.hidden_link_prefix.match(title) or re.match(r"^\s*[a-z-]{2,12}\s*:", title) and \
                 title.split(":", 1)[0].strip().lower() in INTERWIKI_LANGUAGES:
+            self.nodes(n.children)
             return
         if len(args) > 1:
             self.nodes(args[-1])
         else:
             self.text(title.lstrip().lstrip(":"))
+        self.nodes(n.children)
 
     def table(self, n) -> None:
         from wikitextprocessor.parser import NodeKind

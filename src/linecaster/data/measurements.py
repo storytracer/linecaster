@@ -39,6 +39,9 @@ MEASUREMENTS: dict[str, str] = {
     # importers
     "rules_matched": "an importer's conventions: rule id -> the nodes it matched on the page",
     "unmapped": "an importer's conventions: features of nodes no rule matched (an element's classes) -> how many",
+    "not_normalized": "an importer's conventions: normalizations the source declares for its transcription that the "
+                      "page's text does not embody (a long s where the source's rule is s) -> the characters the "
+                      "normalization would change; the page's source.normalized leaves them out",
     "anchored": "an importer: lines anchored in the source text, of all lines",
     "ends_paragraph": "an importer: the page's last paragraph ends on the page (true) or runs on onto the next",
     "table_continues": "an importer: the page's first block continues the previous page's table: with its rows "

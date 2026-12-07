@@ -287,3 +287,72 @@ def test_auto_directionality_is_resolved_on_its_element(html, directions):
 
     t = HtmlImporter()(SourceFile(data=html))
     assert [(c.target, c.value) for c in t.classifications if c.scheme == "direction"] == directions
+
+
+def _regions(reading):
+    t = reading.transcription
+    return [(t.role(r.id), "|".join(t.text_of(ln) or "" for ln in t.lines if ln.region == r.id))
+            for r in t.ordered_regions()]
+
+
+def test_css_generates_text_before_and_after():
+    """A ``::before`` or ``::after`` rule's ``content`` strings are text where they print: with the first and the
+    last text of the element (in the paragraph a block wraps its text in too), in the element's case; one rule per
+    pseudo-element wins the cascade. A counter, ``none`` or an empty string generates nothing, nor does a leader."""
+    page = """<html><body><style>
+    .dash::after { content: "\\2014" } .q::before { content: '\\201C' } .q::after { content: "\\201D" !important }
+    .q::after { content: "x" } li.d::before { content: "\\2014" } td:empty::after { content: " . . " }
+    .n::before { content: counter(item) ". " } .none::after { content: none } .up { text-transform: uppercase }
+    .lead::after { content: ". . . . . . . . " ". . . ." } .last::after { content: "." }</style>
+    <p><span class="dash">Quiet water.</span>(b) A <span class="q up">word</span><span class="n none lead">s</span></p>
+    <ul><li class="d"><p> On rain.</p></li><li class="d">Direct.</li></ul>
+    <div class="last"><p>first</p><p>second</p></div>
+    <table><tr><td>a</td><td></td></tr></table></body></html>"""
+    assert _regions(read(page)) == [
+        ("paragraph", "Quiet water.—(b) A “WORD”s"), ("list_item", "—On rain."), ("list_item", "—Direct."),
+        ("paragraph", "first"), ("paragraph", "second."), ("table", "a . .")]
+
+
+def test_a_heading_a_caption_and_a_list_item_keep_their_role_for_a_paragraph_inside():
+    """An element that is a heading (by its tag or its ARIA role), a caption or a list item is that with the text
+    in a paragraph of its own inside it; in the page's header and footer the text is furniture all the same."""
+    page = """<html><body><div role="doc-pageheader"><div role="heading"><p>RUNNING TITLE</p></div></div>
+    <div role="heading" aria-level="3"><p>A heading</p></div><div role="heading"><p>Another</p><p>of two lines</p></div>
+    <ol><li><p>an item</p></li></ol><figure><img src="a.png"><figcaption><p>A caption.</p></figcaption></figure>
+    <p>Text.</p></body></html>"""
+    r = read(page)
+    assert _regions(r) == [("header", "RUNNING TITLE"), ("heading", "A heading"), ("heading", "Another"),
+                           ("heading", "of two lines"), ("list_item", "an item"), ("picture", ""),
+                           ("caption", "A caption."), ("paragraph", "Text.")]
+    t = r.transcription
+    assert [t.heading_level(x.id) for x in t.ordered_regions() if t.role(x.id) == "heading"] == [3, 2, 2]
+
+
+def test_a_picture_that_stands_for_text_is_read_as_its_text():
+    """The decision ``text``: an initial set as a picture is the letter its ``alt`` holds, in its line; a picture
+    without that attribute stays a picture."""
+    doc = ConventionsDoc.model_validate({
+        "schema": "linecaster.conventions", "id": "example", "format": "html", "description": "test conventions",
+        "rules": [{"id": "initials", "match": {"kind": "tree", "css": ".initial img"}, "decision": "text",
+                   "params": {"attr": "alt"}, "why": "an initial as a picture"}]})
+    conventions = resolve("example", {"example": doc}.__getitem__)
+    page = """<html><body><p><span class="initial"><img src="a.png" alt="A"></span>Lthough it is.</p>
+    <p><span class="initial"><img src="b.png"></span>Ut not here.</p></body></html>"""
+    assert _regions(read(page, conventions)) == [("paragraph", "ALthough it is."), ("picture", ""),
+                                                 ("paragraph", "Ut not here.")]
+
+
+def test_a_page_declares_only_the_normalizations_its_text_embodies():
+    """What the conventions declare for the source's transcription is checked on each page: a page with a long s
+    is no page with the long s as s, and says so (``source.normalized``, the importer's ``not_normalized``)."""
+    doc = ConventionsDoc.model_validate({
+        "schema": "linecaster.conventions", "id": "example", "format": "html", "description": "test conventions",
+        "transcription": ["nfc", "long-s", "ligatures", "divided-words"], "rules": []})
+    conventions = resolve("example", {"example": doc}.__getitem__)
+    plain = read("<html><body><p>A session of the house.</p></body></html>", conventions).transcription
+    assert plain.source.normalized == ["nfc", "long-s", "ligatures", "divided-words"]
+    assert "not_normalized" not in plain.annotators[1].measurements
+    old = read("<html><body><p>A ſeſſion of the houſe, a ﬁne one.</p></body></html>", conventions).transcription
+    assert old.source.normalized == ["nfc", "divided-words"]
+    assert old.annotators[1].measurements["not_normalized"] == {"long-s": 4, "ligatures": 1}
+    assert old.text == "A ſeſſion of the houſe, a ﬁne one."              # the text stays as written

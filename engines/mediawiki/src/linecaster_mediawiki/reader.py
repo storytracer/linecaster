@@ -2,7 +2,8 @@
 
 The revision's parsed text (``PageSource.parsed``) is expanded and parsed by wikitextprocessor in the page's own
 context (templates, parser functions and Lua modules from the wiki's pages), built into HTML (``HtmlBuilder``) and
-read by linecaster's HTML importer under the wiki's conventions. Every line and region is then anchored in the
+read by linecaster's HTML importer under the wiki's conventions (with the style sheet of the page's Index,
+``Index:<file>/styles.css``, as ProofreadPage applies it). Every line and region is then anchored in the
 revision: the parsed text is described as verbatim pieces and, for each template call standing in it, the call's
 own expansion, which stands for the call's span as a whole (``linecaster.conventions.anchors``).
 """
@@ -10,6 +11,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+
+from lxml import etree
 
 from linecaster.data import Anchor, Annotator, Source, Transcription
 from linecaster.engines.api import HtmlConverter, ResolvedConventions, SourceMap
@@ -153,6 +156,13 @@ class PageReader:
         page = w.get_page(title, ns)
         return page.body if page is not None else None
 
+    def index_styles(self, title: str) -> str | None:
+        """The style sheet of the page's Index: ProofreadPage applies ``Index:<file>/styles.css`` to every Page:
+        page of the index (``Page:<file>/<number>``, or ``Page:<file>`` for a file of one page)."""
+        rest = title.partition(":")[2]
+        base, _, number = rest.rpartition("/")
+        return self.styles(f"Index:{base if base and number.isdigit() else rest}/styles.css")
+
     def read(self, wikitext: str, title: str, revision: str | None = None, record: str | None = None,
              dataset: str | None = None, parts: tuple[int, int] | None = None) -> PageReading:
         """The revision ``wikitext`` of the Page: page ``title``; ``parts``: where its header ends and its footer
@@ -172,6 +182,12 @@ class PageReader:
         marked, _, calls = mark_calls(text, pos, keep, self.inline)  # the calls' marks are for the build alone
         root = w.parse(marked, expand_all=True)
         built = HtmlBuilder(self.site, self.styles, calls).build(root)
+        sheet = self.index_styles(title)
+        if sheet:                        # before the templates' sheets, as the page's own sheet comes first
+            body = built.root.find("body")
+            style = etree.Element("style")
+            style.text = sheet.replace(".mw-parser-output", "")
+            (body if body is not None else built.root).insert(0, style)
         wikidata, w.wikidata_asked = sorted(set(w.wikidata_asked)), None
         t = Transcription(source=Source(kind="ground_truth", format="mediawiki", record=record or title,
                                         revision=revision, dataset=dataset))

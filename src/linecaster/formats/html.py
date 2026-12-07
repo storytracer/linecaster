@@ -16,8 +16,10 @@ formulas and notes, by HTML's own semantics and, where given, a source's convent
   (not text);
 - CSS, from the page's ``<style>`` sheets and inline styles, cascaded as a browser cascades it: ``display: none`` is
   removed (``hidden``), ``visibility: hidden`` printed as nothing (a space, a block break for a block),
-  ``text-transform`` sets the letters' case; ``style``, ``script``, ``head`` and the like are removed
-  (``metadata``);
+  ``text-transform`` sets the letters' case, and the strings a ``::before`` or ``::after`` rule's ``content``
+  generates are text where they print (a dash after a run-in heading); a ``content`` that counts
+  (``counter()``, a list's ``::marker``) or repeats one mark as a leader generates none; ``style``, ``script``,
+  ``head`` and the like are removed (``metadata``);
 - writing: ``lang`` (``xml:lang`` before it) the language of the text inside, ``dir`` (``rtl``, ``ltr``; ``auto``
   and a ``bdi`` without one leave it to the element's text, resolved as HTML resolves it: the direction of its first
   strong character outside descendants with a ``dir`` of their own, else the parent's; ``bdo``'s too) its direction, CSS's ``writing-mode`` (``vertical-rl``,
@@ -45,10 +47,10 @@ from linecaster.data.transcription import (
     Annotator, Cell as TableCell, Description, Edit as EditAnnotation, Formatting, Formula, Link, Table, Transcription,
 )
 from linecaster.data.writing import language_tag
-from linecaster.conventions.apply import Conventions, Coverage
+from linecaster.conventions.apply import Conventions, Coverage, embodied
 from linecaster.conventions.decisions import (
     TextBlock, Break, Caption, Cell, Continues, Decision, Describe, Edit, Format, Invisible, Language, Note, Picture,
-    Remove, RunsOn, Unwrap,
+    Remove, RunsOn, Text, Unwrap,
 )
 from linecaster.conventions.matchers import TreeMatcher
 from linecaster.conventions.resolve import ResolvedConventions
@@ -123,18 +125,36 @@ class HtmlReading:
 class _Cascade:
     """The page's CSS as a browser cascades it, for the properties that decide what is read: ``display`` (``none``:
     not there), ``visibility`` (``hidden``: there but printed as nothing; inherited), ``text-transform`` (the letters'
-    case; inherited) and ``writing-mode`` (horizontal or vertical; inherited, by the walk). The page's style sheets'
-    rules (outside @-blocks, without pseudo-elements) and inline styles, by importance, then origin (an inline style
-    above the sheets), specificity and order."""
+    case; inherited) and ``writing-mode`` (horizontal or vertical; inherited, by the walk), and the text a
+    ``::before`` or ``::after`` rule generates (``content``: its strings; ``generated``). The page's style sheets'
+    rules (outside @-blocks; of the pseudo-elements only those two, and only their ``content``) and inline styles,
+    by importance, then origin (an inline style above the sheets), specificity and order."""
 
     PROPERTY = re.compile(r"(text-transform|display|visibility|writing-mode)\s*:\s*([a-z-]+)\s*(!\s*important)?",
                           re.I)
+    #: a ``content`` declaration, its value up to the declaration's end (strings may hold a semicolon)
+    CONTENT = re.compile(r"(?<![\w-])content\s*:\s*((?:\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|[^;\"'])*)", re.I | re.S)
+    _STRING = re.compile(r"\"((?:[^\"\\]|\\.)*)\"|'((?:[^'\\]|\\.)*)'", re.S)
+    _ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n]?|\n|(.))", re.S)
+    #: marks a leader repeats (a row of dots between an entry and its page)
+    _LEADER = frozenset(".·…_-‒–—")
 
     def __init__(self, root):
         from cssselect import HTMLTranslator, SelectorError, parse
 
-        best: dict[str, dict] = {"text-transform": {}, "display": {}, "visibility": {}, "writing-mode": {}}
+        best: dict[str, dict] = {"text-transform": {}, "display": {}, "visibility": {}, "writing-mode": {},
+                                 "before": {}, "after": {}}
         order = 0
+
+        def generate(el, where: str, decls: str, spec):
+            nonlocal order
+            for m in self.CONTENT.finditer(decls):
+                value = m.group(1)
+                important = bool(re.search(r"!\s*important\s*$", value, re.I))
+                order += 1
+                key = (important, 0, spec, order)
+                if el not in best[where] or best[where][el][0] < key:
+                    best[where][el] = (key, self._content(value))
 
         def declare(el, decls: str, origin: int, spec):
             nonlocal order
@@ -148,17 +168,25 @@ class _Cascade:
         tr = HTMLTranslator()
         for st in root.iter("style"):
             for selectors, decls in self._rules(st.text or ""):
-                if not self.PROPERTY.search(decls):
+                generates = self.CONTENT.search(decls) is not None
+                if not self.PROPERTY.search(decls) and not generates:
                     continue
                 for sel in selectors.split(","):
                     try:
                         parsed = parse(sel.strip())
                     except SelectorError:
                         continue
-                    if len(parsed) != 1 or parsed[0].pseudo_element is not None:
+                    if len(parsed) != 1:
                         continue
-                    for el in root.xpath(tr.selector_to_xpath(parsed[0])):
-                        declare(el, decls, 0, parsed[0].specificity())
+                    pseudo = parsed[0].pseudo_element
+                    if pseudo is None:
+                        for el in root.xpath(tr.selector_to_xpath(parsed[0])):
+                            declare(el, decls, 0, parsed[0].specificity())
+                    elif pseudo in ("before", "after") and generates:
+                        spec = parsed[0].specificity()
+                        parsed[0].pseudo_element = None
+                        for el in root.xpath(tr.selector_to_xpath(parsed[0])):
+                            generate(el, pseudo, decls, spec)
         for el in root.iter():
             style = el.get("style") if isinstance(el.tag, str) else None
             if style and self.PROPERTY.search(style):
@@ -176,6 +204,26 @@ class _Cascade:
     def visibility(self, el, inherited: str | None) -> str | None:
         """The element's visibility, given its parent's."""
         return self.declared["visibility"].get(el, inherited)
+
+    def generated(self, el, where: str) -> str | None:
+        """The text CSS generates ``before`` or ``after`` the element's content, None where it generates none."""
+        return self.declared[where].get(el)
+
+    @classmethod
+    def _content(cls, value: str) -> str | None:
+        """A ``content`` value's text: its strings, one after another, their escapes decoded; None for a value that
+        is no plain string (``none``, ``normal``, a counter, an attribute, an image) and for a leader (one mark
+        repeated, spaces between or not: layout, as the dots between a contents entry and its page)."""
+        value = re.sub(r"!\s*important\s*$", "", value.strip(), flags=re.I).strip()
+        strings = cls._STRING.findall(value)
+        if not strings or cls._STRING.sub("", value).strip():
+            return None
+        decode = lambda m: chr(int(m.group(1), 16)) if m.group(1) else (m.group(2) or "")
+        text = "".join(cls._ESCAPE.sub(decode, a or b) for a, b in strings)
+        marks = [ch for ch in text if not ch.isspace() and ch != "\u2060"]
+        if len(marks) >= 4 and len(set(marks)) == 1 and marks[0] in cls._LEADER:
+            return None
+        return text or None
 
     def writing_mode(self, el) -> str | None:
         """The writing mode declared for the element itself (``WRITING_MODES``), None where none is."""
@@ -216,7 +264,7 @@ class _Cascade:
 class HtmlConverter:
     """Reads an HTML tree into a transcription, by HTML's semantics and a source's resolved conventions."""
 
-    DECISIONS = frozenset({"remove", "invisible", "unwrap", "text_block", "cell", "picture", "caption", "note", "edit",
+    DECISIONS = frozenset({"remove", "invisible", "unwrap", "text_block", "cell", "picture", "text", "caption", "note", "edit",
                            "language", "format", "break", "continues", "runs_on", "describe"})
 
     def __init__(self, conventions: ResolvedConventions | None = None):
@@ -231,7 +279,9 @@ class HtmlConverter:
     # ------------------------------------------------------------------------------------------------ reading
     def read(self, root, transcription: Transcription, people: int, rules: int) -> HtmlReading:
         """Reads ``root`` into ``transcription`` (its source and annotators already set): ``people`` and ``rules``
-        are the annotators' indices. The source's normalizations are the conventions' (``Source.normalized``)."""
+        are the annotators' indices. The source's normalizations are the conventions' (``Source.normalized``), less
+        those of characters the page's own text does not embody (``linecaster.conventions.apply.embodied``; counted
+        in the importer's measurement ``not_normalized``)."""
         if self.resolved is not None and self.resolved.transcription and not transcription.source.normalized:
             transcription.source.normalized = list(self.resolved.transcription)
         decided, coverage = self.conventions.decide(root) if self.conventions else ({}, Coverage())
@@ -245,6 +295,14 @@ class HtmlConverter:
         continues = bool(body) and body[0] in walk.continued
         runs_on = bool(body) and body[-1] in walk.running
         _build(transcription, walk.blocks, walk.notes, people, rules, _writing(page))
+        if self.resolved is not None and self.resolved.transcription \
+                and transcription.source.normalized == list(self.resolved.transcription):
+            # what the source declares for every page, checked on this one: the page's record claims only what
+            # its text embodies
+            text = "\n".join(ln.reading.text for ln in transcription.lines if ln.reading and ln.reading.text)
+            transcription.source.normalized, broken = embodied(self.resolved.transcription, text)
+            if broken:
+                transcription.annotators[rules].measurements["not_normalized"] = broken
         return HtmlReading(transcription, coverage, ends and not runs_on, continues, runs_on,
                            walk.ill_formed)
 
@@ -298,6 +356,9 @@ class _Walk:
         self.blocks: list[TextBlock] = []
         self.notes: list[TextBlock] = []
         self.cur: TextBlock | None = None
+        self.before: list[str] = []           # text CSS generates before content that has not begun yet
+        self.inherit: dict = {}               # the role of the element being read as a block (as_block), for the
+        #                                       blocks begun inside it
         self.prev = " "                       # the last character read, for capitalize
         self.groups = 0
         self.last_break = False                # a break decision was the last thing in the body
@@ -317,7 +378,11 @@ class _Walk:
 
     def block(self, part: str, **fields) -> TextBlock:
         if self.cur is None:
-            self.cur = TextBlock(part=part, **_writing(self.ctx), **fields)
+            # a block begun inside an element that is a heading, a caption or a list item (its paragraph, where the
+            # source wraps the text in one) is that: the element's role is its content's. Not in the page's header
+            # or footer, whose text is furniture whatever element holds it
+            inherited = self.inherit if part == "body" else {}
+            self.cur = TextBlock(part=part, **_writing(self.ctx), **{**inherited, **fields})
         return self.cur
 
     @contextmanager
@@ -332,6 +397,10 @@ class _Walk:
     def emit(self, text: str, fmt: frozenset, part: str, case: str | None, **attrs):
         if not text:
             return
+        if self.before and text.strip():          # generated text waiting for the content it stands before
+            if self.cur is None or not any(r.text.strip() for r in self.cur.runs):
+                text = text.lstrip()               # at a block's start: the content's first text, no space before it
+            text, self.before = "".join(self.before) + text, []
         text = self.case.apply(text, case, self.prev)
         self.prev = text[-1]
         self.block(part).runs.append(Run(text, fmt, edit=attrs.get("edit"), language=attrs.get("language"),
@@ -457,12 +526,27 @@ class _Walk:
         self.children(el, f, case, part, attrs)
 
     def children(self, el, fmt, case, part, attrs):
+        # what CSS prints before the element's content and after it stands in the line of the content's first and
+        # last text: where the content is in blocks of its own (a paragraph inside a list item), with their text
+        before, after = self.case.generated(el, "before"), self.case.generated(el, "after")
+        if before:
+            self.before.append(before)
+        start = len(self.blocks)
         if el.text:
             self.text(el.text, fmt, part, case, attrs)
         for c in el:
             self.element(c, fmt, case, part, attrs)
             if c.tail:
                 self.text(c.tail, fmt, part, case, attrs)
+        if before and self.before and self.before[-1] is before:      # no text took it: it prints by itself
+            self.before.pop()
+            self.emit(before, fmt, part, case, **attrs)
+        if after:
+            if self.cur is None and len(self.blocks) > start and self.blocks[-1].runs \
+                    and self.blocks[-1].rows is None and self.blocks[-1].file is None:
+                self.blocks[-1].runs.append(Run(self.case.apply(after, case, self.prev), fmt))
+            else:
+                self.emit(after, fmt, part, case, **attrs)
 
     def text(self, value: str, fmt, part, case, attrs):
         self.emit(re.sub(r"\s+", " ", value), fmt, part, case, **attrs)
@@ -475,10 +559,15 @@ class _Walk:
 
     def as_block(self, el, d: TextBlock, fmt, case, part, attrs, by_rule: bool = False):
         self.flush()
-        with self.within(attrs):
-            self.block(part, role=d.role, heading_level=d.heading_level, by_rule=by_rule)
-            self.children(el, fmt, case, part, attrs)
-            self.flush()
+        role = {"role": d.role, "heading_level": d.heading_level, "by_rule": by_rule}
+        saved, self.inherit = self.inherit, role
+        try:
+            with self.within(attrs):
+                self.block(part, **role)
+                self.children(el, fmt, case, part, attrs)
+                self.flush()
+        finally:
+            self.inherit = saved
 
     # -- decisions
     def decision(self, el, rule_id: str, d: Decision, fmt, case, part, attrs) -> bool:
@@ -507,6 +596,12 @@ class _Walk:
                                              group=id(el.getparent()), **_writing(attrs)))
             case Picture():
                 self.picture(el, d, part)
+            case Text(attr=attr):
+                value = el.get(attr) or next((e.get(attr) for e in el.iterdescendants() if isinstance(e.tag, str)
+                                              and e.get(attr)), None)
+                if not value or not value.strip():
+                    return False
+                self.emit(" ".join(value.split()), fmt, part, case, **attrs)
             case Caption():
                 self.as_block(el, TextBlock(role="caption"), fmt, case, part, attrs)
             case Note():

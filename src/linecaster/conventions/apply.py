@@ -53,3 +53,25 @@ class Conventions:
             if node not in decided:
                 cov.unmapped.update(self.matcher.features(node))
         return decided, cov
+
+
+def embodied(declared, text: str) -> tuple[list[str], dict[str, int]]:
+    """Of the normalizations a source declares for its transcription (``ResolvedConventions.transcription``), those
+    a page's ``text`` embodies, and for each of the others how many of its characters the normalization would
+    change: a page that writes ſ against its wiki's rule is not a page with the long s as s. Only a normalization
+    of characters can be checked (``linecaster.catalog.schema.TEXT_RULES``); one of structure (words divided
+    across lines rejoined) is taken as declared."""
+    from linecaster.catalog.registry import catalog
+    from linecaster.catalog.schema import TEXT_RULES
+    from linecaster.normalization.rules import apply_rule
+
+    kept, broken = [], {}
+    chars = set(text)
+    for nid in declared:
+        rule = catalog().normalization(nid).rule
+        kind = next(k for k, v in rule.items() if v is not None)
+        if kind not in TEXT_RULES or apply_rule(text, rule) == text:
+            kept.append(nid)
+            continue
+        broken[nid] = sum(text.count(ch) for ch in chars if apply_rule(ch, rule) != ch) or 1
+    return kept, broken

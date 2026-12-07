@@ -281,7 +281,20 @@ motivation is left out.
 
 `HtmlConverter` reads an HTML tree into a transcription by HTML's own semantics (blocks, headings, lists, tables,
 pictures, MathML formulas, DPUB-ARIA furniture and notes, the CSS that decides what is printed) and, where a run
-names them, a source's [conventions](catalog.md). What the page says of its writing is recorded as `language` and
+names them, a source's [conventions](catalog.md).
+
+- **Roles**: an element that is a heading (`h1` to `h6`, the ARIA role `heading` with its `aria-level`, level 2
+  without one), a caption or a list item is that with its text in a paragraph of its own inside it; in the page's
+  header and footer (`doc-pageheader`, `doc-pagefooter`) text is furniture whatever element holds it.
+- **CSS** (the page's `<style>` sheets and inline styles, cascaded): `display: none` is not there, `visibility:
+  hidden` prints nothing, `text-transform` sets the letters' case, and the strings a `::before` or `::after`
+  rule's `content` generates are text with the element's first and last text. A `content` that counts
+  (`counter()`, a list's `::marker`) generates nothing, nor does a leader (one mark repeated).
+- **What the source declares of its transcription** (the conventions' `transcription`) is checked on each page: a
+  normalization of characters the page's text does not embody is left out of that page's `Source.normalized` and
+  counted in the importer's measurement `not_normalized` (a page with ſ under conventions that say `long-s`).
+
+What the page says of its writing is recorded as `language` and
 `direction` classifications, each on the narrowest thing it differs on, by whoever the text is by:
 
 | HTML | Recorded as |

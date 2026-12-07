@@ -5,15 +5,17 @@ format: html
 extends: mediawiki
 description: >-
   English Wikisource's templates, as the classes and attributes their output carries: running heads, the end of a
-  page's paragraph, corrections and tooltips, sidenotes, ditto marks, dot leaders, figures, editors' errata,
-  stanzas across a page break and words divided across a page break.
+  page's paragraph, corrections and tooltips, sidenotes, ditto marks, dot leaders, figures and their captions,
+  initials set as pictures, editors' errata, stanzas across a page break and words divided
+  across a page break.
 source:
   wiki: English Wikisource (en.wikisource.org)
   dump: enwikisource-20261101-pages-articles (Template, Module and Index namespaces)
   importer: import.mediawiki.v1 (linecaster-mediawiki 0.1.1, wikitextprocessor 6f96ddf)
 # what the transcription already is (Wikisource:Style guide/Orthography; Help:Beginner's guide to typography): the
 # long s as s, typographic ligatures as their letters (æ and œ kept), r rotunda modernized, a word broken over two
-# lines rejoined (a true hyphen kept); MediaWiki's NFC
+# lines rejoined (a true hyphen kept); MediaWiki's NFC. A page whose editors wrote ſ ({{ls}}) or a ligature after
+# all keeps it as they wrote it, and its record does not say long-s or ligatures (the importer checks each page)
 transcription:
 - nfc
 - long-s
@@ -79,12 +81,25 @@ rules:
   decision: caption
   why: "{{FreedImg}} prints a figure's caption under or over it."
   decided: 2026-11-14
+- id: class-figure-captions
+  match: {kind: tree, css: .wst-figure-caption}
+  decision: caption
+  why: "{{class figure}} prints a figure's caption (its number and its legend) under the figure, in this element."
+  decided: 2026-12-07
 - id: figure-boxes
   match: {kind: tree, css: span.wst-freedimg}
   decision: text_block
   params: {role: picture}
   why: "{{FreedImg/span}} sets a figure in spans; its box is a block of its own, as the figure is on the page."
   decided: 2026-11-14
+- id: initial-pictures
+  match: {kind: tree, css: ".dropinitial-initial img[alt]"}
+  decision: text
+  params: {attr: alt}
+  why: >-
+    {{dropinitial|A|image=...}} sets a decorated initial as a picture of it and gives the letter as the picture's
+    alternative text; the page prints the letter, and the word goes on after it ("A", then "Lthough").
+  decided: 2026-12-07
 - id: errata-notes
   match: {kind: tree, css: "aside[data-group=errata]"}
   decision: remove

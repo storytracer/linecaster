@@ -13,9 +13,21 @@ with templates whose output is HTML with classes of their own (`wst-*`, `ws-*`) 
 the running head's left, centre and right (`{{RunningHeader}}`, `{{rh}}`), centred and indented blocks, poems
 (`{{ppoem}}`), sidenotes, ditto marks, dot leaders in tables of contents, figures (`{{FreedImg}}`), corrections of
 printing errors (`{{SIC}}`) and notes of the editors (`{{tooltip}}`, `{{Errata}}`). Most of it is read by HTML's own
-semantics: blocks and inline elements, `visibility: hidden` (`{{dhr}}`, `{{gap}}`), `text-transform` in the
-style sheets (`{{uc}}`, an Index's styles), ARIA headings, `lang`. The rules say the rest: what a class means where
-HTML does not.
+semantics: blocks and inline elements, `visibility: hidden` (`{{dhr}}`, `{{gap}}`, `{{ht}}`), `text-transform` in
+the style sheets (`{{uc}}`, an Index's styles), the text a style sheet generates (`::after`: the dash after a
+run-in heading), ARIA headings (`{{ph}}` and its kinds write `role="heading"`), `lang`. The rules say the rest:
+what a class means where HTML does not.
+
+- **The Index's style sheet** (`Index:<file>/styles.css`) applies to every page of the index, as ProofreadPage
+  applies it: a book's own case for its headings and table captions, its dashes and spaces after run-in
+  headings, the dots it prints in an empty cell.
+- **Initials**: `{{dropinitial}}` writes the initial in spans of its own and a category link after them; the
+  rest of the word follows the link directly and is the page's text (a link's trail). An initial set as a
+  picture (`image=`) has the letter as the picture's alternative text: the rule `initial-pictures` reads it as
+  that letter, in its line. Where the editors put a space between the template and the rest of the word
+  (`{{di|O|image=...}} {{uc|nce}}`), the text has it ("O NCE").
+- **Figures of `{{class figure}}`**: the caption (`wst-figure-caption`) is a caption (rule
+  `class-figure-captions`).
 
 A page's last paragraph runs on onto the next page unless the page ends it: `{{nop}}` marks the end of a paragraph
 at a page's end.
@@ -37,6 +49,12 @@ The transcription itself is already normalized, and the entry says so (`transcri
 ﬅ) as their letters, æ and œ kept, r rotunda modernized ([Wikisource:Style guide/Orthography]); a word broken over
 two lines is rejoined, a true hyphen kept ([Help:Beginner's guide to typography]); MediaWiki stores the text in NFC.
 
+Not every page follows the rule: some editors keep the long s (`{{ls}}`, the class `typographic-long-s`, which a
+reader's gadget may show as s; a few type ſ) or a ligature (ﬁ, ﬂ). Such a page's text is as its editors wrote it,
+and its record does not claim what its text does not embody: the importer checks every page and leaves `long-s`
+or `ligatures` out of that page's `Source.normalized` (counted in its measurement `not_normalized`). A
+transcription strategy or a comparison lane with `long-s` and `ligatures` writes s, fi and fl for every page.
+
 [Wikisource:Style guide/Orthography]: https://en.wikisource.org/wiki/Wikisource:Style_guide/Orthography
 [Help:Beginner's guide to typography]: https://en.wikisource.org/wiki/Help:Beginner%27s_guide_to_typography
 
@@ -46,6 +64,15 @@ two lines is rejoined, a true hyphen kept ([Help:Beginner's guide to typography]
   editor's note, its text followed by "(Wikisource contributor note)"). Its text is read as printed text.
 - A word divided across two pages is joined only where an item's pages are read together, not on one page.
 - What `{{FreedImg}}` and a file link show is a picture region with the file's name; the importer has no image.
+- A numbered list's markers. `{{*!}}` and its kinds write an `ol` (`wst_olist`) whose numbers the browser counts,
+  in the form the Index's style sheet gives them (`::marker`, CSS counters: "(a)", "1.—"); the importer generates
+  no counters, so the numbers the page prints are not in the text. The items are list items.
+- `{{TOC page listing}}` inside a `{{TOC begin}}` table stands between the table's rows; its label ("PAGE") is
+  not read.
+- A call of a template that does not exist, or one its editor left unclosed, prints the template's name
+  ("Template:fine#") as MediaWiki prints it; the text it was meant to hold is not on the page.
+- The classes no rule names are read by HTML's semantics. Most are typography and layout (centred, smaller,
+  small capitals) or print nothing (spacing, rules, anchors); the importer counts them (`unmapped`).
 
 ## Open questions
 

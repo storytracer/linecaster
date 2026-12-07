@@ -472,3 +472,51 @@ def test_the_siteinfo_a_dump_ships_is_read_as_it_is(tmp_path):
         json.dump(api, f)
     folder = intake(tmp_path / "site", [dump], shipped, texvc=False)
     assert json.loads((folder / "namespaces.json").read_text())["Page"]["subpages"] is True
+
+
+def test_the_letters_after_a_link_are_text(site, tmp_path):
+    """A link's trail: ``[[dog]]s`` prints dogs; after a link that prints nothing (a category's) the letters stay
+    too, the rest of the word it stands in."""
+    from linecaster_mediawiki import PageReader
+
+    t = PageReader(site).read("A [[dog]]s life, [[cat|feline]]ish. F[[Category:Initials]]AREWELL! since never.",
+                              "Page:Book.pdf/1").transcription
+    assert t.text == "A dogs life, felineish. FAREWELL! since never."
+
+
+def test_a_picture_inside_an_inline_element_stands_in_its_line_with_its_alt(site):
+    """An unframed file inside an inline element (a template's span) is an ``img`` there, with its ``alt``, for a
+    wiki's conventions to read (an initial set as a picture); alone in the text it is a figure, as before."""
+    from linecaster_mediawiki.html import HtmlBuilder
+    from linecaster_mediawiki import PageReader
+
+    r = PageReader(site)
+    w = site.wtp()
+    w.start_page("Page:Book.pdf/1")
+    text = '<span class="initial">[[File:Initial A.png|40px|alt=A]]</span>Lthough.\n\n[[File:Plate.png|300px]]'
+    root = HtmlBuilder(site, r.styles, []).build(w.parse(text, expand_all=True)).root
+    inline, block = root.iter("img")
+    assert inline.getparent().get("class") == "initial" and inline.get("alt") == "A"
+    assert block.getparent().tag == "figure" and block.get("alt") is None
+
+
+def test_the_index_s_style_sheet_applies_to_its_pages(tmp_path, no_network):
+    """ProofreadPage applies ``Index:<file>/styles.css`` to the index's pages: its rules reach the cascade."""
+    import bz2
+
+    from linecaster_mediawiki import PageReader, Site
+    from linecaster_mediawiki.intake import intake
+
+    sheet = ('<page><title>Index:Book.pdf/styles.css</title><ns>106</ns><id>90</id><revision><id>91</id>'
+             '<model>sanitized-css</model><text>.mw-parser-output .shout { text-transform: uppercase }</text>'
+             '</revision></page>')
+    dump = tmp_path / "dump.xml.bz2"
+    dump.write_bytes(bz2.compress(DUMP.replace(
+        '<namespace key="104" case="first-letter">Page</namespace>',
+        '<namespace key="104" case="first-letter">Page</namespace>'
+        '<namespace key="106" case="first-letter">Index</namespace>').replace("</mediawiki>", sheet + "</mediawiki>")
+        .encode("utf-8")))
+    r = PageReader(Site(intake(tmp_path / "site", [dump], namespaces=(106,), texvc=False)))
+    assert r.index_styles("Page:Book.pdf/7") and r.index_styles("Page:Other.pdf/7") is None
+    assert r.read('A <span class="shout">loud</span> word.', "Page:Book.pdf/7").transcription.text == "A LOUD word."
+    assert r.read('A <span class="shout">loud</span> word.', "Page:Other.pdf/7").transcription.text == "A loud word."

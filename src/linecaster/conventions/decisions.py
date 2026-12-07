@@ -96,6 +96,15 @@ class Picture(Decision):
     attr: str = "src"
 
 
+class Text(Decision):
+    """No text in the source, text on the page (an initial set as a picture, with the letter as its alternative
+    text): read as the text ``attr`` holds, in the line where it stands; without that attribute it is what HTML
+    says it is."""
+
+    name: ClassVar[str] = "text"
+    attr: str = "alt"
+
+
 class Caption(Decision):
     """The caption of the picture or table it belongs to."""
 
@@ -181,7 +190,7 @@ class Describe(Decision):
 
 
 #: linecaster's own decisions, by name
-DECISIONS: dict[str, type[Decision]] = {c.name: c for c in (Remove, Invisible, Unwrap, TextBlock, Cell, Picture, Caption,
+DECISIONS: dict[str, type[Decision]] = {c.name: c for c in (Remove, Invisible, Unwrap, TextBlock, Cell, Picture, Text, Caption,
                                                              Note, Edit, Language, Format, Break, Continues, RunsOn,
                                                              Describe)}
 
