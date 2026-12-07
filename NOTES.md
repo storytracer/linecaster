@@ -19,11 +19,11 @@ Decisions:
 - **PaddleX's pipeline is run, not ported** (`paddlex.recognition.paddleocr-vl.v1`), as `surya.recognition.v1` runs
   its package: PaddleX's box filtering, block merging, crops, prompts and Markdown assembly are the pipeline's own
   code. Its two differences from the driver: the layout model is the ONNX export on ONNX Runtime (the driver: the
-  Paddle format on Paddle Inference 3.4.0, which has no aarch64 GPU build), and one page goes through the pipeline at
+  Paddle format on Paddle Inference 3.4.0), and one page goes through the pipeline at
   a time (the driver: 64). vLLM's memory share is the recipe's default 0.7; the leaderboard's job set 0.85 on a
   96 GB card.
-- **PaddleX 3.8.0 in the PaddleX environment** (was 3.7.2, which does not know PP-DocLayoutV4). Between the two
-  releases PaddleX's inference code changed in its layout module only, besides what is new. `pp-doclayoutv3` and
+- **PaddleX 3.8.0 in the PaddleX environment** (was 3.7.2, which does not know PP-DocLayoutV4). Of the PaddleX
+  modules these engines run, only the layout module's files differ between the two releases. `pp-doclayoutv3` and
   `pp-doclayout-plus-l` on ten pages of a 60-page sample of historical book scans, CPU provider: the page records'
   regions, polygons, scores and orders identical under both (byte for byte, once dates and timings are left out).
   Lines, tables and formulas were not compared: their PaddleX modules are the same files in both releases.
