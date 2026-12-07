@@ -28,14 +28,15 @@ def test_conformance_on_the_gpu():
 
 class _Library:
     """A stand-in for the library's paged engine: every step moves the waiting sequences into the batch, then each
-    running sequence gets one token; a sequence is done after ``steps`` tokens. It notes the largest batch."""
+    running sequence gets one token (once ``together`` sequences run at once); a sequence is done after ``steps``
+    tokens. It notes the largest batch."""
 
-    def __init__(self, steps: int = 3, fail_at: int | None = None):
+    def __init__(self, steps: int = 3, fail_at: int | None = None, together: int = 1):
         self.waiting, self.running, self.done = deque(), deque(), deque()
         self.paged_kv_cache = SimpleNamespace(free_batch_idx=[0], erase=lambda i: None)
         self._input_pos, self._rope_pos_t = {}, {}
         self._decode_run_lengths, self._prefill_batch_sizes, self._prefill_token_counts = [], [], []
-        self.steps, self.fail_at, self.calls, self.largest = steps, fail_at, 0, 0
+        self.steps, self.fail_at, self.calls, self.largest, self.together = steps, fail_at, 0, 0, together
 
     @staticmethod
     def _make_ocr_prompt(category="plain"):
@@ -59,6 +60,8 @@ class _Library:
             seq.batch_idx, seq.tokens = None, 0
             self.running.append(seq)
         self.largest = max(self.largest, len(self.running))
+        if len(self.running) < self.together:               # the batch is not full yet: nothing is decoded
+            return
         import torch
 
         for seq in list(self.running):
@@ -96,7 +99,7 @@ def test_a_page_goes_through_the_library_s_loop(monkeypatch):
 
 
 def test_pages_handed_over_together_are_read_in_one_batch(monkeypatch):
-    library = _Library(steps=40)
+    library = _Library(steps=3, together=4)                # no page is done before all four are in the batch
     engine = _engine(library, monkeypatch, max_in_flight=4)
     image = np.asarray(sample_page().convert("RGB"))
     results, errors = [], []
@@ -114,7 +117,7 @@ def test_pages_handed_over_together_are_read_in_one_batch(monkeypatch):
         for t in threads:
             t.join(30)
         assert not errors and len(results) == 4 and len(set(results)) == 1
-        assert library.largest > 1 and engine.max_in_flight == 4          # the library batched them
+        assert library.largest == 4 == engine.max_in_flight               # the library batched them
     finally:
         engine.close()
 
