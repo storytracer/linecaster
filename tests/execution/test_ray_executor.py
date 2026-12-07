@@ -299,16 +299,16 @@ def test_a_worker_finds_the_driver_s_script_in_its_copy_of_the_code(tmp_path, mo
 
     copy = tmp_path / "ray-copy"
     (copy / "recipes").mkdir(parents=True)
-    (copy / "recipes" / "squiddle.py").write_text("")
+    (copy / "recipes" / "some-recipe.py").write_text("")
     monkeypatch.chdir(copy)
     monkeypatch.setenv(run.CODE_ROOT_ENV, "/work/code/abc")
-    assert run.here("/work/code/abc/recipes/squiddle.py") == str(copy / "recipes" / "squiddle.py")
+    assert run.here("/work/code/abc/recipes/some-recipe.py") == str(copy / "recipes" / "some-recipe.py")
     assert run.here("/elsewhere/x.py") == "/elsewhere/x.py"
-    assert run.here(str(copy / "recipes" / "squiddle.py")) == str(copy / "recipes" / "squiddle.py")
-    cmd = serve_command([], script="/work/code/abc/recipes/squiddle.py")
-    assert cmd[:5] == ["uv", "run", "--quiet", "--script", str(copy / "recipes" / "squiddle.py")]
+    assert run.here(str(copy / "recipes" / "some-recipe.py")) == str(copy / "recipes" / "some-recipe.py")
+    cmd = serve_command([], script="/work/code/abc/recipes/some-recipe.py")
+    assert cmd[:5] == ["uv", "run", "--quiet", "--script", str(copy / "recipes" / "some-recipe.py")]
     monkeypatch.chdir(tmp_path)                       # a worker that moved to the launch folder (worker_python)
     monkeypatch.setenv(run.WORKING_DIR_ENV, str(copy))
-    assert run.here("/work/code/abc/recipes/squiddle.py") == str(copy / "recipes" / "squiddle.py")
+    assert run.here("/work/code/abc/recipes/some-recipe.py") == str(copy / "recipes" / "some-recipe.py")
     monkeypatch.delenv(run.CODE_ROOT_ENV)
-    assert run.here("/work/code/abc/recipes/squiddle.py") == "/work/code/abc/recipes/squiddle.py"
+    assert run.here("/work/code/abc/recipes/some-recipe.py") == "/work/code/abc/recipes/some-recipe.py"

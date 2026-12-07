@@ -20,9 +20,9 @@ def test_commands_become_verbs_and_nouns():
         ("uv run --locked pipelines/transcribe_vlm.py IN OUT --backend=in-process", "linecaster transcribe IN OUT"),
         ("uv run pipelines/harvest.py urls.txt out/ --tasks 8", "linecaster harvest urls.txt out/ --tasks 8"),
         ("uv run pipelines/import_transcriptions.py IN OUT", "linecaster import IN OUT"),
-        ("uv run recipes/squiddle.py scans/ out/", "linecaster transcribe --recipe squiddle scans/ out/"),
-        ("uv run https://example.org/raw/v0.13.2/recipes/squiddle.py IN OUT",
-         "linecaster transcribe --recipe squiddle IN OUT"),
+        ("uv run recipes/some-recipe.py scans/ out/", "linecaster transcribe --recipe some-recipe scans/ out/"),
+        ("uv run https://example.org/raw/v0.13.2/recipes/some-recipe.py IN OUT",
+         "linecaster transcribe --recipe some-recipe IN OUT"),
         ("linecaster presets --kind recognition", "linecaster presets list --kind recognition"),
         ("linecaster presets list", "linecaster presets list"),
         ("linecaster sample write OUT", "linecaster sample write OUT"),
@@ -44,7 +44,7 @@ def test_templates_keep_the_name_the_code_uses():
 def test_what_needs_a_decision_is_reported_not_rewritten(tmp_path, capsys):
     tool = _tool()
     script = tmp_path / "run.sh"
-    text = ("uv run launch.py squiddle IN OUT\n"
+    text = ("uv run launch.py some-recipe IN OUT\n"
             "uv run pipelines/score.py RUN --ground-truth TRUTH\n"
             "ENDPOINT=http://127.0.0.1:8100/v1\n")
     script.write_text(text)

@@ -62,7 +62,7 @@ Every page gets a trace context (`doc.metadata["trace"]["traceparent"]`, W3C, fl
 otherwise). The spans of an unsampled page are recorded but not sampled and held per page in a span processor
 (`linecaster.tracing.export.PageBuffer`) until the page's root ends: if the page failed in the stage they are
 exported, otherwise dropped. The memory this takes is bounded by the pages in flight: about 3 KB per ended span,
-one per component and two per request (about 40 KB per page for the twelve components of the squiddle recipe). In-process a
+one per component and two per request (about 40 KB per page for the twelve components of the recipe `kraken-ppocrv6-medium-doclayoutv3`). In-process a
 page or two are in flight; a served component holds at most its window and its result queue (`max_window` + 4 ×
 `max_window` pages), so with the default window of 32 and five served components about 800 pages, some 30 MB. A page
 dropped by a component is held until the task ends. `linecaster serve` records nothing for an

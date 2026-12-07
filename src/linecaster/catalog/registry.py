@@ -88,8 +88,8 @@ def _warn_once(ref: str, message: str, category: type[Warning]) -> None:
 
 def entry_id(ref: str, kind: str | None = None) -> str:
     """The entry a reference names: ``id``, or ``id@N`` from before 0.10, whose edition is dropped with a warning
-    (once per reference): catalog entries carry no edition, the release versions them, so ``squiddle`` is this
-    release's ``squiddle``, which may differ from what 0.9 ran (reproduce that with the version its record names).
+    (once per reference): catalog entries carry no edition, the release versions them, so ``kraken-ppocrv6-medium-doclayoutv3`` is this
+    release's ``kraken-ppocrv6-medium-doclayoutv3``, which may differ from what 0.9 ran (reproduce that with the version its record names).
     An id a release renamed (``RENAMED``) resolves to its new id, with a warning. For a preset (``kind``
     ``preset``), ``id@N`` of an id that names another entry today (``PRESET_EDITIONS_RENAMED``) resolves to the entry
     it was: ``lightonocr-3-0.8b@3`` is ``lightonocr-3-0.8b-plain``."""

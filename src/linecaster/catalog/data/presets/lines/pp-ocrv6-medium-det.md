@@ -1,4 +1,4 @@
-PP-OCRv6 medium text-line detection on the whole page, on ONNX Runtime; the squiddle combination's line step.
+PP-OCRv6 medium text-line detection on the whole page, on ONNX Runtime; the line step of the recipe `kraken-ppocrv6-medium-doclayoutv3`.
 PaddleX's own OCR pipeline uses it in place of PP-OCRv5 server.
 
 `unclip_ratio` 1.5, PaddleOCR's own default: wider boxes shrink the glyphs in the recognizer's input, tighter

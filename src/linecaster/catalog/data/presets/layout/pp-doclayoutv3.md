@@ -1,4 +1,4 @@
-The squiddle combination's layout step: PP-DocLayoutV3 (PaddleOCR-VL-1.5's layout model) on ONNX Runtime.
+The layout step of the recipe `kraken-ppocrv6-medium-doclayoutv3`: PP-DocLayoutV3 (PaddleOCR-VL-1.5's layout model) on ONNX Runtime.
 Unlike PP-DocLayout_plus-L it predicts region polygons and the reading order itself: PaddleX returns the boxes sorted by the model's order, so the list position is the
 reading order (furniture included) and no XY-cut is needed.
 

@@ -14,7 +14,7 @@ to ``OUT/timings.json``, Ray Data's stats to ``OUT/ray-stats.txt``.
 leaving out every step's ``measurements.seconds`` and ``measurements.datetime``.
 
     PY=$(uv python find --script pipelines/transcribe.py)
-    $PY tests/integration/ray_data_spike.py IMAGES OUT [--recipe squiddle] [--compare RUN]
+    $PY tests/integration/ray_data_spike.py IMAGES OUT [--recipe kraken-ppocrv6-medium-doclayoutv3] [--compare RUN]
     $PY tests/integration/ray_data_spike.py --compare-only RUN OUT     # compare an earlier spike's OUT again
 
 Ray starts locally with the loopback address only (nothing listens on other interfaces; checked while the actors
@@ -252,7 +252,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("images", nargs="?", help="a folder of page images")
     ap.add_argument("out", help="where the spike writes pages.json, timings.json, ray-stats.txt")
-    ap.add_argument("--recipe", default="squiddle")
+    ap.add_argument("--recipe", default="kraken-ppocrv6-medium-doclayoutv3")
     ap.add_argument("--compare", metavar="RUN", help="a normal run's folder (RUN/pages/*.jsonl.gz)")
     ap.add_argument("--compare-only", metavar="RUN", help="only compare OUT/pages.json with RUN")
     ap.add_argument("--transcription", default="ocr_new")

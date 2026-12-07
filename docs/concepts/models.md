@@ -39,7 +39,8 @@ That is why presets of different libraries combine freely, and why you never ins
 ## Recipes
 
 A recipe is a tested combination: one preset for each slot of a pipeline template, plus options such as the texts
-to write. `linecaster transcribe scans/ out/ --recipe squiddle` runs the recipe `squiddle`.
+to write. `linecaster transcribe scans/ out/ --recipe kraken-ppocrv6-medium-doclayoutv3`
+runs the recipe of that name.
 
 ## Nothing changes unseen
 

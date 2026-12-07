@@ -1,6 +1,6 @@
 PaddleX's `table_recognition_v2` pipeline on every `table` region, fed with the page's own lines and their
 recognized text instead of its own OCR (`use_ocr_model=False` with an external OCR result); the cells come back
-with our text in PaddleX's HTML. The squiddle combination's table step.
+with our text in PaddleX's HTML. The table step of the recipe `kraken-ppocrv6-medium-doclayoutv3`.
 
 - SLANet_plus end to end for both table classes (`e2e`: structure and cell boxes from SLANet_plus's own
   prediction, the RT-DETR cell detectors unused), linecaster's choice where PP-StructureV3 uses SLANeXt_wired with

@@ -40,7 +40,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   dependency keeps linecaster usable by all of them.
 - **No project chains in linecaster.** It ships components, backends, the data model, the run layout, the job helpers
   and pipeline-building helpers; pipelines only as pipeline templates (`linecaster.templates`, the verbs of the
-  command line), recipes as catalog entries, and in `tests/`. A recipe's name is neutral (`squiddle`); a downstream project may be named after it, and its
+  command line), recipes as catalog entries, and in `tests/`. A recipe is named after its components (`<recognizer>-<layout model>`: `kraken-ppocrv6-medium-doclayoutv3`), never after a project; a downstream project's
   pipeline lives in its own repository.
 - **Generic readers only**: folders, buckets, HF datasets, and the standards for items' manifests (IIIF
   Presentation, METS/MODS, also via OAI-PMH), which linecaster parses itself (`linecaster.formats.manifests`), and
@@ -142,7 +142,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   ignores them, and `jobs.dependencies` takes them from the script's lock. A source then has one place, and a script
   names no package only to carry its source.
 - **An engine package's environment keeps the versions its presets were validated with.** The environments of
-  kraken and PaddleX hold the third-party versions the `squiddle` recipe was locked at, so the recipe reads as it
+  kraken and PaddleX hold the third-party versions the recipe `kraken-ppocrv6-medium-doclayoutv3` was locked at, so the recipe reads as it
   did; a lock that moves one of them (Pillow, ONNX Runtime, transformers, torch) is a change of outputs, named in
   CHANGELOG.md.
 - **A recipe needs no environment of its own**: it stays YAML in the catalog, and each of its presets runs in its
@@ -176,7 +176,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   normalization (NFC, the long s, ligatures, a division mark removed, rows joined) is applied only when a text is
   written or compared, by the transcription strategy that text names (`literal`, or the catalog's normalizations in
   order), and no default names one. Dehyphenation, modernizing letter forms and the like are language- and
-  script-specific, opinionated decisions: a recipe may choose them (`squiddle`'s `unicode-marks`), a default never.
+  script-specific, opinionated decisions: a recipe may choose them (`kraken-ppocrv6-medium-doclayoutv3`'s `unicode-marks`), a default never.
   Under `flow` a division mark nothing resolved is joined without a space and kept (`de-pends`): nothing is guessed.
   A measurement showed why (94.5 % of compounds divided at their own hyphen wrongly joined by a rule that looked
   safe); a silent change of a ground truth's or a corpus's text is a fault no one sees.

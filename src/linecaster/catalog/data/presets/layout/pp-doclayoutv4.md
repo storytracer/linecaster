@@ -15,4 +15,8 @@ and per-class box merging (`large` for chart, display and inline formula, doc an
 - `paddleocr-vl-1.8-doclayoutv4` runs this model inside PaddleX's own PaddleOCR-VL-1.8 pipeline; this preset is the
   model as a layout step of its own, for any recognizer.
 
-Experimental: not measured on ground truth.
+- On a page without anything printed the model mostly returns one `text` region as large as the page
+  (`pp-doclayoutv3` returns none). A line step finds no line in it.
+
+Experimental: before line detection and a line recognizer on a 60-page sample only (the recipes
+`kraken-ppocrv6-medium-doclayoutv4` and `tesseract-best-eng-doclayoutv4`, NOTES.md).

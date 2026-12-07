@@ -291,11 +291,11 @@ def test_a_reference_from_before_0_10_resolves_with_a_warning():
     from linecaster.catalog.registry import EditionWarning
 
     c = Catalog()
-    with pytest.warns(EditionWarning, match="squiddle@2"):
-        r = c.resolve_recipe("squiddle@2")
-    assert r.ref == "squiddle" and r.sha256 == c.dirs[0].read_index()["recipes"]["squiddle"]["sha256"]
+    with pytest.warns(EditionWarning, match="kraken-ppocrv6-medium-doclayoutv3@2"):
+        r = c.resolve_recipe("kraken-ppocrv6-medium-doclayoutv3@2")
+    assert r.ref == "kraken-ppocrv6-medium-doclayoutv3" and r.sha256 == c.dirs[0].read_index()["recipes"]["kraken-ppocrv6-medium-doclayoutv3"]["sha256"]
     with pytest.warns(EditionWarning, match="changed since that run"):
-        c.resolve_recipe("squiddle", sha256="sha256:" + "0" * 64)
+        c.resolve_recipe("kraken-ppocrv6-medium-doclayoutv3", sha256="sha256:" + "0" * 64)
 
 
 def test_lightonocr_3_grounding_is_the_bare_preset_since_0_10_4():
@@ -341,14 +341,14 @@ def test_describing_a_recipe_imports_no_engine():
 
     check = ("import json, sys\n"
              "from linecaster.execution.run import describe_recipe\n"
-             "d = describe_recipe('squiddle')\n"
+             "d = describe_recipe('kraken-ppocrv6-medium-doclayoutv3')\n"
              "heavy = ('linecaster_kraken', 'linecaster_paddlex', 'linecaster_tesseract', 'kraken', 'torch', "
              "'onnxruntime', 'paddlex')\n"
              "print(json.dumps({'sha': d['pipeline_sha256'], 'loaded': sorted(m for m in sys.modules "
              "if m.split('.')[0] in heavy)}))\n")
     out = json.loads(subprocess.run([sys.executable, "-c", check], capture_output=True, text=True, check=True).stdout)
     assert out["loaded"] == []
-    assert out["sha"] == Catalog().dirs[0].read_index()["recipes"]["squiddle"]["pipeline_sha256"]
+    assert out["sha"] == Catalog().dirs[0].read_index()["recipes"]["kraken-ppocrv6-medium-doclayoutv3"]["pipeline_sha256"]
 
 
 def test_a_missing_engine_names_its_package_and_its_environment():

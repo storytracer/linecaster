@@ -216,7 +216,7 @@ def _run(tmp_path: Path):
                      ("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbr at dawn."])])
     _records(tmp_path / "gt", "ground_truth", truth)
     _records(tmp_path / "run" / "pages", "ocr_new", {IDS[0]: _truth(), IDS[1]: swapped})
-    (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "recipe": {"ref": "squiddle"}}))
+    (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "recipe": {"ref": "kraken-ppocrv6-medium-doclayoutv3"}}))
     bench = {"schema": "linecaster.benchmark/2", "id": "test-gt", "dataset": {"repo": "example.org/gt@0123abc",
                                                                               "importer": "docling"},
              "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "supports": {"reading_order": True},

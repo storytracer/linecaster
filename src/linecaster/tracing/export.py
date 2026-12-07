@@ -133,7 +133,7 @@ class PageBuffer(SpanProcessor):
     this stage), the held spans and the root go on, marked sampled; otherwise they are dropped.
 
     Memory: the ended spans of the units in flight, about 3 KB each (measured), one per component and two per request
-    (about 40 KB per page for the twelve components of the squiddle recipe). In-process a page or two are in flight; a
+    (about 40 KB per page for the twelve components of the recipe `kraken-ppocrv6-medium-doclayoutv3`). In-process a page or two are in flight; a
     served component holds at most its window and its result queue (``max_window`` + ``4 × max_window`` pages), so with
     the default window of 32 and five served components about 800 pages, some 30 MB. A unit that never reaches the end
     of the stage (a component dropped it) is held until the task ends."""

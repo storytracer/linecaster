@@ -1,5 +1,5 @@
 The rows of each text region grouped into paragraphs, from
-geometry and Unicode's character properties, never from a language name; the squiddle combination's recomposition.
+geometry and Unicode's character properties, never from a language name; the recomposition of the recipe `kraken-ppocrv6-medium-doclayoutv3`.
 It decides structure only (where a paragraph breaks and where it runs on) and changes no text: a transcription
 strategy writes the text (`flow` joins the rows; `unicode-marks` resolves division marks by the rule below).
 

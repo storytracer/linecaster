@@ -42,7 +42,7 @@ def _setup(tmp_path: Path, misread: bool = True):
     _records(tmp_path / "gt", "ground_truth", truth)
     _records(tmp_path / "run" / "pages", "ocr_new", out)
     (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "pipeline_sha256": "sha256:" + "1" * 64,
-                                                            "recipe": {"ref": "squiddle"}}))
+                                                            "recipe": {"ref": "kraken-ppocrv6-medium-doclayoutv3"}}))
     bench = {"schema": "linecaster.benchmark/1", "id": "test-gt", "edition": 1,
              "dataset": {"repo": "example.org/gt@0123abc", "importer": "docling"},
              "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "supports": {"roles": ["header", "footnote"]},
@@ -57,7 +57,7 @@ def test_score_writes_scores_and_evidence_that_name_what_was_measured(tmp_path, 
     printed = capsys.readouterr().out
     assert "eligible" in printed and "cer_full_diplomatic" in printed
     ev = yamlio.read(tmp_path / "run" / "scores" / "evidence.yaml")
-    assert ev["schema"] == "linecaster.evidence/3" and ev["recipe"] == "squiddle"
+    assert ev["schema"] == "linecaster.evidence/3" and ev["recipe"] == "kraken-ppocrv6-medium-doclayoutv3"
     assert ev["run"]["run_id"] == "0" * 32 and ev["run"]["pipeline_sha256"] == "sha256:" + "1" * 64
     assert ev["benchmark"]["ref"] == "test-gt@1" and ev["scoring"]["policy"]["id"] == "page-layers"
     assert [x["id"] for x in ev["scoring"]["lanes"]] == ["diplomatic", "alnum-nonmark"]      # benchmark/1, upgraded
@@ -123,7 +123,7 @@ def test_a_benchmark_checks_its_page_set_and_what_its_ground_truth_supports():
 def test_evidence_from_before_0_10_is_read_upgraded_and_compared_with_none():
     from linecaster.evaluation.evidence_format import Evidence3, read_evidence
 
-    old = {"schema": "linecaster.evidence/2", "recipe": "squiddle@2", "source": "own-run",
+    old = {"schema": "linecaster.evidence/2", "recipe": "kraken-ppocrv6-medium-doclayoutv3@2", "source": "own-run",
            "benchmark": {"ref": "b@1", "sha256": "sha256:" + "0" * 64},
            "scoring": {"policy": "page-layers@1", "lanes": ["alnum@2"], "scorer": "linecaster-scorer@1"},
            "metrics": {"cer": {"value": 0.1}}, "date": "2026-11-14"}

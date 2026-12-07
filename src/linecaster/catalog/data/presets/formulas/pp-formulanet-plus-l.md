@@ -3,4 +3,4 @@ LaTeX out, as a `Formula` of the region. The model runs on PaddleX's transformer
 transformers on torch, the same GPU as kraken); the official model source has no ONNX package for any formula
 model and Paddle Inference is not used. The page's crops are read together, `batch_size` 8 per pass, the
 line recognizer's batch size.
-The squiddle combination's formula step.
+The formula step of the recipe `kraken-ppocrv6-medium-doclayoutv3`.

@@ -107,13 +107,13 @@ Two more options are useful while you try things out:
 ## 7. Run a recipe
 
 Once a combination works for your material, it can be kept as a **recipe**: a named, tested set of presets, one
-for each step. Linecaster's catalog has the recipe `squiddle`, and `--recipe` names it:
+for each step. Linecaster's catalog has the recipe `kraken-ppocrv6-medium-doclayoutv3`, and `--recipe` names it:
 
 ```bash
-linecaster transcribe scans/ out-squiddle/ --recipe squiddle
+linecaster transcribe scans/ out-recipe/ --recipe kraken-ppocrv6-medium-doclayoutv3
 ```
 
-`squiddle` reads the text with kraken and the layout, lines, tables and formulas with PaddleX. The two libraries
+The recipe reads the text with kraken and the layout, lines, tables and formulas with PaddleX. The two libraries
 cannot be installed together with every other one, which is why each runs in its own environment, behind a small
 server the run starts and stops. You do not have to do anything for that.
 

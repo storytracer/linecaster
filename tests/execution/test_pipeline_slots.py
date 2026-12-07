@@ -49,11 +49,11 @@ def test_the_modular_page_files_are_named_by_item_or_flat_with_a_suffix():
     assert writer("--suffix", ".x").bucket_by_item
 
 
-def test_the_squiddle_recipe_fills_the_rule_based_slots():
-    (components,), _ = _stages(MODULAR, ["IN", "OUT", "--recipe", "squiddle"])
+def test_a_recipe_fills_the_rule_based_slots():
+    (components,), _ = _stages(MODULAR, ["IN", "OUT", "--recipe", "kraken-ppocrv6-medium-doclayoutv3"])
     assert [b for b in components if b in ("HierarchyDetector", "ParagraphBuilder", "DocumentComposer")] == [
         "HierarchyDetector", "ParagraphBuilder", "DocumentComposer"]
-    (components,), plan = _stages(MODULAR, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T",
+    (components,), plan = _stages(MODULAR, ["IN", "OUT", "--recipe", "kraken-ppocrv6-medium-doclayoutv3", "--item-texts", "T",
                                         "--text", "literal:txt", "--text", "latin-historic+unicode-marks+flow:md"])
     assert components[components.index("ItemAssembler"):] == [
         "ItemAssembler", "ParagraphBuilder", "DocumentComposer", "ItemDocumentWriter", "ItemTextWriter",
@@ -65,7 +65,7 @@ def test_the_squiddle_recipe_fills_the_rule_based_slots():
                                                                ["environments", "linecaster-kraken.py"]]
     writer = next(b for b in plan.stages[0].components if type(b).__name__ == "ItemDocumentWriter")
     assert writer.texts == (("literal", "txt"), ("latin-historic+unicode-marks+flow", "md"))
-    stages, plan = _stages(MODULAR, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T", "--tasks", "2"])
+    stages, plan = _stages(MODULAR, ["IN", "OUT", "--recipe", "kraken-ppocrv6-medium-doclayoutv3", "--item-texts", "T", "--tasks", "2"])
     assert [s.name for s in plan.stages] == ["pages", "items"]
     assert stages[1][:4] == ["PageRecordReader", "ItemAssembler", "ParagraphBuilder", "DocumentComposer"]
 
@@ -124,7 +124,7 @@ def test_a_recipes_server_started_by_a_task_hosts_each_model_once(monkeypatch):
 
     def options(ap):
         T.options(ap)
-        ap.set_defaults(recipe="squiddle")
+        ap.set_defaults(recipe="kraken-ppocrv6-medium-doclayoutv3")
 
     given = ["--port", "8100", "--preset", "layout=pp-doclayoutv3", "--preset", "recognition=kraken-ppocrv6-medium"]
     run.serve(given, options, T.models, T.PIPELINE, T.SLOTS)

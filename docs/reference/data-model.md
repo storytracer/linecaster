@@ -494,7 +494,7 @@ A **text** is a document written by a **transcription strategy** in a format: `<
 (`linecaster.catalog`: normalizations and strategies) applies its normalizations in order: rules on characters
 (`linecaster.normalization.rules`: `nfc`, `long-s`, `ligatures`, `r-rotunda`, `superscript-e`, ...) to every block's text
 and cell, and rules on the document: the source's edits, `divided-words`, `unicode-marks` (division marks resolved
-by squiddleocr's rule, the document's words as the lexicon), `flow` (the wraps joined: by a space, or none where
+by a language-free rule, the document's words as the lexicon), `flow` (the wraps joined: by a space, or none where
 Unicode's line breaking joins the words; a row that still ends in a division mark joined without a space, the mark
 kept). Spans, wraps and origins move with the text they cover. Nothing is written unless a run names it: by default
 the document as JSON, literal. The scope (full page or body only) is the layer choice when it is written

@@ -1,5 +1,5 @@
 The hierarchy of a page from its own type sizes, every rule a ratio to the body size (the
-median row height of the page's text regions); the squiddle combination's typography.
+median row height of the page's text regions); the typography of the recipe `kraken-ppocrv6-medium-doclayoutv3`.
 
 - `levels`: a heading whose rows are at least 2.5 times the body size is level 1, 1.7 times level 2, else level 3.
 - `demote` 1.2: a section header set in about the body size is text: typography classifies it as a paragraph

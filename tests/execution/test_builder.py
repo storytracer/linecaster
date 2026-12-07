@@ -569,9 +569,9 @@ def test_a_verb_runs_its_pipeline_in_the_pipelines_environment(monkeypatch):
     from linecaster import cli
     from linecaster.execution import run
 
-    cmd = cli.environment_command("pipeline", ["transcribe", "IN", "OUT", "--recipe", "squiddle"])
+    cmd = cli.environment_command("pipeline", ["transcribe", "IN", "OUT", "--recipe", "kraken-ppocrv6-medium-doclayoutv3"])
     assert cmd[:5] == ["uv", "run", "--quiet", "--locked", "--script"]
-    assert cmd[5].endswith("environments/linecaster-pipeline.py") and cmd[6:] == ["transcribe", "IN", "OUT", "--recipe", "squiddle"]
+    assert cmd[5].endswith("environments/linecaster-pipeline.py") and cmd[6:] == ["transcribe", "IN", "OUT", "--recipe", "kraken-ppocrv6-medium-doclayoutv3"]
     assert cli.environment_command("kraken", ["serve"])[5].endswith("environments/linecaster-kraken.py")
     assert cli.environment_command("no-such", ["serve"]) is None
     execs, runs = [], []

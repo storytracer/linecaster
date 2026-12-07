@@ -355,14 +355,14 @@ def test_an_installation_without_the_repository_knows_the_engine_packages(monkey
     from linecaster.core import model
     from linecaster.execution import environments, wiring
 
-    here = Catalog().recipe_pipeline("squiddle")["pipeline_sha256"]
+    here = Catalog().recipe_pipeline("kraken-ppocrv6-medium-doclayoutv3")["pipeline_sha256"]
     monkeypatch.setattr(code, "REPO", None)
     model._engine_produces.cache_clear()
     try:
         spec = engine_spec("kraken-ppocrv6-medium", installed=False, served=True)[0]
         assert spec == "linecaster_kraken:KrakenRecognitionEngine" and environments.environment_of(spec) == "kraken"
         assert environments.script_of("kraken") is None and "linecaster-kraken @ " in environments.found("kraken")
-        assert Catalog().recipe_pipeline("squiddle")["pipeline_sha256"] == here
+        assert Catalog().recipe_pipeline("kraken-ppocrv6-medium-doclayoutv3")["pipeline_sha256"] == here
         assert code.engines(None) == {} and code.install_hint("kraken.recognition.v1", None) == ""
     finally:
         model._engine_produces.cache_clear()

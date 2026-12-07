@@ -1,4 +1,4 @@
-"""datatrove behavior with linecaster components, against a running ``linecaster serve`` (squiddle models):
+"""datatrove behavior with linecaster components, against a running ``linecaster serve`` (the models of the recipe ``kraken-ppocrv6-medium-doclayoutv3``):
 
 1. depends: pipeline A (layout, lines, line assignment) writes page records; pipeline B, launched with
    ``depends=A``, reads A's rows (images fetched again by URI) and adds recognition.

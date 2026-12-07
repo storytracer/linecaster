@@ -130,7 +130,7 @@ Stats: `tagged`, `undecided`.
 
 ```python
 plan = build(components, tasks=8, until=None, after=None, taps={"LineAssigner": "OUT/taps/lines"},
-             run_folder="OUT", recipe=("squiddle", "sha256:..."))
+             run_folder="OUT", recipe=("kraken-ppocrv6-medium-doclayoutv3", "sha256:..."))
 plan.check()          # PipelineConfigError listing every problem
 plan.stages           # [Stage(name, tasks, components, pipeline)]: one datatrove pipeline each, run in order
 plan.graph            # nodes (components; composites expanded, their group kept), edges (part -> the component reading it)

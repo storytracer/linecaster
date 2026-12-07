@@ -30,7 +30,7 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | model | one upstream artifact at pinned revisions, with its card | slug: `kraken-ppocrv6-medium` | `models/<id>/model.yaml` |
 | preset | an engine, a model pin and the engine's options, ready to use | slug: `kraken-ppocrv6-medium` | `presets/<step>/<id>.yaml` |
 | pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe.v1` (the template's name) | `linecaster.templates.<name>` |
-| recipe | a named combination: a pipeline, a preset per slot, options | slug: `squiddle` | `recipes/<id>.yaml` |
+| recipe | a named combination: a pipeline, a preset per slot, options | slug, its components: `kraken-ppocrv6-medium-doclayoutv3` | `recipes/<id>.yaml` |
 | policy | a [rendering policy](data-model.md#rendering): which annotations go into which layer of a rendering, and whose count where several annotators gave one | slug: `page-layers` | `policies/<id>.yaml` |
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
 | normalization | one named change of a text, applied when a text is written, never stored | slug: `long-s` | `normalizations/<id>.yaml` |
@@ -141,11 +141,12 @@ are written by `linecaster catalog pin`.
 | `id` | |
 | `pipeline` | the pipeline it fills: `pipeline: transcribe.v1` |
 | `presets` | slot → preset `id` |
-| `options` | the pipeline's options, by name (`squiddle`'s `text`: the item texts it writes, `<strategy>:<format>`) |
+| `options` | the pipeline's options, by name (`text`: the item texts the recipe writes, `<strategy>:<format>`) |
 | `provenance`, `support`, `superseded_by` | as for presets |
 
 `linecaster transcribe IMAGES OUT --recipe <id>` runs a recipe (see Pipelines and recipes); a recipe a downstream
-project runs lives in this catalog too (`squiddle`).
+project runs lives in this catalog too. A recipe is named after its components, the recognizer and the layout model
+(`kraken-ppocrv6-medium-doclayoutv3`), never after a project.
 
 ### Policy (`policies/<id>.yaml`)
 
@@ -176,7 +177,7 @@ record.
 | `scripts`, `languages` | the ISO 15924 scripts it is meant for (`*` any); BCP 47 tags (a language-specific one is never in a default) |
 | `use` | `output` (a text written), `comparison` (a lane), or both |
 | `subsumes` | normalizations whose effect this one includes (`nfkc`: `nfc`, `long-s`, `ligatures`), for the conventions check of scoring |
-| `rule` | exactly one: on characters `unicode` (`NFC`, `NFKC`), `map` (a table; the longest key first), `patterns` (regular expressions in order, each a `match`, its `flags` (`I`, `M`, `S`), a `replace` (a space by default) and an `engine`: Python's `re`, the default, or `regex`, the regex package, for Unicode properties such as `\p{Ll}`), `case` (`fold`, `lower`), `keep` (only these characters), `whitespace` (`collapse`), `latex` (`text`: each LaTeX formula as the characters it prints); on the document `edits` (the source's corrections, expansions, regularizations applied), `divided_words: source` (a word the source marks as divided written whole), `division_marks: unicode-marks` (squiddleocr's rule, the document's words as its lexicon), `flow` (the rows of a component joined: by a space, or none where Unicode's line breaking joins the words; a row ending in an unresolved division mark joined without a space, the mark kept) |
+| `rule` | exactly one: on characters `unicode` (`NFC`, `NFKC`), `map` (a table; the longest key first), `patterns` (regular expressions in order, each a `match`, its `flags` (`I`, `M`, `S`), a `replace` (a space by default) and an `engine`: Python's `re`, the default, or `regex`, the regex package, for Unicode properties such as `\p{Ll}`), `case` (`fold`, `lower`), `keep` (only these characters), `whitespace` (`collapse`), `latex` (`text`: each LaTeX formula as the characters it prints); on the document `edits` (the source's corrections, expansions, regularizations applied), `divided_words: source` (a word the source marks as divided written whole), `division_marks: unicode-marks` (kraken-ppocrv6-medium-doclayoutv3ocr's rule, the document's words as its lexicon), `flow` (the rows of a component joined: by a space, or none where Unicode's line breaking joins the words; a row ending in an unresolved division mark joined without a space, the mark kept) |
 
 The catalog ships the normalizations of the strategies below and of the lanes: `nfc`, `nfkc`, `long-s`, `ligatures`,
 `r-rotunda`, `superscript-e`, `quotes`, `dashes`, `invisible`, `whitespace`, `casefold`, `lowercase`, `latex-text`,
@@ -438,7 +439,7 @@ Their components take a preset (`id`) or an engine spec (`InProcess("module:Clas
 over either, like model components but without a backend choice: `ImageConverter(output_folder, preset)` (`image`),
 `HierarchyDetector(preset)` (`hierarchy`), `ParagraphBuilder(preset,
 unit="page"|"item")` (`paragraphs`), `DocumentComposer(preset, unit="page"|"item")` (`document`). The presets of the
-`squiddle` recipe's rules: `working-image`, `ratios`,
+rules of the recipe `kraken-ppocrv6-medium-doclayoutv3`: `working-image`, `ratios`,
 `unicode-paragraphs`, `linked-document`. Running text or the page as laid out is the presence of a
 `ParagraphBuilder`: the `DocumentComposer` composes from paragraphs when there are, else from lines (diplomatic composition).
 
@@ -506,8 +507,16 @@ slot, or names a recipe (`--recipe id`), with single flags on top recorded as ov
 (`recipe`: the id, the pipeline id, the hash and the overrides). The texts a run writes are no slot:
 `--text <strategy>:<format>` names each (a recipe may name them in its `options`).
 
-The recipe: `squiddle` (`transcribe.v1`: PP-DocLayoutV3, PP-OCRv6 line detection and kraken's PP-OCRv6
-recognition, tables, formulas and the rule-based steps). The item stage (`bind.v1`) has no recipe: its presets are
+The recipes fill `transcribe.v1` with a layout model, PP-OCRv6 line detection, a line recognizer, tables, formulas
+and the rule-based steps, and differ in two of them:
+
+| Recipe | Layout | Recognition |
+|---|---|---|
+| `kraken-ppocrv6-medium-doclayoutv3` | `pp-doclayoutv3` | `kraken-ppocrv6-medium` |
+| `kraken-ppocrv6-medium-doclayoutv4` | `pp-doclayoutv4` | `kraken-ppocrv6-medium` |
+| `tesseract-best-eng-doclayoutv4` | `pp-doclayoutv4` | `tesseract-best-eng` (English, on the CPU) |
+
+The item stage (`bind.v1`) has no recipe: its presets are
 named (`--paragraphs unicode-paragraphs --document linked-document`, and the texts with `--text`). A recipe needs no
 environment of its own: each of its presets runs in its engine package's
 ([architecture](architecture.md#the-command-line-and-the-environments)), whatever packages a recipe combines.

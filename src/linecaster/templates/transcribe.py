@@ -40,7 +40,7 @@ any engine packages combine; --endpoint names a server that runs already.
     linecaster transcribe IMAGES OUT --recognition indra-ocr                              # a page engine
     ... --recognition oxr-1.0 --recognition-endpoint http://127.0.0.1:8000                # its service runs already
     ... --files OUT/files --formats md,html,json --naming flat --suffix .paddle --furniture   # <page>.paddle.md, ...
-    linecaster transcribe IMAGES OUT --recipe squiddle                                    # a recipe fills the slots
+    linecaster transcribe IMAGES OUT --recipe kraken-ppocrv6-medium-doclayoutv3   # a recipe fills the slots
     linecaster transcribe OUT2 --pages OUT/pages --repair-only --recognition lightonocr-3-0.8b
                                                 # the repair pass over page records written before
     linecaster transcribe serve --layout pp-doclayoutv3 ...    # linecaster serve with the presets named

@@ -185,7 +185,7 @@ A **recipe** is a tested combination kept under a name: one preset for each step
 
 ```bash
 linecaster presets list                                  # the presets, then the recipes
-linecaster transcribe scans/ out/ --recipe squiddle      # run one
+linecaster transcribe scans/ out/ --recipe kraken-ppocrv6-medium-doclayoutv3      # run one
 ```
 
 A step named on the command line replaces the recipe's choice there, and the run record lists what was changed.

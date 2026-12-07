@@ -41,7 +41,7 @@ def test_the_pipeline_scores_as_linecaster_score_does(tmp_path, monkeypatch, cap
     one = yamlio.read(tmp_path / "run" / "scores" / "evidence.yaml")
     many = yamlio.read(folder / "evidence.yaml")
     assert one["metrics"] == many["metrics"] and one["counts"] == many["counts"]
-    assert many["recipe"] == "squiddle" and many["run"]["run_id"] == "0" * 32      # the run record, found from --pages
+    assert many["recipe"] == "kraken-ppocrv6-medium-doclayoutv3" and many["run"]["run_id"] == "0" * 32      # the run record, found from --pages
     assert (folder / "scores.parquet").is_file() and sorted(p.name for p in (folder / "records").iterdir())
 
 

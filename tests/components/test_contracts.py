@@ -253,7 +253,7 @@ def _one_of_each(tmp_path) -> list:
         "RegionRecognizer": {"backend": "lightonocr-2-1b-regions"},
         "VLMServer": {"spec": "lightonocr-2-1b"}, "VendorServer": {"preset": "falcon-ocr"},
         "EngineServer": {"models": [{"name": "lines", "spec": "pkg:Lines", "kwargs": {"x": 1}}]},
-        "RecipeStamper": {"recipe": "squiddle", "recipe_sha256": "sha256:" + "0" * 64},
+        "RecipeStamper": {"recipe": "kraken-ppocrv6-medium-doclayoutv3", "recipe_sha256": "sha256:" + "0" * 64},
         "ManifestReader": {"data_folder": str(tmp_path)},
         "ResourceReader": {"data_folder": str(tmp_path / "in"), "item_key": "lccn",
                            "templates": {"marcxml": "https://catalog.library.test/{item}/marcxml"}},

@@ -506,12 +506,12 @@ def test_a_script_outside_a_checkout_is_recorded_by_its_name(tmp_path: Path):
     checkout, its path there wins."""
     from linecaster.execution.provenance import script_entry
 
-    copy = tmp_path / "squiddleAb12Cd.py"
+    copy = tmp_path / "recipeAb12Cd.py"
     copy.write_text("print()\n")
-    assert script_entry(str(copy))["path"] == "squiddleAb12Cd.py"
-    named = script_entry(str(copy), "recipes/squiddle.py")
-    assert named["path"] == "recipes/squiddle.py" and named["sha256"].startswith("sha256:")
-    assert script_entry(__file__, "recipes/squiddle.py")["path"].endswith("tests/execution/test_provenance.py")
+    assert script_entry(str(copy))["path"] == "recipeAb12Cd.py"
+    named = script_entry(str(copy), "recipes/some-recipe.py")
+    assert named["path"] == "recipes/some-recipe.py" and named["sha256"].startswith("sha256:")
+    assert script_entry(__file__, "recipes/some-recipe.py")["path"].endswith("tests/execution/test_provenance.py")
 
 
 def test_each_page_is_decoded_once_for_all_the_components_that_need_its_image(tmp_path: Path):
@@ -572,9 +572,9 @@ def test_the_run_record_names_every_catalog_entry_it_used():
     from linecaster.execution.provenance import catalog_entries
     from linecaster.execution.run import describe_recipe
 
-    used = catalog_entries(describe_recipe("squiddle")["pipeline"], {"ref": "squiddle"})
+    used = catalog_entries(describe_recipe("kraken-ppocrv6-medium-doclayoutv3")["pipeline"], {"ref": "kraken-ppocrv6-medium-doclayoutv3"})
     kinds = {(e["kind"], e["id"]) for e in used}
-    assert {("recipe", "squiddle"), ("policy", "page-layers"), ("preset", "kraken-ppocrv6-medium")} <= kinds
+    assert {("recipe", "kraken-ppocrv6-medium-doclayoutv3"), ("policy", "page-layers"), ("preset", "kraken-ppocrv6-medium")} <= kinds
     index = catalog().dirs[0].read_index()
     for e in used:
         table = {"preset": "presets", "recipe": "recipes", "policy": "policies", "conventions": "conventions"}[e["kind"]]
@@ -590,9 +590,9 @@ def test_the_run_record_names_the_strategies_its_texts_are_written_by():
     from linecaster.execution import run
     from linecaster.execution.provenance import catalog_entries, pipeline_section
 
-    plan = run.describe(transcribe, ["IN", "OUT", "--recipe", "squiddle", "--item-texts", "T",
+    plan = run.describe(transcribe, ["IN", "OUT", "--recipe", "kraken-ppocrv6-medium-doclayoutv3", "--item-texts", "T",
                                              "--files", "F", "--formats", "md", "--strategy", "nfc+flow"])
-    used = {e["id"]: e for e in catalog_entries(pipeline_section(plan), {"ref": "squiddle"}) if e["kind"] == "strategy"}
+    used = {e["id"]: e for e in catalog_entries(pipeline_section(plan), {"ref": "kraken-ppocrv6-medium-doclayoutv3"}) if e["kind"] == "strategy"}
     assert sorted(used) == ["latin-historic+unicode-marks+flow", "literal", "nfc+flow"]
     assert used["literal"]["settings"]["normalizations"] == []
     s = catalog().strategy("latin-historic+unicode-marks+flow")

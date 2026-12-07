@@ -69,7 +69,7 @@ at a running vLLM or SGLang. Servers listen on loopback only.
 
 ```bash
 linecaster ray start --head --num-gpus 8
-linecaster transcribe scans/ out/ --recipe squiddle --on ray --tasks 64
+linecaster transcribe scans/ out/ --recipe kraken-ppocrv6-medium-doclayoutv3 --on ray --tasks 64
 ```
 
 A cluster is not tied to particular models: each task starts the servers its presets need on its node.
@@ -117,7 +117,7 @@ environment of each engine package it needs, from a script that goes along with 
 and the package from the commit's archive, every other package at the version the environment's lock holds.
 
 ```bash
-linecaster transcribe s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> --recipe squiddle \
+linecaster transcribe s3://<bucket>/images hf://buckets/<ns>/<bucket>/<run> --recipe kraken-ppocrv6-medium-doclayoutv3 \
   --paths-file hf://buckets/<ns>/<bucket>/pages.txt --env FSSPEC_S3_ANON=true \
   --on hf-jobs --namespace NS --commit <sha> --tasks 4000 --workers 64
 ```

@@ -122,7 +122,7 @@ class Stats:
     marks_kept: int = 0
     paragraphs: int = 0
     continuations: int = 0
-    examples: list[str] = field(default_factory=list)     # kept marks and continuations, for SQUIDDLE_VERBOSE
+    examples: list[str] = field(default_factory=list)     # kept marks and continuations
 
     def note(self, kind: str, before: str, after: str) -> None:
         if len(self.examples) < 200:

@@ -1,5 +1,5 @@
 kraken's PP-OCRv6 medium recognizer through kraken's own code (`RecognitionTaskModel`), on every line of the
-page in the line step's order; the squiddle combination's recognizer.
+page in the line step's order; the recognizer of the recipe `kraken-ppocrv6-medium-doclayoutv3`.
 
 - `batch_size` 8. kraken pads a batch to its widest
   line, so the batch size can move numerics; one page per request, batching only within the page.

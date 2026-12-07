@@ -161,7 +161,7 @@ def legacy(pages, text, sections, name="item"):
 
 
 def _as_legacy(doc, text):
-    """The literal document as the legacy builder wrote it: reflowed, its division marks resolved by squiddleocr's
+    """The literal document as the legacy builder wrote it: reflowed, its division marks resolved by the language-free
     rule and the rows flowed (the strategy ``unicode-marks+flow``); laid out, as it is."""
     return apply(doc, "unicode-marks+flow") if text == "reflow" else doc
 

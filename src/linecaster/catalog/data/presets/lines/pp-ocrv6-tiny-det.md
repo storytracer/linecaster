@@ -1,5 +1,5 @@
 PP-OCRv6 tiny text-line detection on the whole page, on ONNX Runtime.
-The same settings as the squiddle combination's medium detector, with the tiny model.
+The same settings as the medium detector `pp-ocrv6-medium-det`, with the tiny model.
 
 `unclip_ratio` 1.5, PaddleOCR's own default: wider boxes shrink the glyphs in the recognizer's input, tighter
 ones clip descenders. Change it only after a run over a few hundred pages of the material at hand. `box_thresh`
