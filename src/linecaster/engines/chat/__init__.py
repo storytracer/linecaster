@@ -528,6 +528,7 @@ ADAPTERS = {
     "deepseek-ocr": "deepseek_ocr:DeepSeekOCRAdapter",
     "dots": "dots:DotsAdapter",
     "glm-ocr": "glm_ocr:GLMOCRAdapter",
+    "granite-docling": "granite_docling:GraniteDoclingAdapter",
     "lighton-ocr-2": "lighton_ocr2:LightOnOCR2Adapter",
     "lighton-ocr-3": "lighton_ocr3:LightOnOCR3Adapter",
     "lighton-ocr-3-grounding": "lighton_grounding:LightOnOCR3GroundingAdapter",

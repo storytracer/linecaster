@@ -100,12 +100,16 @@ class FalconRecognitionEngine:
         finish = None
         if o.token_cap is not None and tokens is not None:
             finish = "length" if tokens >= o.token_cap else "stop"
+        settings = {"route": self.route, "skip_layout": o.skip_layout, "longest_edge": o.longest_edge,
+                    "jpeg_quality": o.jpeg_quality}
+        measurements = {"completion_tokens": tokens}
+        if o.token_cap is not None:
+            settings["token_cap"] = o.token_cap
+        if finish:
+            measurements["finish_reason"] = finish
         a = Annotator(kind="model", step=self.step, name=self.name, engine=self.engine_id, revision=self.revision,
-                      backend=f"Falcon-OCR pipeline service ({o.endpoint})",
-                      settings={"route": self.route, "skip_layout": o.skip_layout, "longest_edge": o.longest_edge,
-                                "jpeg_quality": o.jpeg_quality,
-                                **({"token_cap": o.token_cap} if o.token_cap is not None else {})},
-                      measurements={"completion_tokens": tokens, **({"finish_reason": finish} if finish else {})})
+                      backend=f"Falcon-OCR pipeline service ({o.endpoint})", settings=settings,
+                      measurements=measurements)
         return text_transcription(raw, a, tokens, given, finish_reason=finish,
                                   falcon__regions_json=body.get("json_result"),
                                   falcon__processing_ms=body.get("processing_time_ms"))

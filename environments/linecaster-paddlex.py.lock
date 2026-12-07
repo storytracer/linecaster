@@ -988,7 +988,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.10" },
     { name = "cssselect", specifier = ">=1.2" },
     { name = "datatrove", extras = ["io", "s3"], specifier = ">=0.10.1,<0.11" },
-    { name = "docling-core", marker = "extra == 'docling'", specifier = ">=2.95" },
+    { name = "docling-core", marker = "extra == 'docling'", specifier = ">=2.109" },
     { name = "fake-useragent", specifier = ">=2.2" },
     { name = "httpx", extras = ["http2"], specifier = ">=0.28" },
     { name = "jsonpath-rfc9535", marker = "extra == 'jsonpath-rfc9535'", specifier = ">=2.0" },

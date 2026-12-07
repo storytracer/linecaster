@@ -59,9 +59,10 @@ pypdfium2 = ["pypdfium2>=4.30"]
 rapidfuzz = ["rapidfuzz>=3.9"]
 # conventions of JSON formats: JSONPath queries, RFC 9535 (linecaster.conventions.JsonMatcher)
 jsonpath-rfc9535 = ["jsonpath-rfc9535>=2.0"]
-# DoclingDocuments as a source (the importer import.docling.v1, linecaster.formats.docling) and SmolDocling's DocTags
-# answers (the adapter smoldocling): docling-core
-docling = ["docling-core>=2.95"]
+# DoclingDocuments as a source (the importer import.docling.v1, linecaster.formats.docling), SmolDocling's DocTags
+# answers (the adapter smoldocling) and Granite Docling V2's DocLang answers (the adapter granite-docling, which
+# needs the release that reads them as the model's makers do): docling-core
+docling = ["docling-core>=2.109"]
 
 [project.scripts]
 linecaster = "linecaster.cli:main"

@@ -180,7 +180,7 @@ def test_environments_feed_the_jobs_helper():
     script's extras but ``ray``, which a Job leaves out."""
     repo = "https://github.com/storytracer/linecaster/archive/abc123.tar.gz"
     d = dependencies("abc123", ROOT / "environments/linecaster-pipeline.py")
-    assert d.requirements[0] == f"linecaster[nvimgcodec,rapidfuzz] @ {repo}"    # an archive, no git (the vLLM image has none)
+    assert d.requirements[0] == f"linecaster[nvimgcodec,rapidfuzz,docling] @ {repo}"    # an archive, no git (the vLLM image has none)
     assert not any(" @ ." in r or "path" in r for r in d.requirements)
     assert not any(_name(r) in ("lightning", "torch", "kraken", "linecaster-kraken", "paddlex")   # no engine here
                    for r in d.requirements + d.constraints)
@@ -188,7 +188,7 @@ def test_environments_feed_the_jobs_helper():
     assert f"opencv-contrib-python @ {repo}#subdirectory=stubs/opencv-contrib-python" in paddlex
     # without the script's other packages: linecaster alone
     assert dependencies("abc123", ROOT / "environments/linecaster-pipeline.py", engines=False).requirements == [
-        f"linecaster[nvimgcodec,rapidfuzz] @ {repo}"]
+        f"linecaster[nvimgcodec,rapidfuzz,docling] @ {repo}"]
 
 
 @pytest.mark.parametrize("script", ENVIRONMENTS, ids=[p.stem for p in ENVIRONMENTS])
@@ -307,13 +307,13 @@ def test_an_installation_without_the_repository_builds_its_environments(tmp_path
     monkeypatch.setattr(environments, "script_of", lambda name, repo=None: None)   # no checkout
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     text = environments.found("pipeline")
-    assert f'"linecaster[ray,nvimgcodec,rapidfuzz] @ {REPO_URL}/archive/{"a" * 40}.tar.gz"' in text
+    assert f'"linecaster[ray,nvimgcodec,rapidfuzz,docling] @ {REPO_URL}/archive/{"a" * 40}.tar.gz"' in text
     assert 'requires-python = ">=3.12,<3.13"' in text and "constraint-dependencies" in text
     assert "{commit}" not in text and text.endswith(environments.BODY)
     assert f"archive/{'a' * 40}.tar.gz#subdirectory=engines/kraken" in environments.found("kraken")
     assert environments.found("no-such") is None and environments.found(None) is None
     job = environments.packaged_dependencies("pipeline", "c" * 40, ray=False)[0]     # what its Jobs install
-    assert job.requirements[0] == f'linecaster[nvimgcodec,rapidfuzz] @ {REPO_URL}/archive/{"c" * 40}.tar.gz'
+    assert job.requirements[0] == f'linecaster[nvimgcodec,rapidfuzz,docling] @ {REPO_URL}/archive/{"c" * 40}.tar.gz'
     assert job.constraints and environments.packaged_dependencies("no-such") is None
     cmd = cli.environment_command("pipeline", ["transcribe", "IN", "OUT"])
     assert cmd[:4] == ["uv", "run", "--quiet", "--script"] and cmd[5:] == ["transcribe", "IN", "OUT"]

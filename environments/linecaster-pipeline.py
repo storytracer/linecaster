@@ -3,8 +3,9 @@
 # dependencies = [
 #     # what a pipeline runs in: Ray for --on ray and the ray commands (a Job leaves it out); nvImageCodec to decode
 #     # and encode page images on NVIDIA GPUs, used where the machine has one (its wheels install anywhere); RapidFuzz
-#     # for the scorer's edit counts
-#     "linecaster[ray,nvimgcodec,rapidfuzz]",
+#     # for the scorer's edit counts; docling-core, with which the chat adapters of the Docling models read their
+#     # answers (DocLang, DocTags) in the pipeline's process
+#     "linecaster[ray,nvimgcodec,rapidfuzz,docling]",
 #     # the MediaWiki importer (wikitextprocessor, pinned to a commit): importers run in the pipeline's process
 #     "linecaster-mediawiki",
 # ]

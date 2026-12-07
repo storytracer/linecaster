@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: granite-docling-v2-500m
+version: Granite Docling V2 500M
+source:
+  kind: hf
+  ref: ibm-granite/granite-docling-v2-500m
+pins:
+- revision: 54ee27705cf09546fe711a6641a30fc65db52bf9
+  pinned: 2026-12-07
+  files:
+    assets/accuracy_vs_speed_v4.png: sha256:4277407a38eff19c7638c6cb35ea5c15b9a9377e8bd94cb475ee61eb6166243b
+    assets/doclang.png: sha256:6aceae75371754a7d7c151b3e7169a128afccc4dd2bd4bcb817175a99f8980a3
+    assets/granite_docling_v2.png: sha256:ef22f4c48a652c0bafd1c5b7515f40ed28db16af0094f5d997a76bbcc985d608
+    assets/prompts.png: sha256:8a7fe76c3b264038a3b57e7e047fdccb2a3ce06bf4c30eb1cd603477b40837e9
+    docling_technical_report_p1.png: sha256:6b8456348cbaf29e10c5837414e9d1ecdcfaaa9f31bd1e58ae6071cd228caa05
+    model.safetensors: sha256:eb24074394103f012c7286c221bcc44bd90724b1d0ee7a592efb205cdeac8338
+    tokenizer.json: sha256:15021f1dcf6a15acdd41da0894165be39af26e75ca96b0bcd9db9a444fa62461
+  card: upstream/54ee27705cf09546fe711a6641a30fc65db52bf9/README.md
+  card_sha256: sha256:e2f80d3bf40217a1dd1e285dd4f4a567c6e6b12a9a2a5ea36bf7fd925a12452d
+license: Apache-2.0
+languages:
+- eng
+- zho
+- jpn
+- kor
+- ara
+- deu
+- spa
+- fra
+- ita
+- nld
+- pol
+- por
+scripts: []
+params: 0.54B
+derived_from:
+- ref: ibm-granite/granite-4.0-350m
+  relation: finetuned

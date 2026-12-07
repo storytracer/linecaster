@@ -17,9 +17,10 @@ PRESETS = sorted(chat_presets())
 
 
 def test_there_are_the_chat_presets():
-    assert len(PRESETS) == 23
+    assert len(PRESETS) == 26
     assert {"dots-ocr", "lightonocr-2-1b", "lightonocr-2-1b-regions", "minicpm-ocr-1.0", "unlimited-ocr-2",
-            "lightonocr-3-0.8b", "lightonocr-3-4b", "lightonocr-3-0.8b-plain", "lightonocr-3-4b-plain"} <= set(PRESETS)
+            "lightonocr-3-0.8b", "lightonocr-3-4b", "lightonocr-3-0.8b-plain", "lightonocr-3-4b-plain",
+            "granite-docling-v2-2b", "granite-docling-v2-500m", "paddleocr-vl-1.8"} <= set(PRESETS)
 
 
 @pytest.mark.parametrize("pid", PRESETS)
