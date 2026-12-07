@@ -44,6 +44,22 @@ def test_falcon_without_markdown_is_the_page_s_error():
         FalconRecognitionEngine(endpoint="http://127.0.0.1:9").load()
 
 
+def test_falcon_swallowed_failure_and_token_cap():
+    failed = {"markdown_result": "", "json_result": [{"content": "", "error": "Connection error."}]}
+    with pytest.raises(ServiceError, match="failed request: Connection error"):
+        FalconRecognitionEngine().parse(failed)
+    partial = {"markdown_result": "text", "json_result": [{"content": "text"}, {"content": "", "error": "x"}]}
+    assert FalconRecognitionEngine().parse(partial).text == "text"            # a page with text is kept as delivered
+    assert FalconRecognitionEngine().parse({"markdown_result": "", "json_result": []}).text == ""   # an empty page
+    capped = FalconRecognitionEngine(skip_layout=True, token_cap=8192)
+    cut = capped.parse({"markdown_result": "a", "total_output_tokens": 8192})
+    assert cut.outputs[0].finish_reason == "length" == cut.annotators[0].measurements["finish_reason"]
+    assert cut.annotators[0].settings["token_cap"] == 8192
+    assert capped.parse({"markdown_result": "a", "total_output_tokens": 90}).outputs[0].finish_reason == "stop"
+    plain = FalconRecognitionEngine().parse({"markdown_result": "a", "total_output_tokens": 8192})
+    assert plain.outputs[0].finish_reason is None and "finish_reason" not in plain.annotators[0].measurements
+
+
 def _oxr(form):
     name, data = form["file"]
     w, h = Image.open(io.BytesIO(data)).size

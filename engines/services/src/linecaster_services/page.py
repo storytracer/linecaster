@@ -42,14 +42,17 @@ def text_source(given: Transcription | None) -> Source:
 
 
 def text_transcription(raw: str, annotator: Annotator, completion_tokens: int | None = None,
-                       given: Transcription | None = None, **extensions) -> Transcription:
+                       given: Transcription | None = None, finish_reason: str | None = None,
+                       **extensions) -> Transcription:
     """A text-only transcription of ``raw`` by ``annotator``, made anew for the transcription it was ``given``
-    (whose source it keeps, ``text_source``): ``raw`` verbatim as its raw output (with ``completion_tokens``), one line
+    (whose source it keeps, ``text_source``): ``raw`` verbatim as its raw output (with ``completion_tokens`` and
+    ``finish_reason``, where the service tells), one line
     per text line, no geometry, each read as it is (the transcription's text equals ``raw``); ``extensions``
     (namespaced, ``<engine>__<field>``) on the transcription."""
     t = Transcription(source=text_source(given), **extensions)
     a = t.add_annotator(annotator)
-    o = t.add_output(RawOutput(annotator=a, content=raw, completion_tokens=completion_tokens))
+    o = t.add_output(RawOutput(annotator=a, content=raw, completion_tokens=completion_tokens,
+                               finish_reason=finish_reason))
     ids = []
     for i, text in enumerate(raw.split("\n")):
         line = t.add_line(a, f"l{i}", output=o)

@@ -8,7 +8,13 @@ longest side is at most ``longest_edge`` (LANCZOS), JPEG at ``jpeg_quality``, as
 ``markdown_result`` is the page's text, verbatim (the transcription's raw output); its layout regions
 (``json_result``) and processing time are kept next to it (the extension fields ``falcon__regions_json``,
 ``falcon__processing_ms``). The service reports no finish reason; its output tokens are the step's
-``completion_tokens``.
+``completion_tokens``, and with ``token_cap`` (the cap the image's direct route gives a page) a page that used all
+of them is recorded as cut off (finish reason ``length``).
+
+When the pipeline's own request to its vLLM fails, the service still answers 200, with an empty ``markdown_result``
+and the failure in ``json_result`` (``[{"content": "", "error": "..."}]``): that is the page's error
+(``swallowed_error``), not a page without text. A page with any text is kept as the pipeline delivered it, even
+when one of its regions failed.
 """
 from __future__ import annotations
 
@@ -21,6 +27,15 @@ from linecaster.data import Annotator, Transcription
 
 from linecaster_services import http
 from linecaster_services.page import jpeg, rgb, text_transcription
+
+
+def swallowed_error(json_result, markdown: str) -> str | None:
+    """The failure the pipeline answered 200 on, or ``None``: an answer without any text whose ``json_result`` names
+    an error (the pipeline's request to its vLLM failed). A page with text is what the pipeline delivers."""
+    if markdown.strip() or not isinstance(json_result, list):
+        return None
+    errors = [str(r["error"]) for r in json_result if isinstance(r, dict) and r.get("error")]
+    return errors[0] if errors else None
 
 
 class FalconRecognitionEngine:
@@ -44,11 +59,15 @@ class FalconRecognitionEngine:
         skip_layout: bool = Field(False, description="the vendor's direct VLM path without layout detection; false: "
                                                      "the full-page pipeline (layout, crops, assembly)")
         timeout: float = Field(1800.0, description="seconds a page's request may take")
+        token_cap: int | None = Field(None, description="the output tokens the service gives a page at most: a page "
+                                                        "that used them all is recorded as cut off (finish reason "
+                                                        "length); None: no finish reason is recorded")
 
     def __init__(self, endpoint: str = "http://127.0.0.1:5002", longest_edge: int = 2048, jpeg_quality: int = 95,
-                 skip_layout: bool = False, timeout: float = 1800.0, weights: dict | None = None):
+                 skip_layout: bool = False, timeout: float = 1800.0, token_cap: int | None = None,
+                 weights: dict | None = None):
         o = self.Options(endpoint=endpoint, longest_edge=longest_edge, jpeg_quality=jpeg_quality,
-                         skip_layout=skip_layout, timeout=timeout)
+                         skip_layout=skip_layout, timeout=timeout, token_cap=token_cap)
         self.options, self.weights = o, weights
         self.name = "tiiuae/Falcon-OCR"
         self.revision: str | None = weights["revision"] if weights else None
@@ -72,15 +91,23 @@ class FalconRecognitionEngine:
         raw = body.get("markdown_result")
         if not isinstance(raw, str):
             raise http.ServiceError(f"Falcon-OCR answered without markdown_result: {sorted(body)}")
+        failure = swallowed_error(body.get("json_result"), raw)
+        if failure:
+            raise http.ServiceError(f"Falcon-OCR's pipeline answered without text after a failed request: {failure}")
         o = self.options
         tokens = body.get("total_output_tokens")
         tokens = tokens if isinstance(tokens, int) else None
+        finish = None
+        if o.token_cap is not None and tokens is not None:
+            finish = "length" if tokens >= o.token_cap else "stop"
         a = Annotator(kind="model", step=self.step, name=self.name, engine=self.engine_id, revision=self.revision,
                       backend=f"Falcon-OCR pipeline service ({o.endpoint})",
                       settings={"route": self.route, "skip_layout": o.skip_layout, "longest_edge": o.longest_edge,
-                                "jpeg_quality": o.jpeg_quality},
-                      measurements={"completion_tokens": tokens})
-        return text_transcription(raw, a, tokens, given, falcon__regions_json=body.get("json_result"),
+                                "jpeg_quality": o.jpeg_quality,
+                                **({"token_cap": o.token_cap} if o.token_cap is not None else {})},
+                      measurements={"completion_tokens": tokens, **({"finish_reason": finish} if finish else {})})
+        return text_transcription(raw, a, tokens, given, finish_reason=finish,
+                                  falcon__regions_json=body.get("json_result"),
                                   falcon__processing_ms=body.get("processing_time_ms"))
 
     def __call__(self, image, transcription: Transcription, **params) -> Transcription:
