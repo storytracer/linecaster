@@ -60,7 +60,8 @@ seals one), next to the leaderboard's own raw outputs for the same pages, which 
   for their 16 pages, 3.9 s a page over all: no gain over one engine. So on one GPU only the engine's own batching
   is faster.
 - **What batching changes**: through `linecaster serve` with 16 in flight, 57 of the 60 pages have the text of the
-  one-at-a-time run; three differ in a few characters (one is 19 characters shorter). The scores are the same.
+  one-at-a-time run; three differ in a few characters (one is 19 characters shorter). The scores are the same. A
+  second one-at-a-time run gave the first one's text on all 60 pages.
 
 Not verified: an x86_64 machine; HF Jobs; `flex_attn_safe`, which the library asks for on A40, L40 and RTX
 3090/4090 GPUs; other values of `max_in_flight`, and its memory; the library's layout mode (not exposed: `falcon-ocr`
