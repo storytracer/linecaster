@@ -1392,10 +1392,9 @@ revision those files are: in the vendor image the preset serves (<code>ghcr.io/t
 preset's <code>serve.image</code>), every file of <code>/models/Falcon-OCR</code> has the git blob of this revision, <code>model.safetensors</code>
 its sha256 (checked 2026-11-06; NOTES.md). The card at this revision names no parameter count or language list.</p>
 <p>Falcon OCR v1.5 replaced the weights in the same repository (2026-09-11): the pin <code>d259a7fb</code> is the commit that
-released them, and the preset <code>falcon-ocr-1.5</code> serves a vendor image that ships them
-(<code>ghcr.io/tiiuae/falcon-ocr@sha256:d0b4120b...</code>, whose <code>model.safetensors</code> has this pin's sha256; the image's other
-files were not compared with the repository's). Its card says 270M parameters and recommends reading a page end to
-end, the layout route only for very dense pages.</p>
+released them. The preset <code>falcon-ocr-1.5</code> loads them into the inference engine the model's makers publish
+(<code>github.com/tiiuae/Falcon-Perception</code>, Apache-2.0), without the vendor image. Its card says 270M parameters and
+recommends reading a page end to end, the layout route only for very dense pages.</p>
 <p>License: Apache-2.0 (the card's front matter; the repository has no license file).
 The upstream cards are in <code>upstream/&lt;revision&gt;/README.md</code>.</p>
 <table>

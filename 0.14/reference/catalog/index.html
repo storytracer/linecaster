@@ -2665,7 +2665,7 @@ on by default wherever the preset's server is vLLM 0.17.0 or later, <code>false<
 <code>repetition_detection.&lt;field&gt;=&lt;value&gt;</code> for one of <code>min_pattern_size</code>, <code>max_pattern_size</code>, <code>min_count</code>; refused
 for another server).</p>
 <p><strong>Engine packages</strong> (<code>engines/&lt;engine&gt;/</code>: <code>linecaster-kraken</code>, <code>linecaster-paddlex</code>, <code>linecaster-tesseract</code>,
-<code>linecaster-indra</code>, <code>linecaster-surya</code>, <code>linecaster-services</code>) have
+<code>linecaster-indra</code>, <code>linecaster-surya</code>, <code>linecaster-services</code>, <code>linecaster-falcon</code>) have
 versions of their own and a range of linecaster releases they work with (<code>linecaster&gt;=0.8,&lt;0.10</code>), and import from
 linecaster only the data model (<code>linecaster.data</code>) and the engine API (<code>linecaster.engines.api</code>): the <code>Engine</code>
 protocol, <code>Capabilities</code>, and the weight helpers <code>weights_of</code> (a model pin as <code>weights</code>), <code>hf_file</code> and
@@ -2676,7 +2676,8 @@ scripts whose environments install it (<code>catalog.code.install_hint</code>). 
 <code>engines/&lt;engine&gt;/tests/</code> (conformance through <code>linecaster.testing.check_engine</code>, and its own units), run in an
 environment that has it (<code>uv run tests/test_engines_catalog.py engines/&lt;engine&gt;/tests</code>; the page engines'
 packages: <code>uv run tests/test_page_engines_catalog.py engines/&lt;engine&gt;/tests</code>, the environment of
-<code>linecaster transcribe</code>).</p>
+<code>linecaster transcribe</code>; <code>linecaster-falcon</code>, whose torch is its own:
+<code>uv run tests/test_falcon_engine_catalog.py engines/falcon/tests</code>).</p>
 <h3 id="page-engines-and-their-services">Page engines and their services<a class="headerlink" href="#page-engines-and-their-services" title="Permanent link">&para;</a></h3>
 <p>A page engine is an engine of the recognition step whose unit is the page (<code>capabilities.unit: page</code>): it gets the
 page image and returns the page's transcription, text-only, its raw output verbatim as a raw output (<code>RawOutput</code>),
@@ -2707,6 +2708,9 @@ preset's <code>serve</code> block names it and <code>VendorServer</code> starts 
 <p>The engine's <code>endpoint</code> option (where its service is) is operational: presets leave it to its default (the service's
 loopback port), a pipeline sets it for a running service (<code>--recognition-endpoint</code>), and the pipeline's hash leaves
 it out.</p>
+<p>A page engine may also hold its model itself, behind <code>linecaster serve</code> like a line recognizer, with no service:
+<code>indra.recognition.v1</code>, and <code>falcon-perception.recognition.v1</code> (package <code>linecaster-falcon</code>), which runs Falcon OCR
+on the inference engine its makers publish and can batch the pages in flight (<code>max_in_flight</code>).</p>
 <p>A page engine may run a library's own page pipeline of several models: <code>paddlex.recognition.paddleocr-vl.v1</code>
 (package <code>linecaster-paddlex</code>) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the
 preset's <code>submodels</code>) on ONNX Runtime, its vision-language model the preset's model pin behind the vLLM server

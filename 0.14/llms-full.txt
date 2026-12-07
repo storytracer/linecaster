@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.14.1`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.14.2`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -1610,12 +1610,14 @@ number of tasks or the backend.
 
 An engine is a class with a versioned id ([catalog](catalog.md#engines)). Engine packages live in
 `engines/<engine>/`, each its own package: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`, the
-page engines' `linecaster-indra`, `linecaster-surya` and `linecaster-services` (the clients of Falcon-OCR's and OXR's
-services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
+page engines' `linecaster-indra`, `linecaster-surya`, `linecaster-falcon` and `linecaster-services` (the clients of
+Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
 engine class (`<Provider><Step>Engine`) has `engine_id` (the entry point's name in `linecaster.engines`), `step`,
 `capabilities` (unit, produces), an `Options` model (its keyword arguments; a preset's `weights` besides), `load()`
 and `__call__(image, transcription, **params) -> Transcription` (the page image as an RGB array, or the image file's
 bytes for an engine whose `image_input` is `"bytes"`, and the transcription so far, returned with its part added);
+`linecaster serve` calls an engine with one page at a time, or from as many threads as the engine's `max_in_flight`
+says where the engine batches the pages in flight itself (`falcon-perception.recognition.v1`);
 an importer (step `import`) is called with a source document (`SourceFile`) and returns a new transcription. Engines with weights load exactly the pin (`weights`,
 `linecaster.catalog.fetch`). PaddleX's models load from the pinned snapshot (`create_predictor(model_dir=...)`);
 `small-models-for-glam/kraken-blla-base` (the BLLA base model of September 2026) is pinned in
@@ -1720,6 +1722,7 @@ in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `environments/linecaster-paddlex.py` | 2.14.0 | its own, with torchvision 0.29.0: PP-FormulaNet runs on PaddleX's transformers engine, which needs both; the builds kraken is pinned to, so formulas read the same as they did next to kraken |
 | `environments/linecaster-surya.py`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
+| `environments/linecaster-falcon.py`, `tests/test_falcon_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: `falcon-perception` compiles its model with `torch.compile` on the release it is developed on (its lock), and not on 2.13 |
 | `environments/linecaster-pipeline.py`, `linecaster-tesseract.py`, `linecaster-indra.py`, `linecaster-services.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | nothing there needs it |
 
 ## Executors and Jobs
@@ -4097,7 +4100,7 @@ on by default wherever the preset's server is vLLM 0.17.0 or later, `false` off,
 for another server).
 
 **Engine packages** (`engines/<engine>/`: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`,
-`linecaster-indra`, `linecaster-surya`, `linecaster-services`) have
+`linecaster-indra`, `linecaster-surya`, `linecaster-services`, `linecaster-falcon`) have
 versions of their own and a range of linecaster releases they work with (`linecaster>=0.8,<0.10`), and import from
 linecaster only the data model (`linecaster.data`) and the engine API (`linecaster.engines.api`): the `Engine`
 protocol, `Capabilities`, and the weight helpers `weights_of` (a model pin as `weights`), `hf_file` and
@@ -4108,7 +4111,8 @@ scripts whose environments install it (`catalog.code.install_hint`). Each packag
 `engines/<engine>/tests/` (conformance through `linecaster.testing.check_engine`, and its own units), run in an
 environment that has it (`uv run tests/test_engines_catalog.py engines/<engine>/tests`; the page engines'
 packages: `uv run tests/test_page_engines_catalog.py engines/<engine>/tests`, the environment of
-`linecaster transcribe`).
+`linecaster transcribe`; `linecaster-falcon`, whose torch is its own:
+`uv run tests/test_falcon_engine_catalog.py engines/falcon/tests`).
 
 ### Page engines and their services
 
@@ -4126,6 +4130,10 @@ preset's `serve` block names it and `VendorServer` starts it in the task:
 The engine's `endpoint` option (where its service is) is operational: presets leave it to its default (the service's
 loopback port), a pipeline sets it for a running service (`--recognition-endpoint`), and the pipeline's hash leaves
 it out.
+
+A page engine may also hold its model itself, behind `linecaster serve` like a line recognizer, with no service:
+`indra.recognition.v1`, and `falcon-perception.recognition.v1` (package `linecaster-falcon`), which runs Falcon OCR
+on the inference engine its makers publish and can batch the pages in flight (`max_in_flight`).
 
 A page engine may run a library's own page pipeline of several models: `paddlex.recognition.paddleocr-vl.v1`
 (package `linecaster-paddlex`) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the
@@ -5548,6 +5556,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 |---|---|---|
 | [`chat.v1`](engines/chat.v1.md) | recognition | `linecaster` |
 | [`document.linked.v1`](engines/document.linked.v1.md) | document | `linecaster` |
+| [`falcon-perception.recognition.v1`](engines/falcon-perception.recognition.v1.md) | recognition | `linecaster-falcon` |
 | [`falcon.recognition.v1`](engines/falcon.recognition.v1.md) | recognition | `linecaster-services` |
 | [`hierarchy.ratios.v1`](engines/hierarchy.ratios.v1.md) | hierarchy | `linecaster` |
 | [`image.convert.v1`](engines/image.convert.v1.md) | image | `linecaster` |
@@ -5701,7 +5710,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 | [`dots-mocr`](presets/recognition/dots-mocr.md) | `chat.v1` | MIT |
 | [`dots-ocr`](presets/recognition/dots-ocr.md) | `chat.v1` | MIT |
 | [`falcon-ocr`](presets/recognition/falcon-ocr.md) | `falcon.recognition.v1` | Apache-2.0 |
-| [`falcon-ocr-1.5`](presets/recognition/falcon-ocr-1.5.md) | `falcon.recognition.v1` | Apache-2.0 |
+| [`falcon-ocr-1.5`](presets/recognition/falcon-ocr-1.5.md) | `falcon-perception.recognition.v1` | Apache-2.0 |
 | [`glm-ocr`](presets/recognition/glm-ocr.md) | `chat.v1` | MIT |
 | [`granite-docling-v2-2b`](presets/recognition/granite-docling-v2-2b.md) | `chat.v1` | Apache-2.0 |
 | [`indra-ocr`](presets/recognition/indra-ocr.md) | `indra.recognition.v1` | AI Pubs Open RAIL-M License (Modified) |

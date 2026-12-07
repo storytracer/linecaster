@@ -1829,12 +1829,14 @@ number of tasks or the backend.</p>
 <h2 id="engines">Engines<a class="headerlink" href="#engines" title="Permanent link">&para;</a></h2>
 <p>An engine is a class with a versioned id (<a href="../catalog/#engines">catalog</a>). Engine packages live in
 <code>engines/&lt;engine&gt;/</code>, each its own package: <code>linecaster-kraken</code>, <code>linecaster-paddlex</code>, <code>linecaster-tesseract</code>, the
-page engines' <code>linecaster-indra</code>, <code>linecaster-surya</code> and <code>linecaster-services</code> (the clients of Falcon-OCR's and OXR's
-services), and the importer <code>linecaster-mediawiki</code> (MediaWiki wikitext through wikitextprocessor). An
+page engines' <code>linecaster-indra</code>, <code>linecaster-surya</code>, <code>linecaster-falcon</code> and <code>linecaster-services</code> (the clients of
+Falcon-OCR's and OXR's services), and the importer <code>linecaster-mediawiki</code> (MediaWiki wikitext through wikitextprocessor). An
 engine class (<code>&lt;Provider&gt;&lt;Step&gt;Engine</code>) has <code>engine_id</code> (the entry point's name in <code>linecaster.engines</code>), <code>step</code>,
 <code>capabilities</code> (unit, produces), an <code>Options</code> model (its keyword arguments; a preset's <code>weights</code> besides), <code>load()</code>
 and <code>__call__(image, transcription, **params) -&gt; Transcription</code> (the page image as an RGB array, or the image file's
 bytes for an engine whose <code>image_input</code> is <code>"bytes"</code>, and the transcription so far, returned with its part added);
+<code>linecaster serve</code> calls an engine with one page at a time, or from as many threads as the engine's <code>max_in_flight</code>
+says where the engine batches the pages in flight itself (<code>falcon-perception.recognition.v1</code>);
 an importer (step <code>import</code>) is called with a source document (<code>SourceFile</code>) and returns a new transcription. Engines with weights load exactly the pin (<code>weights</code>,
 <code>linecaster.catalog.fetch</code>). PaddleX's models load from the pinned snapshot (<code>create_predictor(model_dir=...)</code>);
 <code>small-models-for-glam/kraken-blla-base</code> (the BLLA base model of September 2026) is pinned in
@@ -1994,6 +1996,11 @@ in <code>tests/test_scripts.py</code> (<code>TORCH</code>), so it changes only o
 <td><code>tools/cuda_probe.py</code></td>
 <td>2.14.0</td>
 <td>its own pin: it probes the CUDA build of <code>linecaster-kraken</code>'s torch on a Jobs host</td>
+</tr>
+<tr>
+<td><code>environments/linecaster-falcon.py</code>, <code>tests/test_falcon_engine_catalog.py</code></td>
+<td>2.11.0</td>
+<td>its own, with torchvision 0.26.0: <code>falcon-perception</code> compiles its model with <code>torch.compile</code> on the release it is developed on (its lock), and not on 2.13</td>
 </tr>
 <tr>
 <td><code>environments/linecaster-pipeline.py</code>, <code>linecaster-tesseract.py</code>, <code>linecaster-indra.py</code>, <code>linecaster-services.py</code>, <code>tests/test_line_recognizers.py</code>, linecaster's own (<code>uv.lock</code>)</td>
