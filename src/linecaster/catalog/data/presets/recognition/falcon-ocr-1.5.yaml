@@ -5,25 +5,17 @@ step: recognition
 model:
   id: falcon-ocr
   revision: d259a7fb747f84ad0e699e74eeca90b35f318e9c
-engine: falcon.recognition.v1
+engine: falcon-perception.recognition.v1
 options:
-  longest_edge: 2048
-  jpeg_quality: 95
-  skip_layout: true
-  token_cap: 8192
-serve:
-  server: vendor
-  image: ghcr.io/tiiuae/falcon-ocr@sha256:d0b4120bfd7b6fafdd9ae95124d32e8abdbb710ada6b4a303b33fc7636b5e1d7
-  command:
-  - /bin/bash
-  - /app/entrypoint_single.sh
-  env:
-    EXPOSED_GPU_IDS: '0'
-    VLLM_GPU: '0'
-    PIPELINE_GPU: '0'
-  health:
-  - http://127.0.0.1:8000/health
-  - http://127.0.0.1:5002/health
+  max_new_tokens: 8192
+  min_image_size: 64
+  max_image_size: 1024
+  dtype: float32
+  compile: true
+  cudagraph: true
+  flex_attn_safe: false
+  n_pages: 1536
+  max_in_flight: 1
 capabilities:
   unit: page
   produces:
@@ -32,7 +24,7 @@ capabilities:
   - markdown
 provenance:
   derived_from:
-  - ghcr.io/tiiuae/falcon-ocr@sha256:d0b4120bfd7b6fafdd9ae95124d32e8abdbb710ada6b4a303b33fc7636b5e1d7:/app/entrypoint_single.sh
+  - github.com/tiiuae/Falcon-Perception@c457916c9974efbacfa91f0f6ecc2c49c6543e56:falcon_perception/paged_ocr_inference.py
   - tiiuae/Falcon-OCR@d259a7fb747f84ad0e699e74eeca90b35f318e9c:README.md
   created: 2026-12-07
 support: experimental

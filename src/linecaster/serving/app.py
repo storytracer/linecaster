@@ -19,7 +19,9 @@ server keeps nothing between requests. Routes:
 
 Each model has one worker thread that runs its requests one at a time in arrival order: a page's
 result depends only on the page, and different models (layout, lines, recognition) work on
-different pages at the same time. Image decoding happens in a small thread pool before a request
+different pages at the same time. An engine that batches the pages in flight itself says so with ``max_in_flight``
+(an attribute of the engine, more than 1): its model gets that many worker threads, each with one request, one page
+per request still, and the engine answers for a page's result not depending on the others. Image decoding happens in a small thread pool before a request
 joins its model's queue, on the server's GPU where it has one; the step records its decoder (measurement
 ``decoder``). The server keeps the decoded pages by their content (``--decoded-gb``, default 4 GB), so the steps of
 one page (layout, lines, recognition: one request each, each with the image) decode it once.
@@ -78,10 +80,26 @@ class Hosted:
     served: int = 0
     failed: int = 0
     busy_seconds: float = 0.0
+    counters: threading.Lock = field(default_factory=threading.Lock)
 
     @property
     def step(self) -> str:
         return self.model.step
+
+    @property
+    def workers(self) -> int:
+        """The requests this model runs at once: one, or the engine's ``max_in_flight`` (an engine that batches the
+        pages in flight itself)."""
+        try:
+            return max(1, int(getattr(self.model, "max_in_flight", 1) or 1))
+        except (TypeError, ValueError):
+            return 1
+
+    @property
+    def capacity(self) -> int:
+        """The requests admitted at once (decoding, waiting or running): ``max_queue``, and at least twice the
+        workers, so that every worker has a request waiting behind the one it runs."""
+        return max(self.max_queue, 2 * self.workers)
 
     def load(self) -> None:
         t = time.perf_counter()
@@ -106,7 +124,8 @@ class Hosted:
             waiting.end()
             span = tracer.start_span("linecaster.serving.model", context=parent, attributes=self.attributes())
             token = otel_context.attach(trace_api.set_span_in_context(span))      # this thread's logs
-            self.running += 1
+            with self.counters:
+                self.running += 1
             start = time.perf_counter()
             try:
                 began = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -133,16 +152,19 @@ class Hosted:
                                          "linecaster.regions": len(dumped.get("regions") or []),
                                          "linecaster.words": sum(len((x.get("reading") or {}).get("words") or ())
                                                                  for x in lines)})
-                self.served += 1
+                with self.counters:
+                    self.served += 1
             except Exception as e:  # a page the model cannot read: an error for this request only
                 logger.opt(exception=True).warning("model {model} failed on a request: {error_type}: {error}",
                                                    model=self.name, error_type=type(e).__name__, error=str(e))
                 result = (422, {"error": f"{type(e).__name__}: {e}"})
                 span.set_status(StatusCode.ERROR)
                 span.set_attribute("linecaster.error.type", type(e).__name__)
-                self.failed += 1
-            self.busy_seconds += time.perf_counter() - start
-            self.running -= 1
+                with self.counters:
+                    self.failed += 1
+            with self.counters:
+                self.busy_seconds += time.perf_counter() - start
+                self.running -= 1
             otel_context.detach(token)
             span.end()
             loop.call_soon_threadsafe(_resolve, fut, result)
@@ -173,7 +195,8 @@ def build_app(hosted: list[Hosted], decode_workers: int = 4, tracer=None, after_
         loop = asyncio.get_running_loop()
         for h in by_name.values():   # one per name, loaded one after another (the GPU is shared), then serve
             await loop.run_in_executor(None, h.load)
-            threading.Thread(target=h.work, args=(loop, tracer), name=f"model-{h.name}", daemon=True).start()
+            for i in range(h.workers):         # one, or as many as the engine reads at once
+                threading.Thread(target=h.work, args=(loop, tracer), name=f"model-{h.name}-{i}", daemon=True).start()
         ready["ok"] = True
 
     async def health(request):
@@ -209,7 +232,7 @@ def build_app(hosted: list[Hosted], decode_workers: int = 4, tracer=None, after_
         h = by_name.get(body.get("model")) or next((x for x in hosted if x.step == step and not body.get("model")), None)
         if h is None or h.step != step:
             return web.json_response({"error": f"no {step} model {body.get('model')!r} here"}, status=404)
-        if h.admitted >= h.max_queue:
+        if h.admitted >= h.capacity:
             return web.json_response({"error": "queue full"}, status=429, headers={"Retry-After": "1"})
         h.admitted += 1
         try:

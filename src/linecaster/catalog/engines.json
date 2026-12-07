@@ -1,4 +1,16 @@
 {
+ "falcon-perception.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-falcon",
+  "target": "linecaster_falcon:FalconPagedEngine"
+ },
  "falcon.recognition.v1": {
   "capabilities": {
    "produces": [

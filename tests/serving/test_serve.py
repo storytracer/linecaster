@@ -228,3 +228,66 @@ def test_a_client_checks_the_server_s_protocol():
     with fake_service({"GET /health": lambda body: {}}) as s:          # not linecaster serve: nothing to check
         Served(f"{s.url}/v1", model="tables").warm_up()
     Served(f"http://127.0.0.1:{free_port()}/v1", model="tables").warm_up()     # nothing there yet
+
+
+class TogetherTables(FakeTableEngine):
+    """An engine that batches the pages in flight itself: it answers only once three calls are inside at once."""
+
+    max_in_flight = 3
+    together = threading.Barrier(3, timeout=20)
+
+    def __call__(self, image, transcription, **params):
+        self.together.wait()
+        return super().__call__(image, transcription, **params)
+
+
+def test_an_engine_that_batches_pages_itself_gets_its_requests_at_once():
+    """``max_in_flight`` on an engine: the server runs that many of its requests at once (one page each); an engine
+    without it gets one at a time, and its queue admits what it always did."""
+    import json
+    import urllib.request
+
+    from aiohttp import web
+    from saturate.engine import wait_for_health
+
+    from linecaster.serving.app import Hosted, build_app
+
+    one = Hosted("tables", f"{__name__}:FakeTables", {})
+    one.load()
+    assert (one.workers, one.capacity) == (1, 16)
+    port = free_port()
+    loop = asyncio.new_event_loop()
+    hosted = Hosted("tables", f"{__name__}:TogetherTables", {}, max_queue=4)
+    runner = web.AppRunner(build_app([hosted]))
+
+    def run():
+        asyncio.set_event_loop(loop)
+        loop.run_until_complete(runner.setup())
+        loop.run_until_complete(web.TCPSite(runner, "127.0.0.1", port).start())
+        loop.run_forever()
+
+    threading.Thread(target=run, daemon=True).start()
+    endpoint = f"http://127.0.0.1:{port}/v1"
+    try:
+        wait_for_health(endpoint, 60, route="/linecaster/ready", payload={}, accept=lambda r: r.status_code == 404,
+                        poll_interval=0.1)
+        assert (hosted.workers, hosted.capacity) == (3, 6)                 # twice the workers over a smaller queue
+        doc = page("p", "table")
+        t = page_of(doc).transcriptions["ocr_new"].model_dump(mode="json", by_alias=True, exclude_defaults=True)
+        body = json.dumps({"model": "tables", "image": None, "transcription": t, "params": {}}).encode()
+        statuses = []
+
+        def post():
+            req = urllib.request.Request(f"{endpoint}/linecaster/tables", body, {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                statuses.append(r.status)
+
+        threads = [threading.Thread(target=post) for _ in range(3)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join(30)
+        assert statuses == [200, 200, 200] and (hosted.served, hosted.running) == (3, 0)
+    finally:
+        asyncio.run_coroutine_threadsafe(runner.cleanup(), loop).result(10)
+        loop.call_soon_threadsafe(loop.stop)

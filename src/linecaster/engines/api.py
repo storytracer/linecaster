@@ -7,7 +7,9 @@ import):
 
 * ``Engine``: the protocol of a model engine (``engine_id``, ``step``, ``capabilities``, ``Options``, ``load()``,
   ``__call__(image, transcription, **params) -> Transcription``); ``Capabilities``, the model of ``capabilities``
-  (unit and produces), from the catalog's schema;
+  (unit and produces), from the catalog's schema. Two optional attributes: ``image_input`` (``"bytes"``: the engine
+  takes the image file's bytes, not an RGB array) and ``max_in_flight`` (more than 1: the engine batches the pages
+  in flight itself, and ``linecaster serve`` calls it from that many threads, one page per call);
 * the weight helpers: ``weights_of`` (a model pin as the ``weights`` a preset passes), ``hf_file`` and
   ``hf_snapshot`` (a Hugging Face pin's files, checked against their pinned sha256), and ``model_entry`` (a model's
   catalog entry, for lookups);

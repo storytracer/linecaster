@@ -6,6 +6,34 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Falcon OCR v1.5 without the vendor's image: `falcon-ocr-1.5` runs on the inference engine the model's makers publish,
+in an environment of its own, on aarch64 and x86_64. Nothing to change in code that runs on 0.14.1; a run of
+`falcon-ocr-1.5` is another run than before (*Changed outputs*). New engine package: `linecaster-falcon` 0.2.7. Tried
+on an aarch64 machine with one GPU, on a 60-page sample (NOTES.md); not tried on an x86_64 machine or on Hugging
+Face Jobs.
+
+### Added
+
+- The engine package `linecaster-falcon` and its engine `falcon-perception.recognition.v1`: Falcon OCR on a whole
+  page through TII's `falcon-perception` library (Apache-2.0, pinned at the commit that released Falcon OCR v1.5),
+  in its end-to-end mode. The library loads the catalog's pin itself (no code of the model repository runs) and the
+  engine runs behind `linecaster serve`, with no service and no port of its own. Its environment
+  (`environments/linecaster-falcon.py`) pins torch 2.11.0, the release the library compiles on.
+- An engine may read several pages at once: an engine with the attribute `max_in_flight` above 1 is called by
+  `linecaster serve` from that many threads, one page per request, where the engine batches the pages in flight
+  itself (the engine API, `linecaster.engines.api`). `falcon-perception.recognition.v1` does, with the library's
+  continuous batching: `--set recognition.max_in_flight=16` reads a long run several times faster; the preset's
+  default stays one page at a time, so that a page's text depends only on the page.
+
+### Changed outputs
+
+- `falcon-ocr-1.5` is the engine `falcon-perception.recognition.v1` (was `falcon.recognition.v1`, the client of the
+  vendor's service in its Docker image): the same weights and the same mode (the whole page, no layout), read by
+  the makers' open inference engine with the page at most 1,024 px on its longer side and at most 8,192 output
+  tokens. On the sample its text is the vendor service's on 46 of 60 pages, and the same page ends at the token cap.
+  The page record has the request's `prompt_tokens` and no `falcon__regions_json`. `falcon-ocr` (the earlier weights,
+  the layout route) still runs the vendor's image.
+
 ## 0.14.1 (2026-12-07)
 
 Presets for four more models: PaddleOCR-VL-1.8 as its makers' two-stage pipeline with PP-DocLayoutV4,

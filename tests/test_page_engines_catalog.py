@@ -77,7 +77,7 @@ def test_capabilities_read_whole_pages(engine):
 
 
 def test_the_catalog_verifies_with_the_engines_installed():
-    assert ENGINE_PRESETS == ["falcon-ocr", "falcon-ocr-1.5", "indra-ocr", "oxr-1.0", "surya-ocr-2.5"]
+    assert ENGINE_PRESETS == ["falcon-ocr", "indra-ocr", "oxr-1.0", "surya-ocr-2.5"]
     assert Catalog().verify() == []
 
 

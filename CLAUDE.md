@@ -90,7 +90,8 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   linecaster, and its media fetcher (`HTTPFetchReader`) sends this User-Agent: a run that fetches with both then
   presents itself as one client to every host.
 - **Only `linecaster-kraken` pins torch (`torch==2.14.0`), and only environments with it are bound by the pin**;
-  the core never depends on torch, and other engines take what their own dependencies allow. The PaddleX
+  the core never depends on torch, and other engines take what their own dependencies allow. The Falcon
+  environment names torch 2.11.0 itself, the release its library compiles on. The PaddleX
   environment names the same torch and torchvision builds itself, for its formula model
   ([architecture](docs/reference/architecture.md#the-command-line-and-the-environments), `tests/test_scripts.py`). 2.14 is kraken's upper
   bound, and the PyPI 2.14 wheels are the CUDA 13 build on Linux (aarch64 and x86_64), which Blackwell GPUs need.

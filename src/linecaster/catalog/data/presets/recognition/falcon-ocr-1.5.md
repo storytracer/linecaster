@@ -1,21 +1,25 @@
-Falcon OCR v1.5 on the whole page, end to end: the vendor's pipeline service in the vendor's image, on its direct
-route (`skip_layout` true), one page per request to `POST /falconocr/parse`. The v1.5 card recommends this route for
-most documents and the layout route only for very dense pages; `falcon-ocr` is the earlier weights on the layout
-route. The engine (`falcon.recognition.v1`, package `linecaster-services`) is the service's client.
+Falcon OCR v1.5 on the whole page, end to end, on the inference engine its makers publish
+(`falcon-perception`, Apache-2.0, at the commit that released v1.5): the full page with the prompt `Extract the text
+content from this image.`, no layout detection. The v1.5 card recommends this mode for most documents and the
+layout mode only for very dense pages. The engine (`falcon-perception.recognition.v1`, package `linecaster-falcon`)
+runs behind `linecaster serve` like every engine package; there is no vendor image and no service of its own, so it
+runs on aarch64 and x86_64 alike. `falcon-ocr` is the earlier weights on the layout route, in the vendor's image.
 
-- The service: `VendorServer` starts the image's own single-GPU entrypoint (`/app/entrypoint_single.sh`: vLLM with
-  the model on port 8000, the pipeline on 5002, both on GPU 0 of the container) and waits until both answer
-  `/health`. The weights are the image's own (`/models/Falcon-OCR`): this image ships the v1.5 `model.safetensors`
-  (the model pin's sha256), and the image digest fixes what runs. Nothing is copied over the image's files.
-- The request: the page as RGB, scaled down (LANCZOS) so its longest side is at most 2,048 px, JPEG quality 95, as a
-  data URI (linecaster's choice of payload), with `skip_layout` true.
-- Kept verbatim: `markdown_result` (the raw output, the text) and `json_result` (the extension field
-  `falcon__regions_json`).
-- The service reports no finish reason, only its output tokens (the step's `completion_tokens`). The image gives a
-  page of this route at most 8,192 output tokens (`token_cap`, the image's value): a page that used them all is
-  recorded as cut off (finish reason `length`).
-- A failed request inside the pipeline comes back as an answer without text that names the failure; the engine makes
-  it the page's error, so a rerun reads the page again.
-- The image has Python 3.10 and no uv: on HF Jobs the pipeline cannot run inside it as it is (not tried).
+- The weights are the model pin's, loaded from the pinned snapshot by the library; no code of the model repository
+  runs.
+- The page is scaled so its longer side is at most 1,024 px (and at least 64) before the model's patches are cut.
+  The library's own default for OCR is 1,536 px; at 1,024 px the text is the one the vendor's service (its Docker
+  image, direct route) gives for the same pages, so this is the service's setting as far as its output shows.
+- At most 8,192 output tokens a page (the library's default, and the service's cap); a page that used them all is
+  recorded as cut off (finish reason `length`). Greedy decoding.
+- The library's defaults otherwise: float32 weights, `torch.compile`, CUDA graphs for the decode loop, a KV cache
+  of 1,536 pages of 128 tokens.
+- One page at a time (`max_in_flight` 1): a page's text then depends only on the page. The library's engine can
+  batch the pages in flight (`--set recognition.max_in_flight=16`), which reads a long run several times faster;
+  a few pages in a hundred then differ in single characters from the one-at-a-time reading (NOTES.md).
+- On GPUs with little shared memory per multiprocessor (the library names A40, L40 and RTX 3090/4090)
+  FlexAttention's kernel needs smaller blocks: `--set recognition.flex_attn_safe=true`.
+- The environment pins torch 2.11.0, the release the library is developed on; it does not compile on 2.13.
 
-Apache-2.0. Not run on HF Jobs.
+Apache-2.0 (the weights and the library; the library's NOTICE asks for its citation). Experimental. Read on a GPU of
+an aarch64 machine only (NOTES.md); not run on HF Jobs.

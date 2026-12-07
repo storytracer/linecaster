@@ -366,7 +366,7 @@ on by default wherever the preset's server is vLLM 0.17.0 or later, `false` off,
 for another server).
 
 **Engine packages** (`engines/<engine>/`: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`,
-`linecaster-indra`, `linecaster-surya`, `linecaster-services`) have
+`linecaster-indra`, `linecaster-surya`, `linecaster-services`, `linecaster-falcon`) have
 versions of their own and a range of linecaster releases they work with (`linecaster>=0.8,<0.10`), and import from
 linecaster only the data model (`linecaster.data`) and the engine API (`linecaster.engines.api`): the `Engine`
 protocol, `Capabilities`, and the weight helpers `weights_of` (a model pin as `weights`), `hf_file` and
@@ -377,7 +377,8 @@ scripts whose environments install it (`catalog.code.install_hint`). Each packag
 `engines/<engine>/tests/` (conformance through `linecaster.testing.check_engine`, and its own units), run in an
 environment that has it (`uv run tests/test_engines_catalog.py engines/<engine>/tests`; the page engines'
 packages: `uv run tests/test_page_engines_catalog.py engines/<engine>/tests`, the environment of
-`linecaster transcribe`).
+`linecaster transcribe`; `linecaster-falcon`, whose torch is its own:
+`uv run tests/test_falcon_engine_catalog.py engines/falcon/tests`).
 
 ### Page engines and their services
 
@@ -395,6 +396,10 @@ preset's `serve` block names it and `VendorServer` starts it in the task:
 The engine's `endpoint` option (where its service is) is operational: presets leave it to its default (the service's
 loopback port), a pipeline sets it for a running service (`--recognition-endpoint`), and the pipeline's hash leaves
 it out.
+
+A page engine may also hold its model itself, behind `linecaster serve` like a line recognizer, with no service:
+`indra.recognition.v1`, and `falcon-perception.recognition.v1` (package `linecaster-falcon`), which runs Falcon OCR
+on the inference engine its makers publish and can batch the pages in flight (`max_in_flight`).
 
 A page engine may run a library's own page pipeline of several models: `paddlex.recognition.paddleocr-vl.v1`
 (package `linecaster-paddlex`) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the

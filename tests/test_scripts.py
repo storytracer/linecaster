@@ -122,6 +122,9 @@ TORCH = {
     "environments/linecaster-surya.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tests/test_page_engines_catalog.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tools/cuda_probe.py": ("2.14.0", "it probes the CUDA build of linecaster-kraken's torch on a Jobs host"),
+    "environments/linecaster-falcon.py": ("2.11.0", "its own: falcon-perception compiles its model on the torch it is "
+                                                    "developed on (its lock), and not on 2.13"),
+    "tests/test_falcon_engine_catalog.py": ("2.11.0", "the builds of environments/linecaster-falcon.py"),
 }
 
 
@@ -162,12 +165,25 @@ def test_wheels_for_both_machines(script):
     """Every package with platform wheels has a Linux wheel for aarch64 and for x86_64 (a source build on
     one machine would make its numerics differ), unless the lock installs it on one platform only."""
     lock = lock_of(script)
-    only_some = {d["name"] for q in lock["package"] for d in q.get("dependencies", [])
-                 if "platform_machine" in d.get("marker", "") or "sys_platform" in d.get("marker", "")}
+
+    def platform_only(d: dict) -> bool:
+        return "platform_machine" in d.get("marker", "") or "sys_platform" in d.get("marker", "")
+
+    only_some = {d["name"] for q in lock["package"] for d in q.get("dependencies", []) if platform_only(d)}
+    # what such a package brings in turn is for its platform too (mlx's mlx-metal, on macOS): everything no path
+    # without a platform marker reaches from a package that is installed everywhere
+    needs = {q["name"]: [d["name"] for d in q.get("dependencies", []) if not platform_only(d)] for q in lock["package"]}
+    everywhere, todo = set(), [r["name"] for r in lock["manifest"]["requirements"]]       # from what the script asks for
+    while todo:
+        n = todo.pop()
+        if n not in everywhere:
+            everywhere.add(n)
+            todo += [m for m in needs.get(n, []) if m not in only_some]
     missing = []
     for p in lock["package"]:
         wheels = [w["url"].rsplit("/", 1)[-1] for w in p.get("wheels", [])]
-        if not wheels or any(w.endswith("-none-any.whl") for w in wheels) or p["name"] in only_some:
+        if (not wheels or any(w.endswith("-none-any.whl") for w in wheels) or p["name"] in only_some
+                or p["name"] not in everywhere):
             continue
         missing += [f"{p['name']} {p.get('version')}: {arch}" for arch in ("aarch64", "x86_64")
                     if not any("linux" in w and arch in w for w in wheels) and SOURCE_BUILDS.get(p["name"]) != arch]

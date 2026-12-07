@@ -2,6 +2,70 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Falcon OCR v1.5 on its makers' open inference engine, without the vendor's image (2026-12-07; aarch64 machine with a GB10 GPU)
+
+`falcon-ocr-1.5` ran the vendor's service in its Docker image: an x86_64 image with fixed ports, Python 3.10 and no
+uv, so not on an aarch64 machine and not on HF Jobs. Now it runs on `falcon-perception`, the inference engine the
+model's makers publish (Apache-2.0; `github.com/tiiuae/Falcon-Perception` at c457916, "Release Falcon OCR v1.5").
+
+What there was to build on:
+
+- **Stock vLLM cannot serve the model**: vLLM 0.30.0 and 0.34.0 do not know its architecture
+  (`FalconOCRForCausalLM`). The vendor's image has a vLLM that does; its source is not published.
+- **The model repository's own code** (`model.generate` through Transformers, `trust_remote_code`) reads a page on
+  torch 2.11.0 and 2.13.0 and fails on 2.14.0 in FlexAttention's block mask (an index out of bounds). Not used: it
+  runs code from the model repository, and the library below is the maintained engine.
+- **The library** has an OCR engine (`OCRInferenceEngine`: a paged KV cache, continuous batching, CUDA graphs) that
+  loads the weights from a folder, a REST server around it, and an MLX backend. Its PyPI release (1.0.0) is older
+  than Falcon OCR v1.5, so the package is installed from the repository at the commit.
+
+Decisions:
+
+- **An engine package behind `linecaster serve`** (`linecaster-falcon`, `falcon-perception.recognition.v1`), as for
+  every model vLLM does not serve: no third kind of model server, no port, every executor. The alternative was the
+  library's REST server as a task's service.
+- **The archive of the commit, not git, is the package's source.** A git (or path) dependency applies the
+  repository's own uv index for torch, a CUDA 12.8 build; the commit's archive leaves torch to PyPI, whose builds
+  are for CUDA 13 on both architectures.
+- **torch 2.11.0 in this environment** (with torchvision 0.26.0): the release the library's lock holds. On 2.13.0
+  `torch.compile` of the model fails (`InductorError: Exponent must be non-negative`).
+- **The page at most 1,024 px on its longer side**, not the library's OCR default of 1,536: on the first three
+  sample pages the text at 1,536 px was 99.5 to 99.97 % the vendor service's and on none identical; at 1,024 px it
+  was identical on 15 of the first 16. Everything else is the library's default (float32, 8,192 output tokens,
+  1,536 KV pages).
+- **One page at a time by default.** The engine runs the library server's loop in a thread (`run_one_step` while
+  anything waits or runs) and a call hands its page over; with `max_in_flight` above 1 `linecaster serve` calls it
+  from that many threads and the library batches the pages. Batched, a few pages read differently (below), so the
+  preset keeps `max_in_flight` 1 and a run may raise it.
+
+Runs on the 60-page sample of historical book scans, one task, scored the leaderboard's way (its harness;
+post-processing 3, normalization 2026-11-30a, scorer 3.0; a page at the token cap sealed as its consolidation
+seals one), next to the leaderboard's own raw outputs for the same pages, which the vendor's service made:
+
+| | CER, all pages | CER reading | text identical to the leaderboard's |
+|---|---|---|---|
+| `falcon-ocr-1.5`, one page at a time | 0.0280 | 0.0227 | 46 of 60 pages |
+| `falcon-ocr-1.5`, `max_in_flight` 16 | 0.0280 | 0.0227 | 45 of 60 pages |
+| the leaderboard's output (the vendor's service) | 0.0273 | 0.0221 | - |
+
+- The same page ends at the 8,192-token cap in all three (a loop), and counts as a page without output. Of the
+  pages that differ from the leaderboard's, three plates of scattered labels differ by 0.08 to 0.24 page CER, the
+  others by at most 0.02. The leaderboard's driver sent the service a JPEG (quality 95) of at most 2,048 px; this
+  run gives the library the page as it is. Whether that is the difference was not tried.
+- **Time**: a page took 4.1 s (median, one at a time); the engine was loaded, compiled and warmed up in 19 to 27 s.
+  The 60 pages took 355 s one at a time and 199 s with 16 in flight; both include the looped page's 8,192 decode
+  steps (95 s alone), which a longer run would spread.
+- **What batching gives** (the library called directly, 16 pages): 63 s one at a time, 21 s as one batch (1.3 s a
+  page), the same text on all 16. Four engines side by side on the GPU, as four tasks would run them: 248 s each
+  for their 16 pages, 3.9 s a page over all: no gain over one engine. So on one GPU only the engine's own batching
+  is faster.
+- **What batching changes**: through `linecaster serve` with 16 in flight, 57 of the 60 pages have the text of the
+  one-at-a-time run; three differ in a few characters (one is 19 characters shorter). The scores are the same.
+
+Not verified: an x86_64 machine; HF Jobs; `flex_attn_safe`, which the library asks for on A40, L40 and RTX
+3090/4090 GPUs; other values of `max_in_flight`, and its memory; the library's layout mode (not exposed: `falcon-ocr`
+on the layout route still runs the vendor's image); the library's `mlx` backend.
+
 ## Four more models of a public OCR leaderboard: PaddleOCR-VL-1.8, PP-DocLayoutV4, Granite Docling V2 2B, Falcon OCR v1.5 (2026-12-07; aarch64 machine with a GB10 GPU)
 
 Three leaderboard rows the catalog lacked (PaddleOCR-VL-1.8, Granite Docling V2 2B, Falcon OCR v1.5), as their
