@@ -5,7 +5,7 @@ whoever exports, scores a linecaster run against any linecaster ground truth (``
 * ``truth_page``: a ground truth's page as one entry of OmniDocBench's ground-truth JSON: its elements in reading
   order (``layout_dets``: ``category_type``, ``order``, ``anno_id``, ``ignore``, the text, a table's ``html``, a display
   formula's ``latex``) and ``page_info`` (``image_path``, the key a prediction file is found by, and
-  ``page_attribute``, the groups the harness reports by). Roles map to OmniDocBench's categories (``CATEGORIES``); a
+  ``page_attribute``, the groups the harness reports by and its ``filter`` selects by: ``page_attributes``). Roles map to OmniDocBench's categories (``CATEGORIES``); a
   line a formula fills (``display_formula``) is its own ``equation_isolated``, splitting its paragraph; an inline
   formula stays in the text as the ground truth writes it (``$…$``), as OmniDocBench's own ground truth has it. The
   harness reads no boxes (``poly`` is left out). Only the ground truth's data tables are tables to the harness
@@ -157,12 +157,19 @@ def prediction_markdown(t: Transcription | None, policy: RenderingPolicy = DEFAU
 
 
 def page_attributes(gt: Transcription) -> dict[str, str]:
-    """A ground-truth page's slices (``linecaster.evaluation.slices``) as OmniDocBench page attributes (``yes``/``no``),
-    by which its evaluation groups its page results."""
+    """A ground-truth page's OmniDocBench page attributes, by which its evaluation groups its page results and its
+    ``filter`` selects pages: the page's slices (``linecaster.evaluation.slices``: ``tables`` and ``formulas``,
+    ``yes``/``no``), then every scheme the ground truth records on the page itself (a classification whose target is
+    the page: a tagger's ``blank``, its ``language``, ...), the scheme the attribute and its value the page's
+    (``Transcription.classification``: the latest annotator's). A slice keeps its name: a scheme called ``tables``
+    or ``formulas`` is not written over it."""
     from linecaster.evaluation.slices import page_slices
 
     sl = page_slices(gt)
-    return {k: "yes" if k in sl else "no" for k in ("tables", "formulas")}
+    out = {k: "yes" if k in sl else "no" for k in ("tables", "formulas")}
+    for scheme in sorted({c.scheme for c in gt.classifications if c.target == ""}):
+        out.setdefault(scheme, gt.classification("", scheme))
+    return out
 
 
 README = """# An export for OmniDocBench's evaluation

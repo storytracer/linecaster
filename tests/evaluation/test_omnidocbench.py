@@ -130,3 +130,21 @@ def test_linecaster_export_omnidocbench_reads_page_records_and_writes_the_folder
           "--pages", str(tmp_path / "run")])
     assert "pages 2, missing 1, failed 0" in capsys.readouterr().out
     assert sorted(p.name for p in (tmp_path / "out/predictions").iterdir()) == ["p0.md", "p1.md"]
+
+
+def test_every_scheme_recorded_on_the_page_is_a_page_attribute():
+    """The page's own classifications (target: the page) go to ``page_attribute``, each scheme with the page's
+    value (the latest annotator's); a region's classifications do not, and the slices keep their names."""
+    from linecaster.data import Annotator
+    from linecaster.evaluation.omnidocbench import page_attributes
+
+    t = _page([("paragraph", ["some text"])])
+    assert page_attributes(t) == {"tables": "no", "formulas": "no"}
+    a = t.add_annotator(Annotator(kind="model", step="tagging", name="a tagger"))
+    t.classify(a, "", "degraded", "yes")
+    t.classify(a, "", "language", "en")
+    b = t.add_annotator(Annotator(kind="human", step="tagging", name="a reviewer"))
+    t.classify(b, "", "degraded", "no")
+    assert page_attributes(t) == {"tables": "no", "formulas": "no", "degraded": "no", "language": "en"}
+    page = truth_page("p", t, attributes=page_attributes(t))
+    assert page["page_info"]["page_attribute"]["degraded"] == "no"

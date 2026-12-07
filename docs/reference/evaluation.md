@@ -301,8 +301,10 @@ their HTML, formula regions `equation_isolated`); a line a formula fills (an equ
 `equation_isolated`, an inline formula stays in its text as `$…$`. No boxes are written: OmniDocBench scores by
 text and order. A run's page is Markdown: components in reading order, a heading `#` at its level, tables as HTML,
 formula regions `$$…$$`; a transcription without regions (a VLM's completion) as the model wrote it. Pages carry
-the attributes `tables` (data tables) and `formulas` (`yes`/`no`, the [slices](#aggregation)), by which OmniDocBench
-groups its page results.
+the attributes `tables` (data tables) and `formulas` (`yes`/`no`, the [slices](#aggregation)) and every scheme the
+ground truth records on the page itself (a classification of the page: a tagger's `degraded`, the page's
+`language`), the scheme as the attribute and the page's value for it. OmniDocBench groups its page results by them,
+and its `filter` selects pages by one (`filter: {degraded: "no"}` in its config's `ground_truth`).
 
 **Which tables are tables** (`--tables`, default `data`; `linecaster.evaluation.tables`), on both sides alike: a table is
 `data` (printed as a table: at least two rows and two columns of filled cells, text or numbers alike), `contents` (a
