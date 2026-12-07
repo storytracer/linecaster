@@ -1390,10 +1390,14 @@ request per crop with a category prompt, and the vendor's Markdown assembly) in 
 <code>ghcr.io/tiiuae/falcon-ocr</code>. The image ships its own copy of the weights (<code>/models/Falcon-OCR</code>). This pin is the
 revision those files are: in the vendor image the preset serves (<code>ghcr.io/tiiuae/falcon-ocr@sha256:2ec80252...</code>, the
 preset's <code>serve.image</code>), every file of <code>/models/Falcon-OCR</code> has the git blob of this revision, <code>model.safetensors</code>
-its sha256 (checked 2026-11-06; NOTES.md). The repository's later revisions (Falcon OCR v1.5, 2026-09-11) have other
-weights. The card at this revision names no parameter count or language list (the newer card says 270M parameters).
-License: Apache-2.0 (the card's front matter; the repository has no license file).
-The upstream card is in <code>upstream/177110bf36f6fd492428215baf76d0618854bed3/README.md</code>.</p>
+its sha256 (checked 2026-11-06; NOTES.md). The card at this revision names no parameter count or language list.</p>
+<p>Falcon OCR v1.5 replaced the weights in the same repository (2026-09-11): the pin <code>d259a7fb</code> is the commit that
+released them, and the preset <code>falcon-ocr-1.5</code> serves a vendor image that ships them
+(<code>ghcr.io/tiiuae/falcon-ocr@sha256:d0b4120b...</code>, whose <code>model.safetensors</code> has this pin's sha256; the image's other
+files were not compared with the repository's). Its card says 270M parameters and recommends reading a page end to
+end, the layout route only for very dense pages.</p>
+<p>License: Apache-2.0 (the card's front matter; the repository has no license file).
+The upstream cards are in <code>upstream/&lt;revision&gt;/README.md</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1432,11 +1436,19 @@ The upstream card is in <code>upstream/177110bf36f6fd492428215baf76d0618854bed3/
 <td>1</td>
 <td><a href="https://github.com/storytracer/linecaster/blob/main/src/linecaster/catalog/data/models/falcon-ocr/upstream/177110bf36f6fd492428215baf76d0618854bed3/README.md">README.md</a></td>
 </tr>
+<tr>
+<td><code>d259a7fb747f84ad0e699e74eeca90b35f318e9c</code></td>
+<td>2026-12-07</td>
+<td></td>
+<td>3</td>
+<td><a href="https://github.com/storytracer/linecaster/blob/main/src/linecaster/catalog/data/models/falcon-ocr/upstream/d259a7fb747f84ad0e699e74eeca90b35f318e9c/README.md">README.md</a></td>
+</tr>
 </tbody>
 </table>
 <h2 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../presets/recognition/falcon-ocr/"><code>falcon-ocr</code></a></li>
+<li><a href="../../presets/recognition/falcon-ocr-1.5/"><code>falcon-ocr-1.5</code></a></li>
 </ul>
 
 

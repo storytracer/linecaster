@@ -2694,7 +2694,7 @@ preset's <code>serve</code> block names it and <code>VendorServer</code> starts 
 <tbody>
 <tr>
 <td><code>vllm</code></td>
-<td><code>vllm serve &lt;the model pin, fetched&gt; --host --port &lt;flags&gt; --served-model-name &lt;the Hugging Face id&gt;</code>, for an engine package that attaches to vLLM (<code>surya.recognition.v1</code>)</td>
+<td><code>vllm serve &lt;the model pin, fetched&gt; --host --port &lt;flags&gt; --served-model-name &lt;the Hugging Face id&gt;</code>, for an engine package that attaches to vLLM (<code>surya.recognition.v1</code>, <code>paddlex.recognition.paddleocr-vl.v1</code>)</td>
 <td><code>version</code>, <code>image</code>, <code>flags</code></td>
 </tr>
 <tr>
@@ -2707,6 +2707,10 @@ preset's <code>serve</code> block names it and <code>VendorServer</code> starts 
 <p>The engine's <code>endpoint</code> option (where its service is) is operational: presets leave it to its default (the service's
 loopback port), a pipeline sets it for a running service (<code>--recognition-endpoint</code>), and the pipeline's hash leaves
 it out.</p>
+<p>A page engine may run a library's own page pipeline of several models: <code>paddlex.recognition.paddleocr-vl.v1</code>
+(package <code>linecaster-paddlex</code>) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the
+preset's <code>submodels</code>) on ONNX Runtime, its vision-language model the preset's model pin behind the vLLM server
+<code>VendorServer</code> starts. The preset then names both pins, and the engine reimplements nothing of the pipeline.</p>
 <h3 id="the-single-region-layout">The single-region layout<a class="headerlink" href="#the-single-region-layout" title="Permanent link">&para;</a></h3>
 <p><code>layout.single-region.v1</code> (<code>linecaster.engines:SingleRegionLayoutEngine</code>, preset <code>single-region</code>) is a layout
 engine without a model: one region covering the page image (label <code>text</code>, classified as a paragraph, id <code>page</code>; both

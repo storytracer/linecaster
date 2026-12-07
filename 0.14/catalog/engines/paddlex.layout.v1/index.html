@@ -1386,7 +1386,7 @@
 <p><em>Engine · layout · package <code>linecaster-paddlex</code></em></p>
 <p>linecaster engine for the layout step: adds regions (the model's own label, a <code>role</code> classification from its
 region label, <code>LABEL_MAP</code>, a page number placed by position as a page header or footer) and a reading order
-(PP-DocLayoutV3's own, or the order <code>reading_order</code> gives), all by one annotator.
+(PP-DocLayoutV3's or PP-DocLayoutV4's own, or the order <code>reading_order</code> gives), all by one annotator.
 The model files: <code>weights</code> (a catalog pin) or the catalog's newest pin for <code>model_name</code>
 (<code>weights.resolve</code>).</p>
 <table>
@@ -1430,7 +1430,7 @@ The model files: <code>weights</code> (a catalog pin) or the catalog's newest pi
 <td><code>model_name</code></td>
 <td><code>str</code></td>
 <td><code>'PP-DocLayoutV3'</code></td>
-<td>PaddleX layout model (PP-DocLayoutV3: learned reading order and polygons; others: ordered by reading_order)</td>
+<td>PaddleX layout model (PP-DocLayoutV3: learned reading order and polygons; PP-DocLayoutV4: learned reading order and quadrilaterals; others: ordered by reading_order)</td>
 </tr>
 <tr>
 <td><code>device</code></td>
@@ -1442,7 +1442,7 @@ The model files: <code>weights</code> (a catalog pin) or the catalog's newest pi
 <td><code>threshold</code></td>
 <td><code>float &#124; dict[int, float] &#124; None</code></td>
 <td><code>None</code></td>
-<td>score threshold, one or per class index; None: PaddleX's own for the model (PP-DocLayoutV3 0.3, PP-DocLayout_plus-L PP-StructureV3's per class)</td>
+<td>score threshold, one or per class index; None: PaddleX's own for the model (PP-DocLayoutV3 and PP-DocLayoutV4 0.3, PP-DocLayout_plus-L PP-StructureV3's per class)</td>
 </tr>
 <tr>
 <td><code>header_zone</code></td>
@@ -1472,7 +1472,7 @@ The model files: <code>weights</code> (a catalog pin) or the catalog's newest pi
 <td><code>reading_order</code></td>
 <td><code>Literal['xy-cut', 'xy-cut++']</code></td>
 <td><code>'xy-cut'</code></td>
-<td>the order of the regions of a model without learned reading order: xy-cut (plain recursive XY-cut on the boxes) or xy-cut++ (XY-Cut++, Liu et al. 2025: titles, figures, tables and cross-column text masked, the rest cut by density, the masked regions matched back by label and distance); PP-DocLayoutV3 keeps its own order</td>
+<td>the order of the regions of a model without learned reading order: xy-cut (plain recursive XY-cut on the boxes) or xy-cut++ (XY-Cut++, Liu et al. 2025: titles, figures, tables and cross-column text masked, the rest cut by density, the masked regions matched back by label and distance); PP-DocLayoutV3 and PP-DocLayoutV4 keep their own order</td>
 </tr>
 <tr>
 <td><code>direction</code></td>
@@ -1486,6 +1486,7 @@ The model files: <code>weights</code> (a catalog pin) or the catalog's newest pi
 <ul>
 <li><a href="../../presets/layout/pp-doclayout-plus-l/"><code>pp-doclayout-plus-l</code></a></li>
 <li><a href="../../presets/layout/pp-doclayoutv3/"><code>pp-doclayoutv3</code></a></li>
+<li><a href="../../presets/layout/pp-doclayoutv4/"><code>pp-doclayoutv4</code></a></li>
 </ul>
 
 

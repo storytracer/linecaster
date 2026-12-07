@@ -88,6 +88,9 @@
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/engines/paddlex.lines.v1/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/engines/paddlex.recognition.paddleocr-vl.v1/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/engines/paddlex.recognition.v1/</loc>
       </url>
       <url>
@@ -131,6 +134,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/glm-ocr/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/granite-docling-v2-2b/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/indra-ocr/</loc>
@@ -178,10 +184,16 @@
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/paddleocr-vl-1.6/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/paddleocr-vl-1.8/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/pp-doclayout-plus-l-onnx/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/pp-doclayoutv3-onnx/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/pp-doclayoutv4-onnx/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/models/pp-formulanet-l-safetensors/</loc>
@@ -454,6 +466,9 @@
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/layout/pp-doclayoutv3/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/layout/pp-doclayoutv4/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/layout/single-region/</loc>
       </url>
       <url>
@@ -484,10 +499,16 @@
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/dots-ocr/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/falcon-ocr-1.5/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/falcon-ocr/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/glm-ocr/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/granite-docling-v2-2b/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/indra-ocr/</loc>
@@ -539,6 +560,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/paddleocr-vl-1.6/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/paddleocr-vl-1.8-doclayoutv4/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.14/catalog/presets/recognition/paddlex-ppocrv6-medium/</loc>
