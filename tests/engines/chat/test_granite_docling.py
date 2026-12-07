@@ -57,7 +57,7 @@ def test_request_is_image_then_prompt_png_downscaled_only(size, expected):
     im = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
     assert im.format == "PNG" and im.mode == "RGB" and im.size == expected
     assert (b["temperature"], b["max_tokens"], b["skip_special_tokens"]) == (0.0, 16384, False)
-    assert set(b) == {"model", "messages", "temperature", "max_tokens", "skip_special_tokens", "repetition_detection"}
+    assert set(b) == {"model", "messages", "temperature", "max_tokens", "skip_special_tokens"}       # one route
 
 
 def test_serve_args_and_server_match_the_card():
