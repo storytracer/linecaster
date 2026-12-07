@@ -6,6 +6,8 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.14.2 (2026-12-07)
+
 Falcon OCR v1.5 without the vendor's image: `falcon-ocr-1.5` runs on the inference engine the model's makers publish,
 in an environment of its own, on aarch64 and x86_64. Nothing to change in code that runs on 0.14.1; a run of
 `falcon-ocr-1.5` is another run than before (*Changed outputs*). New engine package: `linecaster-falcon` 0.2.7. Tried
