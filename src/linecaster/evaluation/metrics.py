@@ -170,7 +170,9 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
       ground truth orders (furniture an order leaves out is not ordered).
 
     And ``page``: the groups' kinds, ``tables_output`` and ``tables_output_matched``. Both sides are written by the
-    output ``strategy``, then each lane; elements are matched once, by ``matching_lane`` (default the first lane; a
+    output ``strategy``, then each lane (a formula as LaTeX between delimiters, so that a lane that reads formulas
+    reads it as the characters it prints; elements with nothing in the matching lane are matched among themselves
+    by their text as written); elements are matched once, by ``matching_lane`` (default the first lane; a
     benchmark's ``elements.lane``, ``alnum`` by default), in ``matching_unit``s."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.api import ElementGroup, FormulaPair, Order, TablePair
@@ -191,11 +193,28 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
     memo: dict = {}
 
     def prepared(e, ln):
-        return normalize(written.text(e.content), ln)
+        # a formula is LaTeX: between delimiters, on one line, the lanes that read formulas read it as what it prints
+        content = "\\(" + " ".join(e.content.split()) + "\\)" if e.kind == "formula" else e.content
+        return normalize(written.text(content), ln)
 
     a, b = encode([units(prepared(e, ml), matching_unit) for e in te],
                   [units(prepared(e, ml), matching_unit) for e in oe])
     groups = match(a, b, settings)
+    # elements with nothing in the matching lane (a row of asterisks, a rule of dashes) cannot match there: they
+    # are matched among themselves by their text as written, before any of them counts as missed or extra
+    bare_g = [g for grp in groups if grp.kind == "missed" for g in grp.truth if len(a[g]) == 0]
+    bare_o = [o for grp in groups if grp.kind == "extra" for o in grp.output if len(b[o]) == 0]
+    if bare_g and bare_o:
+        from linecaster.evaluation.matching import Group
+
+        a2, b2 = encode([units(prepared(te[g], DEFAULT_LANE), matching_unit) for g in bare_g],
+                        [units(prepared(oe[o], DEFAULT_LANE), matching_unit) for o in bare_o])
+        again = [Group(grp.kind, tuple(bare_g[g] for g in grp.truth), tuple(bare_o[o] for o in grp.output))
+                 for grp in match(a2, b2, settings)]
+        moved_g, moved_o = set(bare_g), set(bare_o)
+        groups = [grp for grp in groups if not (grp.kind == "missed" and grp.truth[0] in moved_g)
+                  and not (grp.kind == "extra" and grp.output[0] in moved_o)] + again
+        groups.sort(key=lambda grp: (0, grp.truth[0]) if grp.truth else (1, grp.output[0]))
     rows: list[dict[str, Any]] = []
 
     def ident(e):

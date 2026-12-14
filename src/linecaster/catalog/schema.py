@@ -622,7 +622,7 @@ class ScorerDoc(_Doc):
 USES = ("output", "comparison")
 #: the rules a normalization may hold, exactly one each: on characters (``text``), or on a document's structure
 #: (the source's edits, divided words, division marks, flow)
-TEXT_RULES = ("unicode", "map", "patterns", "case", "keep", "whitespace", "latex")
+TEXT_RULES = ("unicode", "map", "patterns", "case", "keep", "whitespace", "latex", "entities")
 STRUCTURE_RULES = ("edits", "divided_words", "division_marks", "flow")
 
 
@@ -675,6 +675,8 @@ class Rule(_Doc):
     whitespace: Literal["collapse"] | None = Field(None, description="every run of whitespace one space, trimmed")
     latex: Literal["text"] | None = Field(None, description="each LaTeX formula as the characters it prints "
                                                        "(linecaster.normalization.latex), for comparison")
+    entities: Literal["decode"] | None = Field(None, description="each HTML character reference that ends in a "
+                                                                 "semicolon as the character it stands for")
     edits: list[Literal["corrected", "expanded", "regularized"]] | None = Field(
         None, description="the source's own edits of these kinds, applied (a document's edit spans)")
     divided_words: Literal["source"] | None = Field(

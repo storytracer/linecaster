@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/normalization.json
 schema: linecaster.normalization
 id: markup
-description: 'Markup removed, each match as a space: special tokens, box arrays, HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the marks of emphasis, tables and formulas.'
+description: 'Markup removed: the HTML tags that mark text inside a word or a line (sub, sup, b, i, em, strong, span and the like) without a trace, so that 185<sup>mm</sup> stays one word; everything else as a space: special tokens, box arrays, the other HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the marks of emphasis, tables and formulas.'
 scripts:
 - '*'
 languages: []
@@ -16,7 +16,11 @@ rule:
   - match: \[\[\s*\d[\d,\s]*\]\]
     flags: []
     replace: ' '
-  - match: </?(?:a|b|big|blockquote|br|caption|center|code|col|colgroup|div|em|figcaption|figure|font|h[1-6]|hr|i|img|li|mark|ol|p|pre|s|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul)(?:\s[^>\n]{0,80})?\s*/?>
+  - match: </?(?:a|b|big|code|em|font|i|mark|s|small|span|strike|strong|sub|sup|tt|u)(?:\s[^>\n]{0,80})?\s*/?>
+    flags:
+    - I
+    replace: ''
+  - match: </?(?:blockquote|br|caption|center|col|colgroup|div|figcaption|figure|h[1-6]|hr|img|li|ol|p|pre|table|tbody|td|tfoot|th|thead|tr|ul)(?:\s[^>\n]{0,80})?\s*/?>
     flags:
     - I
     replace: ' '

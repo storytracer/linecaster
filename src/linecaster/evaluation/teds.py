@@ -10,6 +10,9 @@ cells' contents (``content``: the caller's comparison, after its strategy and la
 structure alone). ``TEDS = 1 - distance / max(nodes)``, the nodes those below the table (its rows and cells), as the
 paper's reference implementation counts them; two tables without cells score 1.
 
+Both grids are filled before they are compared: a position of the grid that no cell covers is an empty cell, so
+that a table that writes its empty cells and one that leaves them out are the same table.
+
 A cell's content is cut into its units once, and the edit distances of every cell of one table to every cell of the
 other are computed in one call (``cell_costs``); the tree edit distance looks them up.
 """
@@ -32,10 +35,19 @@ class Node:
 def tree(table: Table, text: Callable[[str], str] = lambda s: s) -> Node:
     """``table`` as its tree (module docstring); ``text`` writes each cell's content as it is compared."""
     rows: dict[int, list] = {}
-    for c in sorted(table.cells, key=lambda c: (c.start_row, c.start_col)):
-        rows.setdefault(c.start_row, []).append(Node("td", (c.end_row - c.start_row, c.end_col - c.start_col),
-                                                     text(" ".join((c.text or "").split()))))
-    return Node("table", children=[Node("tr", children=cells) for _, cells in sorted(rows.items())])
+    covered: set[tuple[int, int]] = set()
+    for c in table.cells:
+        covered.update((r, k) for r in range(c.start_row, c.end_row) for k in range(c.start_col, c.end_col))
+        rows.setdefault(c.start_row, []).append((c.start_col, Node(
+            "td", (c.end_row - c.start_row, c.end_col - c.start_col), text(" ".join((c.text or "").split())))))
+    if covered:                                              # the grid's empty positions: empty cells
+        height, width = max(r for r, _ in covered) + 1, max(k for _, k in covered) + 1
+        for r in range(height):
+            for k in range(width):
+                if (r, k) not in covered:
+                    rows.setdefault(r, []).append((k, Node("td", (1, 1), "")))
+    return Node("table", children=[Node("tr", children=[n for _, n in sorted(cells, key=lambda x: x[0])])
+                                   for _, cells in sorted(rows.items())])
 
 
 def _postorder(root: Node) -> tuple[list[Node], list[int]]:

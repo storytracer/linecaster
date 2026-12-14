@@ -25,8 +25,8 @@ It is skipped without the network, and in the core environment, which lacks the 
 
 The two scores are equal when the reference is given each table as ``<html><body><table><tr><td rowspan colspan>``:
 the rows directly in ``table`` (no ``thead``, no ``tbody``), every cell a ``td`` holding the text linecaster compares,
-linecaster's unit ``codepoint`` (``equal_form``). Every way in which they differ has a test below that pins both
-numbers.
+the grid filled as linecaster fills it (an empty ``td`` for every position no cell covers), linecaster's unit
+``codepoint`` (``equal_form``). Every way in which they differ has a test below that pins both numbers.
 """
 import hashlib
 import importlib.util
@@ -124,15 +124,26 @@ def _table(rows: list[list[str]], spans: dict | None = None) -> Table:
 EMPTY = Table(annotator=0, target="", num_rows=0, num_cols=0)
 
 
-def _rows(table: Table, raw: bool = False) -> list[str]:
-    """The table's rows as ``<tr><td>…</td></tr>``, one per row a cell starts in, every cell a ``td`` with its spans
-    and the text linecaster compares (whitespace collapsed; ``raw``: as it is)."""
-    rows: dict[int, list[str]] = {}
-    for c in sorted(table.cells, key=lambda c: (c.start_row, c.start_col)):
+def _rows(table: Table, raw: bool = False, filled: bool = True) -> list[str]:
+    """The table's rows as ``<tr><td>…</td></tr>``, every cell a ``td`` with its spans and the text linecaster
+    compares (whitespace collapsed; ``raw``: as it is). ``filled``: the grid filled as linecaster fills it before
+    comparing, the rule computed here from the cells' spans: the grid reaches as far down and right as any cell
+    does, and every position of it that no cell covers is an empty ``td``, in its row at its column. A row has a
+    ``tr`` when a cell starts in it or a position of it is uncovered."""
+    rows: dict[int, list[tuple[int, str]]] = {}
+    covered: set[tuple[int, int]] = set()
+    for c in table.cells:
         span = "".join(f' {k}span="{n}"' for k, n in (("row", c.row_span), ("col", c.col_span)) if n > 1)
         text = c.text if raw else " ".join(c.text.split())
-        rows.setdefault(c.start_row, []).append(f"<td{span}>{escape(text, quote=False)}</td>")
-    return [f"<tr>{''.join(cells)}</tr>" for _, cells in sorted(rows.items())]
+        rows.setdefault(c.start_row, []).append((c.start_col, f"<td{span}>{escape(text, quote=False)}</td>"))
+        covered |= {(y, x) for y in range(c.start_row, c.end_row) for x in range(c.start_col, c.end_col)}
+    if filled and covered:
+        for y in range(max(y for y, _ in covered) + 1):
+            for x in range(max(x for _, x in covered) + 1):
+                if (y, x) not in covered:
+                    rows.setdefault(y, []).append((x, "<td></td>"))
+    return ["<tr>" + "".join(cell for _, cell in sorted(cells, key=lambda cell: cell[0])) + "</tr>"
+            for _, cells in sorted(rows.items())]
 
 
 def _document(inside: str) -> str:
@@ -142,9 +153,14 @@ def _document(inside: str) -> str:
 
 def equal_form(table: Table, raw: bool = False) -> str:
     """The HTML under which the reference scores as linecaster does: the rows directly in ``table``, every cell a
-    ``td`` (as OmniDocBench's normalization leaves a table). Both divide by the nodes below ``table``: its rows and
-    cells. ``raw``: the cells' whitespace as it is."""
+    ``td`` (as OmniDocBench's normalization leaves a table), the grid filled (``_rows``). Both divide by the nodes
+    below ``table``: its rows and cells. ``raw``: the cells' whitespace as it is."""
     return _document("".join(_rows(table, raw)))
+
+
+def written_form(table: Table) -> str:
+    """As ``equal_form``, the grid not filled: only the table's own cells."""
+    return _document("".join(_rows(table, filled=False)))
 
 
 def sections_form(table: Table, header_rows: int | None = None) -> str:
@@ -232,7 +248,11 @@ def test_the_fixtures_score_what_their_trees_say(reference):
     assert scores("the same table") == (1, 1, 1, 1)
     # a row and its two cells, of nine nodes (three rows, six cells)
     assert scores("a missing row") == (Fraction(2, 3),) * 4
-    assert scores("a missing cell") == (Fraction(8, 9),) * 4
+    # the grid is filled: the missing cell is an empty one, its four characters deleted (one node of nine), and
+    # the structure is the same
+    assert scores("a missing cell") == (Fraction(8, 9), Fraction(8, 9), 1, 1)
+    # a missing column makes the grid narrower: three cells of nine nodes
+    assert scores("a missing column") == (Fraction(2, 3),) * 4
     # one of four characters in each of two cells: 2 × 1/4 of nine nodes
     assert scores("Latin, misread cells") == (Fraction(17, 18), Fraction(17, 18), 1, 1)
     # all nine nodes deleted: the matching ``table`` nodes count for nothing
@@ -318,6 +338,41 @@ def test_difference_two_tables_without_cells(reference):
         assert _linecaster(EMPTY, EMPTY, structure_only=structure_only) == 1.0
     # a table against a table without cells is 0 in both (``EQUAL``)
     assert _both(reference, SHIPS, EMPTY, equal_form(SHIPS), equal_form(EMPTY)) == (0, 0, 0, 0)
+
+
+def test_difference_an_empty_cell_left_out(reference):
+    """linecaster fills both grids before comparing: a table that writes its empty cells and one that leaves them
+    out are the same table. The reference, given the HTML as it stands, counts the cell one side lacks."""
+    written = _table([["Name", "Year"], ["Ship", ""], ["Port", "1851"]])
+    left_out = written.model_copy(deep=True)
+    left_out.cells = [c for c in left_out.cells if (c.start_row, c.start_col) != (1, 1)]
+    assert "<tr><td>Ship</td><td></td></tr>" in written_form(written)
+    assert "<tr><td>Ship</td></tr>" in written_form(left_out) and equal_form(left_out) == equal_form(written)
+    # one cell of nine nodes to the reference, in TEDS-S too; left out in the output, then in the ground truth
+    assert _both(reference, written, left_out, written_form(written), written_form(left_out)) == (
+        Fraction(8, 9), 1, Fraction(8, 9), 1)
+    assert _both(reference, left_out, written, written_form(left_out), written_form(written)) == (
+        Fraction(8, 9), 1, Fraction(8, 9), 1)
+    # the same for a first cell of a row, after which the row's other cells stand one column further left in HTML
+    written = _table([["", "Year"], ["Ship", "1850"]])
+    left_out = written.model_copy(deep=True)
+    left_out.cells = left_out.cells[1:]
+    assert "<tr><td>Year</td></tr>" in written_form(left_out)
+    assert _both(reference, written, left_out, written_form(written), written_form(left_out)) == (
+        Fraction(5, 6), 1, Fraction(5, 6), 1)
+    assert _both(reference, left_out, written, written_form(left_out), written_form(written)) == (
+        Fraction(5, 6), 1, Fraction(5, 6), 1)
+    # a cell with text that the output lacks is an error in both: its text is deleted (one node of nine). The
+    # structure is the same to linecaster, which sees an empty cell there, and a cell short to the reference
+    missing = _table([["Name", "Year"], ["Ship"], ["Port", "1851"]])
+    assert _both(reference, SHIPS, missing, written_form(SHIPS), written_form(missing)) == (
+        Fraction(8, 9), Fraction(8, 9), Fraction(8, 9), 1)
+    assert _both(reference, SHIPS, missing, equal_form(SHIPS), equal_form(missing)) == (
+        Fraction(8, 9), Fraction(8, 9), 1, 1)
+    # the grid reaches as far as the cells do: a last row of empty cells left out is a row short in both
+    written = _table([["a", "b"], ["", ""]])
+    left_out = _table([["a", "b"]])
+    assert _both(reference, written, left_out, written_form(written), written_form(left_out)) == (Fraction(1, 2),) * 4
 
 
 def test_difference_thead_and_tbody_are_nodes_of_the_reference(reference):

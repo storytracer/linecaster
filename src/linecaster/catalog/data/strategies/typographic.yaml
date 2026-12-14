@@ -7,6 +7,7 @@ normalizations:
 - latex-text
 - superscript-digits
 - markup
+- html-entities
 - nfkc
 - invisible
 - checkboxes

@@ -2,6 +2,62 @@
 
 Measurements, decisions and open questions, newest first.
 
+## What is prepared for a scorer: eight faults found by scoring a ground truth against itself (2026-12-14; aarch64 machine with a GB10 GPU)
+
+A downstream evaluation scored its own ground truth as an output, written in several forms, and found eight
+things that scored differently though the content was the same. **Decided by the maintainer**: all eight are
+fixed and released together, before that evaluation scores again; the probes that found them become part of
+`linecaster scorers check`. Each fault was first reproduced on pages written for it, then fixed; the pages are the
+tests of `tests/evaluation/test_prepared.py`.
+
+| Fault, on the page written for it | Before | After |
+|---|---|---|
+| a correct display formula written as `$…$` or `\(…\)` on its own line | formula error rate 1.0 | 0.0, as in `$$…$$` and `\[…\]` |
+| a formula of Greek letters and signs against itself | never matched: error rate 1.0 | 0.0 |
+| `* * * * *` and `— — —`, identical on both sides | both missed and extra: element CER .47 | 0.0 |
+| an equation number on its own line inside `$$…$$` | counted in the formula: error rate .18 | 0.0 |
+| an empty cell written on one side, left out on the other | TEDS .9375 | 1.0 |
+| `185<sup>mm</sup>` and three more such words, `reading` lane | 14 words for 9, 5 in common | 9 words, all in common |
+| `&amp;` twice in a line of four words, `reading` lane | 6 words, CER 8/25 | 4 words, CER 0 |
+| a pipe table with `a\|b` in a cell and `&amp;` in another | TEDS .78 | 1.0 |
+| a run that lacks a page, `linecaster score` | exit code 0 | exit code 1 |
+
+**Decisions made while fixing** (mine, where the findings left it open):
+
+- **`diplomatic` still compares as written.** Tags and character references are text there, as Markdown's marks
+  are; only the lanes that remove markup (`reading`, `alnum`, `typographic`; `ascii-alnum` for references) treat
+  them as markup. A bag of words in the diplomatic lane therefore still counts `amp`.
+- **A character reference needs its semicolon and a known name** (`&amp;`, `&#233;`). HTML also reads some names
+  without a semicolon, which would turn `&regards` into `®ards`.
+- **`$…$` on a line of its own is a formula only as Markdown reads it**: the opening `$` followed and the closing
+  one preceded by something other than a space. `$5 and $6` stays text.
+- **A formula element is given to the lanes as `\(…\)` on one line.** Its text in the diplomatic lane is then the
+  LaTeX between those delimiters on both sides.
+- **Elements empty in the matching lane are matched by their text in the diplomatic lane**, with the same rules as
+  every match. Other signs (`· · ·` for `* * *`) do not match by chance: they stay missed and extra.
+- **The table grid reaches as far as the cells do.** A last row or column of empty cells that one side leaves out
+  is not filled in: it is a missing row or column, in the reference too. **A consequence to know**: with filled
+  grids a cell with text that the output lacks leaves the structure equal, so `teds_s` is 1 there (the reference:
+  8/9 on a 3×2 table), while `teds` still counts the lost text (8/9 in both).
+- **One fault more than the eight**, found by the probe `rewritten` on real pages: the page's text wrote a table
+  with spanning cells with its cells' whitespace as stored, and a table without spans collapsed. Both collapse
+  now, in the scored text only (page files are written as before).
+- **The exit code of an incomplete run is an error of its own** (`NotEligible`, exit code 1), raised after
+  everything is written; 2 stays "nothing was scored".
+
+**The probes on real pages**: `linecaster scorers check` on 60 pages of a wiki's transcriptions (tables and
+formulas among them), eight scorers: every expectation holds. The tables score 1.0 in all four written forms, the
+formulas 0.0 in all four delimiter forms, and a paragraph of 2,000 dots is seen by every rate that counts
+characters or elements in a lane that keeps punctuation, and by no table score.
+
+**TEDS and the filled grids.** The equality test gives the reference the filled table and holds (53 tests; 300
+random pairs, of which most have a filled position on at least one side). New pinned difference: an empty cell
+left out on one side is 8/9 to the reference and 1 here.
+
+**Not validated**: an x86_64 machine for this change; what the fixes move on a full evaluation (the downstream
+evaluation scores again with the release); tables with overlapping cells against the fill rule; OmniDocBench's own
+TEDS will be lower than `teds` wherever one side leaves empty cells out, since the suite does not fill.
+
 ## Scorers in slots (0.16; 2026-12-14; aarch64 machine with a GB10 GPU, and an x86_64 machine)
 
 **Decided by the maintainer**: linecaster prescribes no metric. A measure is a scorer, a catalog entry with a

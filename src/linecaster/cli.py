@@ -154,7 +154,9 @@ def _broker_action(a) -> None:
 
 def _score(a) -> None:
     """``linecaster score``: a run's page records against a ground truth's, by a benchmark: score records
-    (Parquet) and one evidence record."""
+    (Parquet) and one evidence record. Where the run lacks pages of the benchmark they are scored as empty and
+    everything is written, and the command ends with ``linecaster.errors.NotEligible`` (exit code 1): a script must
+    not take the result for a complete one."""
     from pathlib import Path
 
     from linecaster.catalog import yamlio
@@ -179,6 +181,11 @@ def _score(a) -> None:
         print(f"conventions: lane {ln} does not apply {', '.join(missing_n)}, which the ground truth does")
     print(f"pages {result['pages_scored']}, missing {result['missing']}, failed {result['failed']}; "
           f"{'eligible' if result['eligible'] else 'NOT eligible'}; {out}")
+    if not result["eligible"]:
+        from linecaster.errors import NotEligible
+
+        raise NotEligible(f"the run lacks {result['missing']} of the benchmark's pages: they are scored as empty "
+                          f"and the results are written to {out}, but the run is not eligible")
 
 
 def _evidence(a) -> None:

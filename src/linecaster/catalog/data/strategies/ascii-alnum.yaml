@@ -5,6 +5,7 @@ description: 'ASCII letters and digits only, lowercased, HTML tags removed: what
 use: comparison
 normalizations:
 - html-tags
+- html-entities
 - lowercase
 - ascii-letters-digits
 - whitespace

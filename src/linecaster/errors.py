@@ -35,6 +35,11 @@ class PageError(LinecasterError):
         super().__init__(f"page {page_id} failed{where}" + (f": {message}" if message else ""))
 
 
+class NotEligible(LinecasterError):
+    """A run was scored against a benchmark and lacks pages of its page set: they were scored as empty and the
+    results are written, but they are not those of a complete run."""
+
+
 class ServerError(LinecasterError):
     """A model server did not start, or stopped answering."""
 

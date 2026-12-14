@@ -48,7 +48,9 @@ def text(t: Transcription, layers: tuple[str, ...] | str, policy: RenderingPolic
     out, done = [], set()
 
     def whole(region: str) -> str:
-        return render_table(tables[region]) if region in tables else f"${formulas[region].latex.strip()}$"
+        if region in tables:                                 # a cell's text as it is compared: its whitespace collapsed
+            return render_table(tables[region], lambda c: " ".join((c.text or "").split()))
+        return f"${formulas[region].latex.strip()}$"
 
     def before(r: int) -> None:
         while pending and rank.get(pending[0], len(rank)) < r:

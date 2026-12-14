@@ -6,6 +6,7 @@ use: comparison
 normalizations:
 - latex-text
 - markup
+- html-entities
 - nfkc
 - invisible
 - quotes

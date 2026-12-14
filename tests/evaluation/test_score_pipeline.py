@@ -50,8 +50,11 @@ def test_a_page_the_run_lacks_is_scored_as_an_empty_output(tmp_path, monkeypatch
     pages = tmp_path / "run" / "pages" / "00000.jsonl"
     lines = pages.read_text().splitlines()
     pages.write_text(lines[0] + "\n")                       # the run wrote only the first page
-    _score_pipeline(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit) as stopped:              # scored and written, and the exit code says so
+        _score_pipeline(tmp_path, monkeypatch)
+    assert stopped.value.code == 1
     assert "pages 2, missing 1, failed 0; NOT eligible" in capsys.readouterr().out
+    assert (tmp_path / "scores-pipeline" / "evidence.yaml").is_file()
 
 
 def test_the_ground_truth_is_read_for_the_requested_pages_alone(tmp_path):

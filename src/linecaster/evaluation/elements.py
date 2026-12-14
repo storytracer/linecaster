@@ -13,8 +13,11 @@ both sides of a comparison. An element is
   without lines in its place in the regions' order).
 
 A transcription without regions (a model's completion read as lines) has each non-empty line as an element, except
-what Markdown or HTML spans over lines: a ``<table>…</table>`` or a run of pipe-table rows is a ``table`` element, a
-``$$…$$`` or ``\\[…\\]`` block a ``formula`` element, a ``#`` line a ``text`` element with the role ``heading``. A
+what Markdown or HTML spans over lines: a ``<table>…</table>`` or a run of pipe-table rows is a ``table`` element (a
+bar a backslash escapes stays in its cell, character references are decoded as in an HTML table), a display formula
+a ``formula`` element whatever its delimiters (``$$…$$`` or ``\\[…\\]`` on one line or over several, ``$…$`` or
+``\\(…\\)`` filling a line: ``line_formula``), a ``#`` line a ``text`` element with the role ``heading``. A display
+formula's equation number is no part of it (``formula_body``). A
 region whose whole text is an HTML table and that has no ``Table`` is read the same way. Granularity is never
 reconciled here: matching does that.
 
@@ -36,7 +39,7 @@ from linecaster.data.transcription import Table, Transcription
 
 #: the version of the element scorer's rules (elements, matching, attribution), in evidence records: a change that
 #: moves element scores raises it
-ELEMENTS_VERSION = 1
+ELEMENTS_VERSION = 2
 #: roles with no text to compare: never elements
 SKIP = {"separator", "noise"}
 #: layers whose content is never compared
@@ -44,6 +47,12 @@ UNSCORED = {"none", "metadata"}
 #: what may follow a formula on its line and still leave the line to it: punctuation, spaces, an equation number
 _TAIL = re.compile(r"[\s.,;:()\[\]0-9]*")
 _PIPE_ROW = re.compile(r"^\s*\|.*\|\s*$")
+#: a bar that divides a pipe table's cells: one no backslash escapes
+_PIPE_BAR = re.compile(r"(?<!\\)\|")
+#: an equation number on a line of its own at a display formula's end, or its \tag: no part of the formula
+_NUMBER = re.compile(r"(?:\n\s*\(\s*\d+(?:\.\d+)*[a-z]?\s*\)|\s*\\tag\*?\{[^{}]*\})\s*$")
+#: the delimiters of a formula that fills a line of a text read as Markdown: (opening, closing, may span lines)
+_DELIMITERS = (("$$", "$$", True), ("\\[", "\\]", True), ("\\(", "\\)", False), ("$", "$", False))
 _PIPE_RULE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 #: writing-system schemes an element records (``Transcription.written``)
@@ -90,6 +99,43 @@ def table_text(table: Table) -> str:
     return "\n".join(" ".join(r) for _, r in sorted(rows.items()))
 
 
+def formula_body(latex: str) -> str:
+    """A display formula's LaTeX without its equation number, where that stands on a line of its own at the end or
+    is a ``\\tag``: the number is no part of the formula (one that follows the formula on its line is left out by
+    ``display_formula`` and by the reading of a text-only page already)."""
+    return _NUMBER.sub("", latex.strip()).strip()
+
+
+def line_formula(lines: list[str], k: int) -> tuple[str, int] | None:
+    """The display formula that starts on line ``k`` of a text read as Markdown, as (its LaTeX, the line it ends on):
+    ``$$…$$`` or ``\\[…\\]``, on one line or over several, and ``$…$`` or ``\\(…\\)`` filling one line (the opening
+    ``$`` followed and the closing one preceded by something other than a space, as Markdown reads it, so that two
+    prices are no formula). Only an equation number or punctuation may follow the closing delimiter. ``None`` for a
+    line that is none."""
+    stripped = lines[k].strip()
+    for opening, closing, spans in _DELIMITERS:
+        if not stripped.startswith(opening) or (opening == "$" and stripped.startswith("$$")):
+            continue
+        body = stripped[len(opening):]
+        at = body.find(closing)
+        if at >= 0:                                          # closed on its line
+            latex, tail = body[:at], body[at + len(closing):]
+            if opening == "$" and (not latex or latex[0].isspace() or latex[-1].isspace()):
+                return None
+            return (latex.strip(), k) if latex.strip() and _TAIL.fullmatch(tail) else None
+        if not spans:
+            return None
+        for j in range(k + 1, len(lines)):                   # to the line that closes it
+            at = lines[j].find(closing)
+            if at >= 0:
+                if not _TAIL.fullmatch(lines[j][at + len(closing):]):
+                    return None
+                latex = "\n".join([body, *lines[k + 1:j], lines[j][:at]])
+                return (latex.strip(), j) if latex.strip() else None
+        return None                                          # never closed: text
+    return None
+
+
 def display_formula(t: Transcription, line_id: str, text: str) -> str | None:
     """The LaTeX of a formula that fills its line (an equation number or punctuation may follow it), else None."""
     for f in t.formulas:
@@ -97,7 +143,7 @@ def display_formula(t: Transcription, line_id: str, text: str) -> str | None:
         if ref.id == line_id and ref.span is not None:
             a, b = ref.span
             if not text[:a].strip() and _TAIL.fullmatch(text[b:]) and f.latex.strip():
-                return f.latex.strip()
+                return formula_body(f.latex)
     return None
 
 
@@ -172,10 +218,16 @@ def _parsed_table(html: str) -> Table | None:
 def _pipe_table(rows: list[str]) -> Table | None:
     from linecaster.data.transcription import Cell
 
+    import html
+
     body = [r for r in rows if not _PIPE_RULE.match(r)]
     cells = []
     for i, row in enumerate(body):
-        parts = [p.strip() for p in row.strip().strip("|").split("|")]
+        inner = row.strip()
+        inner = inner[1:] if inner.startswith("|") else inner
+        inner = inner[:-1] if inner.endswith("|") and not inner.endswith("\\|") else inner
+        # a bar a backslash escapes is the cell's own; character references as an HTML table's cells have them
+        parts = [html.unescape(p.strip().replace("\\|", "|")) for p in _PIPE_BAR.split(inner)]
         for j, p in enumerate(parts):
             cells.append(Cell(start_row=i, end_row=i + 1, start_col=j, end_col=j + 1, text=p,
                               column_header=i == 0 and len(body) != len(rows)))
@@ -261,7 +313,7 @@ def _block(b: _Builder, t: Transcription, illegible, policy: RenderingPolicy, re
     if isinstance(what, Table):
         b.table(what, role, layer, region)
     elif not isinstance(what, list):
-        b.add("formula", what.latex.strip(), role or "formula", layer, region, latex=what.latex.strip())
+        b.add("formula", formula_body(what.latex), role or "formula", layer, region, latex=formula_body(what.latex))
     else:
         run: list = []
 
@@ -324,29 +376,20 @@ def _line_elements(b: _Builder, t: Transcription, illegible, policy: RenderingPo
                     b.table(tb, "table", layer, None, ids)
                     k = j + 1
                     continue
-        for opening, closing in (("$$", "$$"), ("\\[", "\\]")):        # a display formula block
-            if stripped.startswith(opening):
-                body = stripped[len(opening):]
-                j = k
-                if not (body.rstrip().endswith(closing) and len(body.strip()) >= len(closing)):
-                    j = k + 1
-                    while j < len(lines) and closing not in lines[j][1]:
-                        j += 1
-                    j = min(j, len(lines) - 1)
-                latex = "\n".join(x for _, x in lines[k:j + 1]).strip()
-                latex = latex[len(opening):]
-                latex = latex[:latex.rfind(closing)] if closing in latex else latex
-                b.add("formula", latex.strip(), "formula", layer, None, tuple(x.id for x, _ in lines[k:j + 1]),
-                      latex=latex.strip())
-                k = j + 1
-                break
+        found = line_formula([x for _, x in lines], k)                  # a display formula, in any delimiters
+        if found is not None:
+            latex, j = found
+            latex = formula_body(latex)
+            b.add("formula", latex, "formula", layer, None, tuple(x.id for x, _ in lines[k:j + 1]), latex=latex)
+            k = j + 1
+            continue
+        m = _HEADING.match(s)
+        if m:
+            b.add("text", m.group(2), "heading", layer, None, (ln.id,))
         else:
-            m = _HEADING.match(s)
-            if m:
-                b.add("text", m.group(2), "heading", layer, None, (ln.id,))
-            else:
-                b.text_run(s, None, layer, None, (ln.id,))
-            k += 1
+            b.text_run(s, None, layer, None, (ln.id,))
+        k += 1
 
 
-__all__ = ["Element", "SKIP", "UNSCORED", "display_formula", "elements", "reading_blocks", "table_text"]
+__all__ = ["Element", "SKIP", "UNSCORED", "display_formula", "elements", "formula_body", "line_formula",
+           "reading_blocks", "table_text"]

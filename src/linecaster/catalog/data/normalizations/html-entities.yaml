@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../schemas/normalization.json
+schema: linecaster.normalization
+id: html-entities
+description: "Each HTML character reference that ends in a semicolon (&amp;, &#233;, &#xE9;) as the character it stands for: a text written as Markdown or HTML compares equal to the same text typed. A reference without its semicolon, or of no known name, stays as it is."
+scripts:
+- '*'
+languages: []
+use:
+- comparison
+subsumes: []
+rule:
+  entities: decode

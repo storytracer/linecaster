@@ -49,7 +49,12 @@ def pipeline(a, script: str):
               ScoreWriter(out)]
 
     def after() -> None:
-        report(out, a.pages, a.truth, bench, a.transcription, a.preset, a.context)
+        result = report(out, a.pages, a.truth, bench, a.transcription, a.preset, a.context)
+        if not result["eligible"]:
+            from linecaster.errors import NotEligible
+
+            raise NotEligible(f"the run lacks {result['missing']} of the benchmark's pages: they are scored as "
+                              f"empty and the results are written to {out}, but the run is not eligible")
 
     return components, {"engines": False, "after": after}
 

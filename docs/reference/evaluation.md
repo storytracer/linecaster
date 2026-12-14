@@ -95,7 +95,7 @@ paragraphs, are equal), case, punctuation, ſ, ligatures, diacritics and markup 
 | Lane | Normalizations |
 |---|---|
 | `diplomatic` (default) | NFC; whitespace runs to one space, trimmed. Case, punctuation, ſ, ligatures and diacritics kept |
-| `reading` | formulas as the characters they print (`latex-text`: `$\frac{1}{2}$` as `1⁄2`, which NFKC makes of `½` too; `$\alpha$` as `α`; sub- and superscripts as their characters); markup removed (special tokens, box arrays, HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the characters `` ` * \| ~ { } $ \ ``); NFKC; invisible format characters removed; quotes and dashes unified; casefolded; whitespace collapsed. No hyphen at a line end is joined: that is a strategy's choice, never a lane's |
+| `reading` | formulas as the characters they print (`latex-text`: `$\frac{1}{2}$` as `1⁄2`, which NFKC makes of `½` too; `$\alpha$` as `α`; sub- and superscripts as their characters); markup removed (the HTML tags that mark text inside a word or a line, such as `sub`, `sup`, `b`, `i` and `span`, without a trace, so that `185<sup>mm</sup>` is the word `185mm`; as a space: special tokens, box arrays, the other HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the characters `` ` * \| ~ { } $ \ ``); HTML character references that end in a semicolon as their characters (`&amp;` as `&`); NFKC; invisible format characters removed; quotes and dashes unified; casefolded; whitespace collapsed. No hyphen at a line end is joined: that is a strategy's choice, never a lane's |
 | `typographic` | `reading`, with international typography folded as Omni Parse Bench's comparison fold does: superscript digits after a digit set apart before NFKC (`1,240¹` as `1,240 1`); after markup is removed, checkboxes as `☒` and `☐` (`[x]`, `✔`, `[ ]`, `□`), footnote markers `[1]` and `[^a]` as their label after a space, a bullet glyph starting a line and leaders (runs of three or more dots, dashes, underscores, `=` or `*`) as a space; after quotes and dashes, `typography` (low quotes, guillemets, primes, the minus sign, special spaces, arrows, the fraction slash, `…`, a middle dot between digits as `.`) and `cjk-punctuation` (`。、「」【】（）`… as ASCII); casefolded; whitespace collapsed. No hyphen at a line end is joined (`line-end-hyphens` is opt-in by name, `typographic+line-end-hyphens`), and language-specific letters stay (`typographic+romanian-comma-below`) |
 | `alnum` | formulas as the characters they print (`latex-text`); markup removed; NFKC (ſ to s, ligatures split, superscript digits to digits); invisible format characters removed; casefolded and NFKC again; only letters, combining marks and digits of any script kept, each run of anything else one space |
 | `alnum-nonmark` | NFC; casefolded; only letters and digits kept (0.9's `alnum@1`) |
@@ -304,8 +304,21 @@ the texts render it: illegible spans as U+FFFD), a table (by `table_kind`: data 
 unless the benchmark's `elements.tables` is `all`), a formula (a formula region, or a line that is a display
 formula), a description where the policy scores it (`page-layers-described`). An output without regions (a model's
 Markdown) is cut into its lines, with the components that span lines
-recognized: an HTML table, a pipe table, a `$$…$$` or `\[…\]` formula, a `#` heading. Each element records its role,
+recognized: an HTML table, a pipe table, a display formula, a `#` heading. Each element records its role,
 kind, layer, and the writing system and classifications that hold for it.
+
+What is written in several ways is read as one thing, the same on both sides:
+
+- **A display formula** is one in any of its delimiters: `$$…$$` or `\[…\]`, on one line or over several, and `$…$`
+  or `\(…\)` filling a line (the opening `$` followed and the closing one preceded by something other than a
+  space, so that two prices on a line are no formula). Its equation number is no part of it: a number after the
+  closing delimiter, one on a line of its own at the formula's end, or a `\tag`.
+- **A formula goes through the lanes as LaTeX** between delimiters, on one line: a lane that reads formulas reads it
+  as the characters it prints, so a formula of Greek letters and signs has text to be matched by.
+- **A pipe table's cells** are divided by the bars no backslash escapes; `\|` is a bar in its cell, and character
+  references are decoded as an HTML table's are.
+- **A table's grid is filled**: a position no cell covers is an empty cell, so a table that writes its empty cells
+  and one that leaves them out are the same table ([scorers](#scorers): `teds`).
 
 **Matching** (`linecaster.evaluation.matching`): both sides' contents written by the output strategy and the matching
 lane (`elements.lane`, default `alnum`: letters, marks and digits of any script, so markup, punctuation and
@@ -331,7 +344,9 @@ group (`page`). The matching is deterministic.
 [`ned`](../catalog/scorers/ned.md) attribute a group's edits to the ground-truth elements they fall in
 (`edit_counts_by`, summing to the group's counts): the element rates forgive the order between groups. They are no
 bound on the page rates: a wrong match costs, and tables are compared by their cells' text where the page texts write
-them as HTML or Markdown. A missed element counts all deletions, an extra element all insertions: extra text is
+them as HTML or Markdown. An element with nothing in the matching lane (a row of asterisks, a rule of dashes)
+cannot be matched there: such elements are matched among themselves by their text as written, before any of them
+counts as missed or extra. A missed element counts all deletions, an extra element all insertions: extra text is
 never free. [`teds`](../catalog/scorers/teds.md) and [`teds-structure`](../catalog/scorers/teds-structure.md) build
 each table's tree from its cells (`linecaster.evaluation.teds`) and score a ground-truth table without an output
 table 0. [`order-kendall`](../catalog/scorers/order-kendall.md) and [`order-edit`](../catalog/scorers/order-edit.md)
@@ -472,7 +487,9 @@ order, so `order-edit` and `order-kendall` need the pages scored again.
 - **Slices**: the rates of the scorers of the `text` slot on the pages whose ground truth has data tables
   (`tables`), formulas (`formulas`) or neither (`plain`; `linecaster.evaluation.slices`).
 - **Eligibility**: a run is scored only on exactly the benchmark's page set; a page the run failed counts as an empty
-  output, and the evidence says how many there were. A run that lacks pages of the set is not eligible.
+  output, and the evidence says how many there were. A run that lacks pages of the set is not eligible: they are
+  scored as empty outputs and everything is written, and `linecaster score` then ends with the exit code 1, so that
+  a script does not take the result for a complete one.
 
 ## Scoring many pages (`linecaster score`)
 
@@ -707,16 +724,20 @@ entry's settings.
 
 scores at most `--pages` pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
 under its texts, lanes, policy and matching (`linecaster.testing.scorers.behavior`). The run is made from the ground
-truth itself, four times:
+truth itself:
 
 | Output | Is | Expected |
 |---|---|---|
-| `identical` | the ground truth as the output | every rate at its best value: 0 where lower is better, 1 where higher is |
+| `identical` | the ground truth's records as the output | every rate at its best value: 0 where lower is better, 1 where higher is |
 | `digits` | a share of the digits changed, in lines and table cells | nothing: the report says how far each rate moved |
 | `rewritten` | every table's cells stored in another order with other spacing: the same table written another way | every rate as for `identical` |
 | `page_left_out` | the first page missing from the run | a rate worsens, or the run is not eligible |
+| `dots` | a paragraph of 2,000 dots appended to each page | nothing: the report names the rates that see it, so that one knows in which lanes a run of filler shows |
+| `as_text` | the ground truth written as text (Markdown: a heading as `#`, a table as HTML, a display formula in `$$`; no regions), as a model that returns text writes a page | the rates of tables, formulas and the reading order at their best value; those of texts and elements are reported (a text's lines are elements of their own there, and markup counts in a lane that keeps it) |
+| `table_compact`, `table_pretty`, `table_header`, `table_pipe` | that text with every table as compact HTML, as HTML with a tag a line, with its first row in `thead` as `th`, and as a pipe table | the tables' rates the same in all four |
+| `formula_dollars`, `formula_brackets`, `formula_dollar`, `formula_parentheses` | that text with every display formula in `$$…$$`, `\[…\]`, `$…$` and `\(…\)` | the rates of formulas and elements the same in all four |
 
-The command prints each rate on the four outputs and the expectations that did not hold, and `--json` writes the
+The command prints each rate on these outputs and the expectations that did not hold, and `--json` writes the
 report (`linecaster.scorer-check/1`: the scorers with their hashes, the pages, the seed, the rates of each output).
 Nothing is judged beyond those expectations: the report is the evaluation's to keep.
 

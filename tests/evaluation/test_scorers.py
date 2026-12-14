@@ -22,7 +22,8 @@ from linecaster.evaluation.api import SLOTS, TextPair  # noqa: E402
 from linecaster.evaluation.benchmark import (METRIC_SCORERS, Benchmark, BenchmarkWarning,  # noqa: E402
                                              read_benchmark)
 from linecaster.evaluation.scorers import native  # noqa: E402
-from linecaster.testing.scorers import behavior, check_scorer, render_behavior, sample_comparison  # noqa: E402
+from linecaster.testing.scorers import (FORMULA_FORMS, TABLE_FORMS, behavior, check_scorer, formula_form,  # noqa: E402
+                                        render_behavior, sample_comparison, table_form)
 
 IDS = ["library.test_item1_0001", "library.test_item1_0002"]
 
@@ -462,7 +463,8 @@ def test_scorers_behave_as_expected_on_outputs_made_from_the_ground_truth(tmp_pa
     assert report["scorers"] == [{"id": s, "sha256": catalog().scorer(s).sha256} for s in CHECKED]
     assert report["problems"] == []
     cases = report["cases"]
-    assert set(cases) == {"identical", "digits", "rewritten", "page_left_out"}
+    assert set(cases) == {"identical", "digits", "rewritten", "page_left_out", "dots", "as_text",
+                          *(f"table_{f}" for f in TABLE_FORMS), *(f"formula_{f}" for f in FORMULA_FORMS)}
     assert cases["identical"]["rates"] == {"cer_full_diplomatic": 0.0, "bag_of_words_full_diplomatic": 0.0,
                                            "element_ned_full_diplomatic": 0.0, "teds_full_diplomatic": 1.0}
     assert cases["rewritten"]["rates"] == cases["identical"]["rates"]      # the same table written another way
@@ -474,6 +476,13 @@ def test_scorers_behave_as_expected_on_outputs_made_from_the_ground_truth(tmp_pa
     assert moved["cer_full_diplomatic"] == pytest.approx(digits["cer_full_diplomatic"])
     assert moved["teds_full_diplomatic"] == pytest.approx(digits["teds_full_diplomatic"] - 1) and moved[
         "teds_full_diplomatic"] < 0
+    # the ground truth written as text: its tables score 1 in every form they are written in
+    for case in ("as_text", *(f"table_{f}" for f in TABLE_FORMS)):
+        assert cases[case]["rates"]["teds_full_diplomatic"] == 1.0, case
+    # a run of dots is seen where characters are counted as written, and by no table score
+    assert report["dots"] == 2000 and "cer_full_diplomatic" in report["dots_seen_by"]
+    assert "teds_full_diplomatic" not in report["dots_seen_by"]
+    assert report["moved_by_dots"]["cer_full_diplomatic"] == cases["dots"]["rates"]["cer_full_diplomatic"] > 0
     left = cases["page_left_out"]
     assert (left["missing"], left["eligible"]) == (1, False)
     assert left["rates"]["cer_full_diplomatic"] > 0 and left["rates"]["teds_full_diplomatic"] < 1

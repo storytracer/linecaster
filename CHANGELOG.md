@@ -6,6 +6,60 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+What linecaster prepares for a scorer no longer depends on how an output writes the same content: display formulas
+in any delimiters, formulas and elements with nothing in the matching lane, tables with empty cells left out, pipe
+tables, tags inside words and character references. Found by a downstream evaluation that scored its own ground
+truth in several written forms; each case is now a test on pages written for it, and a probe of `linecaster
+scorers check`.
+
+### Upgrade notes
+
+- **Scores of elements, tables and formulas change where an output wrote something another way** (below, under
+  *Changed outputs*), and the lanes `reading`, `alnum`, `ascii-alnum` and `typographic` have other hashes, so every
+  benchmark that names one has another hash. *Who:* everyone with evidence made by 0.16.0 or before. *What to do:*
+  score again; evidence made before is not comparable with evidence made after. Nothing in a benchmark file needs
+  changing.
+- **`linecaster score` ends with the exit code 1 for a run that lacks pages of the benchmark** (it was 0). The
+  pages are still scored as empty, everything is still written and "NOT eligible" still printed
+  (`linecaster.errors.NotEligible`). *Who:* scripts that score runs known to be incomplete and go on. *What to do:*
+  accept the exit code 1 there; 2 still means that nothing was scored.
+
+### Added
+
+- **`linecaster scorers check` probes four more outputs**: the ground truth written as text (Markdown), each table
+  in four forms (compact HTML, a tag a line, with `thead` and `th`, a pipe table), each display formula in the four
+  delimiter forms, and a paragraph of 2,000 dots appended to each page, with the rates that see it
+  (`linecaster.testing.scorers`: `table_form`, `formula_form`).
+- **The normalization `html-entities`** (the rule `entities: decode`): each HTML character reference that ends in a
+  semicolon as its character.
+
+### Changed outputs
+
+- **Display formulas of a text-only output** are read in all four delimiter forms: `$…$` and `\(…\)` filling a
+  line are formulas now, as `$$…$$` and `\[…\]` were. A correct formula written that way scored as entirely wrong.
+  A `$$…$$` followed on its line by more than an equation number is text, and a block that is never closed no
+  longer takes the lines after it.
+- **An equation number is no part of its formula**: one on a line of its own at a display formula's end, or a
+  `\tag`, is left out on both sides, as a number after the formula on its line was.
+- **A formula goes through the lanes as LaTeX between delimiters**, on one line. A formula of Greek letters and
+  signs was never matched, not even to itself (nothing of it was left in the matching lane), and a formula's text
+  in the `reading` lane was its LaTeX with the markup removed, not what it prints.
+- **Elements with nothing in the matching lane** (a row of asterisks, a rule of dashes) are matched among themselves
+  by their text as written. Identical on both sides, each counted as missed and as extra.
+- **`teds`, `teds_s`: both grids are filled before they are compared.** A position no cell covers is an empty cell,
+  so a table that writes its empty cells and one that leaves them out score 1 against each other. The reference
+  implementation scores such tables lower; the scorers' entries say so, and the equality test gives the reference
+  the filled table.
+- **Pipe tables**: a bar a backslash escapes stays in its cell (it divided the cell), and character references in
+  cells are decoded as an HTML table's are.
+- **The lanes `reading`, `alnum` and `typographic` remove the HTML tags inside a word without a space** (`sub`,
+  `sup`, `b`, `i`, `em`, `strong`, `span`, `a`, `code`, `font` and the like), so `185<sup>mm</sup>` is one word; the
+  other tags still divide. They, and `ascii-alnum`, decode character references (`&amp;` was the word `amp`).
+  `diplomatic` compares as written, as before.
+- **A table's cells in the page's text** (the `text` slot) are written with their whitespace collapsed whether the
+  table has spanning cells or not: one table stored with other spacing scores the same.
+- `ELEMENTS_VERSION` is 2.
+
 ## 0.16.0 (2026-12-14)
 
 Scorers in slots: linecaster prescribes no metric any more. A measure is a scorer, a catalog entry with a published

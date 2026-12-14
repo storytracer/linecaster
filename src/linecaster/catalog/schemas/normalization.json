@@ -194,6 +194,20 @@
           "description": "each LaTeX formula as the characters it prints (linecaster.normalization.latex), for comparison",
           "title": "Latex"
         },
+        "entities": {
+          "anyOf": [
+            {
+              "const": "decode",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "each HTML character reference that ends in a semicolon as the character it stands for",
+          "title": "Entities"
+        },
         "edits": {
           "anyOf": [
             {

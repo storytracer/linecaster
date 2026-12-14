@@ -14,6 +14,8 @@ texts are compared:
   becomes one space;
 - ``whitespace``: every run of whitespace one space, the text trimmed.
 - ``latex``: each LaTeX formula as the characters it prints (``text``: ``linecaster.normalization.latex``), for comparison.
+- ``entities``: each HTML character reference that ends in a semicolon (``&amp;``, ``&#233;``, ``&#xE9;``) as the
+  character it stands for (``decode``); one without a semicolon, or of no known name, stays as it is.
 
 The structure rules (the source's edits, divided words, division marks, flow) act on a document's blocks
 (``linecaster.document.strategy``); on a plain string they are an error. Nothing here is a default: a text changes only
@@ -27,6 +29,7 @@ from functools import lru_cache
 from typing import Any
 
 _WS = re.compile(r"\s+")
+_ENTITY = re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
 
 
 class StructureRule(ValueError):
@@ -88,6 +91,10 @@ def apply_rule(text: str, rule: dict[str, Any]) -> str:
         return "".join(c if kept(c) else " " for c in text)
     if kind == "whitespace":
         return _WS.sub(" ", text).strip()
+    if kind == "entities":
+        import html
+
+        return _ENTITY.sub(lambda m: html.unescape(m.group(0)), text)
     if kind == "latex":
         from linecaster.normalization.latex import latex_text
 

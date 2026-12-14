@@ -127,8 +127,13 @@ def test_a_run_missing_pages_is_not_eligible(tmp_path, capsys):
     _setup(tmp_path, misread=False)
     lines = (tmp_path / "run" / "pages" / "00000.jsonl").read_text().splitlines()
     (tmp_path / "run" / "pages" / "00000.jsonl").write_text(lines[0] + "\n")
-    cli.main(["score", str(tmp_path / "run"), str(tmp_path / "gt"), "--benchmark", str(tmp_path / "bench.yaml")])
-    assert "NOT eligible" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as stopped:              # scored and written, and the exit code says so
+        cli.main(["score", str(tmp_path / "run"), str(tmp_path / "gt"), "--benchmark", str(tmp_path / "bench.yaml")])
+    assert stopped.value.code == 1
+    printed = capsys.readouterr()
+    assert "pages 2, missing 1, failed 0; NOT eligible" in printed.out and "lacks 1 of the benchmark's pages" in printed.err
+    assert (tmp_path / "run" / "scores" / "scores.parquet").is_file()
+    assert (tmp_path / "run" / "scores" / "evidence.yaml").is_file()
 
 
 def test_evidence_compare_only_like_with_like(tmp_path, capsys):

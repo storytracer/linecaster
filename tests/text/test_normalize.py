@@ -398,15 +398,17 @@ def test_pattern_engine():
 
 
 def test_existing_pattern_normalizations_keep_their_hashes():
-    # Note: the hashes before Pattern had an engine; the default engine is left out of the functional content.
+    # The default engine of a pattern is left out of the functional content, so these hashes stand whatever engines
+    # exist. markup and reading changed once: inline tags are removed without a space, and reading decodes HTML
+    # character references.
     c = catalog()
     assert {nid: c.normalization(nid).sha256 for nid in ("markup", "html-tags", "cyrillic-prereform",
                                                        "japanese-iteration-marks")} == {
-        "markup": "sha256:516d354c6fdab10842f8717e472cc81326e2ca2107b6b39e257f5d789cfc12b4",
+        "markup": "sha256:4273744630cca6511cf0b887a1738578e4c7ba504759092c167882d3b5df2a92",
         "html-tags": "sha256:07e3aaf8543aa12583378a8f25380a28872ca7307074f35451792f892e9f2dae",
         "cyrillic-prereform": "sha256:dff7c942fda00f00f42cd594165756d1c357a91bca6f8afb5af6a8d558e8974a",
         "japanese-iteration-marks": "sha256:2b48cd7d9e26411d73b2d5db02e2ccc0a2d3e1e3c476abe08a4e0c593b62a839"}
-    assert c.strategy("reading").sha256 == "sha256:48661b424f32b9d5f1772f9144802e38e3bc59793c2904802c4aca6ad4f00cb5"
+    assert c.strategy("reading").sha256 == "sha256:8a2c3c6fde22b01eda1b1dec0f6b70b6b4eaeb1d0c23ee6c897cb520e2416417"
 
 
 def test_typographic_lane():
