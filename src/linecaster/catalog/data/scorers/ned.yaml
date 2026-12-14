@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: ned
+slot: element
+metric:
+  name: normalized edit distance of matched elements
+  definition: >-
+    For each ground-truth element, the edit distance of its matched output over the longer of the two:
+    (substitutions + deletions + insertions) / max(reference length, alignment length), summed over
+    elements before dividing.
+  sources:
+  - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:ElementEdits
+  differs: >-
+    No reference code is run: the suite computes the measure on its own matching, which the scorer
+    omnidocbench hosts. This scorer applies the definition to linecaster's matched groups: a group's
+    output is compared with its segments joined, the edits attributed to the segments; an output element
+    that matches nothing is all insertions.
+settings:
+  unit: grapheme
+rates:
+  element_ned:
+    numerator: [s, d, i]
+    denominator: [m]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

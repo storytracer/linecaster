@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: teds-structure
+slot: table
+metric:
+  name: TEDS, structure only (TEDS-S)
+  definition: >-
+    TEDS with the cells' contents ignored: the tree edit distance of the two tables' rows, cells and
+    spans alone.
+  sources:
+  - 'Zhong, ShafieiBavani and Jimeno Yepes, Image-based table recognition: data, model, and evaluation, ECCV 2020, arXiv:1911.10683'
+  - 'Qiao et al., LGPMA: Complicated Table Structure Recognition with Local and Global Pyramid Mask Alignment, ICDAR 2021, arXiv:2105.06224 (TEDS-Struct)'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:Teds
+  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py
+  differs: >-
+    As teds: the tree is built from the table's cells, not from HTML.
+settings:
+  unit: grapheme
+  structure_only: true
+rates:
+  teds_s:
+    numerator: [teds_s]
+    denominator: 1
+    better: higher
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

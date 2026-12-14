@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: teds
+slot: table
+metric:
+  name: tree-edit-distance-based similarity (TEDS)
+  definition: >-
+    One minus the tree edit distance between the two tables' trees over the larger tree's number of
+    nodes; renaming a cell costs the normalized edit distance of the two cells' contents, and 1 between
+    cells of different spans.
+  sources:
+  - 'Zhong, ShafieiBavani and Jimeno Yepes, Image-based table recognition: data, model, and evaluation, ECCV 2020, arXiv:1911.10683'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:Teds
+  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py
+  differs: >-
+    The tree is built from the table's cells, not from HTML: a table, its rows, its cells with their
+    spans; a cell's content is its text as the lane writes it, compared in grapheme clusters. A ground-
+    truth table without an output table scores 0.
+settings:
+  unit: grapheme
+  structure_only: false
+rates:
+  teds:
+    numerator: [teds]
+    denominator: 1
+    better: higher
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

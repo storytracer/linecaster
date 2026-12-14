@@ -1,5 +1,7 @@
-"""Per-page metrics of an output against a ground truth: edit counts per text and lane, word recall and
-over-extraction, the words per content role, and the role confusion of regions matched by their boxes."""
+"""One page of an output against its ground truth: what linecaster prepares for the scorers of a benchmark (the two
+texts per text and lane; the elements cut and matched, their tables and formulas paired, the reading order's
+positions), each scorer's values as rows, and the page's summaries: the words per content role and the role
+confusion of regions matched by their boxes."""
 from __future__ import annotations
 
 from collections import Counter
@@ -79,49 +81,59 @@ def confusion(truth: Transcription, output: Transcription, threshold: float = 0.
     return [{"role_true": a, "role_output": b, "count": n} for (a, b), n in sorted(counts.items())]
 
 
+def _memo(memo: dict, scorer, key, comparison):
+    """``scorer.score(comparison)``, once for each scorer class, settings and ``key``: two scorers that are one
+    computation with different rates (the element's CER and its normalized edit distance) share it."""
+    k = (type(scorer), tuple(sorted(vars(scorer).items())), key)
+    if k not in memo:
+        memo[k] = scorer.score(comparison)
+    return memo[k]
+
+
 def score_page(truth: Transcription, output: Transcription | None, texts=tuple(TEXTS), lanes=(DEFAULT_LANE,),
-               policy: RenderingPolicy = DEFAULT_POLICY, boxes: bool = True, unit: str = "grapheme",
-               strategy: str = "literal", tokenizer: str = DEFAULT_WORDS) -> dict[str, Any]:
-    """One page's counts: ``rows`` (one per text and lane: ``s``, ``d``, ``i``, ``h``, ``n`` in ``unit``s, the
-    word counts ``words_true``, ``words_output``, ``words_both`` by that lane and the ``tokenizer``
-    (``linecaster.evaluation.tokens``), and ``conventions``: the
-    normalizations the ground truth declares (``Source.normalized``) that the lane and the output strategy do not
-    apply, ``linecaster.evaluation.lanes.uncovered``), ``roles`` (role -> true, output, both
-    word counts, by the first lane) and, with ``boxes``, ``confusion``. Both texts are written by the output
-    ``strategy`` (``literal``: as read) before a lane normalizes them. A missing output (a failed page) counts as
-    empty."""
+               policy: RenderingPolicy = DEFAULT_POLICY, boxes: bool = True, strategy: str = "literal",
+               scorers=(), tokenizer: str = DEFAULT_WORDS, prepare: bool = False) -> dict[str, Any]:
+    """One page's texts compared: ``rows``, one per text, lane and scorer of the text slot (``scorers``: pairs of a
+    scorer's id and the scorer, ``linecaster.evaluation.scorers.native``): the scorer's values, and ``conventions``:
+    the normalizations the ground truth declares (``Source.normalized``) that the lane and the output strategy do not
+    apply (``linecaster.evaluation.lanes.uncovered``). ``roles`` (role -> true, output, both word counts, by the first
+    lane and ``tokenizer``) and, with ``boxes``, ``confusion``. With ``prepare``, ``prepared``: the two strings of
+    every text and lane, for scorers that run elsewhere. Both texts are written by the output ``strategy``
+    (``literal``: as read) before a lane normalizes them. A missing output (a failed page) counts as empty."""
+    from linecaster.evaluation.api import TextPair
     from linecaster.evaluation.lanes import lane as lane_of, uncovered
     from linecaster.catalog.registry import catalog
 
     output = output if output is not None else Transcription()
     written = catalog().strategy(strategy, use="output")
-    rows = []
+    rows, prepared, memo = [], [], {}
     for name in texts:
         ref, hyp = written.text(text(truth, name, policy)), written.text(text(output, name, policy))
         for ln in lanes:
             ln = lane_of(ln)
-            wt, wo = words(ref, ln, tokenizer), words(hyp, ln, tokenizer)
-            c = edit_counts(normalize(ref, ln), normalize(hyp, ln), unit)
-            rows.append({"text": name, "lane": ln, "unit": unit, "words": tokenizer, "s": c.s, "d": c.d, "i": c.i, "h": c.h, "n": c.n,
-                         "words_true": sum(wt.values()), "words_output": sum(wo.values()),
-                         "words_both": _overlap(wt, wo),
-                         "conventions": uncovered(truth.source.normalized, ln, strategy)})
+            pair = TextPair(normalize(ref, ln), normalize(hyp, ln))
+            conventions = uncovered(truth.source.normalized, ln, strategy)
+            if prepare:
+                prepared.append({"text": name, "lane": ln, "reference": pair.reference, "output": pair.output,
+                                 "conventions": conventions})
+            for sid, scorer in scorers:
+                rows.append({"slot": "text", "scorer": sid, "text": name, "lane": ln,
+                             **_memo(memo, scorer, (name, ln), pair), "conventions": conventions})
     first = lane_of(lanes[0]) if lanes else DEFAULT_LANE
     rt = role_words(truth, policy, first, written, tokenizer)
     ro = role_words(output, policy, first, written, tokenizer)
     roles = {role: {"true": sum(rt.get(role, Counter()).values()), "output": sum(ro.get(role, Counter()).values()),
                     "both": _overlap(rt.get(role, Counter()), ro.get(role, Counter()))}
              for role in sorted(set(rt) | set(ro))}
-    out = {"rows": rows, "roles": roles}
+    out = {"rows": rows, "roles": roles, "prepared": prepared}
     if boxes:
         out["confusion"] = confusion(truth, output, policy=policy)
     return out
 
 
-#: the fields every element row has (``score_elements``), so that a table of them has one schema
-ELEMENT_FIELDS = ("level", "text", "lane", "unit", "side", "element", "index", "kind", "role", "layer", "group",
-                  "match", "s", "d", "i", "h", "n", "m", "teds", "teds_s", "table_kind", "as_table", "latex_s",
-                  "latex_d", "latex_i", "latex_h", "latex_n", "latex_m", "attributes")
+#: the fields every element row has besides its scorer's values (``score_elements``)
+ELEMENT_FIELDS = ("level", "slot", "scorer", "text", "lane", "side", "element", "index", "kind", "role", "layer",
+                  "group", "match", "table_kind", "as_table", "attributes")
 
 
 def _element_row(**fields) -> dict[str, Any]:
@@ -131,38 +143,49 @@ def _element_row(**fields) -> dict[str, Any]:
 
 
 def score_elements(truth: Transcription, output: Transcription | None, texts=tuple(TEXTS), lanes=(DEFAULT_LANE,),
-                   policy: RenderingPolicy = DEFAULT_POLICY, unit: str = "grapheme", strategy: str = "literal",
-                   settings=None, tables: str = "data", matching_lane: str | None = None) -> dict[str, Any]:
-    """One page compared element by element (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``):
-    ``rows``, one per element, text and lane: a ground-truth element (``side`` ``truth``) with the edit counts its
-    group's comparison gives it (``edit_counts_by``; a missed element all deletions), an output element no
-    ground-truth element of that text matches (``side`` ``output``) all insertions; a table's ``teds``/``teds_s``
-    against the output table of its group (0 without one) and ``as_table``; a formula's LaTeX counts (``latex_*``,
-    the cleaned LaTeX without spaces, ``linecaster.normalization.formulas.clean``); ``m`` = max(n, h + s + i), for normalized
-    edit distance. And ``page``: the reading order's counts (``order_discordant``, ``order_pairs``, ``order_edits``,
-    ``order_len``, ``linecaster.evaluation.order``; over the matched ground-truth elements its order ranks: furniture
-    an order leaves out is not ordered), the groups' kinds, ``tables_output`` and ``tables_output_matched``.
-    Both sides are written by the output ``strategy``, then each lane; elements are matched once, by
-    ``matching_lane`` (default the first lane; a benchmark's ``elements.lane``, ``alnum`` by default)."""
+                   policy: RenderingPolicy = DEFAULT_POLICY, strategy: str = "literal", settings=None,
+                   tables: str = "data", matching_lane: str | None = None, scorers=(),
+                   matching_unit: str = "grapheme") -> dict[str, Any]:
+    """One page compared element by element (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``)
+    by ``scorers`` (pairs of an id and a scorer of the element, table, formula or order slot). ``rows``, one per
+    scorer and:
+
+    * element slot: each ground-truth element (``side`` ``truth``) of a text and lane, with the values its group's
+      comparison gives it (a missed element all deletions), and each output element no ground-truth element of that
+      text matches (``side`` ``output``; all insertions);
+    * table slot: each ground-truth table of a text and lane, against the output table of its group (``as_table``:
+      whether there is one);
+    * formula slot: each ground-truth formula of the first text, its cleaned LaTeX without spaces against that of
+      the output formula of its group (``linecaster.normalization.formulas.clean``);
+    * order slot: the page (``level`` ``page``): the output's positions of the matched ground-truth elements that the
+      ground truth orders (furniture an order leaves out is not ordered).
+
+    And ``page``: the groups' kinds, ``tables_output`` and ``tables_output_matched``. Both sides are written by the
+    output ``strategy``, then each lane; elements are matched once, by ``matching_lane`` (default the first lane; a
+    benchmark's ``elements.lane``, ``alnum`` by default), in ``matching_unit``s."""
     from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.api import ElementGroup, FormulaPair, Order, TablePair
     from linecaster.normalization.formulas import clean
-    from linecaster.evaluation.counts import edit_counts_by, units
+    from linecaster.evaluation.counts import units
     from linecaster.evaluation.elements import elements
     from linecaster.evaluation.lanes import lane as lane_of
     from linecaster.evaluation.matching import Settings, encode, match, similarity
-    from linecaster.evaluation.order import index_edits, kendall
-    from linecaster.evaluation.teds import teds
 
     settings = settings or Settings()
     written = catalog().strategy(strategy, use="output")
     te, oe = elements(truth, policy, tables), elements(output, policy, tables)
     lanes = [lane_of(x) for x in lanes] or [DEFAULT_LANE]
     ml = lane_of(matching_lane) if matching_lane else lanes[0]
+    by_slot: dict[str, list] = {}
+    for sid, scorer in scorers:
+        by_slot.setdefault(scorer.slot, []).append((sid, scorer))
+    memo: dict = {}
 
     def prepared(e, ln):
         return normalize(written.text(e.content), ln)
 
-    a, b = encode([units(prepared(e, ml), unit) for e in te], [units(prepared(e, ml), unit) for e in oe])
+    a, b = encode([units(prepared(e, ml), matching_unit) for e in te],
+                  [units(prepared(e, ml), matching_unit) for e in oe])
     groups = match(a, b, settings)
     rows: list[dict[str, Any]] = []
 
@@ -172,12 +195,9 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
     def attrs(e):
         return [[s, v] for s, v in e.attributes]
 
-    def latex_counts(g_el, o_el):
-        ref = "".join(clean(g_el.latex or g_el.content).split())
-        hyp = "".join(clean(o_el.latex or o_el.content).split()) if o_el is not None else ""
-        c = edit_counts(ref, hyp, unit)
-        return {"latex_s": c.s, "latex_d": c.d, "latex_i": c.i, "latex_h": c.h, "latex_n": c.n,
-                "latex_m": max(c.n, c.h + c.s + c.i)}
+    def described(e, side: str) -> dict[str, Any]:
+        return dict(side=side, element=ident(e), index=e.index, kind=e.kind, role=e.role, layer=e.layer,
+                    table_kind=e.table_kind, attributes=attrs(e))
 
     # tables and formulas paired within their groups, once (by the matching lane's similarity)
     table_pair: dict[int, int | None] = {}
@@ -192,59 +212,60 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                 pairing[g] = best
                 if best is not None:
                     free.remove(best)
-    # a table pair's scores, once: the structure whatever the text and lane, the contents once per distinct writing
-    # of the two tables' cells (two lanes that write them alike give one score)
-    structure: dict[tuple[int, int], float] = {}
-    contents: dict[tuple, float] = {}
-
-    def table_scores(g: int, o: int, text_of) -> dict[str, Any]:
-        gt, ot = te[g].table, oe[o].table
-        if (g, o) not in structure:
-            structure[g, o] = teds(gt, ot, structure_only=True)
-        key = (g, o, tuple(text_of(" ".join((c.text or "").split())) for t in (gt, ot) for c in t.cells))
-        if key not in contents:
-            contents[key] = teds(gt, ot, text_of, unit)
-        return {"teds": contents[key], "teds_s": structure[g, o], "as_table": True}
-
     tables_output = sum(1 for e in oe if e.kind == "table")
     tables_output_matched = sum(1 for o in table_pair.values() if o is not None)
 
-    for name in texts:
+    def cells_as_written(g: int, o: int | None, text_of) -> tuple:
+        both = (te[g].table, oe[o].table) if o is not None else (te[g].table,)
+        return tuple(text_of(" ".join((c.text or "").split())) for t in both for c in t.cells)
+
+    for t_index, name in enumerate(texts):
         layers = TEXTS[name]
         for ln in lanes:
+            text_of = (lambda s, ln=ln: normalize(written.text(s), ln))
             for k, grp in enumerate(groups):
                 gs = [g for g in grp.truth if te[g].layer in layers]
                 os_ = [o for o in grp.output if oe[o].layer in layers]
-                common = dict(text=name, lane=ln, unit=unit, group=k, match=grp.kind)
+                common = dict(text=name, lane=ln, group=k, match=grp.kind)
                 if gs:
                     hyp = " ".join(prepared(oe[o], ln) for o in os_)
-                    counts = edit_counts_by([prepared(te[g], ln) for g in gs], hyp, unit)
-                    for g, c in zip(gs, counts):
+                    group = ElementGroup(tuple(prepared(te[g], ln) for g in gs), hyp)
+                    for sid, scorer in by_slot.get("element", ()):
+                        for g, values in zip(gs, _memo(memo, scorer, group, group)):
+                            rows.append(_element_row(**common, slot="element", scorer=sid,
+                                                     **described(te[g], "truth"), **values))
+                    for g in gs:
                         e = te[g]
-                        extra: dict[str, Any] = {}
-                        if e.kind == "table":
-                            o = table_pair.get(g)
-                            if o is not None:
-                                text_of = (lambda s, ln=ln: normalize(written.text(s), ln))
-                                extra = table_scores(g, o, text_of)
-                            else:
-                                extra = {"teds": 0.0, "teds_s": 0.0, "as_table": False}
-                        elif e.kind == "formula":
-                            o = formula_pair.get(g)
-                            extra = latex_counts(e, oe[o] if o is not None else None)
-                        rows.append(_element_row(**common, side="truth", element=ident(e), index=e.index, kind=e.kind,
-                                                 role=e.role, layer=e.layer, s=c.s, d=c.d, i=c.i, h=c.h, n=c.n,
-                                                 m=max(c.n, c.h + c.s + c.i), table_kind=e.table_kind,
-                                                 attributes=attrs(e), **extra))
+                        if e.kind != "table":
+                            continue
+                        o = table_pair.get(g)
+                        pair = TablePair(e.table, oe[o].table if o is not None else None, text_of)
+                        for sid, scorer in by_slot.get("table", ()):
+                            # the structure once per pair; the contents once per distinct writing of the cells
+                            key = (g, o) if getattr(scorer, "structure_only", False) else (
+                                g, o, cells_as_written(g, o, text_of))
+                            rows.append(_element_row(**{**common, **described(e, "truth")}, slot="table", scorer=sid,
+                                                     **_memo(memo, scorer, key, pair), as_table=o is not None))
                 else:
                     for o in os_:
                         e = oe[o]
-                        n_units = len(units(prepared(e, ln), unit))
-                        if n_units == 0:
-                            continue
-                        rows.append(_element_row(**common, side="output", element=ident(e), index=e.index,
-                                                 kind=e.kind, role=e.role, layer=e.layer, s=0, d=0, i=n_units, h=0,
-                                                 n=0, m=n_units, table_kind=e.table_kind, attributes=attrs(e)))
+                        group = ElementGroup((), prepared(e, ln))
+                        for sid, scorer in by_slot.get("element", ()):
+                            values = _memo(memo, scorer, group, group)[0]
+                            if not values.get("i") and not values.get("m"):
+                                continue                     # an output element without text adds nothing
+                            rows.append(_element_row(**common, slot="element", scorer=sid,
+                                                     **described(e, "output"), **values))
+        if t_index == 0:                                     # formulas: no lane writes LaTeX; the first text's
+            for k, grp in enumerate(groups):
+                for g in (g for g in grp.truth if te[g].layer in layers and te[g].kind == "formula"):
+                    e, o = te[g], formula_pair.get(g)
+                    other = oe[o] if o is not None else None
+                    pair = FormulaPair("".join(clean(e.latex or e.content).split()),
+                                       "".join(clean(other.latex or other.content).split()) if other else "")
+                    for sid, scorer in by_slot.get("formula", ()):
+                        rows.append(_element_row(text=name, lane=None, group=k, match=grp.kind, slot="formula",
+                                                 scorer=sid, **described(e, "truth"), **_memo(memo, scorer, pair, pair)))
 
     ranked = truth.region_ranks()
     positions = {}
@@ -253,12 +274,11 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
             for g in grp.truth:
                 if not ranked or te[g].region is None or te[g].region in ranked:     # what the truth orders
                     positions[g] = min(grp.output)
-    order = [positions[g] for g in sorted(positions)]
-    discordant, pairs = kendall(order)
-    edits, length = index_edits(order)
+    order = Order(tuple(positions[g] for g in sorted(positions)))
+    for sid, scorer in by_slot.get("order", ()):
+        rows.append({"level": "page", "slot": "order", "scorer": sid, **scorer.score(order)})
     kinds = Counter(grp.kind for grp in groups)
-    page = {"order_discordant": discordant, "order_pairs": pairs, "order_edits": edits, "order_len": length,
-            "groups": len(groups), **{f"groups_{k}": kinds.get(k, 0) for k in
+    page = {"groups": len(groups), **{f"groups_{k}": kinds.get(k, 0) for k in
                                       ("one", "split", "merge", "many", "missed", "extra", "page")},
             "elements_truth": len(te), "elements_output": len(oe), "tables_output": tables_output,
             "tables_output_matched": tables_output_matched}

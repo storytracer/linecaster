@@ -34,8 +34,8 @@ from linecaster.catalog import yamlio
 from linecaster.engines.importers import IMPORTERS
 from linecaster.conventions.model import SCHEMA as SCHEMA_CONVENTIONS, ConventionsDoc
 from linecaster.conventions.resolve import ConventionsError, ResolvedConventions, resolve
-from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, StrategyDoc,
-                     schema_file)
+from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc,
+                     StrategyDoc, schema_file)
 from linecaster.catalog.vocabulary import VocabularyDoc
 
 CORE = Path(__file__).resolve().parent / "data"
@@ -171,6 +171,7 @@ KINDS: tuple[EntryKind, ...] = (
               "normalizations"),
     EntryKind("strategy", "strategies/*.yaml", StrategyDoc, lambda path: path.stem, None, "strategies"),
     EntryKind("vocabulary", "vocabularies/*.yaml", VocabularyDoc, lambda path: path.stem, None, "vocabularies"),
+    EntryKind("scorer", "scorers/*.yaml", ScorerDoc, lambda path: path.stem, None, "scorers", lambda doc: True),
 )
 KIND = {k.name: k for k in KINDS}
 #: the headings every conventions entry's prose has
@@ -220,6 +221,10 @@ class Directory:
     @property
     def vocabularies(self) -> dict[str, VocabularyDoc]:
         return self.entries["vocabulary"]
+
+    @property
+    def scorers(self) -> dict[str, ScorerDoc]:
+        return self.entries["scorer"]
 
     @classmethod
     def load(cls, root: str | Path) -> "Directory":
@@ -313,6 +318,25 @@ class Catalog:
     @property
     def vocabularies(self) -> dict[str, tuple[Directory, VocabularyDoc]]:
         return self.index["vocabulary"]
+
+    @property
+    def scorers(self) -> dict[str, tuple[Directory, ScorerDoc]]:
+        return self.index["scorer"]
+
+    def scorer(self, sid: str) -> "Resolved":
+        """The scorer ``sid`` as this release has it: its functional content (``ScorerDoc.functional``) and hash."""
+        if sid not in self.scorers:
+            raise CatalogError(f"unknown scorer {sid!r}; known: {', '.join(sorted(self.scorers))}")
+        content = self.scorers[sid][1].functional()
+        return Resolved(sid, content, canonical_sha256(content))
+
+    def scoring(self, ref: str) -> RecipeDoc:
+        """The scoring recipe ``ref`` (a recipe of the pipeline ``score.vN``)."""
+        rid = entry_id(ref)
+        known = sorted(k for k, (_, r) in self.recipes.items() if r.scorers)
+        if rid not in known:
+            raise CatalogError(f"unknown scoring recipe {ref!r}; known: {', '.join(known) or 'none'}")
+        return self.recipes[rid][1]
 
     def vocabulary(self, scheme: str) -> VocabularyDoc:
         """The vocabulary of classification scheme ``scheme`` (``vocabularies/<scheme>.yaml``)."""
@@ -430,6 +454,9 @@ class Catalog:
         """A recipe's functional content: its pipeline, each slot's preset with its hash (which covers its model
         pin), and the options it states."""
         data = rc.model_dump(mode="json", by_alias=True, include={"pipeline", "options"}, exclude_unset=True)
+        if rc.scorers:                                       # a scoring recipe: its scorers, each with its hash
+            data["scorers"] = [{"id": sid, "sha256": self.scorer(sid).sha256} for sid in rc.scorers]
+            return data
         data["presets"] = {slot: {"ref": ref, "sha256": self.resolve(ref).sha256}
                            for slot, ref in sorted(rc.presets.items())}
         return data
@@ -522,7 +549,7 @@ class Catalog:
                     table[eid] = self.resolve(eid).sha256
                 elif kind.name == "recipe":
                     entry = {"sha256": self.resolve_recipe(eid).sha256}
-                    if pipelines:
+                    if pipelines and not doc.scorers:        # a scoring recipe fills no components' slots
                         entry["pipeline_sha256"] = self.recipe_pipeline(eid)["pipeline_sha256"]
                     table[eid] = entry
                 elif kind.name == "policy":
@@ -531,7 +558,7 @@ class Catalog:
                     table[eid] = self.normalization(eid).sha256
                 elif kind.name == "strategy":
                     table[eid] = self.strategy(eid).sha256
-                elif kind.name == "vocabulary":
+                elif kind.name in ("vocabulary", "scorer"):
                     table[eid] = canonical_sha256(doc.functional())
                 else:
                     table[eid] = canonical_sha256(self.conventions_functional(doc))
@@ -605,6 +632,30 @@ class Catalog:
                                 f"is the same in every child of {pid}; it belongs in {pid} (promotion)")
         return problems
 
+    def _scorer_problems(self, d: Directory) -> list[str]:
+        """A scorer's class or package, the scorer it is tested equal to, and the rates' names (unique among all
+        scorers, so that a rate's name says which scorer computed it)."""
+        problems = []
+        for sid, doc in d.scorers.items():
+            imp = doc.implementation
+            if imp.class_:
+                module, _, name = imp.class_.partition(":")
+                try:
+                    cls = getattr(import_module(module), name)
+                except (ImportError, AttributeError) as e:
+                    problems.append(f"scorer {sid}: its class {imp.class_} cannot be imported: {e}")
+                    continue
+                if getattr(cls, "slot", None) != doc.slot:
+                    problems.append(f"scorer {sid}: {imp.class_} fills the slot {getattr(cls, 'slot', None)!r}, "
+                                    f"not {doc.slot!r}")
+            if imp.equal_to and " " not in imp.equal_to and "/" not in imp.equal_to and imp.equal_to not in self.scorers:
+                problems.append(f"scorer {sid}: equal_to {imp.equal_to!r} is no scorer (name one, or code at a commit)")
+            for name in doc.rates:
+                others = sorted(o for o, (_, od) in self.scorers.items() if o != sid and name in od.rates)
+                if others:
+                    problems.append(f"scorer {sid}: the rate {name} is also {', '.join(others)}'s")
+        return problems
+
     def verify(self, files: bool = True, pipelines: bool = True) -> list[str]:
         """Every problem in the catalog, as messages (empty: all good), the committed index included.
         ``pipelines``: build every recipe's pipeline (needs the pipeline scripts of the checkout)."""
@@ -649,7 +700,7 @@ class Catalog:
                     continue
                 if rc.superseded_by and entry_id(rc.superseded_by) not in self.recipes:
                     problems.append(f"recipe {rid}: superseded_by {rc.superseded_by!r} is unknown")
-                if pipelines:
+                if pipelines and not rc.scorers:
                     try:
                         self.recipe_pipeline(rid)
                     except Exception as e:  # noqa: BLE001 - report, do not stop
@@ -665,6 +716,7 @@ class Catalog:
                 if unknown:
                     problems.append(f"normalization {nid}: subsumes unknown normalizations {unknown}")
             problems += vocabulary_problems(d)
+            problems += self._scorer_problems(d)
             if not problems:
                 problems += self._index_problems(d, pipelines)
         return problems

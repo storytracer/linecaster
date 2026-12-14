@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, StrategyDoc,
+from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc, StrategyDoc,
                                        schema_file)
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.conventions.model import ConventionsDoc
@@ -28,6 +28,7 @@ FORMATS: dict[str, type[BaseModel]] = {
     "linecaster.normalization": NormalizationDoc,
     "linecaster.strategy": StrategyDoc,
     "linecaster.vocabulary": VocabularyDoc,
+    "linecaster.scorer": ScorerDoc,
     "linecaster.evidence/1": Evidence,
     "linecaster.evidence/2": Evidence2,
     "linecaster.evidence/3": Evidence3,

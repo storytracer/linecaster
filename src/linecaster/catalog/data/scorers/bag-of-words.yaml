@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: bag-of-words
+slot: text
+metric:
+  name: bag-of-words error
+  definition: >-
+    The words of the reference and of the output as two multisets: the summed differences of the two
+    multisets over the number of words of both texts.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:BagOfWords
+  differs: >-
+    No reference code is known. Words are Unicode's (UAX #29 word boundaries) that hold a letter, mark
+    or digit, of the text as the lane wrote it; a word with a U+FFFD is left out on both sides.
+settings:
+  words: uax29
+rates:
+  bag_of_words:
+    numerator: [words_differing]
+    denominator: [words_true, words_output]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

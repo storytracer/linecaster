@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: formula-ned
+slot: formula
+metric:
+  name: normalized edit distance of formulas
+  definition: >-
+    The edit distance of each ground-truth formula's LaTeX to the output formula's, both cleaned and
+    without spaces, over the longer of the two.
+  sources:
+  - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:FormulaEdits
+  differs: >-
+    No reference code is run: the suite's own number, on its own matching and its own cleaning of LaTeX,
+    is the scorer omnidocbench's.
+settings:
+  unit: grapheme
+rates:
+  formula_ned:
+    numerator: [s, d, i]
+    denominator: [m]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

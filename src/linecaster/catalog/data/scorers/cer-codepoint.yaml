@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: cer-codepoint
+slot: text
+metric:
+  name: character error rate, in code points
+  definition: >-
+    The Levenshtein distance between the output and the reference, in Unicode code points, over the
+    reference's length in code points.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:Cer
+  differs: >-
+    No reference code is named: the specification counts grapheme clusters, and this scorer counts code
+    points, as tools without a grapheme library do. It is cer with another unit, tested equal to it on
+    texts whose clusters are single code points. A U+FFFD in the reference is excluded as in cer.
+settings:
+  unit: codepoint
+rates:
+  cer_codepoint:
+    numerator: [s, d, i]
+    denominator: [n]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

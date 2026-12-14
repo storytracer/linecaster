@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: order-kendall
+slot: order
+metric:
+  name: Kendall tau distance of the reading order
+  definition: >-
+    The share of pairs of matched elements that the output puts in the other order than the ground
+    truth; pairs the output ties count as neither.
+  sources:
+  - 'Kendall, A New Measure of Rank Correlation, Biometrika 30 (1938)'
+implementation:
+  kind: native
+  class: linecaster.evaluation.scorers:OrderKendall
+  differs: >-
+    No reference code is named: the distance is the count of discordant pairs over the comparable pairs,
+    computed directly.
+rates:
+  order_kendall:
+    numerator: [order_discordant]
+    denominator: [order_pairs]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

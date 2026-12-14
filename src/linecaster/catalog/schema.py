@@ -298,7 +298,9 @@ class RecipeDoc(_Doc):
     id: str
     pipeline: str = Field(description="the pipeline it fills, by its versioned id, e.g. transcribe.v1 "
                                       "(linecaster transcribe)")
-    presets: dict[str, str] = Field(description="slot -> preset id")
+    presets: dict[str, str] = Field(default_factory=dict, description="slot -> preset id")
+    scorers: list[str] = Field(default_factory=list, description="a scoring recipe's scorers, by id (a recipe of "
+                                                                 "the pipeline score.v1 names scorers and no presets)")
     options: dict[str, Any] = Field(default_factory=dict, description="the pipeline's options, by name")
     provenance: Provenance = Field(default_factory=Provenance)
     support: Literal["core", "experimental", "legacy"] = "experimental"
@@ -328,9 +330,120 @@ class RecipeDoc(_Doc):
             raise ValueError(f"a recipe names its presets by id (catalog entries carry no edition): {bad}")
         return v
 
+    @model_validator(mode="after")
+    def _filled(self):
+        scoring = self.pipeline.startswith("score.")
+        if scoring and (self.presets or not self.scorers):
+            raise ValueError("a scoring recipe (pipeline score.vN) names scorers and no presets")
+        if not scoring and (self.scorers or not self.presets):
+            raise ValueError("a recipe names a preset for each slot of its pipeline; only a scoring recipe names scorers")
+        if len(set(self.scorers)) != len(self.scorers):
+            raise ValueError(f"scorers: an id twice in {self.scorers}")
+        return self
+
     @property
     def ref(self) -> str:
         return self.id
+
+
+# ------------------------------------------------------------------------------------------------ scorers
+
+#: what a scorer compares, which is what linecaster prepares for it (linecaster.evaluation.api)
+SCORER_SLOTS = ("text", "element", "table", "formula", "order", "page")
+#: the kinds of implementation of a scorer
+IMPLEMENTATIONS = ("reference", "library", "native")
+
+
+class Metric(_Doc):
+    """The measure a scorer computes: its name, its definition in a sentence, and where it is published."""
+
+    name: str = Field(min_length=1)
+    definition: str = Field(min_length=1)
+    sources: list[str] = Field(description="the paper or specification that defines it, each as a citation or URL; "
+                                           "empty only where implementation.differs or the prose says why")
+
+
+class Implementation(_Doc):
+    """The code that computes the measure. ``reference``: its authors' code, run as it is, by a scorer package in
+    its own environment; ``library``: a maintained package that implements the definition; ``native``: linecaster's
+    own, with ``equal_to`` (the reference a test shows it equal to) or, where no reference code exists, a
+    ``differs`` that says so."""
+
+    kind: Literal[IMPLEMENTATIONS]
+    class_: str | None = Field(None, alias="class", description="native and library code: module:Class in linecaster")
+    package: str | None = Field(None, description="reference code: the scorer package that hosts it")
+    scorer: str | None = Field(None, description="reference code: the package's name for it (its entry point in "
+                                                 "the group linecaster.scorers)")
+    reference: str | None = Field(None, description="reference code: what is run, at its exact version (a "
+                                                    "distribution==version, or a repository at a commit)")
+    equal_to: str | None = Field(None, description="the reference it is tested equal to: a scorer id, or code at a "
+                                                   "commit")
+    differs: str | None = Field(None, description="where it departs from that reference and why; or, without "
+                                                  "equal_to, why there is no reference to be equal to")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @model_validator(mode="after")
+    def _kind(self):
+        if self.kind == "reference":
+            if not (self.package and self.scorer and self.reference) or self.class_:
+                raise ValueError("reference code names its scorer package, the package's scorer and what is run")
+        else:
+            if not self.class_ or self.package or self.scorer:
+                raise ValueError(f"{self.kind} code names its class (module:Class)")
+        if self.kind == "native" and not (self.equal_to or self.differs):
+            raise ValueError("a native implementation names the reference it is tested equal to (equal_to), or says "
+                             "why there is none (differs)")
+        return self
+
+
+class Rate(_Doc):
+    """A rate over a scorer's rows: the sum of the ``numerator`` values over the sum of the ``denominator`` values;
+    a denominator of 1 is a mean of the rows."""
+
+    numerator: list[str] = Field(min_length=1, description="the values of a row that are summed")
+    denominator: list[str] | Literal[1] = Field(description="the values summed below the line, or 1: a mean")
+    better: Literal["lower", "higher"] = Field(description="which way is better")
+
+
+class ScorerDoc(_Doc):
+    """A scorer (``scorers/<id>.yaml``): one published measure computed by one implementation with fixed settings,
+    in one slot. A different setting is a different scorer."""
+
+    schema_: Literal["linecaster.scorer"] = Field(alias="schema")
+    id: str
+    slot: Literal[SCORER_SLOTS] = Field(description="what it compares (linecaster.evaluation.api)")
+    metric: Metric
+    implementation: Implementation
+    settings: dict[str, Any] = Field(default_factory=dict, description="the implementation's settings")
+    rates: dict[str, Rate] = Field(min_length=1, description="rate name -> how it is computed from the rows; the "
+                                                             "names are unique among all scorers")
+    provenance: Provenance = Field(default_factory=Provenance)
+    support: Literal["core", "experimental", "legacy"] = "experimental"
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v):
+        if not SLUG.match(v):
+            raise ValueError(f"scorer ids are lowercase slugs: {v!r}")
+        return v
+
+    @field_validator("rates")
+    @classmethod
+    def _rates(cls, v):
+        bad = [k for k in v if not re.fullmatch(r"[a-z][a-z0-9_]*", k)]
+        if bad:
+            raise ValueError(f"rate names are lowercase with underscores: {bad}")
+        return v
+
+    def functional(self) -> dict:
+        """What the hash covers: the slot, the implementation, the settings and the rates (not the prose)."""
+        data = self.model_dump(mode="json", by_alias=True, include={"slot", "settings", "rates"})
+        data["implementation"] = self.implementation.model_dump(mode="json", by_alias=True, exclude_none=True,
+                                                                exclude={"differs"})
+        return data
 
 
 # ------------------------------------------------------------------------------- normalizations, strategies
