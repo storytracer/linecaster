@@ -18,7 +18,7 @@ from linecaster.catalog.registry import catalog  # noqa: E402
 from linecaster.data import Annotator, Page, Source, Transcription  # noqa: E402
 from linecaster.data.sample import listing_sha256  # noqa: E402
 from linecaster.evaluation.aggregate import rates, spec  # noqa: E402
-from linecaster.evaluation.api import SLOTS, TextPair  # noqa: E402
+from linecaster.evaluation.api import SLOTS, ElementGroup, FormulaPair, TextPair  # noqa: E402
 from linecaster.evaluation.benchmark import (METRIC_SCORERS, Benchmark, BenchmarkWarning,  # noqa: E402
                                              read_benchmark)
 from linecaster.evaluation.scorers import native  # noqa: E402
@@ -105,9 +105,10 @@ def test_a_rate_s_name_says_which_scorer_computed_it():
     kept = {"cer": "cer", "element_cer": "element-cer", "element_ned": "ned", "teds": "teds",
             "teds_s": "teds-structure", "formula_cer": "formula-cer", "formula_ned": "formula-ned",
             "order_kendall": "order-kendall", "order_edit": "order-edit", "cer_codepoint": "cer-codepoint",
-            "bag_of_words": "bag-of-words"}
+            "bag_of_words": "bag-of-words", "recall": "recall", "over_extraction": "over-extraction"}
     assert {k: owners.get(k) for k in kept} == {k: [v] for k, v in kept.items()}
-    assert not {"token_recall", "over_extraction", "table_recall", "table_precision"} & set(owners)
+    # the tables' recall and precision have no published counterpart; the word recall's rate is `recall`
+    assert not {"token_recall", "table_recall", "table_precision"} & set(owners)
 
 
 def test_reference_code_is_not_built_in_this_process():
@@ -571,3 +572,58 @@ def test_a_scorer_that_requires_a_toolchain_does_not_run_without_it(tmp_path, mo
         assert "it is not installed here" in str(raised.value)
     assert not started and not (tmp_path / "scores").exists() and not (tmp_path / "rows.jsonl.gz").exists()
     assert not (tmp_path / "cache").exists()                                         # and nothing was installed
+
+
+# ------------------------------------------------------------------- the rule: scoring is outsourced
+def test_the_bag_of_words_error_gives_its_specification_s_worked_example():
+    """The specification's example: "der Mann steht an der Ampel" read as "cer Mann fteht an der Ampel": four
+    differences among twelve words, 0.33."""
+    values = native("bag-of-words").score(TextPair("der Mann steht an der Ampel", "cer Mann fteht an der Ampel"))
+    assert (values["words_true"], values["words_output"], values["words_differing"]) == (6, 6, 4)
+    assert values["words_differing"] / (values["words_true"] + values["words_output"]) == pytest.approx(4 / 12)
+
+
+@pytest.mark.parametrize("reference,output", [("The quick brown fox", "The quiek brown fox"), ("été", "ete"),
+                                              ("日本語のテキスト", "日本語テキスト"), ("sh�p ahoy", "ship ahoy"),
+                                              ("abc", ""), ("same", "same")])
+def test_the_cer_of_an_element_and_of_a_formula_are_the_counts_of_cer(reference, output):
+    cer = native("cer").score(TextPair(reference, output))
+    (element,) = native("element-cer").score(ElementGroup((reference,), output))
+    formula = native("formula-cer").score(FormulaPair(reference, output))
+    for name in "sdihn":
+        assert element[name] == formula[name] == cer[name], name
+
+
+def test_every_scorer_says_where_its_number_comes_from():
+    """An optimization names what it equals and the test that shows it, and its chain ends at outside code; a
+    definition states its formula and that no code is known; a test an entry names is in the repository."""
+    c = catalog()
+    root = Path(__file__).resolve().parents[2]
+    for sid, (_, doc) in c.scorers.items():
+        imp = doc.implementation
+        assert doc.metric.sources, sid
+        if imp.kind == "optimization":
+            assert imp.equal_to and imp.test and imp.differs, sid
+            at = imp.equal_to
+            while at in c.scorers and c.scorers[at][1].implementation.kind == "optimization":
+                at = c.scorers[at][1].implementation.equal_to
+            assert at not in c.scorers or c.scorers[at][1].implementation.kind in ("reference", "library"), sid
+        elif imp.kind == "definition":
+            assert imp.formula and imp.test and "code" in imp.differs, sid
+        else:
+            assert imp.kind in ("reference", "library") and imp.reference, sid
+        if imp.test:
+            assert (root / imp.test).is_file(), (sid, imp.test)
+    assert c.scorers["element-cer"][1].implementation.equal_to == "cer"        # a chain of two
+    assert c.scorers["cer"][1].implementation.equal_to == "dinglehopper-cer"
+
+
+def test_a_scorer_s_hash_covers_what_computes_and_not_how_the_entry_is_labelled():
+    doc = catalog().scorers["cer"][1]
+    content = doc.functional()
+    assert content["implementation"] == {"class": "linecaster.evaluation.scorers:Cer"}
+    relabelled = doc.model_copy(update={"implementation": doc.implementation.model_copy(
+        update={"differs": "another sentence", "test": "tests/elsewhere.py"})})
+    assert relabelled.functional() == content
+    other = doc.model_copy(update={"settings": {"unit": "codepoint"}})
+    assert other.functional() != content

@@ -11,12 +11,17 @@ metric:
   sources:
   - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
 implementation:
-  kind: native
+  kind: optimization
   class: linecaster.evaluation.scorers:ElementEdits
+  equal_to: 'https://github.com/opendatalab/OmniDocBench src/metrics/cal_metric.py (Edit_dist) at ae0617a6d15daadc7f80ccb26dfee7f25503bca3'
+  test: 'tests/test_scorer_references.py'
   differs: >-
-    No reference code is run: the suite computes the measure on its own matching, which the scorer
-    omnidocbench hosts. This scorer applies the definition to linecaster's matched groups: a group's
-    output is compared with its segments joined, the edits attributed to the segments; an output element
+    The suite's function is the Levenshtein distance of two strings over the longer one's length, in
+    code points. This scorer equals it for a matched group of one element on each side whose grapheme
+    clusters are single code points; it counts grapheme clusters, and where a group holds several
+    ground-truth elements it attributes the group's edits to them and divides each by the longer of that
+    element and its share of the alignment. It is applied to linecaster's matched groups: the suite's
+    own number, on its own matching and normalization, is the scorer omnidocbench's. An output element
     that matches nothing is all insertions.
 settings:
   unit: grapheme

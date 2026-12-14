@@ -6,6 +6,45 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Scoring is outsourced, and says so: every scorer's entry states where its number comes from, in an order of
+preference, and the word scores a public OCR leaderboard reports are computed by that leaderboard's own code. No
+score changes.
+
+### Upgrade notes
+
+- **Every scorer's hash changes once, and with it every benchmark's**: a scorer's hash now covers what computes the
+  number (the code, its settings, its rates) and no longer how the entry is labelled. The numbers are the same as
+  in 0.16.1. *Who:* anyone who compares evidence made by 0.16.1 with evidence made by this release. *What to do:*
+  `linecaster evidence compare` refuses the pair; score both with one release, or compare the numbers knowing they
+  are computed alike.
+
+### Added
+
+- **`recall` and `over-extraction`**, two scorers of the `page` slot hosted by the scorer package
+  `linecaster-wordrecall`: the ground truth's body words found in the output, and the output's words that are not
+  in the ground truth's full text, computed by a public OCR leaderboard's scoring code at one of its dated tags
+  (named in the entries). The code normalizes by itself, so a benchmark's lanes do not apply; linecaster hands over
+  the page's texts as rendered (the export `texts`). The numbers are that measure on linecaster's texts, not the
+  leaderboard's published numbers, which follow a post-processing of each model's output.
+- **Tests that hold linecaster's own scorers against outside code** (`tests/test_scorer_references.py`):
+  `cer-codepoint` against jiwer's character alignment; `ned`, `formula-ned` and `order-edit` against the edit
+  distance a document-parsing suite calls; `order-kendall` against SciPy's Kendall tau where the output ties
+  nothing. And in the core tests: the bag-of-words error on its specification's worked example, and `element-cer`
+  and `formula-cer` against `cer`.
+
+### Changed
+
+- **The kinds of implementation are the four steps of the rule "scoring is outsourced"** (CLAUDE.md, Scoring):
+  `reference` (the outside code run as it is), `library` (its measuring part imported), `optimization`
+  (linecaster's own faster version, with `equal_to`, the `test` that shows it and every difference; it was
+  `native`) and `definition` (a paper's or specification's formula where no code exists, with its `formula` and
+  the test of its worked examples). Every shipped entry is relabelled: `cer`, `cer-codepoint`, `element-cer`,
+  `formula-cer`, `teds`, `teds-structure`, `ned`, `formula-ned` and `order-edit` are optimizations; `bag-of-words`
+  and `order-kendall` are definitions. `catalog verify` checks that a chain of optimizations ends at outside code
+  and that a named test is in the repository.
+- **Docs**: the glossary defines rate, value and summary; a benchmark is "the lanes and the scorers"; a public
+  source is no longer named as an example outside its conventions entry.
+
 ## 0.16.1 (2026-12-14)
 
 What linecaster prepares for a scorer no longer depends on how an output writes the same content: display formulas

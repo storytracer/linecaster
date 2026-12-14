@@ -3,13 +3,14 @@
   "$defs": {
     "Implementation": {
       "additionalProperties": false,
-      "description": "The code that computes the measure. ``reference``: its authors' code, run as it is, by a scorer package in\nits own environment; ``library``: a maintained package that implements the definition; ``native``: linecaster's\nown, with ``equal_to`` (the reference a test shows it equal to) or, where no reference code exists, a\n``differs`` that says so.",
+      "description": "The code that computes the measure. linecaster ties every number to an outside reference as closely as it\ncan, in this order of preference:\n\n1. ``reference``: the outside code run as it is (its authors' or a maintained tool's, at a pinned version), by a\n   scorer package in its own environment;\n2. ``library``: the part of the outside code that computes the measure, imported (``class`` wraps it,\n   ``reference`` names the function and the pinned package), where the whole cannot take what linecaster\n   prepares or gives no value per page;\n3. ``optimization``: linecaster's own faster version of 1 or 2: ``equal_to`` names what it equals (a scorer, or\n   outside code at a version; a scorer that is itself an optimization, as long as the chain ends at outside\n   code), ``test`` where that is shown, ``differs`` every difference;\n4. ``definition``: where no code exists, the definition of a paper or a specification implemented: ``formula``\n   states it, the sources cite the section, ``differs`` says that no code is known and what the source leaves\n   open; its tests use the source's worked examples where it gives any.",
       "properties": {
         "kind": {
           "enum": [
             "reference",
             "library",
-            "native"
+            "optimization",
+            "definition"
           ],
           "title": "Kind",
           "type": "string"
@@ -24,7 +25,7 @@
             }
           ],
           "default": null,
-          "description": "native and library code: module:Class in linecaster",
+          "description": "code that runs in linecaster's process: module:Class",
           "title": "Class"
         },
         "package": {
@@ -63,7 +64,7 @@
             }
           ],
           "default": null,
-          "description": "reference code: what is run, at its exact version (a distribution==version, or a repository at a commit)",
+          "description": "reference and library code: what is run or imported, at its exact version (a distribution==version, or a repository at a commit; a library: with the function)",
           "title": "Reference"
         },
         "equal_to": {
@@ -76,8 +77,34 @@
             }
           ],
           "default": null,
-          "description": "the reference it is tested equal to: a scorer id, or code at a commit",
+          "description": "an optimization: what it is tested equal to: a scorer id, or outside code at a version",
           "title": "Equal To"
+        },
+        "test": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "an optimization: the test that shows it equal (a file of the repository); a definition: the test of its worked examples",
+          "title": "Test"
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "a definition: the formula as its source states it",
+          "title": "Formula"
         },
         "differs": {
           "anyOf": [
@@ -89,7 +116,7 @@
             }
           ],
           "default": null,
-          "description": "where it departs from that reference and why; or, without equal_to, why there is no reference to be equal to",
+          "description": "an optimization: where it departs from what it equals, and why; a definition: that no code is known, and what the source leaves open",
           "title": "Differs"
         }
       },
@@ -114,10 +141,11 @@
           "type": "string"
         },
         "sources": {
-          "description": "the paper or specification that defines it, each as a citation or URL; empty only where implementation.differs or the prose says why",
+          "description": "the paper, specification or code that defines it, each as a citation or URL (a definition: with the section)",
           "items": {
             "type": "string"
           },
+          "minItems": 1,
           "title": "Sources",
           "type": "array"
         }

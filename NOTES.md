@@ -2,6 +2,69 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Scoring is outsourced: the rule, the entries relabelled, two word scores from outside code (2026-12-14; aarch64 machine with a GB10 GPU)
+
+**Decided by the maintainer.** linecaster ties every number to an outside reference as closely as it can: run the
+outside code as it is; else import the part that computes the measure; keep an own version only as an optimization
+with a test of equality; implement a paper's or specification's formula only where no code exists. Three word
+scores are reported: the bag-of-words error, and recall and over-extraction as a public OCR leaderboard defines
+them, by its own code. `cer` stays the character error rate in grapheme clusters; the lanes keep their names.
+
+**Each scorer against the rule** (checked before anything was built):
+
+| Scorer | Where its number comes from | Shown by |
+|---|---|---|
+| `dinglehopper-cer`, `dinglehopper-wer`, `omnidocbench`, `omnidocbench-cdm`, `recall`, `over-extraction` | outside code, run as it is | the packages' tests |
+| `cer` | an optimization of `dinglehopper-cer` | the dinglehopper package's tests |
+| `element-cer`, `formula-cer` | optimizations of `cer`: a chain of two | the same counts on six pairs |
+| `cer-codepoint` | an optimization of jiwer 4.0.0's character alignment | the same counts on eleven pairs in six scripts |
+| `teds`, `teds-structure` | optimizations of the TEDS paper's code | the reference test |
+| `ned`, `formula-ned`, `order-edit` | optimizations of the edit distance a document-parsing suite calls (distance over the longer length) | equal for one element on each side in code points, and on 200 random orders |
+| `bag-of-words` | a definition: OCR-D's specification, no code known | its worked example (4 differences among 12 words) |
+| `order-kendall` | a definition: Kendall's discordant pairs | (1 − tau) / 2 of SciPy on 300 orders without ties |
+
+**Decisions of mine while applying it:**
+
+- **An optimization may equal another optimization** as long as the chain ends at outside code (`element-cer` and
+  `formula-cer` through `cer`); `catalog verify` follows the chain.
+- **What an optimization equals may be outside code that is no scorer** (jiwer, the TEDS paper's file, the suite's
+  function): the rule's "the outside code stays available as a scorer beside it" holds for `cer` and the two
+  OmniDocBench scorers, and not for these. Hosting each as a scorer of its own was weighed and left out: the TEDS
+  reference takes 3.8 s for a 20×8 table and 22 s for 40×10 where the optimization takes 0.1 and 0.6 s; the suite's
+  edit distance is one line that only runs in the suite's own environment; the suite's and the leaderboard's own
+  numbers are already scorers.
+- **`order-kendall` is a definition, not an optimization of SciPy**: where the output ties elements, SciPy's public
+  function computes tau-b, another quantity. Pinned in the test.
+- **The differences each optimization's entry states are pinned with both numbers**: jiwer strips the texts' ends
+  and counts an illegible character; the suite's function counts code points and takes a group as one sample.
+- **A scorer's hash covers what computes, not how the entry is labelled.** Relabelling every entry would otherwise
+  have changed every hash each time a sentence of an entry changed. It changes every scorer's and benchmark's hash
+  once, with this release; the numbers are those of 0.16.1.
+
+**Recall and over-extraction through the leaderboard's code.** `linecaster-wordrecall` runs the per-page scorer of
+a public repository (named in the entries) at the commit of one of its dated tags; an annotated tag's pin is the
+commit it points to, not the tag object. The code is no installable package (its modules import each other by bare
+name), so it is fetched into the cache and imported from the checkout; it needs only jiwer, pinned at the version
+of the code's own lock.
+
+- **What the code does to words** (run on fixtures): NFKC, case folding, quotation marks and hyphens unified, a
+  word divided at a line's end joined, a fixed set of markup removed, punctuation replaced by spaces, words cut at
+  whitespace. Long s, ligatures and case do not count. A text without spaces is one word per run between
+  punctuation. A combining mark that NFKC leaves beside its letter is no word character for it: pointed Hebrew and
+  vocalized Arabic words fall into their letters, and a Greek iota subscript becomes a word of its own.
+- **U+FFFD**: a body word with one is no recall target; in over-extraction each such word of the full text takes
+  one otherwise unmatched output word of the same length that agrees in every other character.
+- **Empty sides**: a body without words has no page recall and adds nothing; an empty output has a page
+  over-extraction of 0 and adds nothing to it, but all of its body's words to recall's denominator.
+- **On a 20-page fixture** the pooled recall was 0.8575 where linecaster's bag-of-words counts in the reading lane
+  give 0.8550 for the body, and over-extraction 0.1474 against 0.1484 for the full text: close, not equal, since
+  the two cut and normalize words differently and recall compares the body with the whole output.
+- **Not the leaderboard's published numbers**: it post-processes each model's output before scoring; linecaster
+  hands over its own rendering of the page.
+
+**Not validated**: an x86_64 machine; `check_scorer` for the page slot (it has no sample export; the packages' own
+tests check the same by hand); two entries of one scorer package with different commits in one run.
+
 ## What is prepared for a scorer: eight faults found by scoring a ground truth against itself (2026-12-14; aarch64 machine with a GB10 GPU)
 
 A downstream evaluation scored its own ground truth as an output, written in several forms, and found eight

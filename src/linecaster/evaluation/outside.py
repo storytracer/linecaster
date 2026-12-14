@@ -3,9 +3,10 @@ hosts it (``scorers/<name>/``, ``environments/linecaster-<name>.py``), never in 
 
 A scoring prepares what they compare once: the ``text`` slot's pairs (the two strings of every page, text and lane,
 after the output strategy and the lane) as ``OUT/prepared/text.parquet``, and the ``page`` slot's export (the ground
-truth and the run in a suite's own format) as ``OUT/prepared/<export>/``. ``run_outside`` then starts
+truth and the run in a suite's own format, or the page's texts before any lane: ``EXPORTS``) as
+``OUT/prepared/<export>/``. ``run_outside`` then starts
 ``linecaster scorers run`` in each package's environment (``run_here`` is what runs there) and reads back the rows it
-wrote, one per page (and text and lane): the scorer's values, as a native scorer's rows hold them. A suite that only
+wrote, one per page (and text and lane): the scorer's values, as the rows of a scorer that runs in the scoring process hold them. A suite that only
 prints totals is not hosted: every scorer returns rows per page.
 
 A scorer may require toolchains (``ScorerDoc.requires``; ``linecaster.catalog.toolchains``): both sides stop before
@@ -29,7 +30,8 @@ PREPARED = "prepared"
 #: the folder of the rows the scorer packages wrote, in the scores folder
 OUTSIDE = "outside"
 #: the exports of the page slot: a scorer's ``settings.export`` -> the function that writes it
-EXPORTS = {"omnidocbench": "linecaster.evaluation.omnidocbench:export"}
+EXPORTS = {"omnidocbench": "linecaster.evaluation.omnidocbench:export",
+           "texts": "linecaster.evaluation.outside:export_texts"}
 
 
 def environment_of(package: str) -> str:
@@ -138,6 +140,44 @@ def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
         for r in rows:
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
     return len(rows)
+
+
+def export_texts(folder, truth_rows: dict[str, dict], run_rows: dict[str, dict | None], transcription: str = "ocr_new",
+                 truth_transcription: str = "ground_truth", tables: str = "data", strategy: str | None = None,
+                 policy=None) -> dict:
+    """The export ``texts``: each page's texts as rendered, before any lane, for a scorer that normalizes by itself
+    and compares the output with several texts of the ground truth at once. ``folder/texts.parquet`` holds, per
+    page, ``page_id``, ``full`` and ``body`` (the ground truth's texts of those names,
+    ``linecaster.evaluation.render``) and ``output`` (the run's full text; empty for a page the run lacks or
+    failed), each written by the output ``strategy`` (``None``: as read). Returns the counts."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from linecaster.catalog.registry import catalog
+    from linecaster.data import Page
+    from linecaster.data.policy import DEFAULT_POLICY
+    from linecaster.data.upgrade import upgrade
+    from linecaster.evaluation.render import text
+
+    policy = policy if policy is not None else DEFAULT_POLICY
+    written = catalog().strategy(strategy or "literal", use="output")
+    rows, missing, failed = [], 0, 0
+    for pid, row in truth_rows.items():
+        gt = Page.model_validate(upgrade(row)["page"]).transcriptions[truth_transcription]
+        out_row = run_rows.get(pid)
+        t = None
+        if out_row is not None and not out_row.get("errors"):
+            t = Page.model_validate(upgrade(out_row)["page"]).transcriptions.get(transcription)
+        missing += out_row is None
+        failed += out_row is not None and bool(out_row.get("errors"))
+        rows.append({"page_id": pid, "full": written.text(text(gt, "full", policy)),
+                     "body": written.text(text(gt, "body", policy)),
+                     "output": written.text(text(t, "full", policy)) if t is not None else ""})
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    schema = pa.schema([(name, pa.string()) for name in ("page_id", "full", "body", "output")])
+    pq.write_table(pa.Table.from_pylist(rows, schema=schema), folder / "texts.parquet", compression="zstd")
+    return {"pages": len(rows), "missing": missing, "failed": failed}
 
 
 def write_export(kind: str, folder: str | Path, truth_rows: dict[str, dict], run_rows: dict[str, dict | None],

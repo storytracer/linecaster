@@ -675,8 +675,25 @@ class Catalog:
                 if getattr(cls, "slot", None) != doc.slot:
                     problems.append(f"scorer {sid}: {imp.class_} fills the slot {getattr(cls, 'slot', None)!r}, "
                                     f"not {doc.slot!r}")
-            if imp.equal_to and " " not in imp.equal_to and "/" not in imp.equal_to and imp.equal_to not in self.scorers:
-                problems.append(f"scorer {sid}: equal_to {imp.equal_to!r} is no scorer (name one, or code at a commit)")
+            if imp.equal_to and " " not in imp.equal_to and "/" not in imp.equal_to:
+                seen, at = {sid}, imp.equal_to               # the chain of optimizations ends at outside code
+                while at is not None:
+                    if at not in self.scorers:
+                        problems.append(f"scorer {sid}: equal_to {at!r} is no scorer (name one, or outside code at "
+                                        f"a version)")
+                        break
+                    if at in seen:
+                        problems.append(f"scorer {sid}: its chain of equal_to comes back to {at}")
+                        break
+                    seen.add(at)
+                    other = self.scorers[at][1].implementation
+                    if other.kind == "definition":
+                        problems.append(f"scorer {sid}: equal_to {at} is a definition, no outside code")
+                        break
+                    at = other.equal_to if other.kind == "optimization" and other.equal_to in self.scorers else None
+            if imp.test and not (d.root.parents[3] / imp.test.split("::")[0]).exists() and (
+                    d.root.parents[3] / "tests").is_dir():
+                problems.append(f"scorer {sid}: its test {imp.test} is not in the repository")
             for name in doc.rates:
                 others = sorted(o for o, (_, od) in self.scorers.items() if o != sid and name in od.rates)
                 if others:

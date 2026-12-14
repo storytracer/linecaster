@@ -243,7 +243,7 @@ _DEFAULT_METRICS_2 = ("cer", "token_recall", "over_extraction", "elements", "tab
 
 
 def upgrade_benchmark_2(data: dict) -> dict:
-    """A ``benchmark/2`` definition as ``benchmark/3``: its metrics by the native scorers that give the same numbers
+    """A ``benchmark/2`` definition as ``benchmark/3``: its metrics by linecaster's own scorers that give the same numbers
     (``METRIC_SCORERS``), ``role_words`` and ``confusion`` as summaries. Warned of (``BenchmarkWarning``): the word
     recall and the share of extra words, which are the bag-of-words error's counts now; the tables' recall and
     precision, which are no rates any more; a unit or a tokenizer no scorer has."""

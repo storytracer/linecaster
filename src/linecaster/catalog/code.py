@@ -251,7 +251,7 @@ def recipe_packages(recipe_id: str, c=None, repo: Path | None = REPO) -> set[str
     content = c.resolve_recipe(recipe_id).content
     if "scorers" in content:
         return {imp["package"] for imp in (c.scorer(s["id"]).content["implementation"] for s in content["scorers"])
-                if imp["kind"] == "reference"}
+                if "package" in imp}
     found = engines(repo)
     packages = set()
     for ref in content["presets"].values():

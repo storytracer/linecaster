@@ -350,8 +350,8 @@ class RecipeDoc(_Doc):
 
 #: what a scorer compares, which is what linecaster prepares for it (linecaster.evaluation.api)
 SCORER_SLOTS = ("text", "element", "table", "formula", "order", "page")
-#: the kinds of implementation of a scorer
-IMPLEMENTATIONS = ("reference", "library", "native")
+#: the kinds of implementation of a scorer, in the order of preference: scoring is outsourced
+IMPLEMENTATIONS = ("reference", "library", "optimization", "definition")
 
 
 class Metric(_Doc):
@@ -359,27 +359,43 @@ class Metric(_Doc):
 
     name: str = Field(min_length=1)
     definition: str = Field(min_length=1)
-    sources: list[str] = Field(description="the paper or specification that defines it, each as a citation or URL; "
-                                           "empty only where implementation.differs or the prose says why")
+    sources: list[str] = Field(min_length=1, description="the paper, specification or code that defines it, each as "
+                                                         "a citation or URL (a definition: with the section)")
 
 
 class Implementation(_Doc):
-    """The code that computes the measure. ``reference``: its authors' code, run as it is, by a scorer package in
-    its own environment; ``library``: a maintained package that implements the definition; ``native``: linecaster's
-    own, with ``equal_to`` (the reference a test shows it equal to) or, where no reference code exists, a
-    ``differs`` that says so."""
+    """The code that computes the measure. linecaster ties every number to an outside reference as closely as it
+    can, in this order of preference:
+
+    1. ``reference``: the outside code run as it is (its authors' or a maintained tool's, at a pinned version), by a
+       scorer package in its own environment;
+    2. ``library``: the part of the outside code that computes the measure, imported (``class`` wraps it,
+       ``reference`` names the function and the pinned package), where the whole cannot take what linecaster
+       prepares or gives no value per page;
+    3. ``optimization``: linecaster's own faster version of 1 or 2: ``equal_to`` names what it equals (a scorer, or
+       outside code at a version; a scorer that is itself an optimization, as long as the chain ends at outside
+       code), ``test`` where that is shown, ``differs`` every difference;
+    4. ``definition``: where no code exists, the definition of a paper or a specification implemented: ``formula``
+       states it, the sources cite the section, ``differs`` says that no code is known and what the source leaves
+       open; its tests use the source's worked examples where it gives any."""
 
     kind: Literal[IMPLEMENTATIONS]
-    class_: str | None = Field(None, alias="class", description="native and library code: module:Class in linecaster")
+    class_: str | None = Field(None, alias="class", description="code that runs in linecaster's process: "
+                                                               "module:Class")
     package: str | None = Field(None, description="reference code: the scorer package that hosts it")
     scorer: str | None = Field(None, description="reference code: the package's name for it (its entry point in "
                                                  "the group linecaster.scorers)")
-    reference: str | None = Field(None, description="reference code: what is run, at its exact version (a "
-                                                    "distribution==version, or a repository at a commit)")
-    equal_to: str | None = Field(None, description="the reference it is tested equal to: a scorer id, or code at a "
-                                                   "commit")
-    differs: str | None = Field(None, description="where it departs from that reference and why; or, without "
-                                                  "equal_to, why there is no reference to be equal to")
+    reference: str | None = Field(None, description="reference and library code: what is run or imported, at its "
+                                                    "exact version (a distribution==version, or a repository at "
+                                                    "a commit; a library: with the function)")
+    equal_to: str | None = Field(None, description="an optimization: what it is tested equal to: a scorer id, or "
+                                                   "outside code at a version")
+    test: str | None = Field(None, description="an optimization: the test that shows it equal (a file of the "
+                                               "repository); a definition: the test of its worked examples")
+    formula: str | None = Field(None, description="a definition: the formula as its source states it")
+    differs: str | None = Field(None, description="an optimization: where it departs from what it equals, and why; "
+                                                  "a definition: that no code is known, and what the source "
+                                                  "leaves open")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -388,13 +404,25 @@ class Implementation(_Doc):
         if self.kind == "reference":
             if not (self.package and self.scorer and self.reference) or self.class_:
                 raise ValueError("reference code names its scorer package, the package's scorer and what is run")
-        else:
-            if not self.class_ or self.package or self.scorer:
-                raise ValueError(f"{self.kind} code names its class (module:Class)")
-        if self.kind == "native" and not (self.equal_to or self.differs):
-            raise ValueError("a native implementation names the reference it is tested equal to (equal_to), or says "
-                             "why there is none (differs)")
+            return self
+        if not self.class_ or self.package or self.scorer:
+            raise ValueError(f"{self.kind} code names its class (module:Class)")
+        if self.kind == "library" and not self.reference:
+            raise ValueError("library code names the function it imports and the package's version (reference)")
+        if self.kind == "optimization" and not (self.equal_to and self.test):
+            raise ValueError("an optimization names what it is tested equal to (equal_to) and the test that shows "
+                             "it (test)")
+        if self.kind == "definition" and not (self.formula and self.differs and self.test):
+            raise ValueError("a definition states its formula, says that no code is known (differs) and names the "
+                             "test of its worked examples (test)")
         return self
+
+    def functional(self) -> dict:
+        """What decides the number: the class that runs here, or the outside code a package runs. How the entry
+        is labelled (its kind, what it equals, its test, its formula) describes and is no part of the hash."""
+        if self.kind == "reference":
+            return {"package": self.package, "scorer": self.scorer, "reference": self.reference}
+        return {"class": self.class_, **({"reference": self.reference} if self.reference else {})}
 
 
 class Rate(_Doc):
@@ -606,13 +634,13 @@ class ScorerDoc(_Doc):
         return v
 
     def functional(self) -> dict:
-        """What the hash covers: the slot, the implementation, the settings and the rates (not the prose); and
+        """What the hash covers: the slot, the code that runs, the settings and the rates (not the prose, and not
+        how the implementation is labelled); and
         the toolchains it requires, which ``Catalog.scorer`` names with their hashes."""
         data = self.model_dump(mode="json", by_alias=True, include={"slot", "settings", "rates"})
         if self.requires:
             data["requires"] = list(self.requires)
-        data["implementation"] = self.implementation.model_dump(mode="json", by_alias=True, exclude_none=True,
-                                                                exclude={"differs"})
+        data["implementation"] = self.implementation.functional()
         return data
 
 

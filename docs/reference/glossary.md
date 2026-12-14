@@ -108,12 +108,16 @@ one subject each and link to the page that explains it.
 | Term | Meaning |
 |---|---|
 | **ground truth** | A transcription made or checked by people, which runs are scored against. |
-| **benchmark** | A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the lanes and the metrics. |
+| **benchmark** | A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the lanes and the scorers. |
 | **evaluation** | Runs scored under a benchmark, with their score records and evidence records. An evaluation lives in its own repository. |
 | **scorer** | A catalog entry that turns one comparison of ground truth and output into values under a published definition: the definition with its source, an implementation at a version, its settings. A different setting is a different scorer. |
 | **slot** (of a scorer) | What a scorer compares, which is what linecaster prepares for it: `text`, `element`, `table`, `formula`, `order` or `page`. A pipeline's slots are filled by presets, a scoring's by scorers. |
 | **scoring recipe** | A recipe of the pipeline `score.v1`: the scorers, texts and lanes of a scoring, named after its components like every recipe. |
-| **kind of implementation** | How a scorer's measure is computed: `reference` (its authors' code, run as it is in its own environment), `library` (a maintained package that implements the definition) or `native` (linecaster's own, tested equal to a reference or saying why there is none). |
+| **kind of implementation** | Where a scorer's number comes from, in the order of preference: `reference` (the outside code run as it is, in its own environment), `library` (the part of the outside code that computes the measure, imported), `optimization` (linecaster's own faster version of one of those, with a test that shows it equal and every difference stated) or `definition` (a paper's or specification's formula implemented where no code exists). |
+| **recall**, **over-extraction** | Two word scores a public OCR leaderboard reports, computed by its own code (the scorers `recall` and `over-extraction`): the share of the ground truth's body words found in the output, and the share of the output's words that are not in the ground truth's full text. |
+| **rate** | A number of a scoring over many pages or elements: a scorer's values summed and divided as its entry says (`cer`, `teds`, `recall`). A rate has a name of its own, and a rate of a text, an element or a table also names the text and the lane (`cer_full_diplomatic`). |
+| **value** (of a score record) | One number a scorer gives for one comparison (substitutions, a table's TEDS, the words found). Rates are computed from values and never stored. |
+| **summary** (of a page) | What a scoring keeps of a page besides its score records: whether the run lacks it or failed on it, its slices and profile, and, where a benchmark asks, the words per content role (`role_words`) and the role confusion of regions (`confusion`). |
 | **toolchain** | Programs linecaster does not hold and a machine may lack (a TeX installation, ImageMagick), pinned file by file in a catalog entry and installed into linecaster's cache by `linecaster toolchains install`. An entry that needs one requires it (`requires`), and its hash covers the toolchain's. |
 | **scorer package** | A package that hosts reference scorers (`linecaster-dinglehopper`), with an environment of its own, as an engine package hosts engines. |
 | **score record** | One scorer's values for one comparison: a page's text in one lane, an element, a table, a formula, a page's reading order. It names its scorer with the hash, and every rate is derived from the values. |
@@ -175,7 +179,7 @@ Explained in the [catalog](catalog.md) and in [evaluation](evaluation.md).
 | **coverage** | What an importer's conventions handled on a page: the matches per rule and what no rule matched. |
 | **anchor** | Where a zone's text comes from in the source text: a character range. |
 | **line image** | An image of one line with its text, as line-level ground-truth datasets give them. |
-| **tokenizer** | How the word metrics cut a text into words (`uax29`, `whitespace`, `characters`). A model's tokenizer is always written "the model's tokenizer". |
+| **tokenizer** | How a text is cut into words for a scorer of words or a page's role words (`uax29`, `whitespace`, `characters`). A model's tokenizer is always written "the model's tokenizer". |
 
 ## Classification schemes
 

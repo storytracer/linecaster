@@ -12,9 +12,10 @@ metric:
   - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
   - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
 implementation:
-  kind: native
+  kind: optimization
   class: linecaster.evaluation.scorers:FormulaEdits
-  equal_to: cer
+  equal_to: 'cer'
+  test: 'tests/evaluation/test_scorers.py'
   differs: >-
     The counts of cer, on two LaTeX strings (linecaster.normalization.formulas.clean, spaces removed); a
     formula without an output formula is all deletions.

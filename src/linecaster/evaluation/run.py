@@ -60,13 +60,13 @@ def scorer() -> str:
 
 
 def _scorers(benchmark: Benchmark, *slots: str) -> list[tuple[str, Any]]:
-    """The benchmark's scorers of ``slots`` that run in this process (native and library implementations), each
+    """The benchmark's scorers of ``slots`` that run in this process (every kind of implementation but reference code), each
     with its id."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.scorers import native
 
     return [(sid, native(sid)) for sid in benchmark.in_slot(*slots)
-            if catalog().scorer(sid).content["implementation"]["kind"] != "reference"]
+            if "package" not in catalog().scorer(sid).content["implementation"]]
 
 
 def outside_scorers(benchmark: Benchmark) -> dict[str, list[str]]:
@@ -76,7 +76,7 @@ def outside_scorers(benchmark: Benchmark) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for sid in benchmark.scorers:
         imp = catalog().scorer(sid).content["implementation"]
-        if imp["kind"] == "reference":
+        if "package" in imp:
             out.setdefault(imp["package"], []).append(sid)
     return out
 
@@ -430,7 +430,7 @@ def aggregate(scores: str, truth: str, benchmark: Benchmark, transcription: str 
     and ``scores/pages/*.jsonl.gz``, local or fsspec): every page of the benchmark the run lacks scored as an empty
     output, the scorers that are reference code run in their packages' environments (``score_outside``; a scorer of
     the page slot needs ``pages_folder``, the run's page records, for its export), then ``summarize``. Score files
-    of ``linecaster.score/1`` are read as rows of the native scorers (``upgrade_scores``)."""
+    of ``linecaster.score/1`` are read as rows of linecaster's own scorers (``upgrade_scores``)."""
     from datatrove.io import get_datafolder
 
     df = get_datafolder(scores)
@@ -473,13 +473,13 @@ def aggregate(scores: str, truth: str, benchmark: Benchmark, transcription: str 
     return summarize(records, pages, benchmark)
 
 
-#: a score/1 row's values -> the native scorers whose rows hold them (``upgrade_scores``)
+#: a score/1 row's values -> linecaster's own scorers whose rows hold them (``upgrade_scores``)
 _PAGE_1 = {"cer": ("s", "d", "i", "h", "n"), "bag-of-words": ("words_true", "words_output", "words_both")}
 
 
 def upgrade_scores(records: list[dict]) -> list[dict]:
     """Score records as ``linecaster.score/2``: those of ``score/1`` (one row per text and lane, or per element,
-    with every measure's values) as rows of the native scorers that hold the same values: ``cer`` (or
+    with every measure's values) as rows of linecaster's own scorers that hold the same values: ``cer`` (or
     ``cer-codepoint``, by the row's ``unit``) and ``bag-of-words`` for a page row; ``element-cer`` and ``ned``,
     ``teds`` and ``teds-structure``, ``formula-cer`` and ``formula-ned`` for an element row. Rows of ``score/2`` pass
     as they are. The reading order's counts of ``score/1`` are in the pages' summaries, not in rows: its rates need
@@ -520,7 +520,7 @@ def upgrade_scores(records: list[dict]) -> list[dict]:
             out.append(row({**r, "lane": None}, "formula-cer", "formula", latex))
             out.append(row({**r, "lane": None}, "formula-ned", "formula", latex))
     if old:
-        warnings.warn(f"{old:,} score records of linecaster.score/1 read as rows of the native scorers; their "
+        warnings.warn(f"{old:,} score records of linecaster.score/1 read as rows of linecaster's own scorers; their "
                       f"reading-order counts are not in rows (score the pages again for order-edit and "
                       f"order-kendall)", UserWarning, stacklevel=2)
     return out

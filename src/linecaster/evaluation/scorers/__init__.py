@@ -1,8 +1,8 @@
-"""linecaster's own scorers (``native`` implementations, ``linecaster.evaluation.api``): each computes one published
+"""linecaster's own scorers (the kinds ``optimization`` and ``definition``, ``linecaster.evaluation.api``): each computes one published
 measure on its slot's comparison and returns the values a score record holds. Their catalog entries
 (``scorers/<id>.yaml``) name the definition, the reference each is tested equal to, and how the values become rates.
 
-``native(id)`` builds the scorer of a catalog entry (a native or library implementation) with its settings.
+``native(id)`` builds the scorer of a catalog entry (one that runs in linecaster's process: an optimization, a definition or library code) with its settings.
 """
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """Checks of scorers: that a scorer's class follows the scorer API and its catalog entry (``check_scorer``), and how
 scorers behave on a ground truth (``behavior``, ``linecaster scorers check``).
 
-The equality of a native scorer with the reference its entry names (``implementation.equal_to``) is tested where
+The equality of an optimization with what its entry names (``implementation.equal_to``) is tested where
 that reference can run: in the tests of the scorer package that hosts it, or in a test script with the reference's
 own dependencies.
 """
@@ -38,7 +38,7 @@ def sample_comparison(slot: str):
 def check_scorer(scorer_id: str, scorer=None) -> Any:
     """Checks that the scorer of the catalog entry ``scorer_id`` follows the scorer API, and returns what it scored
     on ``sample_comparison`` of its slot. ``scorer``: the scorer built already (a scorer package's test builds its
-    class with the entry's settings); default the entry's native or library class.
+    class with the entry's settings); default the entry's own class.
 
     The checks: the class fills the entry's slot; it scores the sample twice with the same result; its values are a
     mapping (the element slot: one per segment) of names to numbers, flags, strings or ``None``; every value a rate of the

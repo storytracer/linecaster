@@ -302,13 +302,18 @@ def toolchain_page(c: Catalog, tid: str) -> str:
     return "\n".join(lines)
 
 
+#: a scorer's kind of implementation, as its page says it
+KIND_SAYS = {"reference": "outside code, run as it is", "library": "outside code, imported",
+             "optimization": "an optimization of outside code", "definition": "implemented from its definition"}
+
+
 def scorer_page(c: Catalog, sid: str) -> str:
     """A scorer: its measure with its sources, its implementation, its settings and rates, and its prose."""
     d, doc = c.scorers[sid]
     imp = doc.implementation
     body = d.bodies["scorer"][sid].strip()
     body = "\n".join(body.split("\n")[1:]).strip() if body.startswith("# ") else body
-    lines = [f"# {sid}", "", f"*Scorer · slot `{doc.slot}` · {imp.kind} implementation · {doc.support}*", "",
+    lines = [f"# {sid}", "", f"*Scorer · slot `{doc.slot}` · {KIND_SAYS[imp.kind]} · {doc.support}*", "",
              f"**{_md(doc.metric.name)}.** {_md(doc.metric.definition)}", ""]
     if doc.metric.sources:
         lines += ["Defined in:", "", *[f"- {_md(s)}" for s in doc.metric.sources], ""]
@@ -320,8 +325,12 @@ def scorer_page(c: Catalog, sid: str) -> str:
     if imp.equal_to:
         rows.append(("Tested equal to", f"[`{imp.equal_to}`]({imp.equal_to}.md)" if imp.equal_to in c.scorers
                      else _md(imp.equal_to)))
+    if imp.formula:
+        rows.append(("Formula", _md(imp.formula)))
+    if imp.test:
+        rows.append(("Test", f"`{imp.test}`"))
     if imp.differs:
-        rows.append(("Differs" if imp.equal_to else "Reference", _md(imp.differs)))
+        rows.append(("Differs" if imp.equal_to else "No outside code", _md(imp.differs)))
     lines += ["## Implementation", "", *_table(("", ""), rows)]
     if doc.settings:
         lines += ["## Settings", "", *_table(("Setting", "Value"), [(k, f"`{v}`") for k, v in doc.settings.items()])]

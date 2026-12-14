@@ -11,9 +11,10 @@ metric:
   - 'Zhong, ShafieiBavani and Jimeno Yepes, Image-based table recognition: data, model, and evaluation, ECCV 2020, arXiv:1911.10683'
   - 'Qiao et al., LGPMA: Complicated Table Structure Recognition with Local and Global Pyramid Mask Alignment, ICDAR 2021, arXiv:2105.06224 (TEDS-Struct)'
 implementation:
-  kind: native
+  kind: optimization
   class: linecaster.evaluation.scorers:Teds
-  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py at 7b03ef8f54f747fa3accf7b9354520a41b30ab40
+  equal_to: 'https://github.com/ibm-aur-nlp/PubTabNet src/metric.py at 7b03ef8f54f747fa3accf7b9354520a41b30ab40'
+  test: 'tests/test_teds_reference.py'
   differs: >-
     The tree is built from the table's cells, not from HTML: a row for every row of the grid that has a
     cell of its own, its cells with their spans; header cells are cells and there are no thead or tbody

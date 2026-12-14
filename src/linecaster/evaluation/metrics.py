@@ -91,7 +91,7 @@ def _memo(memo: dict, scorer, key, comparison):
 
 
 def _named(scorers) -> list[tuple[str, Any]]:
-    """``scorers`` as pairs of an id and its scorer: an id alone is the catalog entry's native scorer."""
+    """``scorers`` as pairs of an id and its scorer: an id alone is the catalog entry's own scorer (``linecaster.evaluation.scorers.native``)."""
     from linecaster.evaluation.scorers import native
 
     return [(s, native(s)) if isinstance(s, str) else tuple(s) for s in scorers]
@@ -101,7 +101,7 @@ def score_page(truth: Transcription, output: Transcription | None, texts=tuple(T
                policy: RenderingPolicy = DEFAULT_POLICY, boxes: bool = True, strategy: str = "literal",
                scorers=(), tokenizer: str = DEFAULT_WORDS, prepare: bool = False) -> dict[str, Any]:
     """One page's texts compared: ``rows``, one per text, lane and scorer of the text slot (``scorers``: ids of
-    catalog entries with a native scorer, or pairs of an id and a scorer): the scorer's values, and ``conventions``:
+    catalog entries whose scorer runs in this process, or pairs of an id and a scorer): the scorer's values, and ``conventions``:
     the normalizations the ground truth declares (``Source.normalized``) that the lane and the output strategy do not
     apply (``linecaster.evaluation.lanes.uncovered``). ``roles`` (role -> true, output, both word counts, by the first
     lane and ``tokenizer``) and, with ``boxes``, ``confusion``. With ``prepare``, ``prepared``: the two strings of

@@ -10,9 +10,10 @@ metric:
   sources:
   - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
 implementation:
-  kind: native
+  kind: optimization
   class: linecaster.evaluation.scorers:ElementEdits
-  equal_to: cer
+  equal_to: 'cer'
+  test: 'tests/evaluation/test_scorers.py'
   differs: >-
     The same counts as cer, of a matched group instead of a page: text in another place than the ground
     truth's is compared with its own element, so a different reading order costs nothing. An output

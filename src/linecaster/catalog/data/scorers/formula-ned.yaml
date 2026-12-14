@@ -10,11 +10,16 @@ metric:
   sources:
   - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
 implementation:
-  kind: native
+  kind: optimization
   class: linecaster.evaluation.scorers:FormulaEdits
+  equal_to: 'https://github.com/opendatalab/OmniDocBench src/metrics/cal_metric.py (Edit_dist) at ae0617a6d15daadc7f80ccb26dfee7f25503bca3'
+  test: 'tests/test_scorer_references.py'
   differs: >-
-    No reference code is run: the suite's own number, on its own matching and its own cleaning of LaTeX,
-    is the scorer omnidocbench's.
+    The suite's function is the Levenshtein distance of two strings over the longer one's length, in
+    code points; this scorer equals it on two LaTeX strings whose grapheme clusters are single code
+    points, and counts grapheme clusters. It is applied to linecaster's pairing and cleaning of formulas
+    (linecaster.normalization.formulas.clean, spaces removed): the suite's own number, on its own
+    matching and normalization, is the scorer omnidocbench's.
 settings:
   unit: grapheme
 rates:

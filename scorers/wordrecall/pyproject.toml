@@ -1,0 +1,27 @@
+[project]
+name = "linecaster-wordrecall"
+version = "0.1.0"
+description = "Word recall and over-extraction for linecaster: a published scoring code's two word scores, run from a checkout at a pinned commit"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # the linecaster releases this package works with: its scorer API (linecaster.evaluation.api) and data model.
+    # The scoring code itself is no dependency: it is no installable package, and the scorers import it from a
+    # checkout at the commit the catalog's scorers name (implementation.reference)
+    "linecaster>=0.16,<0.17",
+    # the one package the scoring code imports (it asks for jiwer>=4,<5), at the version its own lock holds at the
+    # pinned commit
+    "jiwer==4.0.0",
+    # reads the export's texts (texts.parquet); the version is linecaster's
+    "pyarrow",
+]
+
+# the scorers by the name a catalog entry gives them (implementation.scorer); the entries live in linecaster's catalog
+[project.entry-points."linecaster.scorers"]
+"wordrecall.recall" = "linecaster_wordrecall:WordRecall"
+"wordrecall.over-extraction" = "linecaster_wordrecall:WordOverExtraction"
+
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"

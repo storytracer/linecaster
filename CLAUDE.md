@@ -200,11 +200,23 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
 ## Scoring
 
 - **linecaster prescribes no metric and invents none.** A scorer is a catalog entry: a published definition with
-  its source, an implementation at a version, its settings. Reference code runs as its authors wrote it, in its
-  own environment, never copied in; a native implementation needs a test that shows it equal to a reference, and
-  says where it differs. A different setting is a different scorer. No scorer is a default: a benchmark names its
-  scorers or a scoring recipe. linecaster decides what is compared and how results are combined; the scorer
-  decides the number. A measure nobody else can check weakens every result reported with it.
+  its source, an implementation at a version, its settings. A different setting is a different scorer. No scorer
+  is a default: a benchmark names its scorers or a scoring recipe. A measure nobody else can check weakens every
+  result reported with it.
+- **Scoring is outsourced: every number is tied to an outside reference as closely as it can be**, in this order of
+  preference (an entry's `implementation.kind`):
+  1. **`reference`: run the outside code as it is**, wherever code for the measure exists: its authors' or a
+     maintained tool's, at a pinned version, in its own environment, never copied in.
+  2. **`library`: import the part of it that computes the measure**, where the whole cannot take what linecaster
+     prepares or gives no value per page; the entry names the function and pins the package.
+  3. **`optimization`: linecaster's own faster version only of 1 or 2**, with a test that shows it equal and every
+     difference stated in the entry.
+  4. **`definition`: where no code exists, the formula of a paper or a specification is implemented**; the entry
+     cites the section and the formula and says that no code is known, and its tests use the source's worked
+     examples where it gives any.
+- **What cannot be outsourced stays linecaster's and is stated in every record**: what is compared (the text, the
+  lane, the matching, how tables and formulas are read), how results are combined (pooling, weights, intervals),
+  and the rule for an illegible character of the ground truth (U+FFFD). The scorer decides the number.
 
 ## Determinism
 

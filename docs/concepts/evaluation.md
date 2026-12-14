@@ -28,7 +28,8 @@ flowchart LR
 2. A pipeline transcribes the same pages.
 3. Both sides are rendered the same way and normalized by the same **lane**.
 4. The benchmark's scorers compare the two: the page's text, and each region, table and formula on its own.
-   Linecaster prescribes no metric: the benchmark names its scorers.
+   Linecaster prescribes no metric: the benchmark names its scorers. Scoring is outsourced: each scorer runs outside
+   code as it is, or is tested equal to it, or implements a published formula where no code exists.
 
 Rates are computed from the scorers' values, so results can be added up across pages without bias.
 
