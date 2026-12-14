@@ -1,7 +1,7 @@
 """linecaster-omnidocbench: reading the suite's result files back per page (on files written for the test), and,
 when asked for (``LINECASTER_TEST_OMNIDOCBENCH=1``; the network, git and uv), the suite itself at the catalog's
-pinned commit on a small export: its scores without CDM, and its CDM where the toolchain is installed. Run in an
-environment with the package (README: the test command)."""
+pinned commit on a small export: its scores without CDM, and its CDM where the toolchain its entry requires is
+installed (``linecaster toolchains install``). Run in an environment with the package (README: the test command)."""
 from __future__ import annotations
 
 import json
@@ -11,12 +11,14 @@ from pathlib import Path
 import pytest
 
 import linecaster_omnidocbench as odb
-from linecaster.evaluation.api import PageExport, Scorer
+from linecaster.evaluation.api import PageExport, Scorer, Toolchain
 from linecaster_omnidocbench import OmniDocBenchEnd2End, ToolchainError, read_cdm_results, read_results
 
 SAVE = "predictions_quick_match"
 #: the scorers' ids in linecaster's catalog: their settings build the scorer, their rates are checked
 SCORER, CDM_SCORER = "omnidocbench", "omnidocbench-cdm"
+#: the toolchain the scorer with CDM requires
+TOOLCHAIN = "texlive-imagemagick-ghostscript"
 
 
 def _entry(scorer: str = SCORER) -> dict:
@@ -185,8 +187,9 @@ def test_the_config_the_command_and_the_environment(tmp_path, monkeypatch):
     assert odb.command("/suite", "/work/config.yaml", "3.10", "2026-01-01") == [
         "uv", "run", "--project", "/suite", "--python", "3.10", "--exclude-newer", "2026-01-01",
         "python", "/suite/pdf_validation.py", "--config", "/work/config.yaml"]
-    changing = {"OMNIDOCBENCH_TEDS_TIMEOUT_SEC", "FORMULA_CROSS_NORM", "CDM_COLOR_TOL", "CDM_CJK_FONT", "VIRTUAL_ENV"}
-    kept = {"OMNIDOCBENCH_TEDS_WORKERS", "CDM_TEXLIVE_ROOT", "CDM_SAVE_VIS"}
+    changing = {"OMNIDOCBENCH_TEDS_TIMEOUT_SEC", "FORMULA_CROSS_NORM", "CDM_COLOR_TOL", "CDM_CJK_FONT", "VIRTUAL_ENV",
+                "CDM_TEXLIVE_ROOT", "OMNIDOCBENCH_PDFLATEX"}           # a TeX of the machine's is not the scorer's
+    kept = {"OMNIDOCBENCH_TEDS_WORKERS", "CDM_SAVE_VIS"}
     for name in changing | kept:
         monkeypatch.setenv(name, "1")
     env = odb.environment()
@@ -221,6 +224,9 @@ def test_cdm_is_one_scorer_and_everything_else_another():
     pin = ("repository", "commit", "python", "exclude_newer", "export")
     assert {k: plain["settings"][k] for k in pin} == {k: cdm["settings"][k] for k in pin}
     assert not set(plain["rates"]) & set(cdm["rates"])
+    # CDM's programs are a toolchain the entry requires, with its hash in the scorer's; the other needs none
+    assert [t["id"] for t in cdm["requires"]] == [TOOLCHAIN] and cdm["requires"][0]["sha256"].startswith("sha256:")
+    assert "requires" not in plain
     assert OmniDocBenchEnd2End(**cdm["settings"]).cdm is True and OmniDocBenchEnd2End(**plain["settings"]).cdm is False
     # the selection is explicit: no value that lets the machine decide, and no default
     for value in ("auto", "true", None, 1):
@@ -237,37 +243,50 @@ def _one_page_export(folder: Path) -> PageExport:
     return PageExport(str(folder), ("p1",), str(folder.parent / "work"))
 
 
-def test_cdm_without_its_toolchain_fails_and_names_what_is_missing(tmp_path, monkeypatch):
-    (tmp_path / "bin").mkdir()
-    monkeypatch.setenv("PATH", str(tmp_path / "bin"))                   # nothing is installed
-    monkeypatch.setenv("LINECASTER_CACHE", str(tmp_path / "cache"))
-    monkeypatch.setattr(odb, "TEX_FOLDERS", ())
-    for name in odb.TEX:
-        monkeypatch.delenv(name, raising=False)
-    assert len(odb.missing_programs()) == 4
-    scorer = OmniDocBenchEnd2End(**_entry(CDM_SCORER)["settings"])
-    with pytest.raises(ToolchainError) as raised:
-        scorer.score(_one_page_export(tmp_path / "export"))
-    message = str(raised.value)
-    assert all(f"{program} is not on PATH" in message for program in odb.CDM_PROGRAMS)
-    assert "computes nothing else" in message
-    assert not (tmp_path / "cache").exists() and not (tmp_path / "work").exists()      # it failed before any work
+def _fake_toolchain(folder: Path, programs: tuple[str, ...]) -> dict[str, Toolchain]:
+    (folder / "bin").mkdir(parents=True)
+    for program in programs:
+        (folder / "bin" / program).write_text("#!/bin/sh\n")
+        (folder / "bin" / program).chmod(0o755)
+    return {TOOLCHAIN: Toolchain(TOOLCHAIN, "sha256:" + "0" * 64, str(folder), (str(folder / "bin"),))}
 
-    # ImageMagick 6 under the name of 7's command is refused too; a named TeX installation is the suite's to check
-    fake = tmp_path / "bin" / "magick"
-    fake.write_text("#!/bin/sh\necho 'Version: ImageMagick 6.9.11-60 Q16'\n")
-    fake.chmod(0o755)
-    monkeypatch.setenv("CDM_TEXLIVE_ROOT", str(tmp_path / "texlive"))
-    missing = odb.missing_programs()
-    assert len(missing) == 2 and "magick is not ImageMagick 7 (Version: ImageMagick 6.9.11-60 Q16)" in missing[0]
-    assert "gs is not on PATH" in missing[1]
+
+def test_cdm_takes_its_programs_from_its_toolchain_and_from_nowhere_else(tmp_path, monkeypatch):
+    monkeypatch.setenv("LINECASTER_CACHE", str(tmp_path / "cache"))
+    scorer = OmniDocBenchEnd2End(**_entry(CDM_SCORER)["settings"])
+    # given no toolchain it does not look on PATH: it fails before anything is fetched, naming the command
+    with pytest.raises(ToolchainError, match="was given no toolchain.*linecaster toolchains install"):
+        scorer.score(_one_page_export(tmp_path / "export"))
+    assert not (tmp_path / "cache").exists() and not (tmp_path / "work").exists()
+
+    # a toolchain that lacks programs is refused, naming them, though the machine's PATH may hold them
+    for program in odb.CDM_PROGRAMS:
+        (tmp_path / "machine").mkdir(exist_ok=True)
+        (tmp_path / "machine" / program).write_text("#!/bin/sh\n")
+        (tmp_path / "machine" / program).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path / 'machine'}{os.pathsep}{os.environ['PATH']}")
+    scorer.toolchains = _fake_toolchain(tmp_path / "partial", ("pdflatex", "kpsewhich"))
+    with pytest.raises(ToolchainError) as raised:
+        scorer.score(_one_page_export(tmp_path / "export2"))
+    assert "magick is in none of the toolchains" in str(raised.value) and "gs is in none" in str(raised.value)
+    assert "computes nothing else" in str(raised.value) and "pdflatex is in none" not in str(raised.value)
+
+    # the suite is told the toolchain's TeX by its own variables, and finds magick and gs in the toolchain first
+    given = _fake_toolchain(tmp_path / "whole", odb.CDM_PROGRAMS)
+    programs = odb.cdm_programs(given)
+    assert all(where == str(tmp_path / "whole" / "bin" / name) for name, where in programs.items())
+    monkeypatch.setenv("CDM_PDFLATEX", "/elsewhere/pdflatex")
+    env = odb.cdm_environment(programs, given)
+    assert env["PATH"].split(os.pathsep)[0] == str(tmp_path / "whole" / "bin")
+    assert (env["CDM_PDFLATEX"], env["CDM_KPSEWHICH"]) == (programs["pdflatex"], programs["kpsewhich"])
+    assert env["CDM_TEXLIVE_BIN"] == str(tmp_path / "whole" / "bin")
 
 
 def test_without_cdm_no_toolchain_is_looked_for(tmp_path, monkeypatch):
     def looked(*args, **kwargs):
         raise AssertionError("the scorer without CDM looked for CDM's toolchain")
 
-    monkeypatch.setattr(odb, "missing_programs", looked)
+    monkeypatch.setattr(odb, "cdm_programs", looked)
     monkeypatch.setattr(odb, "check_toolchain", looked)
     monkeypatch.setattr(odb, "checkout", lambda repository, commit: (_ for _ in ()).throw(LookupError("fetch")))
     with pytest.raises(LookupError, match="fetch"):                     # it goes on to fetch the suite
@@ -439,10 +458,12 @@ def test_a_teds_timeout_is_counted_on_its_page_and_scored_zero(tmp_path):
 
 
 def _cdm_toolchain():
-    """Skips a test of CDM where its programs are not installed, saying which."""
-    missing = odb.missing_programs()
-    if missing:
-        pytest.skip("CDM's toolchain is not installed: " + "; ".join(missing))
+    """Skips a test of CDM where the toolchain its scorer requires is not installed, saying how to install it."""
+    from linecaster.catalog import toolchains
+
+    problems = toolchains.check(TOOLCHAIN)
+    if problems:
+        pytest.skip(f"the toolchain {TOOLCHAIN} is not complete here: " + "; ".join(problems))
 
 
 @suite
@@ -490,6 +511,15 @@ def test_the_suite_scores_formulas_by_cdm_and_the_rates_are_its_own_aggregates(t
 
     record = json.loads((work / "run.json").read_text(encoding="utf-8"))
     print(json.dumps(record, indent=1))
-    assert record["cdm"] is True and "ImageMagick 7." in record["toolchain"]["magick_version"]
-    assert record["toolchain"]["pdflatex_version"].startswith("pdfTeX")
+    from linecaster.catalog import toolchains
+    from linecaster.catalog.registry import catalog
+
+    # the run used the installed toolchain and no other program of the machine, and says which
+    folder = str(toolchains.path(TOOLCHAIN))
+    assert [(t["id"], t["sha256"], t["folder"]) for t in record["toolchains"]] == \
+        [(TOOLCHAIN, catalog().toolchain(TOOLCHAIN).sha256, folder)]
+    assert all(record["programs"][program].startswith(folder + os.sep) for program in odb.CDM_PROGRAMS)
+    assert record["cdm"] is True and "ImageMagick 7." in record["programs"]["magick_version"]
+    assert record["programs"]["pdflatex_version"].startswith("pdfTeX")
+    assert {"imagemagick", "ghostscript", "pdftex"} <= set(record["toolchains"][0]["versions"])
     assert (work / "toolchain" / "check.png").stat().st_size > 0

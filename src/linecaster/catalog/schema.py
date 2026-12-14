@@ -406,6 +406,171 @@ class Rate(_Doc):
     better: Literal["lower", "higher"] = Field(description="which way is better")
 
 
+# ------------------------------------------------------------------------------------------------ toolchains
+
+#: the platforms a toolchain may be pinned for (``linecaster.catalog.toolchains.platform``)
+PLATFORMS = ("linux-aarch64", "linux-x86_64")
+_HEX = {"sha256": re.compile(r"^[0-9a-f]{64}$"), "sha512": re.compile(r"^[0-9a-f]{128}$")}
+
+
+def _https(url: str) -> str:
+    if not url.startswith("https://"):
+        raise ValueError(f"a toolchain is fetched over https only: {url!r}")
+    return url
+
+
+def _hex(kind: str, value: str) -> str:
+    if not _HEX[kind].match(value):
+        raise ValueError(f"not a {kind} in lowercase hexadecimal: {value!r}")
+    return value
+
+
+class Download(_Doc):
+    """One pinned file: its URL and the SHA-256 its content must have."""
+
+    url: str
+    sha256: str
+
+    @model_validator(mode="after")
+    def _pinned(self):
+        _https(self.url)
+        _hex("sha256", self.sha256)
+        return self
+
+
+class CondaPart(_Doc):
+    """Packages of a conda channel, unpacked into one prefix by a pinned micromamba (a single program): for each
+    platform the program and the explicit list of packages, every file with its SHA-256. Nothing is solved when it
+    is installed: the list is the solver's result, made when the toolchain was pinned."""
+
+    kind: Literal["conda"]
+    micromamba: dict[Literal[PLATFORMS], Download] = Field(description="platform -> the micromamba program")
+    packages: dict[Literal[PLATFORMS], list[Download]] = Field(
+        description="platform -> the packages, in the order they are linked")
+
+    @model_validator(mode="after")
+    def _packages(self):
+        for platform, packages in self.packages.items():
+            names = [p.url.rsplit("/", 1)[-1] for p in packages]
+            if not packages or len(set(names)) != len(names):
+                raise ValueError(f"conda packages of {platform}: none, or a file name twice")
+            if any(not n.endswith((".conda", ".tar.bz2")) for n in names):
+                raise ValueError(f"conda packages of {platform}: a file that is neither .conda nor .tar.bz2")
+        return self
+
+
+class TexlivePart(_Doc):
+    """A TeX Live installation from the frozen repository of a finished year (``historic/systems/texlive/<year>/
+    tlnet-final``), by TeX Live's own installer: the scheme and the packages named, with what they depend on. The
+    installer's archive and the repository's package database are pinned by their published SHA-512; the database
+    holds the SHA-512 of every package."""
+
+    kind: Literal["texlive"]
+    year: int = Field(ge=2020, description="the TeX Live release, whose repository no longer changes")
+    repositories: list[str] = Field(min_length=1, description="the frozen repository (tlnet-final) on several "
+                                                              "mirrors, tried in order")
+    installer: str = Field("install-tl-unx.tar.gz", description="the installer's archive, in the repository")
+    installer_sha512: str
+    database: str = Field("tlpkg/texlive.tlpdb", description="the package database, in the repository (fetched "
+                                                             "compressed, as <database>.xz)")
+    database_sha512: str = Field(description="of the database uncompressed, as the repository publishes it")
+    scheme: str = Field("scheme-infraonly", description="the scheme the installer installs")
+    packages: list[str] = Field(min_length=1, description="the packages installed after it")
+
+    @model_validator(mode="after")
+    def _pinned(self):
+        for url in self.repositories:
+            _https(url)
+        _hex("sha512", self.installer_sha512)
+        _hex("sha512", self.database_sha512)
+        bad = [x for x in (self.scheme, self.installer, self.database, *self.packages)
+               if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/\-]*", x) or ".." in x]
+        if bad:
+            raise ValueError(f"not a TeX Live package or file name: {bad}")
+        return self
+
+
+class Program(_Doc):
+    """A program a toolchain puts on its ``bin`` path, and what its version output must match."""
+
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+    version: str | None = Field(None, description="a regular expression the output of ``<name> <version_args>`` "
+                                                  "must match somewhere")
+    version_args: list[str] = Field(default_factory=lambda: ["--version"])
+
+    @field_validator("version")
+    @classmethod
+    def _compiles(cls, v):
+        if v is not None:
+            try:
+                re.compile(v)
+            except re.error as e:
+                raise ValueError(f"version pattern {v!r}: {e}") from None
+        return v
+
+
+class Probe(_Doc):
+    """What a complete toolchain answers, checked without any code of the entry's."""
+
+    kpsewhich: list[str] = Field(default_factory=list, description="files its kpsewhich must find (classes, "
+                                                                   "packages, font definitions)")
+
+
+class ToolchainDoc(_Doc):
+    """A toolchain (``toolchains/<id>.yaml``): programs linecaster itself does not hold and a machine may lack,
+    pinned so that every machine installs the same ones (``linecaster.catalog.toolchains``, ``linecaster toolchains
+    install``). An entry is data only: its parts name installers linecaster implements (``kind``), and nothing an
+    entry says is run as a command."""
+
+    schema_: Literal["linecaster.toolchain"] = Field(alias="schema")
+    id: str
+    description: str = Field(min_length=1)
+    platforms: list[Literal[PLATFORMS]] = Field(min_length=1, description="the platforms it is pinned for")
+    parts: dict[str, CondaPart | TexlivePart] = Field(
+        min_length=1, description="part name -> what is installed into the folder of that name, in this order; a "
+                                  "later part's installer may use the programs of an earlier one")
+    bin: list[str] = Field(min_length=1, description="its folders of programs, relative to the toolchain's folder, "
+                                                     "first on the path first; {texlive_platform} is TeX Live's "
+                                                     "name of the platform (aarch64-linux)")
+    provides: list[Program] = Field(min_length=1, description="the programs it must hold on its bin path")
+    probe: Probe = Field(default_factory=Probe)
+    download_mb: int = Field(gt=0, description="about how much is downloaded, in megabytes (the largest platform)")
+    installed_mb: int = Field(gt=0, description="about how much it takes installed, in megabytes")
+    provenance: Provenance = Field(default_factory=Provenance)
+    support: Literal["core", "experimental", "legacy"] = "experimental"
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @model_validator(mode="after")
+    def _whole(self):
+        if not SLUG.match(self.id):
+            raise ValueError(f"toolchain ids are lowercase slugs: {self.id!r}")
+        if len(set(self.platforms)) != len(self.platforms):
+            raise ValueError(f"platforms: one twice in {self.platforms}")
+        for name, part in self.parts.items():
+            if not re.fullmatch(r"[a-z][a-z0-9_-]*", name):
+                raise ValueError(f"a part's name is its folder's, lowercase: {name!r}")
+            if isinstance(part, CondaPart):
+                for table in (part.micromamba, part.packages):
+                    if set(table) != set(self.platforms):
+                        raise ValueError(f"part {name}: pinned for {sorted(table)}, not for the toolchain's "
+                                         f"platforms {sorted(self.platforms)}")
+        for folder in self.bin:
+            if folder.startswith("/") or ".." in folder or folder.split("/")[0] not in self.parts:
+                raise ValueError(f"bin: {folder!r} is not a folder of one of the parts {sorted(self.parts)}")
+        names = [p.name for p in self.provides]
+        if len(set(names)) != len(names):
+            raise ValueError(f"provides: a program twice in {names}")
+        return self
+
+    def functional(self) -> dict:
+        """What the hash covers: everything that decides what is installed and what counts as complete (the
+        platforms, the parts with every pin, the bin folders, the programs, the probe), not the prose."""
+        return self.model_dump(mode="json", by_alias=True, include={"platforms", "parts", "bin", "provides", "probe"})
+
+
+# ------------------------------------------------------------------------------------------- the scorer entry
+
 class ScorerDoc(_Doc):
     """A scorer (``scorers/<id>.yaml``): one published measure computed by one implementation with fixed settings,
     in one slot. A different setting is a different scorer."""
@@ -416,6 +581,8 @@ class ScorerDoc(_Doc):
     metric: Metric
     implementation: Implementation
     settings: dict[str, Any] = Field(default_factory=dict, description="the implementation's settings")
+    requires: list[str] = Field(default_factory=list, description="the toolchains it needs installed (ids); its "
+                                                                  "hash covers each one's")
     rates: dict[str, Rate] = Field(min_length=1, description="rate name -> how it is computed from the rows; the "
                                                              "names are unique among all scorers")
     provenance: Provenance = Field(default_factory=Provenance)
@@ -439,8 +606,11 @@ class ScorerDoc(_Doc):
         return v
 
     def functional(self) -> dict:
-        """What the hash covers: the slot, the implementation, the settings and the rates (not the prose)."""
+        """What the hash covers: the slot, the implementation, the settings and the rates (not the prose); and
+        the toolchains it requires, which ``Catalog.scorer`` names with their hashes."""
         data = self.model_dump(mode="json", by_alias=True, include={"slot", "settings", "rates"})
+        if self.requires:
+            data["requires"] = list(self.requires)
         data["implementation"] = self.implementation.model_dump(mode="json", by_alias=True, exclude_none=True,
                                                                 exclude={"differs"})
         return data

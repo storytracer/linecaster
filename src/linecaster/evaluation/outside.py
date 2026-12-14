@@ -8,6 +8,10 @@ truth and the run in a suite's own format) as ``OUT/prepared/<export>/``. ``run_
 wrote, one per page (and text and lane): the scorer's values, as a native scorer's rows hold them. A suite that only
 prints totals is not hosted: every scorer returns rows per page.
 
+A scorer may require toolchains (``ScorerDoc.requires``; ``linecaster.catalog.toolchains``): both sides stop before
+anything is computed where one is not installed and complete here, naming ``linecaster toolchains install``; the
+scorer's process has their ``bin`` folders first on its ``PATH``, and the scorer is given them (``given``).
+
 Import-light: pyarrow when the pairs are read or written.
 """
 from __future__ import annotations
@@ -18,7 +22,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from linecaster.evaluation.api import ENTRY_POINTS, PageExport, TextPair
+from linecaster.evaluation.api import ENTRY_POINTS, PageExport, TextPair, Toolchain
 
 #: the folder of a scoring's prepared comparisons, in its scores folder
 PREPARED = "prepared"
@@ -60,6 +64,32 @@ def installed() -> dict[str, Any]:
     return {ep.name: ep for ep in entry_points(group=ENTRY_POINTS)}
 
 
+def required(ids: list[str]) -> list[str]:
+    """The toolchains the scorers ``ids`` require (``ScorerDoc.requires``), each once."""
+    from linecaster.catalog.registry import catalog
+
+    return list(dict.fromkeys(t["id"] for sid in ids for t in catalog().scorer(sid).content.get("requires") or []))
+
+
+def given(ids: list[str]) -> dict[str, Toolchain]:
+    """The installed toolchains ``ids`` as a scorer is given them, after putting their ``bin`` folders first on this
+    process's ``PATH``. Raises ``linecaster.catalog.toolchains.ToolchainError`` (naming ``linecaster toolchains
+    install``) where one is not installed and complete."""
+    import os
+
+    from linecaster.catalog import toolchains
+    from linecaster.catalog.registry import catalog
+
+    toolchains.require(ids)
+    out = {}
+    for tid in reversed(ids):                                       # the first one named ends up first on the path
+        os.environ.update(toolchains.environment(tid))
+    for tid in ids:
+        out[tid] = Toolchain(tid, catalog().toolchain(tid).sha256, str(toolchains.path(tid)),
+                             tuple(str(b) for b in toolchains.bin_folders(tid)), toolchains.manifest(tid) or {})
+    return out
+
+
 def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
     """Runs the reference scorers ``ids`` in this environment (their package's) on a scoring's prepared comparisons
     and writes their rows to ``out`` (JSON Lines, gzipped); returns the number of rows. What ``linecaster scorers
@@ -70,6 +100,7 @@ def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
     prepared, out = Path(prepared), Path(out)
     rows: list[dict] = []
     pairs = None
+    toolchains = given(required(ids))                               # before anything is computed
     for sid in ids:
         content = catalog().scorer(sid).content
         name = content["implementation"].get("scorer")
@@ -78,6 +109,8 @@ def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
                              f"{', '.join(sorted(found)) or 'none'}); it runs in the environment of "
                              f"{content['implementation'].get('package')}")
         scorer = found[name].load()(**content["settings"])
+        if content.get("requires"):
+            scorer.toolchains = {t["id"]: toolchains[t["id"]] for t in content["requires"]}
         if content["slot"] == "text":
             if pairs is None:
                 import pyarrow.parquet as pq
@@ -135,6 +168,9 @@ def run_outside(packages: dict[str, list[str]], out: str | Path) -> list[dict]:
     out = Path(out)
     if "://" in str(out):
         raise ValueError("scorers that are reference code need a local scores folder")
+    from linecaster.catalog import toolchains
+
+    toolchains.require(required([sid for ids in packages.values() for sid in ids]))    # before any environment starts
     rows: list[dict] = []
     for package, ids in packages.items():
         name = environment_of(package)
@@ -155,5 +191,5 @@ def run_outside(packages: dict[str, list[str]], out: str | Path) -> list[dict]:
     return rows
 
 
-__all__ = ["EXPORTS", "OUTSIDE", "PREPARED", "environment_of", "installed", "run_here", "run_outside",
-           "write_export", "write_prepared"]
+__all__ = ["EXPORTS", "OUTSIDE", "PREPARED", "environment_of", "given", "installed", "required", "run_here",
+           "run_outside", "write_export", "write_prepared"]

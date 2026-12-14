@@ -24,6 +24,8 @@ settings:
   python: '3.10'
   exclude_newer: '2026-12-14T00:00:00Z'
   cdm: true
+requires:
+- texlive-imagemagick-ghostscript
 rates:
   omnidocbench_formula_cdm:
     numerator: [formula_cdm_page]

@@ -353,6 +353,38 @@ def _fractions(specs: list[str]) -> dict[str, float] | None:
     return out or None
 
 
+def _toolchains(a) -> None:
+    """``linecaster toolchains list|install|check|path``."""
+    from linecaster.catalog import toolchains
+    from linecaster.catalog.registry import catalog
+
+    c = catalog()
+    if a.action == "list":
+        for tid, (_, doc) in sorted(c.toolchains.items()):
+            here = toolchains.path(tid)
+            state = f"installed ({here})" if here else "not installed"
+            print(f"{tid:36s} {', '.join(doc.platforms)}; {doc.installed_mb:,} MB; {state}")
+        return
+    if not a.id:
+        raise PipelineConfigError(f"toolchains {a.action}: name the toolchain (linecaster toolchains list)")
+    if a.action == "install":
+        record = toolchains.install(a.id, lambda line: print(line, flush=True))
+        print(f"{a.id}: {'installed' if record['installed'] else 'already installed'}, {record['megabytes']:,} MB; "
+              f"{record['folder']}")
+    elif a.action == "check":
+        problems = toolchains.check(a.id)
+        if problems:
+            print(f"{a.id}: not complete on this machine\n- " + "\n- ".join(problems), file=sys.stderr)
+            sys.exit(1)
+        print(f"{a.id}: complete; {toolchains.path(a.id)}")
+    else:
+        here = toolchains.path(a.id)
+        if here is None:
+            print(f"{a.id}: not installed here (linecaster toolchains install {a.id})", file=sys.stderr)
+            sys.exit(1)
+        print(here)
+
+
 def _scorers(a) -> None:
     """``linecaster scorers list|show|run|check``."""
     from linecaster.catalog.registry import catalog
@@ -603,6 +635,13 @@ def _ground_truth_parsers(sub) -> None:
     sc.add_argument("--seed", type=int, default=0, help="check: the seed of the changes it makes")
     sc.add_argument("--json", metavar="OUT", help="check: also write the report as JSON to OUT")
     sc.set_defaults(handler=_scorers)
+    tc = sub.add_parser("toolchains", help="the toolchains of the catalog, programs a machine may lack, pinned: list "
+                                           "them and whether each is installed here (list), install one into "
+                                           "linecaster's cache (install), say whether it is complete (check; exit "
+                                           "code 1 if not), print its folder (path) (docs/reference/catalog.md)")
+    tc.add_argument("action", choices=["list", "install", "check", "path"])
+    tc.add_argument("id", nargs="?", metavar="ID", help="a toolchain (linecaster toolchains list)")
+    tc.set_defaults(handler=_toolchains)
     bm = sub.add_parser("benchmark", help="benchmark definitions: one from a ground truth's data (init)")
     bsub = bm.add_subparsers(dest="action", required=True)
     bi = bsub.add_parser("init", help="a linecaster.benchmark/3 definition: the scorers named, supports from the data, the page set "
@@ -877,7 +916,7 @@ def main(argv: list[str] | None = None) -> None:
             _score(a)
         elif a.command == "evidence":
             _evidence(a)
-        elif a.command in ("ground-truth", "benchmark", "scorers"):
+        elif a.command in ("ground-truth", "benchmark", "scorers", "toolchains"):
             a.handler(a)
     except LinecasterError as e:            # the exit code (2: a pipeline that cannot run)
         print(e, file=sys.stderr)

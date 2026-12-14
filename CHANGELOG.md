@@ -66,9 +66,16 @@ record and evidence record names each scorer. Reference implementations run in t
   (`omnidocbench`: the suite's end-to-end evaluation at a pinned commit, run in an environment of its own, its
   scores read back per page, with the table pairs it timed out on, formulas by edit distance; and
   `omnidocbench-cdm`: its formula score by CDM, the one its leaderboard reports, a scorer of its own because it
-  needs a TeX installation, ImageMagick 7 and Ghostscript, which it checks and never replaces by edit distance). Each has an environment
+  renders formulas with a toolchain (below), which it requires and never replaces by edit distance). Each has an environment
   (`environments/linecaster-<name>.py`); `linecaster score` prepares what they compare once (`OUT/prepared`), runs
   them there (`linecaster scorers run`) and merges their rows (`OUT/outside`). They need a local scores folder.
+- **Toolchains**, a catalog kind for programs a machine may lack: an entry pins them file by file for Linux on
+  aarch64 and x86_64, `linecaster toolchains install|check|path|list` installs and finds them in linecaster's cache
+  without root, and a scorer names the ones it needs (`requires`), with their hashes in its own. Every file comes
+  from its publisher; linecaster hosts none. The first, `texlive-imagemagick-ghostscript` (TeX Live 2025 from its
+  frozen repository, ImageMagick 7.1.2 and Ghostscript 10.08 from conda-forge), is what `omnidocbench-cdm` renders
+  formulas with: the scorer requires it, uses no other TeX or ImageMagick, and a scoring stops with the install
+  command where it is missing.
 - **Native scorers**: `cer`, `cer-codepoint`, `bag-of-words`, `ned`, `element-cer`, `teds`, `teds-structure`,
   `formula-cer`, `formula-ned`, `order-edit`, `order-kendall`, each naming the reference it is tested equal to or
   why there is none. `cer` is tested equal to dinglehopper's CER (the scorer package's tests), `teds` and

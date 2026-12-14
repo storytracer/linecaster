@@ -11,7 +11,7 @@ The scorer is registered under its name in the entry-point group `linecaster.sco
 | Catalog entry | Setting | What it computes |
 |---|---|---|
 | `omnidocbench` | `cdm: false` | the suite's scores of text, tables, the reading order, and of display formulas by edit distance; needs no toolchain |
-| `omnidocbench-cdm` | `cdm: true` | the display formulas by CDM, the formula number of the suite's leaderboard; needs a TeX installation, ImageMagick 7 and Ghostscript, and fails without them |
+| `omnidocbench-cdm` | `cdm: true` | the display formulas by CDM, the formula number of the suite's leaderboard; requires the toolchain `texlive-imagemagick-ghostscript` and does not run without it |
 
 `linecaster score` runs them in this package's own environment (`environments/linecaster-omnidocbench.py`, with its lock). `cdm` has no default and no value that lets the machine decide: a scorer computes the same thing wherever it runs.
 
@@ -33,11 +33,18 @@ It needs `git` and `uv` on `PATH` and, for the first run, the network. The work 
 
 ## CDM's toolchain
 
-CDM renders both formulas and compares the images. The suite starts `pdflatex` for a formula's PDF and `magick -density 200 -quality 100 <pdf>[0] <png>` for its image; where a program or a LaTeX package is missing it does not stop but scores the formula 0. So the scorer with `cdm: true` proves the toolchain before the suite runs, and fails naming everything that is missing:
+CDM renders both formulas and compares the images. The suite starts `pdflatex` for a formula's PDF and `magick -density 200 -quality 100 <pdf>[0] <png>` (ImageMagick 7, which reads the PDF through Ghostscript) for its image; where a program or a LaTeX package is missing it does not stop but scores the formula 0.
 
-- **ImageMagick 7** (`magick` on `PATH`; ImageMagick 6 has no such command) that may read PDF (its `policy.xml`), and **Ghostscript** (`gs` on `PATH`), through which it reads one.
-- **A TeX installation** with `pdflatex` and `kpsewhich`, the class `article` and the packages `geometry`, `booktabs`, `multirow`, `amsmath`, `amssymb`, `upgreek`, `xcolor`, and `CJK` with the font family `gkai` in UTF-8 for formulas with CJK characters. In TeX Live these are the packages `latex-bin`, `latex`, `geometry`, `booktabs`, `multirow`, `amsmath`, `amsfonts`, `was` (it holds `upgreek`), `xcolor`, `graphics`, `graphics-def`, `graphics-cfg`, `tools`, `iftex`, `cjk` and `arphic`; a full installation is not needed.
-- The suite takes the TeX installation named by `CDM_TEXLIVE_ROOT`, `CDM_TEXLIVE_BIN`, `CDM_PDFLATEX` or `CDM_KPSEWHICH` (or the same with `OMNIDOCBENCH_`), else `/share/texlive` or `/usr/local/texlive/2025/bin/x86_64-linux` where they exist, else the one on `PATH`. The scorer asks the suite which one it resolves, looks every file up there, and renders a formula with CJK text the way CDM does (`toolchain/` in the work folder). `run.json` records the programs and their versions.
+The catalog entry `omnidocbench-cdm` therefore requires the toolchain `texlive-imagemagick-ghostscript` (a catalog entry too: TeX Live 2025 with the packages CDM's templates load, ImageMagick 7 and Ghostscript, every file pinned by its checksum, for Linux on aarch64 and x86_64). It is installed once on each machine, without root, into linecaster's cache:
+
+```bash
+linecaster toolchains install texlive-imagemagick-ghostscript    # about 300 MB downloaded, 850 MB installed
+linecaster toolchains check texlive-imagemagick-ghostscript
+```
+
+A scoring hands the installed toolchain to the scorer (`linecaster.evaluation.api.Toolchain`) and stops, naming the command above, where it is not installed. The scorer takes `pdflatex`, `kpsewhich`, `magick` and `gs` from the toolchain alone, never from `PATH` or from a TeX installation the suite's own variables name: it puts the toolchain's `bin` folders first on the suite's `PATH` and sets the suite's `CDM_PDFLATEX`, `CDM_KPSEWHICH` and `CDM_TEXLIVE_BIN` to it. Before the suite runs it proves that the suite resolves exactly these programs, that the TeX installation holds every file the templates load, and that a formula with CJK text renders (`toolchain/` in the work folder). `run.json` records the toolchain's id and hash, its versions and the programs.
+
+To change what CDM renders with, change the toolchain's entry (its page in the catalog says how to update the pins): the scorer's hash covers the toolchain's.
 
 ## Install
 
@@ -58,4 +65,4 @@ uv run --no-project --python 3.12 --with pytest --with-editable . --with-editabl
     pytest scorers/omnidocbench/tests
 ```
 
-Reading the results back is tested on result files written for the test. The tests that run the suite itself, at the catalog's pinned commit on a small export, run only when asked for, with `LINECASTER_TEST_OMNIDOCBENCH=1`; they need the network, `git` and `uv`. The one that runs CDM is skipped, saying what is missing, where CDM's toolchain is not installed.
+Reading the results back is tested on result files written for the test. The tests that run the suite itself, at the catalog's pinned commit on a small export, run only when asked for, with `LINECASTER_TEST_OMNIDOCBENCH=1`; they need the network, `git` and `uv`. The one that runs CDM is skipped, saying how to install it, where the toolchain is not installed (`linecaster toolchains install texlive-imagemagick-ghostscript`).

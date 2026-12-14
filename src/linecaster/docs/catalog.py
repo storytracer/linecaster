@@ -24,7 +24,7 @@ STEP_TITLES = {"layout": "🗺️ Layout", "lines": "📏 Lines", "recognition":
 #: the preset sections of the index: one per step, page presets (VLMs reading whole pages) last
 SECTIONS = (*((STEP_TITLES[s], s, False) for s in STEPS), ("🤖 Vision-language models, whole pages", "recognition", True))
 KINDS = ("engines", "models", "presets", "pipelines", "recipes", "policies", "conventions", "normalizations",
-         "strategies", "vocabularies", "scorers")
+         "strategies", "vocabularies", "scorers", "toolchains")
 
 
 def preset_path(c: Catalog, pid: str) -> str:
@@ -266,6 +266,42 @@ def strategy_page(c: Catalog, sid: str) -> str:
     return "\n".join(lines)
 
 
+def toolchain_page(c: Catalog, tid: str) -> str:
+    """A toolchain: what it provides, its parts with their pins, who requires it, and its prose."""
+    d, doc = c.toolchains[tid]
+    body = d.bodies["toolchain"][tid].strip()
+    body = "\n".join(body.split("\n")[1:]).strip() if body.startswith("# ") else body
+    lines = [f"# {tid}", "", f"*Toolchain · {', '.join(doc.platforms)} · {doc.support}*", "", _md(doc.description), "",
+             f"Install with `linecaster toolchains install {tid}`: about {doc.download_mb:,} MB are downloaded and "
+             f"{doc.installed_mb:,} MB installed, into linecaster's cache, without root.", "",
+             "## Provides", "", *_table(("Program", "Version output matches"), [
+                 (f"`{p.name}`", f"`{p.version}`" if p.version else "") for p in doc.provides])]
+    if doc.probe.kpsewhich:
+        lines += ["Its `kpsewhich` finds: " + ", ".join(f"`{f}`" for f in doc.probe.kpsewhich) + ".", ""]
+    lines += ["## Parts", ""]
+    for name, part in doc.parts.items():
+        if part.kind == "conda":
+            rows = [("Installer", "micromamba, pinned by SHA-256: " + ", ".join(
+                f"[{platform}]({pin.url})" for platform, pin in part.micromamba.items()))]
+            rows += [(f"Packages, {platform}", f"{len(packages)} conda packages, each pinned by SHA-256: " + ", ".join(
+                f"`{p.url.rsplit('/', 1)[-1].rsplit('.', 2 if p.url.endswith('.tar.bz2') else 1)[0]}`"
+                for p in packages)) for platform, packages in part.packages.items()]
+        else:
+            rows = [("Release", f"TeX Live {part.year}, its frozen repository"),
+                    ("Repository", ", ".join(f"<{r}>" for r in part.repositories)),
+                    ("Installer", f"`{part.installer}`, SHA-512 `{part.installer_sha512}`"),
+                    ("Package database", f"`{part.database}`, SHA-512 `{part.database_sha512}`"),
+                    ("Scheme", f"`{part.scheme}`"), ("Packages", ", ".join(f"`{p}`" for p in part.packages))]
+        lines += [f"### `{name}` ({part.kind})", "", *_table(("", ""), rows)]
+    users = sorted(sid for sid, (_, s) in c.scorers.items() if tid in s.requires)
+    if users:
+        lines += ["## Required by", "", *[f"- scorer [`{sid}`](../scorers/{sid}.md)" for sid in users], ""]
+    if body:
+        lines += ["## Notes", "", body, ""]
+    lines += [f"Hash in this release: `{c.toolchain(tid).sha256}`", ""]
+    return "\n".join(lines)
+
+
 def scorer_page(c: Catalog, sid: str) -> str:
     """A scorer: its measure with its sources, its implementation, its settings and rates, and its prose."""
     d, doc = c.scorers[sid]
@@ -289,6 +325,10 @@ def scorer_page(c: Catalog, sid: str) -> str:
     lines += ["## Implementation", "", *_table(("", ""), rows)]
     if doc.settings:
         lines += ["## Settings", "", *_table(("Setting", "Value"), [(k, f"`{v}`") for k, v in doc.settings.items()])]
+    if doc.requires:
+        lines += ["## Requires", "", "Toolchains that have to be installed where the scorer runs (`linecaster "
+                  "toolchains install ID`); the scorer takes its programs from them alone.", "",
+                  *[f"- [`{tid}`](../toolchains/{tid}.md)" for tid in doc.requires], ""]
     lines += ["## Rates", "", *_table(("Rate", "Is", "Better"), [
         (f"`{name}`", ("the sum of " + " + ".join(f"`{x}`" for x in r.numerator) + (
             " over the rows (a mean)" if r.denominator == 1 else
@@ -377,6 +417,13 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
                   *_table(("Scorer", "Slot", "Measure", "Implementation"), [
                       (f"[`{sid}`](scorers/{sid}.md)", doc.slot, _md(doc.metric.name), doc.implementation.kind)
                       for sid, (_, doc) in sorted(c.scorers.items(), key=lambda kv: (kv[1][1].slot, kv[0]))])]
+    if c.toolchains:
+        lines += ["## 🧰 Toolchains", "", "Programs a machine may lack, pinned so that every machine installs the "
+                  "same ones (`linecaster toolchains install ID`); an entry that needs one requires it.", "",
+                  *_table(("Toolchain", "Provides", "Platforms", "Installed size"), [
+                      (f"[`{tid}`](toolchains/{tid}.md)", ", ".join(f"`{p.name}`" for p in doc.provides),
+                       ", ".join(doc.platforms), f"{doc.installed_mb:,} MB")
+                      for tid, (_, doc) in sorted(c.toolchains.items())])]
     if c.vocabularies:
         lines += ["## 📖 Vocabularies", "", "What the values of a classification scheme mean; the taggers' questions "
                   "are generated from them.", "", *_table(("Scheme", "Values", "Classifies"), [
@@ -419,6 +466,8 @@ def pages(c: Catalog, out: str | Path, links: Links | None = None, repo: Path | 
         found[f"vocabularies/{sid}.md"] = vocabulary_page(c, sid)
     for sid in c.scorers:
         found[f"scorers/{sid}.md"] = scorer_page(c, sid)
+    for tid in c.toolchains:
+        found[f"toolchains/{tid}.md"] = toolchain_page(c, tid)
     for eid, e in engines.items():
         found[f"engines/{eid}.md"] = engine_page(c, e, out, links)
     for pid, pl in pipelines.items():

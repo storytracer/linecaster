@@ -7,7 +7,8 @@ by itself and scores what it matched. Its text comparison keeps letters, digits 
 
 - **Which scorer for which number:** this scorer gives the suite's scores of text, tables and the reading order, and
   of display formulas by edit distance. The suite's leaderboard reports formulas by CDM, which is the scorer
-  [`omnidocbench-cdm`](omnidocbench-cdm.md): it needs a TeX installation, which this one never looks for. A benchmark
+  [`omnidocbench-cdm`](omnidocbench-cdm.md): it requires a toolchain (a TeX installation, ImageMagick and
+  Ghostscript, installed by `linecaster toolchains install`), which this one does not. A benchmark
   names one of them or both; the two read the same export.
 - **Pages and prediction files:** the suite names a page by the file name of its `page_info.image_path` in the ground
   truth (the export writes `<page id>.png`) and reads its prediction from `predictions/<that name without its last four

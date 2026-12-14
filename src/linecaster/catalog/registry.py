@@ -35,7 +35,7 @@ from linecaster.engines.importers import IMPORTERS
 from linecaster.conventions.model import SCHEMA as SCHEMA_CONVENTIONS, ConventionsDoc
 from linecaster.conventions.resolve import ConventionsError, ResolvedConventions, resolve
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc,
-                     StrategyDoc, schema_file)
+                                       StrategyDoc, ToolchainDoc, schema_file)
 from linecaster.catalog.vocabulary import VocabularyDoc
 
 CORE = Path(__file__).resolve().parent / "data"
@@ -171,6 +171,8 @@ KINDS: tuple[EntryKind, ...] = (
               "normalizations"),
     EntryKind("strategy", "strategies/*.yaml", StrategyDoc, lambda path: path.stem, None, "strategies"),
     EntryKind("vocabulary", "vocabularies/*.yaml", VocabularyDoc, lambda path: path.stem, None, "vocabularies"),
+    EntryKind("toolchain", "toolchains/*.yaml", ToolchainDoc, lambda path: path.stem, None, "toolchains",
+              lambda doc: True),
     EntryKind("scorer", "scorers/*.yaml", ScorerDoc, lambda path: path.stem, None, "scorers", lambda doc: True),
 )
 KIND = {k.name: k for k in KINDS}
@@ -225,6 +227,10 @@ class Directory:
     @property
     def scorers(self) -> dict[str, ScorerDoc]:
         return self.entries["scorer"]
+
+    @property
+    def toolchains(self) -> dict[str, ToolchainDoc]:
+        return self.entries["toolchain"]
 
     @classmethod
     def load(cls, root: str | Path) -> "Directory":
@@ -324,11 +330,26 @@ class Catalog:
         return self.index["scorer"]
 
     def scorer(self, sid: str) -> "Resolved":
-        """The scorer ``sid`` as this release has it: its functional content (``ScorerDoc.functional``) and hash."""
+        """The scorer ``sid`` as this release has it: its functional content (``ScorerDoc.functional``; each
+        toolchain it requires with its hash, so that a changed toolchain is a changed scorer) and hash."""
         if sid not in self.scorers:
             raise CatalogError(f"unknown scorer {sid!r}; known: {', '.join(sorted(self.scorers))}")
         content = self.scorers[sid][1].functional()
+        if content.get("requires"):
+            content["requires"] = [{"id": tid, "sha256": self.toolchain(tid).sha256} for tid in content["requires"]]
         return Resolved(sid, content, canonical_sha256(content))
+
+    @property
+    def toolchains(self) -> dict[str, tuple[Directory, ToolchainDoc]]:
+        return self.index["toolchain"]
+
+    def toolchain(self, tid: str) -> "Resolved":
+        """The toolchain ``tid`` as this release pins it: its functional content (``ToolchainDoc.functional``) and
+        hash, which names its folder where it is installed (``linecaster.catalog.toolchains``)."""
+        if tid not in self.toolchains:
+            raise CatalogError(f"unknown toolchain {tid!r}; known: {', '.join(sorted(self.toolchains)) or 'none'}")
+        content = self.toolchains[tid][1].functional()
+        return Resolved(tid, content, canonical_sha256(content))
 
     def scoring(self, ref: str) -> RecipeDoc:
         """The scoring recipe ``ref`` (a recipe of the pipeline ``score.vN``)."""
@@ -558,7 +579,9 @@ class Catalog:
                     table[eid] = self.normalization(eid).sha256
                 elif kind.name == "strategy":
                     table[eid] = self.strategy(eid).sha256
-                elif kind.name in ("vocabulary", "scorer"):
+                elif kind.name == "scorer":
+                    table[eid] = self.scorer(eid).sha256
+                elif kind.name in ("vocabulary", "toolchain"):
                     table[eid] = canonical_sha256(doc.functional())
                 else:
                     table[eid] = canonical_sha256(self.conventions_functional(doc))
@@ -638,6 +661,10 @@ class Catalog:
         problems = []
         for sid, doc in d.scorers.items():
             imp = doc.implementation
+            unknown = [tid for tid in doc.requires if tid not in self.toolchains]
+            if unknown:
+                problems.append(f"scorer {sid}: requires {', '.join(unknown)}: no toolchain of that id (known: "
+                                f"{', '.join(sorted(self.toolchains)) or 'none'})")
             if imp.class_:
                 module, _, name = imp.class_.partition(":")
                 try:

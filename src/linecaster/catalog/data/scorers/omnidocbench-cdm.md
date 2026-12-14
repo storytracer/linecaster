@@ -12,23 +12,27 @@ edit distance of the LaTeX counts edits. A token of another name stays another t
   else. The suite's scores of text, tables and the reading order, and of formulas by edit distance, are the scorer
   [`omnidocbench`](omnidocbench.md), which needs no toolchain. A benchmark names one of them or both; the two read
   the same export and the suite matches the pages in each run, so the formulas compared are the same.
-- **The toolchain, without which the scorer fails:** CDM starts `pdflatex` (a formula as a PDF) and `magick`
-  (ImageMagick 7's command, which reads the PDF through Ghostscript, `gs`, at 200 dpi), and looks files up with
-  `kpsewhich`. The TeX installation needs the class `article` and the packages `geometry`, `booktabs`, `multirow`,
-  `amsmath`, `amssymb` (amsfonts), `upgreek`, `xcolor`, and for formulas with CJK characters `CJK` with the font
-  family `gkai` in UTF-8 (`c70gkai.fd` and the font itself, TeX Live's `cjk` and `arphic`); `upgreek` is in TeX
-  Live's `was`. A full TeX installation is not needed. Where one of these is
-  missing the suite does not stop: it scores the formulas 0. The scorer therefore proves the toolchain before the
-  suite runs, and fails naming everything that is missing; it never falls back to another measure. It checks that
-  `magick` (version 7) and `gs` are on `PATH` and `pdflatex` and `kpsewhich` on `PATH` or in the TeX installation one
-  of the suite's variables names; asks the suite, in its own environment, which TeX installation it resolves and
-  where that finds each file above; and renders a formula with CJK text the way CDM does, with `pdflatex` and then
-  `magick -density 200 -quality 100 <pdf>[0] <png>` (in `toolchain/` in the work folder). `run.json` records the
-  programs and their versions.
-- **Where the suite finds TeX:** in the installation named by `CDM_TEXLIVE_ROOT`, `CDM_TEXLIVE_BIN`, `CDM_PDFLATEX`
-  or `CDM_KPSEWHICH` (or the same with `OMNIDOCBENCH_`), else in `/share/texlive` or
-  `/usr/local/texlive/2025/bin/x86_64-linux` where they exist, else on `PATH`. These variables are passed on to the
-  suite; `magick` and `gs` are always found on `PATH`.
+- **The toolchain, without which the scorer does not run:** CDM starts `pdflatex` (a formula as a PDF) and
+  `magick` (ImageMagick 7's command, which reads the PDF through Ghostscript, `gs`, at 200 dpi), and looks files up
+  with `kpsewhich`. Where one of these or a LaTeX package is missing the suite does not stop: it scores the formulas
+  0. The scorer therefore requires the toolchain
+  [`texlive-imagemagick-ghostscript`](../toolchains/texlive-imagemagick-ghostscript.md), which pins all of them, and
+  takes its programs from there alone: not from `PATH` and not from a TeX installation the suite's variables name,
+  so that every machine renders with the same programs and the scorer's hash says which. Install it once on each
+  machine, without root:
+
+      linecaster toolchains install texlive-imagemagick-ghostscript
+
+  A scoring that names this scorer stops before anything is computed where the toolchain is not installed and
+  complete (`linecaster toolchains check texlive-imagemagick-ghostscript`), and says so; it never falls back to
+  another measure.
+- **What the scorer proves before the suite runs:** that the suite itself, asked in its own environment, resolves
+  the toolchain's `pdflatex` and `kpsewhich` and would start the toolchain's `magick` and `gs`; that its TeX
+  installation holds every file CDM's templates load (the class `article`, the packages `geometry`, `booktabs`,
+  `multirow`, `amsmath`, `amssymb`, `upgreek`, `xcolor`, and `CJK` with the font family `gkai` in UTF-8); and that a
+  formula with CJK text renders the way CDM does it, with `pdflatex` and then `magick -density 200 -quality 100
+  <pdf>[0] <png>` (in `toolchain/` in the work folder). `run.json` records the toolchain's id, hash and folder, the
+  versions from its manifest, and the programs with their version output.
 - **Values of a row** (one per page; `null` where the page has no display formula): `formula_cdm_n` and
   `formula_cdm_sum` (the ground truth's display formulas the suite scored, and their summed CDM), `formula_cdm_page`
   (the page's mean over its formulas) and `formula_cdm_pages` (1 where there is one), `formula_cdm_zeros` (the
@@ -54,5 +58,6 @@ edit distance of the LaTeX counts edits. A token of another name stays another t
   suite's checkout at the pinned commit in linecaster's cache, run with uv in the suite's own project environment
   under Python 3.10 (`uv run --project <checkout> --python 3.10 --exclude-newer <exclude_newer> python
   <checkout>/pdf_validation.py --config <work>/config.yaml`); a page is found by `predictions/<page id>.md`. Of the
-  suite's environment variables only those for the workers, the pictures and the place of the TeX installation are
-  passed on; CDM's others (its CJK font, its color tolerance, its timeouts) change scores and are not.
+  suite's environment variables only those for the workers and the pictures are passed on; CDM's others (its CJK
+  font, its color tolerance, its timeouts) change scores and are not, and those for the place of TeX are set by the
+  scorer, to the toolchain.

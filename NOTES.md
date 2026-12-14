@@ -129,16 +129,31 @@ scorer checks `HEAD` against the pin and that no tracked file is changed.
   metric; it still matches every page, and the scores equal those of a full config); `omnidocbench`
   (`cdm: false`) computes everything else and never looks for a toolchain. No setting lets the machine decide.
   The suite's CDM starts `pdflatex` and `magick` (ImageMagick 7, through Ghostscript), each with 30 s; where a
-  program or package is missing it does not stop but scores the formula 0, so the scorer proves the toolchain
-  first (the programs, the TeX installation the suite itself resolves, every file its templates load, one formula
-  with CJK text rendered) and fails naming what is missing. Run with TeX Live 2026 (a minimal installation of 244 MB:
-  `latex-bin`, `latex`, `geometry`, `booktabs`, `multirow`, `amsfonts`, `amsmath`, `was` for `upgreek`, `xcolor`,
-  `graphics`, `graphics-def`, `graphics-cfg`, `tools`, `iftex`, `cjk`, `arphic`), ImageMagick 7.1.2 and Ghostscript
-  10.02: on a six-page export written for the test both CDM rates equal the suite's aggregates to 1e-12; a formula
-  with its subscript and superscript in the other order scores 1 where its edit distance is 0.25; a formula with
-  CJK text scores 1; `{a \over 2}` for `\frac{a}{2}` scores 0.9, the fraction's bar being a token of another name
-  to the suite. On the suite's own demo (23 formulas) CDM took about 0.9 s a formula pair on one core, and 13
-  workers gave the same scores.
+  program or package is missing it does not stop but scores the formula 0, so the scorer proves its toolchain first
+  (the programs, every file the suite's templates load, one formula with CJK text rendered). On a six-page export
+  written for the test both CDM rates equal the suite's aggregates to 1e-12; a formula with its subscript and
+  superscript in the other order scores 1 where its edit distance is 0.25; a formula with CJK text scores 1;
+  `{a \over 2}` for `\frac{a}{2}` scores 0.9, the fraction's bar being a token of another name to the suite. On
+  the suite's own demo (23 formulas) CDM took about 0.9 s a formula pair on one core, and 13 workers gave the same
+  scores. On 15 pages of a wiki's transcriptions with 36 display formulas, the output writing `\frac` as `\dfrac`
+  in a third of them, CDM is 1.0 where the suite's edit distance is 0.006.
+- **CDM's programs are a pinned toolchain, decided by the maintainer: a general mechanism, nothing hosted.**
+  External programs are a catalog kind (`toolchains/<id>.yaml`), declarative, installed by
+  `linecaster toolchains install` into the cache without root, every file from its publisher (no archive of
+  linecaster's own: the maintainer redistributes no binaries). A package manager with stricter guarantees was
+  considered and left out: it needs a store folder that only root can create. `omnidocbench-cdm` requires the
+  toolchain `texlive-imagemagick-ghostscript` and takes `pdflatex`, `kpsewhich`, `magick` and `gs` from it alone; it
+  no longer looks on the machine. Installed on an aarch64 machine from an empty cache with a `PATH` of the system
+  folders only: 45 s, about 300 MB downloaded, 848 MB installed (conda 649, TeX Live 217); the run's record and a
+  trace of ImageMagick show the toolchain's Ghostscript 10.08.0 in use where the machine has its own 10.02.1.
+  Scores are the same as with another toolchain tried before (TeX Live 2026, ImageMagick 7.1.2-38, Ghostscript
+  10.02.1): on the test export, and on all 23 formulas of the suite's demo.
+- **Found while building it**: micromamba does not check the hash an explicit list carries, so linecaster checks
+  every package itself and micromamba runs offline; a conda prefix and TeX formats hold their path, so an
+  installation is written in place and counts from its manifest on, not by a rename; TeX Live's own verification
+  of its package database rests on gpg where there is one, so the database's published SHA-512 is pinned in the
+  entry and the packages are checked against the checksums it holds. TeX Live 2025 is the latest finished year
+  (the current year's repository still moves).
 - **Not validated**: an x86_64 machine; large page counts (the suite names about 1 GB of memory for each CDM
   worker); what a formula that does not compile scores (0 without a report, by the code; the rows count the zeros).
   Observed and not explained: a page with tables, read in the right order, got a reading-order edit distance

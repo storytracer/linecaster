@@ -17,10 +17,12 @@ The suite needs a Python this package cannot run on, and it is no installable li
   settings are those of the suite's own ``configs/end2end.yaml``;
 * ``read_results`` and ``read_cdm_results``: the suite's per-sample and per-page result files as one row per page.
 
-A scorer computes one of the two (the setting ``cdm``), never whichever the machine allows: CDM renders formulas
+A scorer computes one of the two (the setting ``cdm``), never whichever the machine allows. CDM renders formulas
 with a TeX installation, ImageMagick and Ghostscript, and where one of them is missing the suite scores every
-formula 0 without saying so. ``check_toolchain`` therefore proves the toolchain before the suite runs, and a scorer
-with ``cdm=True`` fails where it is incomplete.
+formula 0 without saying so. The scorer with ``cdm=True`` therefore takes these programs from the toolchain its
+catalog entry requires (``linecaster.evaluation.api.Toolchain``, given by whoever runs the scorer; installed by
+``linecaster toolchains install``) and from nowhere else, not from ``PATH`` and not from the suite's variables, so
+that every machine renders with the same programs; ``check_toolchain`` proves them before the suite runs.
 
 The values of a row without CDM (each ``None`` where the page has nothing of the kind), for ``text``, ``formula``
 and ``table`` (``<e>``) alike:
@@ -65,7 +67,7 @@ import time
 from pathlib import Path
 from typing import Any, ClassVar
 
-from linecaster.evaluation.api import PageExport, Values
+from linecaster.evaluation.api import PageExport, Toolchain, Values
 
 __version__ = "0.1.0"
 
@@ -79,13 +81,11 @@ COUNTED = {"table": "table", "equation_isolated": "display_formula"}
 #: the matching's settings, as the suite's own ``configs/end2end.yaml`` has them at the pinned commit
 MATCHING = {"match_method": "quick_match", "quick_match_truncated_timeout_sec": 300, "match_timeout_sec": 420,
             "timeout_fallback_max_chunk_span": 10, "timeout_fallback_order_penalty": 0.10}
-#: the suite's environment variables that are passed on: how many workers run, whether CDM keeps its pictures of
-#: every formula, and where its TeX installation is (``TEX``). Every other variable of its own (``OMNIDOCBENCH_*``,
-#: ``CDM_*``, ``FORMULA_*``: timeouts, switches of the matching and of CDM, CDM's CJK font) changes what it
-#: computes and is not passed on, so that a row depends on the scorer's settings only
+#: the suite's environment variables that are passed on: how many workers run, and whether CDM keeps its pictures
+#: of every formula. Every other variable of its own (``OMNIDOCBENCH_*``, ``CDM_*``, ``FORMULA_*``: timeouts,
+#: switches of the matching and of CDM, CDM's CJK font, the place of a TeX installation) changes what it computes
+#: and is not passed on, so that a row depends on the scorer's settings only
 KEPT = ("OMNIDOCBENCH_MATCH_WORKERS", "OMNIDOCBENCH_TEDS_WORKERS", "OMNIDOCBENCH_CDM_WORKERS", "CDM_SAVE_VIS")
-TEX = ("CDM_TEXLIVE_ROOT", "OMNIDOCBENCH_TEXLIVE_ROOT", "CDM_TEXLIVE_BIN", "OMNIDOCBENCH_TEXLIVE_BIN",
-       "CDM_PDFLATEX", "OMNIDOCBENCH_PDFLATEX", "CDM_KPSEWHICH", "OMNIDOCBENCH_KPSEWHICH")
 _OWN = ("OMNIDOCBENCH_", "CDM_", "FORMULA_")
 #: variables that would move uv's environment or Python's imports
 _DROPPED = ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "PYTHONPATH", "PYTHONHOME")
@@ -94,8 +94,6 @@ _DROPPED = ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "PYTHONPATH", "PYTHONHOME")
 #: the PDF as a PNG, at 200 dpi), which reads a PDF through Ghostscript (``gs``); the suite looks files up with
 #: ``kpsewhich``
 CDM_PROGRAMS = ("pdflatex", "kpsewhich", "magick", "gs")
-#: the folders the suite looks for a TeX installation in before ``PATH`` (its ``texlive_env``)
-TEX_FOLDERS = ("/share/texlive", "/usr/local/texlive/2025/bin/x86_64-linux")
 #: the files of a TeX installation CDM's three document templates load (``latex2bbox_color.py``): the class, the
 #: packages, and for formulas with CJK characters the package ``CJK`` with the font family ``gkai`` in UTF-8
 CDM_TEX_FILES = ("article.cls", "geometry.sty", "booktabs.sty", "multirow.sty", "amsmath.sty", "amssymb.sty",
@@ -220,10 +218,8 @@ def command(suite: str | Path, config_path: str | Path, python: str, exclude_new
 
 def environment() -> dict[str, str]:
     """The environment the suite runs in: this process's, without the variables that would move uv's environment or
-    Python's imports and without the suite's own variables that change what it computes (``KEPT`` and ``TEX``
-    stay)."""
-    return {k: v for k, v in os.environ.items()
-            if k not in _DROPPED and (not k.startswith(_OWN) or k in KEPT or k in TEX)}
+    Python's imports and without the suite's own variables that change what it computes (``KEPT`` stay)."""
+    return {k: v for k, v in os.environ.items() if k not in _DROPPED and (not k.startswith(_OWN) or k in KEPT)}
 
 
 # ------------------------------------------------------------------------------------------ CDM's toolchain
@@ -237,77 +233,82 @@ def _first_line(cmd: list[str], env: dict[str, str] | None = None) -> str:
     return lines[0] if lines else f"exit code {done.returncode}"
 
 
-def missing_programs() -> list[str]:
-    """What of CDM's programs (``CDM_PROGRAMS``) this machine lacks, each as a sentence; empty where all are found.
-    ``magick`` and ``gs`` are looked up on ``PATH``, where the suite starts them; ``pdflatex`` and ``kpsewhich``
-    on ``PATH`` unless one of the suite's variables (``TEX``) or folders (``TEX_FOLDERS``) names a TeX
-    installation, which the suite then prefers and ``check_toolchain`` asks it about."""
-    missing = []
-    named = any(os.environ.get(name) for name in TEX) or any(os.path.isdir(folder) for folder in TEX_FOLDERS)
-    for program in ("pdflatex", "kpsewhich"):
-        if not named and not shutil.which(program):
-            missing.append(f"{program} is not on PATH (a TeX installation; or name one with CDM_TEXLIVE_ROOT)")
-    magick = shutil.which("magick")
-    if not magick:
-        missing.append("magick is not on PATH (ImageMagick 7; ImageMagick 6 has no such command)")
-    elif "ImageMagick 7." not in (version := _first_line([magick, "-version"])):
-        missing.append(f"magick is not ImageMagick 7 ({version})")
-    if not shutil.which("gs"):
-        missing.append("gs is not on PATH (Ghostscript, through which ImageMagick reads a PDF)")
-    return missing
-
-
 def _refuse(missing: list[str]) -> None:
     if missing:
-        raise ToolchainError("the suite's CDM cannot run here, and a scorer with cdm: true computes nothing else:\n- "
+        raise ToolchainError("the suite's CDM cannot run, and a scorer with cdm: true computes nothing else:\n- "
                              + "\n- ".join(missing))
 
 
-def check_toolchain(suite: str | Path, work: str | Path, python: str, exclude_newer: str | None = None) -> dict:
-    """Proves that the suite's CDM can render a formula on this machine, or raises ``ToolchainError`` naming
-    everything that is missing: CDM's programs (``missing_programs``); the TeX installation the suite itself
-    resolves (asked in its own environment, ``PROBE``) with every file its templates load (``CDM_TEX_FILES``,
-    looked up by ``kpsewhich``); and a document as CDM writes one (``CHECK_DOCUMENT``) rendered the way CDM does it,
-    by ``pdflatex`` and then ``magick -density 200 -quality 100 <pdf>[0] <png>``, in ``work/toolchain``. Returns
-    what it found: the programs' paths and versions."""
-    _refuse(missing_programs())
+def cdm_programs(toolchains: dict[str, Toolchain] | None) -> dict[str, str]:
+    """CDM's programs (``CDM_PROGRAMS``) in the toolchains the scorer was given: name -> path. They are looked up in
+    the toolchains' ``bin`` folders only. Raises ``ToolchainError`` where the scorer was given none or one of the
+    programs is in none of them."""
+    if not toolchains:
+        raise ToolchainError("the scorer with cdm: true was given no toolchain: its catalog entry requires one "
+                             "(requires), which linecaster toolchains install ID installs and a scoring hands over")
+    folders = os.pathsep.join(b for t in toolchains.values() for b in t.bin)
+    found = {program: shutil.which(program, path=folders) for program in CDM_PROGRAMS}
+    _refuse([f"{program} is in none of the toolchains {', '.join(toolchains)}" for program, where in found.items()
+             if where is None])
+    return found
+
+
+def cdm_environment(programs: dict[str, str], toolchains: dict[str, Toolchain]) -> dict[str, str]:
+    """The environment the suite's CDM runs in: ``environment()`` with the toolchains' ``bin`` folders first on
+    ``PATH`` (where the suite finds ``magick``, and ImageMagick ``gs``) and the suite's own variables for the place
+    of TeX set to the toolchain's ``pdflatex`` and ``kpsewhich``, which the suite then prefers to every other."""
     env = environment()
+    folders = [b for t in toolchains.values() for b in t.bin]
+    rest = [p for p in env.get("PATH", "").split(os.pathsep) if p and p not in folders]
+    return {**env, "PATH": os.pathsep.join(folders + rest), "CDM_PDFLATEX": programs["pdflatex"],
+            "CDM_KPSEWHICH": programs["kpsewhich"], "CDM_TEXLIVE_BIN": os.path.dirname(programs["pdflatex"])}
+
+
+def check_toolchain(suite: str | Path, work: str | Path, python: str, exclude_newer: str | None,
+                    programs: dict[str, str], env: dict[str, str]) -> dict:
+    """Proves that the suite's CDM renders a formula with the toolchain's programs (``cdm_programs``, in the
+    environment ``cdm_environment``), or raises ``ToolchainError`` naming what is wrong: the suite itself, asked in
+    its own environment (``PROBE``), resolves the toolchain's ``pdflatex`` and ``kpsewhich`` and no others, and
+    finds every file its templates load (``CDM_TEX_FILES``); ``magick`` and ``gs`` are the toolchain's on the
+    ``PATH`` the suite starts them from; and a document as CDM writes one (``CHECK_DOCUMENT``) is rendered the way
+    CDM does it, by ``pdflatex`` and then ``magick -density 200 -quality 100 <pdf>[0] <png>``, in
+    ``work/toolchain``. Returns the programs with their versions."""
     probe = subprocess.run([*_in_suite(suite, python, exclude_newer), "python", "-c", PROBE, *CDM_TEX_FILES],
                            cwd=work, env=env, capture_output=True, text=True, check=False)
     line = next((x for x in probe.stdout.splitlines() if x.startswith("linecaster-probe ")), None)
     if probe.returncode != 0 or line is None:
         raise RuntimeError(f"the suite did not say which TeX installation it uses:\n{probe.stderr[-2000:]}")
     found = json.loads(line.removeprefix("linecaster-probe "))
-    runtime = found["runtime"]
-    missing = []
-    for program in ("pdflatex", "kpsewhich"):
-        if not os.access(runtime.get(program) or "", os.X_OK):
-            missing.append(f"{program}: the suite resolves {runtime.get(program)!r}, which is no program")
+    runtime, path = found["runtime"], found["path"]
+    missing = [f"the suite resolves {runtime.get(program)!r} as {program}, not the toolchain's {programs[program]}"
+               for program in ("pdflatex", "kpsewhich")
+               if os.path.realpath(runtime.get(program) or "") != os.path.realpath(programs[program])]
+    missing += [f"the suite would start {shutil.which(program, path=path)} as {program}, not the toolchain's "
+                f"{programs[program]}" for program in ("magick", "gs")
+                if os.path.realpath(shutil.which(program, path=path) or "") != os.path.realpath(programs[program])]
     if not missing:
-        missing += [f"{name} is not in the TeX installation of {runtime['pdflatex']} (kpsewhich finds none)"
-                    for name, path in found["files"].items() if not os.path.isfile(path)]
+        missing += [f"{name} is not in the toolchain's TeX installation (kpsewhich finds none)"
+                    for name, where in found["files"].items() if not os.path.isfile(where)]
     _refuse(missing)
     folder = Path(work) / "toolchain"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     (folder / "check.tex").write_text(CHECK_DOCUMENT, encoding="utf-8")
-    tex_env = {**env, "PATH": found["path"] or env.get("PATH", "")}
-    latex = subprocess.run([runtime["pdflatex"], "-interaction=nonstopmode", "-halt-on-error", "check.tex"],
+    tex_env = {**env, "PATH": path}
+    latex = subprocess.run([programs["pdflatex"], "-interaction=nonstopmode", "-halt-on-error", "check.tex"],
                            cwd=folder, env=tex_env, capture_output=True, text=True, errors="replace", check=False)
     if latex.returncode != 0 or not (folder / "check.pdf").is_file():
         errors = [x for x in latex.stdout.splitlines() if x.startswith("!")]
         said = " ".join(errors[:3]) or latex.stdout[-300:]
         _refuse([f"pdflatex could not write a formula with CJK text as CDM does ({folder / 'check.log'}): {said}"])
-    magick = subprocess.run(["magick", "-density", "200", "-quality", "100", "check.pdf[0]", "check.png"],
+    magick = subprocess.run([programs["magick"], "-density", "200", "-quality", "100", "check.pdf[0]", "check.png"],
                             cwd=folder, env=tex_env, capture_output=True, text=True, errors="replace", check=False)
     if magick.returncode != 0 or not (folder / "check.png").is_file() or not (folder / "check.png").stat().st_size:
         said = (magick.stderr or magick.stdout).strip()[-500:]
         _refuse([f"magick could not turn a PDF into a PNG (its policy may forbid PDF, or Ghostscript fails): {said}"])
-    return {"pdflatex": runtime["pdflatex"], "pdflatex_version": runtime.get("pdflatex_version"),
-            "kpsewhich": runtime["kpsewhich"], "texlive_root": runtime.get("texlive_root"),
-            "magick": shutil.which("magick", path=tex_env["PATH"]),
-            "magick_version": _first_line(["magick", "-version"], tex_env),
-            "gs": shutil.which("gs", path=tex_env["PATH"]), "gs_version": _first_line(["gs", "--version"], tex_env)}
+    return {**programs, "pdflatex_version": runtime.get("pdflatex_version"),
+            "magick_version": _first_line([programs["magick"], "-version"], tex_env),
+            "gs_version": _first_line([programs["gs"], "--version"], tex_env)}
 
 
 # ------------------------------------------------------------------------------------- reading the results back
@@ -442,6 +443,16 @@ def read_cdm_results(result: str | Path, save: str, pages: dict[str, str],
     return rows
 
 
+#: the packages of a toolchain's manifest whose versions a run records
+RECORDED = ("imagemagick", "ghostscript", "pdftex", "latex", "amsmath", "cjk", "arphic")
+
+
+def _versions(manifest: dict) -> dict[str, str]:
+    """The versions of ``RECORDED`` in a toolchain's manifest (its parts' packages)."""
+    return {name: part["packages"][name] for part in (manifest.get("parts") or {}).values()
+            for name in RECORDED if name in (part.get("packages") or {})}
+
+
 class OmniDocBenchEnd2End:
     """OmniDocBench's end-to-end evaluation of an export (``linecaster.evaluation.omnidocbench.export``): one row
     per page (module docstring).
@@ -451,8 +462,8 @@ class OmniDocBenchEnd2End:
         commit: the commit of it that is run, a full hash.
         cdm: which of the suite's scores this scorer computes, ``True`` or ``False`` and nothing else: ``False``
             the scores of text, tables, the reading order and formulas by edit distance, without ever looking for
-            a toolchain; ``True`` the display formulas' CDM alone, which needs a TeX installation, ImageMagick 7
-            and Ghostscript (``check_toolchain``) and is an error where they are incomplete.
+            a toolchain; ``True`` the display formulas' CDM alone, with the TeX installation, ImageMagick 7 and
+            Ghostscript of the toolchain the scorer is given (``toolchains``), and an error without it.
         python: the Python the suite runs on (its ``requires-python``), as uv names it.
         exclude_newer: uv's ``--exclude-newer`` for the suite's environment (a date or timestamp): the suite pins
             only the packages it names, and this keeps what they depend on from moving; ``None``: the newest.
@@ -462,6 +473,9 @@ class OmniDocBenchEnd2End:
     """
 
     slot: ClassVar[str] = "page"
+    #: the installed toolchains the scorer's catalog entry requires, set by whoever runs the scorer
+    #: (``linecaster.evaluation.api``); CDM takes its programs from them alone
+    toolchains: dict[str, Toolchain] | None = None
 
     def __init__(self, *, repository: str, commit: str, cdm: bool, python: str = "3.10",
                  exclude_newer: str | None = None, teds_timeout_sec: float = 120, export: str = "omnidocbench"):
@@ -483,18 +497,17 @@ class OmniDocBenchEnd2End:
         if lacking:
             raise ValueError(f"{folder}: the export lacks the ground truth (image_path <page id>.png) or the "
                              f"prediction (predictions/<page id>.md) of {len(lacking)} pages: {lacking[:5]}")
-        if self.cdm:
-            _refuse(missing_programs())                             # before anything is fetched or built
+        programs = cdm_programs(self.toolchains) if self.cdm else {}                # before anything is fetched
+        env = cdm_environment(programs, self.toolchains or {}) if self.cdm else environment()
         suite = checkout(self.repository, self.commit)
         work.mkdir(parents=True, exist_ok=True)
         for stale in ("result", "logs", "toolchain"):
             shutil.rmtree(work / stale, ignore_errors=True)
-        toolchain = check_toolchain(suite, work, self.python, self.exclude_newer) if self.cdm else None
+        proved = check_toolchain(suite, work, self.python, self.exclude_newer, programs, env) if self.cdm else None
         config_path = work / "config.yaml"                          # JSON, which YAML's loaders read
         config_path.write_text(json.dumps(config(truth_path, predictions, self.teds_timeout_sec, self.cdm),
                                           indent=2), encoding="utf-8")
         cmd = command(suite, config_path, self.python, self.exclude_newer)
-        env = environment()
         started = time.monotonic()
         with open(work / "suite.log", "w", encoding="utf-8") as log:
             done = subprocess.run(cmd, cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
@@ -511,7 +524,11 @@ class OmniDocBenchEnd2End:
                   "exclude_newer": self.exclude_newer, "cdm": self.cdm, "pages": len(pages),
                   "seconds": round(seconds, 3), "adapter": __version__}
         if self.cdm:
-            record["toolchain"] = toolchain
+            record["toolchains"] = [{"id": t.id, "sha256": t.sha256, "folder": t.folder,
+                                     "platform": t.manifest.get("platform"), "installed": t.manifest.get("date"),
+                                     "versions": _versions(t.manifest)}
+                                    for t in (self.toolchains or {}).values()]
+            record["programs"] = proved
         else:
             record["teds_timeout_sec"] = self.teds_timeout_sec
         (work / "run.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
@@ -519,6 +536,6 @@ class OmniDocBenchEnd2End:
         return read(work / "result", save_name(predictions), pages, truth)
 
 
-__all__ = ["CDM_PROGRAMS", "CDM_TEX_FILES", "ELEMENTS", "KEPT", "MATCHING", "TEX", "TEX_FOLDERS",
-           "OmniDocBenchEnd2End", "ToolchainError", "cache_dir", "check_toolchain", "checkout", "command", "config",
-           "environment", "missing_programs", "page_name", "read_cdm_results", "read_results", "save_name"]
+__all__ = ["CDM_PROGRAMS", "CDM_TEX_FILES", "ELEMENTS", "KEPT", "MATCHING", "OmniDocBenchEnd2End", "ToolchainError",
+           "cache_dir", "cdm_environment", "cdm_programs", "check_toolchain", "checkout", "command", "config",
+           "environment", "page_name", "read_cdm_results", "read_results", "save_name"]

@@ -21,6 +21,12 @@ score record as it is; a scorer of the element slot returns one mapping per segm
 one for the output alone), a scorer of the page slot one per page (``page_id`` among its values). The scorer's
 catalog entry says how its values become rates (``linecaster.catalog.schema.ScorerDoc.rates``).
 
+A scorer whose catalog entry requires toolchains (``ScorerDoc.requires``: programs the machine may lack, installed
+by ``linecaster toolchains install``) is given them by whoever runs it: before ``score`` is called, its attribute
+``toolchains`` is set to the installed ones (id -> ``Toolchain``), and the process's ``PATH`` has their ``bin``
+folders first. A run stops before anything is scored where one of them is not installed and complete. A scorer
+takes its programs from there and from nowhere else, so that it computes the same on every machine.
+
 Scorer packages import this module and ``linecaster.data`` only. Import-light: the standard library and
 ``linecaster.data``.
 """
@@ -84,9 +90,23 @@ class PageExport:
     work: str
 
 
+@dataclass(frozen=True)
+class Toolchain:
+    """An installed toolchain as a scorer is given it: the catalog entry's ``id`` and hash (``sha256``), its
+    ``folder``, its folders of programs (``bin``, first on the path first) and its ``manifest`` (what was installed,
+    with the versions that resolved; ``linecaster.catalog.toolchains.install``)."""
+
+    id: str
+    sha256: str
+    folder: str
+    bin: tuple[str, ...]
+    manifest: dict = field(default_factory=dict, compare=False)
+
+
 @runtime_checkable
 class Scorer(Protocol):
-    """A scorer: built from its entry's settings (keyword arguments), it scores one comparison of its slot."""
+    """A scorer: built from its entry's settings (keyword arguments), it scores one comparison of its slot. Where
+    its entry requires toolchains, its attribute ``toolchains`` (id -> ``Toolchain``) is set before ``score``."""
 
     slot: ClassVar[str]
 
@@ -102,4 +122,4 @@ def load(spec: str):
 
 
 __all__ = ["ENTRY_POINTS", "SLOTS", "ElementGroup", "FormulaPair", "Order", "PageExport", "Scorer", "TablePair",
-           "TextPair", "Values", "load"]
+           "TextPair", "Toolchain", "Values", "load"]

@@ -250,6 +250,14 @@
       "title": "Settings",
       "type": "object"
     },
+    "requires": {
+      "description": "the toolchains it needs installed (ids); its hash covers each one's",
+      "items": {
+        "type": "string"
+      },
+      "title": "Requires",
+      "type": "array"
+    },
     "rates": {
       "additionalProperties": {
         "$ref": "#/$defs/Rate"

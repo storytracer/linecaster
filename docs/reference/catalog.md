@@ -239,6 +239,24 @@ each defines a scheme of the data model and that `role`, `status` and the proper
 ([data model](data-model.md#classifications)). The content roles' PAGE-XML types, region labels and default layers
 stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows them.
 
+### Toolchain (`toolchains/<id>.yaml`)
+
+A toolchain is a set of programs a machine may lack, pinned so that every machine installs the same ones
+(`ToolchainDoc`): its `platforms`; its `parts`, each of a `kind` linecaster implements (`conda`: the explicit list
+of a channel's packages for each platform with the SHA-256 of every file, unpacked by a pinned micromamba;
+`texlive`: a scheme and packages from the frozen repository of a finished TeX Live year, the installer and the
+package database pinned by SHA-512); its `bin` folders; the programs it `provides`, with the pattern each one's
+version output must match; and a `probe` (files its `kpsewhich` must find).
+
+- **An entry is data.** Nothing it says is run as a command. linecaster downloads only the URLs it names, from
+  their publishers, and checks every file before an installer sees it; it hosts and redistributes none of them.
+- **Commands.** `linecaster toolchains install ID` installs one into `<cache>/toolchains/<id>/<hash>/`, without
+  root; `check ID` says whether it is complete (exit code 1 if not); `path ID` prints its folder; `list` names
+  them all. Nothing installs a toolchain in passing.
+- **Its hash** covers every pin and names its folder, so a changed toolchain installs beside the old one.
+- **Requiring one.** A scorer names the toolchains it needs under `requires`. Its hash covers theirs, a scoring
+  stops with the install command where one is missing, and the scorer takes its programs from there alone.
+
 ### Scorer (`scorers/<id>.yaml`)
 
 A scorer turns one comparison of ground truth and output into values under a published definition

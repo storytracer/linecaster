@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CondaPart": {
+      "additionalProperties": false,
+      "description": "Packages of a conda channel, unpacked into one prefix by a pinned micromamba (a single program): for each\nplatform the program and the explicit list of packages, every file with its SHA-256. Nothing is solved when it\nis installed: the list is the solver's result, made when the toolchain was pinned.",
+      "properties": {
+        "kind": {
+          "const": "conda",
+          "title": "Kind",
+          "type": "string"
+        },
+        "micromamba": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Download"
+          },
+          "description": "platform -> the micromamba program",
+          "propertyNames": {
+            "enum": [
+              "linux-aarch64",
+              "linux-x86_64"
+            ]
+          },
+          "title": "Micromamba",
+          "type": "object"
+        },
+        "packages": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/Download"
+            },
+            "type": "array"
+          },
+          "description": "platform -> the packages, in the order they are linked",
+          "propertyNames": {
+            "enum": [
+              "linux-aarch64",
+              "linux-x86_64"
+            ]
+          },
+          "title": "Packages",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "micromamba",
+        "packages"
+      ],
+      "title": "CondaPart",
+      "type": "object"
+    },
+    "Download": {
+      "additionalProperties": false,
+      "description": "One pinned file: its URL and the SHA-256 its content must have.",
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "sha256"
+      ],
+      "title": "Download",
+      "type": "object"
+    },
+    "Probe": {
+      "additionalProperties": false,
+      "description": "What a complete toolchain answers, checked without any code of the entry's.",
+      "properties": {
+        "kpsewhich": {
+          "description": "files its kpsewhich must find (classes, packages, font definitions)",
+          "items": {
+            "type": "string"
+          },
+          "title": "Kpsewhich",
+          "type": "array"
+        }
+      },
+      "title": "Probe",
+      "type": "object"
+    },
+    "Program": {
+      "additionalProperties": false,
+      "description": "A program a toolchain puts on its ``bin`` path, and what its version output must match.",
+      "properties": {
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "a regular expression the output of ``<name> <version_args>`` must match somewhere",
+          "title": "Version"
+        },
+        "version_args": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Version Args",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Program",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "derived_from": {
+          "description": "sources of the settings, each at a commit or revision",
+          "items": {
+            "type": "string"
+          },
+          "title": "Derived From",
+          "type": "array"
+        },
+        "authored_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authored By",
+          "type": "array"
+        },
+        "created": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "TexlivePart": {
+      "additionalProperties": false,
+      "description": "A TeX Live installation from the frozen repository of a finished year (``historic/systems/texlive/<year>/\ntlnet-final``), by TeX Live's own installer: the scheme and the packages named, with what they depend on. The\ninstaller's archive and the repository's package database are pinned by their published SHA-512; the database\nholds the SHA-512 of every package.",
+      "properties": {
+        "kind": {
+          "const": "texlive",
+          "title": "Kind",
+          "type": "string"
+        },
+        "year": {
+          "description": "the TeX Live release, whose repository no longer changes",
+          "minimum": 2020,
+          "title": "Year",
+          "type": "integer"
+        },
+        "repositories": {
+          "description": "the frozen repository (tlnet-final) on several mirrors, tried in order",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Repositories",
+          "type": "array"
+        },
+        "installer": {
+          "default": "install-tl-unx.tar.gz",
+          "description": "the installer's archive, in the repository",
+          "title": "Installer",
+          "type": "string"
+        },
+        "installer_sha512": {
+          "title": "Installer Sha512",
+          "type": "string"
+        },
+        "database": {
+          "default": "tlpkg/texlive.tlpdb",
+          "description": "the package database, in the repository (fetched compressed, as <database>.xz)",
+          "title": "Database",
+          "type": "string"
+        },
+        "database_sha512": {
+          "description": "of the database uncompressed, as the repository publishes it",
+          "title": "Database Sha512",
+          "type": "string"
+        },
+        "scheme": {
+          "default": "scheme-infraonly",
+          "description": "the scheme the installer installs",
+          "title": "Scheme",
+          "type": "string"
+        },
+        "packages": {
+          "description": "the packages installed after it",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Packages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "year",
+        "repositories",
+        "installer_sha512",
+        "database_sha512",
+        "packages"
+      ],
+      "title": "TexlivePart",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A toolchain (``toolchains/<id>.yaml``): programs linecaster itself does not hold and a machine may lack,\npinned so that every machine installs the same ones (``linecaster.catalog.toolchains``, ``linecaster toolchains\ninstall``). An entry is data only: its parts name installers linecaster implements (``kind``), and nothing an\nentry says is run as a command.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.toolchain",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "platforms": {
+      "description": "the platforms it is pinned for",
+      "items": {
+        "enum": [
+          "linux-aarch64",
+          "linux-x86_64"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Platforms",
+      "type": "array"
+    },
+    "parts": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CondaPart"
+          },
+          {
+            "$ref": "#/$defs/TexlivePart"
+          }
+        ]
+      },
+      "description": "part name -> what is installed into the folder of that name, in this order; a later part's installer may use the programs of an earlier one",
+      "minProperties": 1,
+      "title": "Parts",
+      "type": "object"
+    },
+    "bin": {
+      "description": "its folders of programs, relative to the toolchain's folder, first on the path first; {texlive_platform} is TeX Live's name of the platform (aarch64-linux)",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Bin",
+      "type": "array"
+    },
+    "provides": {
+      "description": "the programs it must hold on its bin path",
+      "items": {
+        "$ref": "#/$defs/Program"
+      },
+      "minItems": 1,
+      "title": "Provides",
+      "type": "array"
+    },
+    "probe": {
+      "$ref": "#/$defs/Probe"
+    },
+    "download_mb": {
+      "description": "about how much is downloaded, in megabytes (the largest platform)",
+      "exclusiveMinimum": 0,
+      "title": "Download Mb",
+      "type": "integer"
+    },
+    "installed_mb": {
+      "description": "about how much it takes installed, in megabytes",
+      "exclusiveMinimum": 0,
+      "title": "Installed Mb",
+      "type": "integer"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "support": {
+      "default": "experimental",
+      "enum": [
+        "core",
+        "experimental",
+        "legacy"
+      ],
+      "title": "Support",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "description",
+    "platforms",
+    "parts",
+    "bin",
+    "provides",
+    "download_mb",
+    "installed_mb"
+  ],
+  "title": "ToolchainDoc",
+  "type": "object"
+}

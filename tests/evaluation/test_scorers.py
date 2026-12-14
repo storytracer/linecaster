@@ -538,3 +538,27 @@ def test_linecaster_scorers_show_prints_an_entry_with_its_hash(capsys):
     for argv in (["scorers", "show"], ["scorers", "show", "--scorer", "no-such-scorer"]):
         with pytest.raises(SystemExit):
             cli.main(argv)
+
+
+# ----------------------------------------------------------------------------------------------- toolchains
+
+def test_a_scorer_that_requires_a_toolchain_does_not_run_without_it(tmp_path, monkeypatch):
+    """The scorer of formulas by CDM requires a toolchain: where it is not installed, a scoring stops before any
+    environment starts and before anything is computed, and says how to install it."""
+    from linecaster.catalog.toolchains import ToolchainError
+    from linecaster.evaluation import outside
+
+    toolchain = "texlive-imagemagick-ghostscript"
+    assert outside.required(["omnidocbench-cdm", "omnidocbench", "cer"]) == [toolchain]
+    assert outside.required(["omnidocbench", "cer"]) == []
+    monkeypatch.setenv("LINECASTER_CACHE", str(tmp_path / "cache"))                  # nothing is installed there
+    started = []
+    monkeypatch.setattr(outside.subprocess, "run", lambda *a, **k: started.append(a))
+    for run in (lambda: outside.run_outside({"linecaster-omnidocbench": ["omnidocbench-cdm"]}, tmp_path / "scores"),
+                lambda: outside.run_here(["omnidocbench-cdm"], tmp_path / "prepared", tmp_path / "rows.jsonl.gz")):
+        with pytest.raises(ToolchainError) as raised:
+            run()
+        assert f"install with: linecaster toolchains install {toolchain}" in str(raised.value)
+        assert "it is not installed here" in str(raised.value)
+    assert not started and not (tmp_path / "scores").exists() and not (tmp_path / "rows.jsonl.gz").exists()
+    assert not (tmp_path / "cache").exists()                                         # and nothing was installed

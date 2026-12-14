@@ -264,11 +264,14 @@ that only prints totals is not hosted.
   distance and needs nothing but uv.
 - **Formulas by CDM.** The scorer `omnidocbench-cdm` runs the same suite for its formula score by character
   detection matching alone: each formula of both sides is rendered and the characters compared where they stand,
-  so two ways of writing one formula in LaTeX can score alike. It is a scorer of its own because it needs a
-  toolchain on the machine that scores: a TeX installation with the packages the suite's templates load (CJK
-  among them), ImageMagick 7 and Ghostscript. It checks them before it runs, by rendering one formula, and fails
-  naming what is missing: it never scores by edit distance instead. A benchmark names it, or the scoring recipe
-  `omnidocbench-suite-cdm`, where the formula score has to be the one the suite's leaderboard reports.
+  so two ways of writing one formula in LaTeX can score alike. Rendering needs pdfLaTeX, ImageMagick 7 and
+  Ghostscript: the scorer requires the toolchain
+  [`texlive-imagemagick-ghostscript`](../catalog/toolchains/texlive-imagemagick-ghostscript.md) and uses its
+  programs alone, never the machine's. Install it once on each machine, without root, with
+  `linecaster toolchains install texlive-imagemagick-ghostscript`. A scoring that names the scorer stops before
+  anything is computed where the toolchain is not installed, and names that command: it never scores by edit
+  distance instead. A benchmark names the scorer, or the scoring recipe `omnidocbench-suite-cdm`, where the
+  formula score has to be the one the suite's leaderboard reports.
 
 ### Summaries of a page
 
