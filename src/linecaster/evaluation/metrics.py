@@ -192,6 +192,20 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                 pairing[g] = best
                 if best is not None:
                     free.remove(best)
+    # a table pair's scores, once: the structure whatever the text and lane, the contents once per distinct writing
+    # of the two tables' cells (two lanes that write them alike give one score)
+    structure: dict[tuple[int, int], float] = {}
+    contents: dict[tuple, float] = {}
+
+    def table_scores(g: int, o: int, text_of) -> dict[str, Any]:
+        gt, ot = te[g].table, oe[o].table
+        if (g, o) not in structure:
+            structure[g, o] = teds(gt, ot, structure_only=True)
+        key = (g, o, tuple(text_of(" ".join((c.text or "").split())) for t in (gt, ot) for c in t.cells))
+        if key not in contents:
+            contents[key] = teds(gt, ot, text_of, unit)
+        return {"teds": contents[key], "teds_s": structure[g, o], "as_table": True}
+
     tables_output = sum(1 for e in oe if e.kind == "table")
     tables_output_matched = sum(1 for o in table_pair.values() if o is not None)
 
@@ -212,9 +226,7 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                             o = table_pair.get(g)
                             if o is not None:
                                 text_of = (lambda s, ln=ln: normalize(written.text(s), ln))
-                                extra = {"teds": teds(e.table, oe[o].table, text_of, unit),
-                                         "teds_s": teds(e.table, oe[o].table, structure_only=True),
-                                         "as_table": True}
+                                extra = table_scores(g, o, text_of)
                             else:
                                 extra = {"teds": 0.0, "teds_s": 0.0, "as_table": False}
                         elif e.kind == "formula":

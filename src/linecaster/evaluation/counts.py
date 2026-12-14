@@ -45,6 +45,8 @@ def units(text: str, unit: Literal["grapheme", "codepoint"] = "grapheme") -> lis
         return list(text)
     if unit != "grapheme":
         raise ValueError(f"unit {unit!r}: one of {UNITS}")
+    if text.isascii() and "\r" not in text:               # every ASCII character is a cluster of its own, but for
+        return list(text)                                 # a carriage return before a line feed
     from uniseg.graphemecluster import grapheme_clusters
 
     return list(grapheme_clusters(text))

@@ -66,3 +66,85 @@ def test_the_distance_agrees_with_apted():
     b = node("a", node("c"), node("b", node("d", node("e"))), node("g"))
     want = apted.APTED(Tree.from_text(bracket(a)), Tree.from_text(bracket(b))).compute_edit_distance()
     assert distance(a, b, lambda x, y: 0.0 if x.tag == y.tag else 1.0) == want
+
+
+def _reference_teds(truth: Table, output: Table, text=lambda s: s, unit: str = "grapheme",
+                    structure_only: bool = False) -> float:
+    """TEDS as it was computed before the cells' costs were computed at once: each pair of cells cut into its units
+    and compared when the tree edit distance asks for it."""
+    from rapidfuzz.distance import Levenshtein
+    from uniseg.graphemecluster import grapheme_clusters
+
+    def units(s):
+        return list(s) if unit == "codepoint" else list(grapheme_clusters(s))
+
+    def size(n):
+        return 1 + sum(size(c) for c in n.children)
+
+    a, b = tree(truth, text), tree(output, text)
+
+    def rename(x, y):
+        if x.tag != y.tag or x.span != y.span:
+            return 1.0
+        if structure_only or x.tag != "td":
+            return 0.0
+        ux, uy = units(x.content), units(y.content)
+        m = max(len(ux), len(uy))
+        return Levenshtein.distance(ux, uy) / m if m else 0.0
+
+    n = max(size(a), size(b))
+    return 1.0 - distance(a, b, rename) / n if n else 1.0
+
+
+def test_the_score_is_what_it_was_before_the_cells_costs_were_computed_at_once():
+    import random
+
+    r = random.Random(11)
+    alphabets = ["abcdefghij 0123456789.,", "äöüßéèñ ſæœ 12", "αβγδε λόγος 12", "日本語のテキスト表", "а̂е̂и̂ о́у́ бѣ 12",
+                 "क्षि कि मा 12", "a\r\nb c‍ d"]
+
+    def cell(alphabet):
+        return "".join(r.choice(alphabet) for _ in range(r.randint(0, 14)))
+
+    def table(alphabet, rows, cols):
+        grid, spans = [], {}
+        for i in range(rows):
+            row, col = [], 0
+            while col < cols:
+                width = 2 if col + 1 < cols and r.random() < 0.15 else 1
+                if width == 2:
+                    spans[i, col] = (1, 2)
+                row.append(cell(alphabet))
+                col += width
+            grid.append(row)
+        return _table(grid, spans)
+
+    def misread(t: Table, alphabet):
+        cells = [c.model_copy(update={"text": "".join(ch if r.random() > 0.2 else r.choice(alphabet) for ch in c.text)})
+                 for c in t.cells if r.random() > 0.1]
+        return t.model_copy(update={"cells": cells or t.cells[:1]})
+
+    checked = 0
+    for alphabet in alphabets:
+        for rows, cols in ((1, 1), (2, 3), (4, 4), (7, 5)):
+            truth = table(alphabet, rows, cols)
+            for output in (truth, misread(truth, alphabet), table(alphabet, rows + 1, cols), table(alphabet, 1, 1)):
+                for unit in ("grapheme", "codepoint"):
+                    for text in (lambda s: s, str.casefold):
+                        assert teds(truth, output, text, unit) == _reference_teds(truth, output, text, unit)
+                    assert teds(truth, output, structure_only=True) == _reference_teds(truth, output,
+                                                                                       structure_only=True)
+                    checked += 1
+    assert checked == 7 * 4 * 4 * 2
+    empty = Table(annotator=0, target="", num_rows=0, num_cols=0, cells=[])
+    assert teds(empty, empty) == _reference_teds(empty, empty) and teds(truth, empty) == _reference_teds(truth, empty)
+
+
+def test_ascii_text_is_cut_into_the_same_units_as_any_text():
+    from uniseg.graphemecluster import grapheme_clusters
+
+    from linecaster.evaluation.counts import units
+
+    for text in ("", "plain text, 123", "a\r\nb", "a\rb\n", "tab\tand\x00nul\x7f", "é", "áb", "e\r\ń"):
+        assert units(text) == list(grapheme_clusters(text)), repr(text)
+    assert units("a\r\nb", "codepoint") == ["a", "\r", "\n", "b"]

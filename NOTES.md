@@ -2,6 +2,29 @@
 
 Measurements, decisions and open questions, newest first.
 
+## The table score, faster (2026-12-14; aarch64 machine with a GB10 GPU, one core)
+
+TEDS spent its time in the rename cost: every call cut both cells into grapheme clusters again, and the tree edit
+distance asks for each pair of cells many times. Now a cell is cut once and all pairs of two tables are compared in
+one `rapidfuzz.process.cdist` call (a cluster written as one code point); element scoring computes TEDS-S once per
+table pair instead of once per text and lane, and TEDS once per distinct writing of the cells.
+
+| Table (rows × columns), 5 % of characters misread | before | after | TEDS-S (unchanged code) |
+|---|---|---|---|
+| 5 × 3 | 0.045 s | 0.026 s | 0.001 s |
+| 10 × 5 | 0.50 s | 0.014 s | 0.007 s |
+| 20 × 8 | 4.96 s | 0.10 s | 0.07 s |
+| 40 × 10 | 29.2 s | 0.59 s | 0.45 s |
+
+The first row's time is the first call's imports. What is left is the tree edit distance itself, in Python (the
+TEDS-S column). Element scoring of 150 pages with data tables of a wiki's transcriptions (the ground truth against
+itself with 3 % of characters changed, two texts, two lanes): 171.6 s before, 12.8 s after.
+
+**Unchanged scores, checked**: every one of the 2,800 element rows of those 150 pages is equal, field by field,
+floats bit for bit; the synthetic tables' scores are equal; a test compares the score with the earlier computation
+on tables in seven alphabets (combining marks, a carriage return with a line feed, a joiner), in both units, with
+spans, missing cells and an empty table. The ASCII path of `units()` is tested equal to the grapheme library's cut.
+
 ## Letters of another script are judged against the page's language (2026-12-14)
 
 **Decided by the maintainer** after the first profile of a large ground truth: `other_script_characters` compares

@@ -6,6 +6,13 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Changed
+
+- **The table score is faster and gives the same numbers.** TEDS cuts each cell's text into its units once and
+  computes the edit distances of all cell pairs of two tables in one call; element scoring computes the structure
+  score once per table pair, and the content score once where two lanes write the cells alike. A text that is
+  ASCII without a carriage return is cut into its characters without the grapheme library. No score changes.
+
 ## 0.15.2 (2026-12-14)
 
 The page profile counts letters of another script against the page's language, and `ground-truth profile` says
