@@ -2,7 +2,7 @@
 
 Measurements, decisions and open questions, newest first.
 
-## Scorers in slots (0.16; 2026-12-14; aarch64 machine with a GB10 GPU)
+## Scorers in slots (0.16; 2026-12-14; aarch64 machine with a GB10 GPU, and an x86_64 machine)
 
 **Decided by the maintainer**: linecaster prescribes no metric. A measure is a scorer, a catalog entry with a
 published definition, an implementation at a version and its settings; reference implementations run as their
@@ -59,8 +59,8 @@ table missing a row: 2/3 in both).
   entirely is a node; (7) the unit: code points equal the reference on combining marks, grapheme clusters (the
   scorers' setting) do not ("été", "não" read "ete", "nao": 47/60 against 2/3).
 
-Not run: OmniDocBench's own copy of the code with its normalization (that number is the scorer `omnidocbench`'s),
-and an x86_64 machine.
+Not run: OmniDocBench's own copy of the code with its normalization apart from the suite (that number is the
+scorer `omnidocbench`'s).
 
 **dinglehopper as a hosted scorer** (Python 3.12). `linecaster-dinglehopper` runs dinglehopper 0.11.0 from PyPI
 with `uniseg==0.10.0` and `multimethod==2.0.2`; the lock holds 143 packages (ocrd and its tree, rapidfuzz, numpy;
@@ -154,9 +154,15 @@ scorer checks `HEAD` against the pin and that no tracked file is changed.
   of its package database rests on gpg where there is one, so the database's published SHA-512 is pinned in the
   entry and the packages are checked against the checksums it holds. TeX Live 2025 is the latest finished year
   (the current year's repository still moves).
-- **Not validated**: an x86_64 machine; large page counts (the suite names about 1 GB of memory for each CDM
-  worker); what a formula that does not compile scores (0 without a report, by the code; the rows count the zeros).
-  Observed and not explained: a page with tables, read in the right order, got a reading-order edit distance
+- **On an x86_64 machine** (an RTX 4000 SFF Ada, glibc 2.43), from a copy of the branch: the toolchain's pins for
+  that platform, which had only been solved, installed at the first attempt (36 s, 843 MB) and checked complete;
+  the OmniDocBench package's tests with the real suite and CDM pass (14), with the same two CDM rates as on
+  aarch64; the whole suite (3,420 tests), `catalog verify`, the dinglehopper package's tests (76) and the TEDS
+  reference test (52) pass.
+- **Not validated**: large page counts with CDM (the suite names about 1 GB of memory for each CDM worker); what a
+  formula that does not compile scores (0 without a report, by the code; the rows count the zeros); a glibc older
+  than 2.28; a mirror that is down and two installs at once (simulated in tests only); a container job without
+  root. Observed and not explained: a page with tables, read in the right order, got a reading-order edit distance
   above 0 from the suite (its predicted order was shorter than the ground truth's).
 
 **The same numbers, checked.** A fixture of 200 pages of a wiki's transcriptions (80 with data tables, 50 with
