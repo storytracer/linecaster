@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.16.3`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.16.4`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -4018,7 +4018,8 @@ its scorers (`cer-wer-bow-teds-order`).
 A policy entry is a `linecaster.data.policy.RenderingPolicy` with a `schema` and a `description` (`PolicyDoc`); the
 [data model](data-model.md#rendering) says what it decides. The catalog ships `page-layers`, the policy a component
 renders with unless it is given another (`DEFAULT_POLICY_REF`; in code without the catalog,
-`linecaster.data.DEFAULT_POLICY`), and `page-layers-described`, the same with descriptions in the body. Components and pipelines name a policy by `id` (`--policy`);
+`linecaster.data.DEFAULT_POLICY`), `page-layers-described`, the same with descriptions in the body, and `page-layers-footnotes-last`, the same
+with footnotes in the notes layer, which a benchmark's texts hold after the body. Components and pipelines name a policy by `id` (`--policy`);
 `linecaster.catalog.registry.rendering_policy` resolves it. A policy decides layers, never text: what a text is
 written as is its strategy's.
 
@@ -4805,6 +4806,23 @@ lease time (a stalled process) finds at its next renew that its lease file is go
 worker) or older than the lease time; it gives the resource up and logs a WARNING, `lease on proxies/<id> expired (no
 renew within the lease time)`.
 
+**Slot claims.** A worker slot's claim (kind `slots`) takes the same three steps, but step 3 is decided by the
+storage instead of the names, because a process keeps its worker identity and no renew settles a race afterwards. The
+claim wins only when, in the listing after its write, every other process's valid lease on the slot
+
+- has a strictly later modification time than its own, and
+- is a claim still: its record says `claimed`. A renew rewrites the record without it and moves the file's time, so
+  a lease that reads otherwise belongs to a process that won the slot before.
+
+Of two claims, the one whose write the storage took second lists after both writes, sees the other's lease at a time
+not later than its own, and loses: at most one process holds a slot, however long a process is held up between
+taking its lease's name and writing it. A claim reads another lease's record only when it competes with one. What one
+listing cannot decide is listed again after pauses of 0.01, 0.05, 0.25 and 1 s (`SLOT_SETTLE_PAUSES`): leases listed
+at the same time (the later name loses at once, the earliest waits until the others have deleted theirs) and a lease
+whose record cannot be read yet. A claim still undecided after the last pause, or whose storage lists no modification
+time, is lost. A process whose claim is lost deletes its lease and tries the next slot, so a slot can stay free for a
+while; it is never held twice.
+
 **Marks.** A mark holds for a resource in a scope (a host, or `*` for every scope) for `ttl` seconds from its file's
 modification time. It is written once and never changed; whoever sees it expired deletes it, past its `keep`
 seconds if it has them: a mark with `keep` stays readable that long after its end, no longer holding, so its data
@@ -4944,6 +4962,11 @@ folder to hand over empty). `clean --leases --marks` and `purge` remove the same
 - **One owner per resource**, as long as workers renew within the lease time. A worker stalled for longer than that
   (a frozen process, a storage outage) can briefly share a resource with the worker that claimed it meanwhile, until
   one of them renews and gives it up (at most a renew interval).
+- **One process per worker slot**, where the storage lists every completed write and stamps writes in the order it
+  takes them (a local or shared file system, whose clock is not set back meanwhile). An object store stamps a write
+  with the second its request began: two claims in one second are told apart by their names after the pauses above,
+  and only a claim whose request began in an earlier second than another's and ended after that one had listed can
+  still take a slot twice.
 - **Per-proxy limits hold across workers**, since only the owner sends requests through a proxy and it enforces the
   limits locally.
 - **Liveness comes from storage modification times**, compared with the reader's clock. The storage must list
@@ -5044,14 +5067,17 @@ benchmark. Two texts per page are scored:
 
 | Text | Layers | Is |
 |---|---|---|
-| `full` | body, furniture | everything printed on the page, in reading order |
-| `body` | body | the page without its furniture (running heads, page numbers, catchwords, signature marks) |
+| `full` | body, furniture, notes | everything printed on the page, in reading order |
+| `body` | body, notes | the page without its furniture (running heads, page numbers, catchwords, signature marks) |
 
 Each is the page's literal text as laid out (its lines' readings in reading order, tables as Markdown or HTML, a
 formula region as `$LaTeX$` in place of its lines, as a ground truth writes a formula),
 then the benchmark's **output strategy**'s rules on characters (`output`, default `literal`: nothing changed): what
 a model writes about a figure (descriptions) is in neither, unless the policy puts it in the body
-(`page-layers-described`: after its region, one per line). A ground truth's `corrected` edits are not applied: the
+(`page-layers-described`: after its region, one per line). What a policy puts in the notes layer follows the
+body's last line, in its own order, in the texts and among the elements: `page-layers-footnotes-last` puts
+footnotes there, so that a ground truth that lists a footnote beside the passage that refers to it and an output
+that has it at the foot of the page agree on where it stands. A ground truth's `corrected` edits are not applied: the
 output is compared with what is printed. Its `illegible` spans become U+FFFD, one per character.
 
 ## Lanes
@@ -6470,6 +6496,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 |---|---|
 | [`page-layers`](policies/page-layers.md) | Every content role in its default layer: body, furniture for running heads, running feet, page numbers, catchwords and signature marks, nowhere for separators and noise |
 | [`page-layers-described`](policies/page-layers-described.md) | page-layers, with what an annotator wrote about a figure (a description, alt text) in the body, after its region: for scoring outputs that describe pictures against a ground truth that does, and for documents that read them |
+| [`page-layers-footnotes-last`](policies/page-layers-footnotes-last.md) | page-layers, with footnotes and their continuations in the notes layer: a benchmark's texts and elements then hold them after the body's last line, where a page prints them, wherever the reading order has them |
 
 ## ✍️ Strategies
 

@@ -2225,12 +2225,12 @@ benchmark. Two texts per page are scored:</p>
 <tbody>
 <tr>
 <td><code>full</code></td>
-<td>body, furniture</td>
+<td>body, furniture, notes</td>
 <td>everything printed on the page, in reading order</td>
 </tr>
 <tr>
 <td><code>body</code></td>
-<td>body</td>
+<td>body, notes</td>
 <td>the page without its furniture (running heads, page numbers, catchwords, signature marks)</td>
 </tr>
 </tbody>
@@ -2239,7 +2239,10 @@ benchmark. Two texts per page are scored:</p>
 formula region as <code>$LaTeX$</code> in place of its lines, as a ground truth writes a formula),
 then the benchmark's <strong>output strategy</strong>'s rules on characters (<code>output</code>, default <code>literal</code>: nothing changed): what
 a model writes about a figure (descriptions) is in neither, unless the policy puts it in the body
-(<code>page-layers-described</code>: after its region, one per line). A ground truth's <code>corrected</code> edits are not applied: the
+(<code>page-layers-described</code>: after its region, one per line). What a policy puts in the notes layer follows the
+body's last line, in its own order, in the texts and among the elements: <code>page-layers-footnotes-last</code> puts
+footnotes there, so that a ground truth that lists a footnote beside the passage that refers to it and an output
+that has it at the foot of the page agree on where it stands. A ground truth's <code>corrected</code> edits are not applied: the
 output is compared with what is printed. Its <code>illegible</code> spans become U+FFFD, one per character.</p>
 <h2 id="lanes">Lanes<a class="headerlink" href="#lanes" title="Permanent link">&para;</a></h2>
 <p>A <strong>lane</strong> is a comparison strategy (a catalog <code>strategy</code> with <code>use: comparison</code>, <a href="../catalog/#strategy-strategiesidyaml">catalog</a>):

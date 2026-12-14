@@ -2450,7 +2450,8 @@ its scorers (<code>cer-wer-bow-teds-order</code>).</p>
 <p>A policy entry is a <code>linecaster.data.policy.RenderingPolicy</code> with a <code>schema</code> and a <code>description</code> (<code>PolicyDoc</code>); the
 <a href="../data-model/#rendering">data model</a> says what it decides. The catalog ships <code>page-layers</code>, the policy a component
 renders with unless it is given another (<code>DEFAULT_POLICY_REF</code>; in code without the catalog,
-<code>linecaster.data.DEFAULT_POLICY</code>), and <code>page-layers-described</code>, the same with descriptions in the body. Components and pipelines name a policy by <code>id</code> (<code>--policy</code>);
+<code>linecaster.data.DEFAULT_POLICY</code>), <code>page-layers-described</code>, the same with descriptions in the body, and <code>page-layers-footnotes-last</code>, the same
+with footnotes in the notes layer, which a benchmark's texts hold after the body. Components and pipelines name a policy by <code>id</code> (<code>--policy</code>);
 <code>linecaster.catalog.registry.rendering_policy</code> resolves it. A policy decides layers, never text: what a text is
 written as is its strategy's.</p>
 <h3 id="normalization-normalizationsidyaml">Normalization (<code>normalizations/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#normalization-normalizationsidyaml" title="Permanent link">&para;</a></h3>
