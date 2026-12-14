@@ -6,6 +6,20 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **The policy `page-layers-footnotes-last`** puts footnotes and their continuations in the notes layer, and a
+  benchmark's texts and elements hold the notes layer after the body's last line, where a page prints its
+  footnotes. A ground truth that lists a footnote beside the passage that refers to it is then compared with an
+  output that has it at the foot of the page without counting the position as errors. A benchmark opts in by naming
+  the policy; the scores of every other benchmark stay as they are.
+
+### Changed outputs
+
+- **The texts `full` and `body` and the elements include the notes layer**, after the body. Nothing shipped put
+  anything there, so only a benchmark with a policy of its own that sends content to `notes` scores differently:
+  that content was left out of the texts and is now compared.
+
 ## 0.16.3 (2026-12-14)
 
 CUDA's compatibility libraries become a toolchain that a preset requires, and a wait for a proxy that stayed open

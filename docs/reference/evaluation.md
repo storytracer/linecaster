@@ -76,14 +76,17 @@ benchmark. Two texts per page are scored:
 
 | Text | Layers | Is |
 |---|---|---|
-| `full` | body, furniture | everything printed on the page, in reading order |
-| `body` | body | the page without its furniture (running heads, page numbers, catchwords, signature marks) |
+| `full` | body, furniture, notes | everything printed on the page, in reading order |
+| `body` | body, notes | the page without its furniture (running heads, page numbers, catchwords, signature marks) |
 
 Each is the page's literal text as laid out (its lines' readings in reading order, tables as Markdown or HTML, a
 formula region as `$LaTeX$` in place of its lines, as a ground truth writes a formula),
 then the benchmark's **output strategy**'s rules on characters (`output`, default `literal`: nothing changed): what
 a model writes about a figure (descriptions) is in neither, unless the policy puts it in the body
-(`page-layers-described`: after its region, one per line). A ground truth's `corrected` edits are not applied: the
+(`page-layers-described`: after its region, one per line). What a policy puts in the notes layer follows the
+body's last line, in its own order, in the texts and among the elements: `page-layers-footnotes-last` puts
+footnotes there, so that a ground truth that lists a footnote beside the passage that refers to it and an output
+that has it at the foot of the page agree on where it stands. A ground truth's `corrected` edits are not applied: the
 output is compared with what is printed. Its `illegible` spans become U+FFFD, one per character.
 
 ## Lanes

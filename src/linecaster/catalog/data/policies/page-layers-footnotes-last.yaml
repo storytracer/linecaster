@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../schemas/policy.json
+schema: linecaster.policy
+id: page-layers-footnotes-last
+description: >-
+  page-layers, with footnotes and their continuations in the notes layer: a benchmark's texts and elements then
+  hold them after the body's last line, where a page prints them, wherever the reading order has them. For scoring
+  against a ground truth that lists a footnote beside the passage that refers to it. Endnotes and marginal notes
+  stay where the reading order has them. A document written under this policy holds the footnotes in its notes
+  layer, which the serializers write only where that layer is named.
+rules:
+- status: suppressed
+  to: none
+- status: duplicate
+  to: none
+- status: removed
+  to: none
+- role: footnote
+  to: notes
+- role: footnote_continued
+  to: notes

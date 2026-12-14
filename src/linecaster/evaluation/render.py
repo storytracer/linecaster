@@ -1,6 +1,8 @@
 """The texts a benchmark scores, rendered from an annotation set under a rendering policy: ``full`` (the layers
-``body`` and ``furniture``: everything printed on the page) and ``body`` (the body alone), as laid out (the read
-lines in reading order, one per line; a region with a table as its table). What an annotator wrote about a figure
+``body``, ``furniture`` and ``notes``: everything printed on the page) and ``body`` (the body and the notes), as laid
+out (the read lines in reading order, one per line; a region with a table as its table). What a policy puts in the
+``notes`` layer follows the body's last line, in its own order (``notes_last``): where the page prints its footnotes,
+wherever the reading order has them. What an annotator wrote about a figure
 (descriptions) is in the layer the policy puts it in (``RenderingPolicy.described``; ``metadata``, in neither, by
 default), after its region's text. A ground truth's illegible spans (``status`` ``illegible`` on a span of a line)
 become U+FFFD, one per character; its corrections are not applied."""
@@ -12,7 +14,18 @@ from linecaster.data.transcription import Transcription, render_table
 from linecaster.evaluation.lanes import REPLACEMENT
 
 #: text name -> the layers it holds
-TEXTS = {"full": ("body", "furniture"), "body": ("body",)}
+TEXTS = {"full": ("body", "furniture", "notes"), "body": ("body", "notes")}
+
+
+def notes_last(items: list, layer) -> list:
+    """``items`` (in reading order) with those in the ``notes`` layer moved behind the last one in the ``body``
+    layer, in their own order; ``layer(item)`` is an item's layer. Unchanged without both."""
+    notes = [x for x in items if layer(x) == "notes"]
+    rest = [x for x in items if layer(x) != "notes"]
+    end = max((i for i, x in enumerate(rest) if layer(x) == "body"), default=None)
+    if not notes or end is None:
+        return items
+    return rest[:end + 1] + notes + rest[end + 1:]
 
 
 def illegible_spans(t: Transcription) -> dict[str, list[tuple[int, int]]]:
@@ -39,13 +52,13 @@ def text(t: Transcription, layers: tuple[str, ...] | str, policy: RenderingPolic
     formulas = {f.target: f for f in t.formulas if f.target in layer and f.latex.strip()}
     rank = t.region_ranks()
     with_lines = {t.region_of(ln) for ln in t.lines}
-    described = {region: [s for lr, s in ds if lr in layers] for region, ds in policy.described(t).items()}
+    described = {region: [(lr, s) for lr, s in ds if lr in layers] for region, ds in policy.described(t).items()}
     described = {region: ds for region, ds in described.items() if ds}
     pending = [r.id for r in sorted(t.regions, key=lambda r: rank.get(r.id, len(rank)))
                if (r.id in tables or r.id in formulas or r.id in described) and r.id not in with_lines]
     ordered = t.ordered_lines()
     last = {region: ln.id for ln in ordered if (region := t.region_of(ln)) is not None}
-    out, done = [], set()
+    out, done = [], set()                          # out: (layer, text)
 
     def whole(region: str) -> str:
         if region in tables:                                 # a cell's text as it is compared: its whitespace collapsed
@@ -56,27 +69,28 @@ def text(t: Transcription, layers: tuple[str, ...] | str, policy: RenderingPolic
         while pending and rank.get(pending[0], len(rank)) < r:
             region = pending.pop(0)
             if (region in tables or region in formulas) and layer.get(region, policy.layer(None)) in layers:
-                out.append(whole(region))
+                out.append((layer.get(region, policy.layer(None)), whole(region)))
             out.extend(described.pop(region, ()))
 
     for ln in ordered:
         region = t.region_of(ln)
         before(rank.get(region, len(rank)))
-        if layer.get(region, policy.layer(None)) in layers:
+        own = layer.get(region, policy.layer(None))
+        if own in layers:
             if region in tables or region in formulas:
                 if region not in done:
                     done.add(region)
-                    out.append(whole(region))
+                    out.append((own, whole(region)))
             else:
                 s = line_text(t, ln, illegible)
                 if s is not None:
-                    out.append(s)
+                    out.append((own, s))
         if last.get(region) == ln.id:
             out.extend(described.pop(region, ()))
     before(len(rank) + 1)
     for ds in described.values():                  # the page's, and those of regions the order leaves out
         out.extend(ds)
-    return "\n".join(out)
+    return "\n".join(s for _, s in notes_last(out, lambda x: x[0]))
 
 
 def line_text(t: Transcription, ln, illegible: dict[str, list[tuple[int, int]]]) -> str | None:

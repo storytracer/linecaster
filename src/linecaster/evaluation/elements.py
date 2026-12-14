@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
@@ -299,7 +299,10 @@ def elements(t: Transcription | None, policy: RenderingPolicy = DEFAULT_POLICY, 
     before(float("inf"))
     for region in list(described):                  # the page's, and those of regions the order leaves out
         describe(region)
-    return b.out
+    from linecaster.evaluation.render import notes_last
+
+    out = notes_last(b.out, lambda e: e.layer)      # the notes layer follows the body, as in the texts
+    return out if out is b.out else [replace(e, index=i) for i, e in enumerate(out)]
 
 
 def _block(b: _Builder, t: Transcription, illegible, policy: RenderingPolicy, region: str | None, role: str | None,

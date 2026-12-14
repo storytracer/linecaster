@@ -2,6 +2,24 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Footnotes at the foot of the page: the notes layer in a benchmark's texts (2026-12-14; aarch64 machine)
+
+- **The problem.** A ground truth may list a footnote beside the passage that refers to it, while the page, and
+  most outputs, have it at the foot. The page-level texts compare the page as one text, so the position counts as
+  errors although every word is right. The scores of elements by role do not have the problem: a footnote is
+  matched wherever it stands.
+- **Decided with the maintainer**: no separate text of the notes (an output without marked footnotes has nothing to
+  separate, and the element scores by role already give a footnote's own score). Instead the notes layer, which
+  the policies had and the texts left out, is part of `full` and `body`, after the body's last line, and the policy
+  `page-layers-footnotes-last` puts footnotes and their continuations there. Opt-in: a benchmark names the policy.
+  Endnotes and marginal notes stay where the reading order has them.
+- **On a 200-page fixture** (31 pages with footnotes, 22 of them with a footnote before later body text): under
+  the default policy every rate equals that of 0.16.2. On one of those pages, the ground truth as listed against
+  an output with the footnotes at the foot gave a character error rate of 0.0848 under the default policy and
+  0.0292 under `page-layers-footnotes-last`.
+- **Not validated**: a whole run of a model's plain-text output under the policy; a page whose footnotes are
+  printed elsewhere than at the foot.
+
 ## CUDA's compatibility libraries as a toolchain a preset requires (2026-12-14; aarch64 machine with a GB10 GPU)
 
 - **What it replaces.** `granite-docling-v2-2b` needed NVIDIA's CUDA 13.2 compatibility libraries set on

@@ -171,7 +171,8 @@ its scorers (`cer-wer-bow-teds-order`).
 A policy entry is a `linecaster.data.policy.RenderingPolicy` with a `schema` and a `description` (`PolicyDoc`); the
 [data model](data-model.md#rendering) says what it decides. The catalog ships `page-layers`, the policy a component
 renders with unless it is given another (`DEFAULT_POLICY_REF`; in code without the catalog,
-`linecaster.data.DEFAULT_POLICY`), and `page-layers-described`, the same with descriptions in the body. Components and pipelines name a policy by `id` (`--policy`);
+`linecaster.data.DEFAULT_POLICY`), `page-layers-described`, the same with descriptions in the body, and `page-layers-footnotes-last`, the same
+with footnotes in the notes layer, which a benchmark's texts hold after the body. Components and pipelines name a policy by `id` (`--policy`);
 `linecaster.catalog.registry.rendering_policy` resolves it. A policy decides layers, never text: what a text is
 written as is its strategy's.
 
