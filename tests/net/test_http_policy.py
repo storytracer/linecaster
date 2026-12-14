@@ -827,6 +827,23 @@ def test_a_fetcher_that_cannot_be_made_leaves_no_thread_behind(tmp_path):
     assert sum(1 for t in threading.enumerate() if t.name == "linecaster-http") == before
 
 
+def test_a_fetchers_clients_share_one_tls_context(monkeypatch):
+    """A proxy's client is made when the first request through it has its turn, and a TLS context takes tens of
+    milliseconds to make (it reads the certificate store): the clients take the fetcher's one context, so that request
+    leaves at its turn and not that much nearer to the proxy's next one."""
+    import ssl
+
+    made, create = [], ssl.create_default_context
+    monkeypatch.setattr(ssl, "create_default_context", lambda *a, **k: made.append(1) or create(*a, **k))
+    f = HTTPFetcher(trust_env=False)
+    try:
+        for port in (1, 2):
+            f._proxy_client(f"http://127.0.0.1:{port}")
+        assert len(made) == 1
+    finally:
+        f.close()
+
+
 @pytest.mark.parametrize("body, html", [
     (b'{"id": "m"}', False), (b"[1]", False), (b'<?xml version="1.0"?><alto/>', False), (b"png", False),
     (b"\xff\xd8\xff\xe0jpeg", False), (b'<?xml version="1.0"?><!DOCTYPE html><html></html>', True),

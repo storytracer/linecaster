@@ -62,6 +62,23 @@ lease time (a stalled process) finds at its next renew that its lease file is go
 worker) or older than the lease time; it gives the resource up and logs a WARNING, `lease on proxies/<id> expired (no
 renew within the lease time)`.
 
+**Slot claims.** A worker slot's claim (kind `slots`) takes the same three steps, but step 3 is decided by the
+storage instead of the names, because a process keeps its worker identity and no renew settles a race afterwards. The
+claim wins only when, in the listing after its write, every other process's valid lease on the slot
+
+- has a strictly later modification time than its own, and
+- is a claim still: its record says `claimed`. A renew rewrites the record without it and moves the file's time, so
+  a lease that reads otherwise belongs to a process that won the slot before.
+
+Of two claims, the one whose write the storage took second lists after both writes, sees the other's lease at a time
+not later than its own, and loses: at most one process holds a slot, however long a process is held up between
+taking its lease's name and writing it. A claim reads another lease's record only when it competes with one. What one
+listing cannot decide is listed again after pauses of 0.01, 0.05, 0.25 and 1 s (`SLOT_SETTLE_PAUSES`): leases listed
+at the same time (the later name loses at once, the earliest waits until the others have deleted theirs) and a lease
+whose record cannot be read yet. A claim still undecided after the last pause, or whose storage lists no modification
+time, is lost. A process whose claim is lost deletes its lease and tries the next slot, so a slot can stay free for a
+while; it is never held twice.
+
 **Marks.** A mark holds for a resource in a scope (a host, or `*` for every scope) for `ttl` seconds from its file's
 modification time. It is written once and never changed; whoever sees it expired deletes it, past its `keep`
 seconds if it has them: a mark with `keep` stays readable that long after its end, no longer holding, so its data
@@ -201,6 +218,11 @@ folder to hand over empty). `clean --leases --marks` and `purge` remove the same
 - **One owner per resource**, as long as workers renew within the lease time. A worker stalled for longer than that
   (a frozen process, a storage outage) can briefly share a resource with the worker that claimed it meanwhile, until
   one of them renews and gives it up (at most a renew interval).
+- **One process per worker slot**, where the storage lists every completed write and stamps writes in the order it
+  takes them (a local or shared file system, whose clock is not set back meanwhile). An object store stamps a write
+  with the second its request began: two claims in one second are told apart by their names after the pauses above,
+  and only a claim whose request began in an earlier second than another's and ended after that one had listed can
+  still take a slot twice.
 - **Per-proxy limits hold across workers**, since only the owner sends requests through a proxy and it enforces the
   limits locally.
 - **Liveness comes from storage modification times**, compared with the reader's clock. The storage must list

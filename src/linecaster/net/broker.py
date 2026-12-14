@@ -21,6 +21,14 @@ its own lease is gone or older than ``LEASE_TTL`` (it went that long without a r
 expired. One that finds an earlier valid lease than its own (two claims at once both believed they won, when one
 listed before the other's write had landed) gives it up too: it lost the claim race, and takes another.
 
+A **slot's** claim is decided by the storage, not by the names, because nothing settles it afterwards (a process keeps
+its worker identity): after its write a claim wins only when every other process's valid lease on the slot was written
+strictly later than its own, by the modification times the storage lists, and is still a claim (a lease its holder
+renewed is a won one). Of two claims the one written second lists after both writes, so it sees the first and loses:
+at most one wins. Leases written at the same listed time cannot be ordered: the later name loses at once, the earliest
+lists again a few times (``SLOT_SETTLE_PAUSES``) until the others have deleted theirs, and loses if they stay
+(``Broker._wins_slot``).
+
 A **mark** says that something holds for a resource in a scope (a host, or ``*`` for every scope) until a time: it
 lasts ``ttl`` seconds from its file's modification time. Marks are written once and never changed; whoever sees one
 expired deletes it, after its ``keep`` seconds past its end if it has them (its data stays readable that long, e.g. a
@@ -74,6 +82,9 @@ SLOTS = "slots"
 #: slot leases claimed within this many seconds before a process looks for a slot are its peers' (processes started
 #: with it); older valid ones belong to a run before it (one stopped moments ago), whose slots its search skips
 SLOT_PEERS_SECONDS = 60.0
+#: the pauses before a slot's claim lists again while it cannot be decided (another claim written at the same listed
+#: time, or one whose file is being written); undecided after the last, the claim is lost
+SLOT_SETTLE_PAUSES = (0.01, 0.05, 0.25, 1.0)
 #: the scope of a mark that holds in every scope
 EVERY_SCOPE = "*"
 _STAMP = len("20261109T101500123Z")
@@ -388,12 +399,19 @@ class Broker:
         return valid
 
     def _claim(self, kind: str, rid: str, holder: str) -> str | None:
-        """Claims ``kind``/``rid`` for ``holder``: the lease's name if it won, else None."""
+        """Claims ``kind``/``rid`` for ``holder``: the lease's name if it won, else None. A resource goes to the
+        earliest valid lease by name (a race that two won is settled at the next ``renew``), a slot to the lease the
+        storage has as written first (``_wins_slot``), which at most one claim is."""
         prefix = f"{kind}/{rid}/leases/"
         if any(h != holder for _, h, _ in self._valid(self._list(prefix), prefix)):
             return None
         name = self._lease_name(holder)
         self._write(prefix + name, {"holder": holder, "claimed": self.clock()})
+        if kind == SLOTS:
+            if self._wins_slot(prefix, name, holder):
+                return name
+            self._rm(prefix + name)
+            return None
         valid = self._valid(self._list(prefix), prefix, own=name)
         winner = valid[0] if valid else None
         if winner is not None and winner[2] == name:
@@ -403,6 +421,60 @@ class Broker:
             return name
         self._rm(prefix + name)
         return None
+
+    def _wins_slot(self, prefix: str, name: str, holder: str) -> bool:
+        """Whether the slot lease ``name``, just written, holds the slot: in a listing made after the write, every
+        other holder's valid lease under ``prefix`` has a strictly later modification time and is a claim still (its
+        record says ``claimed``; a renewed lease, whose time the renew moved, is a won one).
+
+        At most one claim wins. Of two claims, the one whose write the storage took second lists after both writes:
+        it sees the other's lease, at a time not later than its own, and loses, unless the other has deleted its
+        lease (it lost) or renewed it (it won, which its record says). This holds whenever the storage lists what was
+        written and its modification times do not decrease from one write to the next; the names (the claimants'
+        clocks, read before their writes) take no part.
+
+        What a listing cannot decide is listed again after each of ``SLOT_SETTLE_PAUSES``: a lease at the same listed
+        time as this one (of those the later name loses at once, so the earliest waits for the others to delete
+        theirs), and one whose record cannot be read (its file is being written). Still undecided after the last
+        pause, or without a modification time to compare, the claim is lost: the slot may then stay free, and is
+        never held twice."""
+        own = prefix + name
+        for pause in (*SLOT_SETTLE_PAUSES, None):
+            listing = self._list(prefix)
+            mine = modified(listing[own]) if own in listing else None
+            if mine is None:
+                return False                                  # deleted meanwhile, or no time to compare
+            undecided = False
+            for _, h, other in self._valid(listing, prefix, own=name):
+                if h == holder:
+                    continue
+                state, when = self._lease_state(prefix + other), modified(listing[prefix + other])
+                if state == "gone":
+                    continue
+                if state == "unreadable":                     # its time is not its write's yet
+                    undecided = True
+                elif state == "renewed" or when is None or when < mine or (when == mine and other < name):
+                    return False                              # its holder won the slot before, or will
+                elif when == mine:
+                    undecided = True
+            if not undecided:
+                return True
+            if pause is not None:
+                time.sleep(pause)
+        return False
+
+    def _lease_state(self, path: str) -> str:
+        """What the lease at ``path`` is now: ``claimed`` (as its claim wrote it), ``renewed`` (rewritten by its
+        holder since: its record has no ``claimed``), ``gone`` (deleted: its claim lost, or its holder handed over)
+        or ``unreadable`` (being written)."""
+        try:
+            with self.folder.open(path) as f:
+                record = json.load(f)
+        except FileNotFoundError:
+            return "gone"
+        except (OSError, ValueError):
+            return "unreadable"
+        return "claimed" if isinstance(record, dict) and "claimed" in record else "renewed"
 
     def claim(self, kind: str, rid: str) -> bool:
         """Claims a resource for this worker: True if it holds it now (also when it held it already).

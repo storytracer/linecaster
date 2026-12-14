@@ -2,6 +2,30 @@
 
 Measurements, decisions and open questions, newest first.
 
+## A worker slot held by one process: the claim decided by the storage's times (2026-12-14; aarch64 machine)
+
+- **The race of the slot claim** (the entry on tests that fail now and then, below) is closed for slots; resource
+  claims are unchanged, since `renew` settles theirs. A slot's claim wins only if every other holder's lease was
+  written strictly later by the listed modification times and its record still says `claimed`; the names take no
+  part. Of two claims the one written second lists after both writes and loses.
+- **Rejected**: giving a slot up at a later renew (the worker's name would change under its heartbeat and proxy
+  leases, and both would send meanwhile), and a fixed settle wait on every claim.
+- **Measured** with 16 claims for one slot at once beside 40 busy processes on 20 cores, a local file system:
+  before, 4 of 400 rounds ended with a slot held twice (13 of 400 in an earlier run); after, 0 of 2000, and every
+  round ended on slots 0 to 15. Of 153,397 claims written, 1,251 paused 10 ms and 2 paused 50 ms before they were
+  decided (leases at the same listed time, or a lease file not yet written); none reached the 1 s pause. A first
+  version that gave way to a half-written earlier lease left a slot free in 2 of 2000 rounds.
+- **Not validated**: object stores, which stamp a write with the second its request began (claims within one
+  second are settled by the pauses; a claim whose request began in an earlier second and ended after the other had
+  listed can still take a slot twice); shared file systems.
+- **`test_two_workers_share_the_proxies_and_their_rate_limits`: one cause found.** A proxy's client was made after
+  its first request's turn, with two TLS contexts of its own; under load (40 busy processes, 6 copies of the test
+  at once) that request arrived about 80 ms after its turn, later ones about 4 ms, and 22 of 48 runs failed the
+  spacing of the first two arrivals. With one TLS context per fetcher: 0 of 120 (one proxy per worker) and 0 of 48
+  (fair share), a first request at most 21 ms after its turn. One failure of the fair-share variant in 25 further
+  runs of the whole suite (first two arrivals 0.109 s apart) is not explained: it did not come again with the
+  turns logged. An unchecked lead: `ProxyPool.pick` reads its clock before it takes the pool's lock.
+
 ## Footnotes at the foot of the page: the notes layer in a benchmark's texts (2026-12-14; aarch64 machine)
 
 - **The problem.** A ground truth may list a footnote beside the passage that refers to it, while the page, and

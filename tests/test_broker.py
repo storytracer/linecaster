@@ -205,6 +205,68 @@ def test_brokers_started_together_claim_distinct_slots_in_one_attempt_each(tmp_p
     assert sum(b.slot_claims for b in racing) > n                               # claims raced for the same slots
 
 
+@pytest.mark.parametrize("then", ["nothing", "renewed", "same time"])
+def test_a_slot_claim_that_lands_after_another_has_won_loses_whatever_its_name(tmp_path, monkeypatch, then):
+    """One process takes its lease's name and is held up before its write; another claims the slot meanwhile, sees
+    only its own lease and wins. The first one's lease then lands with the earlier name: it loses all the same,
+    because the storage has it as written later, and takes the next slot. Also when the winner has renewed before the
+    late one lists (its lease's time moved past the late one's: its record says it is no claim any more), and when
+    the storage lists both at the same time (it cannot order them, and the other's lease stays)."""
+    monkeypatch.setattr(brokers, "SLOT_SETTLE_PAUSES", (0.0, 0.0))
+    named, won = threading.Event(), threading.Event()
+    quick = Broker(str(tmp_path), machine="m")
+
+    class HeldUp(Broker):
+        def _write(self, path, record):
+            if not path.startswith("slots/m/0/"):
+                return super()._write(path, record)
+            named.set()                                                  # the name is taken: the earlier one
+            assert won.wait(10)                                          # the other claims and wins meanwhile
+            super()._write(path, record)
+            if then == "renewed":
+                quick.renew()
+            elif then == "same time":
+                for lease in (tmp_path / "slots" / "m" / "0" / "leases").iterdir():
+                    os.utime(lease, (1_800_000_000, 1_800_000_000))
+
+    late = HeldUp(str(tmp_path), machine="m", clock=lambda: time.time() - 1)   # its name: a second earlier
+    thread = threading.Thread(target=lambda: late.worker)
+    thread.start()
+    assert named.wait(10)
+    assert quick.worker == "m-0"
+    won.set()
+    thread.join()
+    assert late.worker == "m-1"
+    (name,) = leases(tmp_path, "slots", "m/0")                           # the late one deleted its lease
+    assert name.endswith(f"-{quick._token}.json")
+
+
+def test_two_slot_claims_the_storage_lists_at_the_same_time_one_wins(tmp_path):
+    """Both write before either lists, and the storage lists both leases at the same time (an object store's seconds):
+    the later name loses at once, the earlier one lists again until that lease is deleted, and wins. The slot is
+    taken, by one."""
+    barrier = threading.Barrier(2, timeout=10)
+
+    class Racing(Broker):
+        def _write(self, path, record):
+            if not path.startswith("slots/m/0/"):
+                return super()._write(path, record)
+            barrier.wait()                                               # both listed before either wrote
+            super()._write(path, record)
+            os.utime(tmp_path / path, (1_800_000_000, 1_800_000_000))
+            barrier.wait()                                               # both wrote before either lists
+
+    racing = [Racing(str(tmp_path), machine="m") for _ in range(2)]
+    threads = [threading.Thread(target=lambda b=b: b.worker) for b in racing]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(b.worker for b in racing) == ["m-0", "m-1"]
+    (name,) = leases(tmp_path, "slots", "m/0")
+    assert name.endswith(f"-{next(b for b in racing if b.worker == 'm-0')._token}.json")
+
+
 def test_a_quick_relaunch_takes_the_free_slots_past_a_stopped_runs_leases(tmp_path):
     """A run of 100 workers, started an hour ago, stopped a minute ago (its slot leases are still valid, nobody handed
     over): 64 processes of the relaunch, worker indexes 0-63, each take the k-th free slot, 64 distinct slots at one

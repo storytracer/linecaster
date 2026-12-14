@@ -1017,6 +1017,7 @@ class HTTPFetcher:
         self.first_wait, self.max_pause = first_wait, max_pause
         self._pauses: dict[str, Pause] = {}                 # host -> its pause (direct)
         self._totals: dict[str, PauseTotal] = {}            # host -> what counts toward its max_pause
+        self._tls = None                                    # the TLS context of every client (``_new_client``)
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, name="linecaster-http", daemon=True)
         self._thread.start()
@@ -1045,10 +1046,17 @@ class HTTPFetcher:
         the pause and the breaker (``_turn``), this fetcher's rate limits unless ``rate_limited`` is False (a proxy's
         client: the proxy pool spaces its requests, ``ProxyPool.pick``), a pause begun meanwhile (``_hold``), then the
         attempt's deadline starts; after its headers the statuses that pause or stop (``_headers``), the body read
-        within the deadline, the trace (``_read``)."""
+        within the deadline, the trace (``_read``).
+
+        The fetcher's clients share one TLS context, made with the first. Making one reads the certificate store,
+        which takes tens of milliseconds, and a proxy's client is made when its first request has its turn
+        (``_proxy_turn``): with a context of its own that request would leave that much after its turn, and the next
+        one through the proxy that much too soon after it."""
         import httpx
 
         config, limiter = self.config, self._limiter if rate_limited else None
+        if self._tls is None:
+            self._tls = httpx.create_ssl_context(verify=config.verify_ssl, trust_env=config.trust_env)
         if config.use_fake_user_agent:
             from fake_useragent import UserAgent
 
@@ -1067,7 +1075,7 @@ class HTTPFetcher:
             response.append(_attempt_finished(config.attempt_timeout, config.attempt_min_rate))
         request.append(_after)
         response.append(_read)
-        return httpx.AsyncClient(headers={"User-Agent": agent}, timeout=config.timeout, verify=config.verify_ssl,
+        return httpx.AsyncClient(headers={"User-Agent": agent}, timeout=config.timeout, verify=self._tls,
                                  follow_redirects=True, http2=True, proxy=proxy, trust_env=config.trust_env,
                                  limits=httpx.Limits(max_keepalive_connections=config.max_keepalive_connections),
                                  event_hooks={"request": request, "response": response})

@@ -14,6 +14,27 @@ the tags; the first is `v0.1.0`.
   output that has it at the foot of the page without counting the position as errors. A benchmark opts in by naming
   the policy; the scores of every other benchmark stay as they are.
 
+### Fixed
+
+- **Two processes could take the same worker slot.** A slot went to the lease with the earliest name, and a name is
+  the claimant's clock read before its write: a process held up between the two could write the earlier name after
+  another had listed and won, and both were the same worker, sharing its heartbeat and its proxies and sending
+  twice the rate through them. A slot's claim is now decided by the storage: it wins only when every other
+  process's lease on the slot was written strictly later, by the modification times the storage lists, and is
+  still a claim (a renewed lease is a won one). Leases listed at the same time are settled by their names after
+  short pauses. The broker's layout and records are unchanged.
+- **The first request through a proxy left after its turn.** A proxy's client is made when its first request has
+  its turn, and each client made its own TLS contexts (tens of milliseconds), so that request and the next one
+  through the proxy reached the host that much closer together than the rate limit allows. A fetcher's clients now
+  share one TLS context.
+
+### Changed
+
+- **A slot claim that competes with another reads the other lease's record and may pause** (0.01 to 1 s,
+  `SLOT_SETTLE_PAUSES`) before it is decided; a claim that cannot be decided is lost and the process takes the next
+  slot, so a slot number can stay free. Processes with distinct worker indexes claim as before, with four listings
+  and one write.
+
 ### Changed outputs
 
 - **The texts `full` and `body` and the elements include the notes layer**, after the body. Nothing shipped put
