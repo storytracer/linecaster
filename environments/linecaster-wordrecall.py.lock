@@ -555,7 +555,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.16.1"
+version = "0.16.2"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },

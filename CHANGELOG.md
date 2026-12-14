@@ -6,9 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.16.2 (2026-12-14)
+
 Scoring is outsourced, and says so: every scorer's entry states where its number comes from, in an order of
 preference, and the word scores a public OCR leaderboard reports are computed by that leaderboard's own code. No
-score changes.
+score changes. Tried on an aarch64 machine; not tried on an x86_64 machine (NOTES.md).
 
 ### Upgrade notes
 
