@@ -2580,12 +2580,15 @@ each defines a scheme of the data model and that <code>role</code>, <code>status
 (<a href="../data-model/#classifications">data model</a>). The content roles' PAGE-XML types, region labels and default layers
 stay in code (<code>linecaster.data.policy.ROLES</code>); the role vocabulary's page shows them.</p>
 <h3 id="toolchain-toolchainsidyaml">Toolchain (<code>toolchains/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#toolchain-toolchainsidyaml" title="Permanent link">&para;</a></h3>
-<p>A toolchain is a set of programs a machine may lack, pinned so that every machine installs the same ones
+<p>A toolchain is a set of programs or shared libraries a machine may lack, pinned so that every machine installs the same ones
 (<code>ToolchainDoc</code>): its <code>platforms</code>; its <code>parts</code>, each of a <code>kind</code> linecaster implements (<code>conda</code>: the explicit list
 of a channel's packages for each platform with the SHA-256 of every file, unpacked by a pinned micromamba;
 <code>texlive</code>: a scheme and packages from the frozen repository of a finished TeX Live year, the installer and the
-package database pinned by SHA-512); its <code>bin</code> folders; the programs it <code>provides</code>, with the pattern each one's
-version output must match; and a <code>probe</code> (files its <code>kpsewhich</code> must find).</p>
+package database pinned by SHA-512; <code>deb</code>: a Debian package of its publisher's repository for each platform with
+its SHA-256, unpacked and never run); its folders of programs (<code>bin</code>) and of shared libraries (<code>lib</code>); the programs
+it <code>provides</code>, with the pattern each one's version output must match; the <code>libraries</code> it must hold; a <code>probe</code>
+(files its <code>kpsewhich</code> must find); optionally where it is applied (<code>applies</code>); and the <code>terms</code> of what it installs,
+shown before anything is downloaded.</p>
 <ul>
 <li><strong>An entry is data.</strong> Nothing it says is run as a command. linecaster downloads only the URLs it names, from
   their publishers, and checks every file before an installer sees it; it hosts and redistributes none of them.</li>
@@ -2593,8 +2596,14 @@ version output must match; and a <code>probe</code> (files its <code>kpsewhich</
   root; <code>check ID</code> says whether it is complete (exit code 1 if not); <code>path ID</code> prints its folder; <code>list</code> names
   them all. Nothing installs a toolchain in passing.</li>
 <li><strong>Its hash</strong> covers every pin and names its folder, so a changed toolchain installs beside the old one.</li>
-<li><strong>Requiring one.</strong> A scorer names the toolchains it needs under <code>requires</code>. Its hash covers theirs, a scoring
-  stops with the install command where one is missing, and the scorer takes its programs from there alone.</li>
+<li><strong>Requiring one.</strong> A scorer or a preset names the toolchains it needs under <code>requires</code>, and its hash covers
+  theirs. A scoring stops with the install command where one is missing, and the scorer takes its programs from
+  there alone. A preset's server gets its toolchains first on its paths, and the run stops with the install command
+  before the server is built; a server in a container gets none.</li>
+<li><strong>Applied only where it holds.</strong> CUDA's compatibility libraries are applied only on a machine whose NVIDIA
+  driver supports an older CUDA and takes them (<code>applies</code>), because libraries older than the driver stop CUDA from
+  initializing. Where the condition does not hold, the toolchain is neither applied nor needed. The log says
+  which, and the run record lists each required toolchain with <code>applied</code> and <code>reason</code>.</li>
 </ul>
 <h3 id="scorer-scorersidyaml">Scorer (<code>scorers/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#scorer-scorersidyaml" title="Permanent link">&para;</a></h3>
 <p>A scorer turns one comparison of ground truth and output into values under a published definition

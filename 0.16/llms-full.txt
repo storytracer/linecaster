@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.16.2`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.16.3`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -1198,7 +1198,7 @@ one subject each and link to the page that explains it.
 | **rate** | A number of a scoring over many pages or elements: a scorer's values summed and divided as its entry says (`cer`, `teds`, `recall`). A rate has a name of its own, and a rate of a text, an element or a table also names the text and the lane (`cer_full_diplomatic`). |
 | **value** (of a score record) | One number a scorer gives for one comparison (substitutions, a table's TEDS, the words found). Rates are computed from values and never stored. |
 | **summary** (of a page) | What a scoring keeps of a page besides its score records: whether the run lacks it or failed on it, its slices and profile, and, where a benchmark asks, the words per content role (`role_words`) and the role confusion of regions (`confusion`). |
-| **toolchain** | Programs linecaster does not hold and a machine may lack (a TeX installation, ImageMagick), pinned file by file in a catalog entry and installed into linecaster's cache by `linecaster toolchains install`. An entry that needs one requires it (`requires`), and its hash covers the toolchain's. |
+| **toolchain** | Programs or shared libraries linecaster does not hold and a machine may lack (a TeX installation, ImageMagick, CUDA's compatibility libraries), pinned file by file in a catalog entry and installed into linecaster's cache by `linecaster toolchains install`. A scorer or preset that needs one requires it (`requires`), and its hash covers the toolchain's. |
 | **scorer package** | A package that hosts reference scorers (`linecaster-dinglehopper`), with an environment of its own, as an engine package hosts engines. |
 | **score record** | One scorer's values for one comparison: a page's text in one lane, an element, a table, a formula, a page's reading order. It names its scorer with the hash, and every rate is derived from the values. |
 | **evidence record** | A measurement of a preset or recipe with its source: the run, the benchmark and the scoring it was measured with. Kept by an evaluation, never in the catalog. |
@@ -4088,12 +4088,15 @@ stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows 
 
 ### Toolchain (`toolchains/<id>.yaml`)
 
-A toolchain is a set of programs a machine may lack, pinned so that every machine installs the same ones
+A toolchain is a set of programs or shared libraries a machine may lack, pinned so that every machine installs the same ones
 (`ToolchainDoc`): its `platforms`; its `parts`, each of a `kind` linecaster implements (`conda`: the explicit list
 of a channel's packages for each platform with the SHA-256 of every file, unpacked by a pinned micromamba;
 `texlive`: a scheme and packages from the frozen repository of a finished TeX Live year, the installer and the
-package database pinned by SHA-512); its `bin` folders; the programs it `provides`, with the pattern each one's
-version output must match; and a `probe` (files its `kpsewhich` must find).
+package database pinned by SHA-512; `deb`: a Debian package of its publisher's repository for each platform with
+its SHA-256, unpacked and never run); its folders of programs (`bin`) and of shared libraries (`lib`); the programs
+it `provides`, with the pattern each one's version output must match; the `libraries` it must hold; a `probe`
+(files its `kpsewhich` must find); optionally where it is applied (`applies`); and the `terms` of what it installs,
+shown before anything is downloaded.
 
 - **An entry is data.** Nothing it says is run as a command. linecaster downloads only the URLs it names, from
   their publishers, and checks every file before an installer sees it; it hosts and redistributes none of them.
@@ -4101,8 +4104,14 @@ version output must match; and a `probe` (files its `kpsewhich` must find).
   root; `check ID` says whether it is complete (exit code 1 if not); `path ID` prints its folder; `list` names
   them all. Nothing installs a toolchain in passing.
 - **Its hash** covers every pin and names its folder, so a changed toolchain installs beside the old one.
-- **Requiring one.** A scorer names the toolchains it needs under `requires`. Its hash covers theirs, a scoring
-  stops with the install command where one is missing, and the scorer takes its programs from there alone.
+- **Requiring one.** A scorer or a preset names the toolchains it needs under `requires`, and its hash covers
+  theirs. A scoring stops with the install command where one is missing, and the scorer takes its programs from
+  there alone. A preset's server gets its toolchains first on its paths, and the run stops with the install command
+  before the server is built; a server in a container gets none.
+- **Applied only where it holds.** CUDA's compatibility libraries are applied only on a machine whose NVIDIA
+  driver supports an older CUDA and takes them (`applies`), because libraries older than the driver stop CUDA from
+  initializing. Where the condition does not hold, the toolchain is neither applied nor needed. The log says
+  which, and the run record lists each required toolchain with `applied` and `reason`.
 
 ### Scorer (`scorers/<id>.yaml`)
 
@@ -6506,6 +6515,7 @@ Programs a machine may lack, pinned so that every machine installs the same ones
 
 | Toolchain | Provides | Platforms | Installed size |
 |---|---|---|---|
+| [`cuda-compat-13.2`](toolchains/cuda-compat-13.2.md) | `libcuda.so.1`, `libnvidia-ptxjitcompiler.so.1`, `libnvidia-nvvm.so.4` | linux-aarch64, linux-x86_64 | 430 MB |
 | [`texlive-imagemagick-ghostscript`](toolchains/texlive-imagemagick-ghostscript.md) | `pdflatex`, `kpsewhich`, `magick`, `gs` | linux-aarch64, linux-x86_64 | 850 MB |
 
 ## 📖 Vocabularies
