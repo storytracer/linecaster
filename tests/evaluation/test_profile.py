@@ -91,13 +91,33 @@ def test_letters_of_another_script_than_the_language_s():
     assert page_profile(truth(("p", "paragraph", ["日本語のテキスト"])))["other_script_characters"] == 0
 
 
-def test_the_language_recorded_for_a_passage_holds_for_it():
-    t = truth(("p", "paragraph", ["The word λόγος means reason."]), ("q", "paragraph", ["Ἐν ἀρχῇ ἦν ὁ λόγος"]),
-              language="en")
-    t.classify(0, span("p_l0", 9, 14), "language", "el")
+def test_a_passage_s_own_language_does_not_exempt_its_letters_of_another_script():
+    """The page's language decides what another script is: a quotation counts whether the source marked it or not."""
+    unmarked = truth(("p", "paragraph", ["The word λόγος means reason."]), ("q", "paragraph", ["Ἐν ἀρχῇ ἦν ὁ λόγος"]),
+                     language="en")
+    marked = truth(("p", "paragraph", ["The word λόγος means reason."]), ("q", "paragraph", ["Ἐν ἀρχῇ ἦν ὁ λόγος"]),
+                   language="en")
+    marked.classify(0, span("p_l0", 9, 14), "language", "el")
+    marked.classify(0, "q", "language", "el")
+    assert page_profile(unmarked)["other_script_characters"] == 19
+    assert page_profile(marked)["other_script_characters"] == 19
+    # the page's own language holds before the one given; the one given holds where the page records none
+    assert page_profile(marked, "el")["other_script_characters"] == 19
+    regions_only = truth(("p", "paragraph", ["The word means reason."]), ("q", "paragraph", ["Ἐν ἀρχῇ ἦν ὁ λόγος"]))
+    regions_only.classify(0, "p", "language", "en")
+    regions_only.classify(0, "q", "language", "el")
+    assert page_profile(regions_only, "en")["other_script_characters"] == 14
+    assert page_profile(regions_only, "el")["other_script_characters"] == 18
+
+
+def test_long_tail_letters_are_judged_in_their_passage_s_language():
+    t = truth(("p", "paragraph", ["He wrote бѣ and λόγος."]), ("q", "paragraph", ["Εν αρχή ην ο λόγος"]), language="en")
+    assert page_profile(t)["long_tail_characters"] == 0               # unmarked: other scripts, not judged
+    t.classify(0, span("p_l0", 9, 11), "language", "ru")
     t.classify(0, "q", "language", "el")
-    assert page_profile(t)["other_script_characters"] == 0
-    assert page_profile(t, "ru")["other_script_characters"] == 0                     # the page's own language holds
+    got = page_profile(t)
+    assert got["long_tail_characters"] == 1                          # the yat, as Russian; the Greek is usual Greek
+    assert got["other_script_characters"] == 2 + 5 + 14              # and all of it is another script on the page
 
 
 def test_long_tail_letters_are_those_outside_the_language_s_exemplar_characters():

@@ -5,15 +5,18 @@ when asked and never stored in a page record: the ground truth keeps what the pa
 from it.
 
 The text a profile reads is the page's read lines as the default rendering policy shows them (lines and regions it
-puts nowhere left out), each as transcribed. The language that holds for a passage is the one recorded for it (a span
-of a line, the line, its region, the page: ``Transcription.written``), else the ``language`` given. The two
-dimensions of characters compare the passage with what Unicode's CLDR says of its language (``linecaster.text.cldr``):
+puts nowhere left out), each as transcribed. The two dimensions of characters compare it with what Unicode's CLDR
+says of a language (``linecaster.text.cldr``), each with the language its question is about:
 
-* ``other_script_characters``: the scripts the language is written in; for a passage without a language CLDR
-  lists, the dominant script of the page's text;
-* ``long_tail_characters``: the language's exemplar characters (the main and the auxiliary set); a passage without
-  a language CLDR has exemplar characters for is not judged, and a page none of whose letters could be judged has
-  the value ``None`` (reported as ``unrecorded``).
+* ``other_script_characters`` asks whether the page mixes scripts, so every letter is compared with the scripts of
+  the **page's** language: the one recorded for the page, else the ``language`` given; without a language CLDR
+  lists, the dominant script of the page's text. A language recorded for a passage (a quotation marked as Greek)
+  does not exempt its letters: whether a source marks its foreign passages must not decide what a page mixes;
+* ``long_tail_characters`` asks whether a letter is unusual in its own language, so each passage is compared with
+  the exemplar characters (the main and the auxiliary set) of the language recorded for it (a span of a line, the
+  line, its region, the page: ``Transcription.written``), else the ``language`` given; a passage without a language
+  CLDR has exemplar characters for is not judged, and a page none of whose letters could be judged has the value
+  ``None`` (reported as ``unrecorded``).
 
 Import-light, like the rest of ``linecaster.evaluation``.
 """
@@ -38,11 +41,12 @@ PROFILE: dict[str, str] = {
     "formulas": "the formulas: formula regions and formula spans of lines",
     "footnotes": "the regions with a note's role (footnote, footnote_continued, endnote) and the note_of links",
     "digit_share": "the decimal digits (Unicode Nd) among the characters of the page's text that are not spaces",
-    "other_script_characters": "the letters in a script other than those the passage's language is written in "
-                               "(CLDR; without a language CLDR lists: other than the page's dominant script)",
-    "long_tail_characters": "the letters of the language's own scripts that are not written with its exemplar "
-                            "characters (CLDR: main and auxiliary), NFC and lowercased; None where no letter of the "
-                            "page has a language with exemplar characters",
+    "other_script_characters": "the letters in a script other than those the page's language is written in (CLDR; "
+                               "the language recorded for the page, else the one given; without a language CLDR "
+                               "lists: other than the page's dominant script), whatever language a passage records",
+    "long_tail_characters": "the letters of their passage's language's own scripts that are not written with its "
+                            "exemplar characters (CLDR: main and auxiliary), NFC and lowercased; None where no "
+                            "letter of the page has a language with exemplar characters",
 }
 #: the roles of pictures: those whose region label is picture or chart and that a rendering shows
 PICTURE_ROLES = frozenset(r for r, (_, label, layer) in ROLES.items() if label in ("picture", "chart")
@@ -88,7 +92,7 @@ def _passages(gt: Transcription, lines, language: str | None) -> list[tuple[str,
 
 def page_profile(gt: Transcription, language: str | None = None) -> dict[str, Any]:
     """The profile of a page with ground truth ``gt`` (``PROFILE``'s dimensions, in its order); ``language`` (BCP 47)
-    holds where the ground truth records none."""
+    holds where the ground truth records none (for the page, for a passage)."""
     from linecaster.evaluation.tables import table_kind
     from linecaster.evaluation.truth import NOTE_ROLES
     from linecaster.text import cldr
@@ -116,10 +120,12 @@ def page_profile(gt: Transcription, language: str | None = None) -> dict[str, An
     non_space = len(_NON_SPACE.findall(whole))
     fallback = dominant_script(whole)
     fallback_scripts = cldr.script_parts(fallback) if fallback else frozenset()
+    page_language = gt.written("", "language") or language
+    page_scripts = (cldr.language_scripts(page_language) if page_language else None) or fallback_scripts
     other = long_tail = 0
     judged = False
     for text, lang in _passages(gt, [(ln, text) for ln, text, _ in lines], language):
-        expected = (cldr.language_scripts(lang) if lang else None) or fallback_scripts
+        own = (cldr.language_scripts(lang) if lang else None) or fallback_scripts
         standard = cldr.exemplars(lang) if lang else None
         for g in _GRAPHEME.findall(unicodedata.normalize("NFC", text)):
             if not _is_letter(g[0]):
@@ -127,9 +133,9 @@ def page_profile(gt: Transcription, language: str | None = None) -> dict[str, An
             script = script_of(g[0])
             if script is None:
                 continue
-            if script not in expected:
+            if script not in page_scripts:
                 other += 1
-            elif standard is not None:
+            if script in own and standard is not None:
                 judged = True
                 if not cldr.is_exemplar(g, standard):
                     long_tail += 1
