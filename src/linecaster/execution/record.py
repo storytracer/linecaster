@@ -118,10 +118,13 @@ def _run_id() -> str:
 class CatalogEntry(_Record):
     """A catalog entry the run used, as this release has it (entries carry no edition since 0.10)."""
 
-    kind: Literal["preset", "recipe", "policy", "conventions", "strategy"]
+    kind: Literal["preset", "recipe", "policy", "conventions", "strategy", "toolchain"]
     id: str
     sha256: str = Field(description="the hash of its functional content (catalog.index)")
     settings: dict[str, Any] = Field(description="its functional content: what the hash covers")
+    applied: bool | None = Field(None, description="a toolchain: whether it applies on the machine that launched the "
+                                                   "run (a server decides again where it starts, and logs it)")
+    reason: str | None = Field(None, description="a toolchain: why it applies there or does not")
 
 
 class RunRecord(_Record):

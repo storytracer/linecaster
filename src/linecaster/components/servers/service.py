@@ -78,6 +78,11 @@ class VendorServer(Contracted, PipelineStep):
             raise PipelineConfigError(f"VendorServer: preset {r.ref} names no command or health URLs")
         self.preset, self.ref = preset, r.ref
         self.serve = serve
+        #: the toolchains the preset requires (ids); the variables of those that apply here and whether each was
+        #: applied (``prepare`` decides, before the service starts)
+        self.requires = tuple(t["id"] for t in r.content.get("requires") or ())
+        self._toolchain_env: dict[str, str] = {}
+        self.toolchains: list[dict] = []
         pin = r.content.get("model")
         model = catalog().model(pin["id"]) if pin else None
         self.weights = ({"model": model.id, "source": model.source.model_dump(), "revision": pin["revision"],
@@ -117,6 +122,12 @@ class VendorServer(Contracted, PipelineStep):
         env["PATH"] = os.pathsep.join(([os.path.join(self._env_dir, "bin")] if self._env_dir else [])
                                       + [p for p in env.get("PATH", "").split(os.pathsep)
                                          if p and os.path.realpath(p) != own])
+        from linecaster.components.servers.provision import with_toolchains
+
+        for variable in ("PATH", "LD_LIBRARY_PATH"):       # the required toolchains that apply here: first
+            value = with_toolchains(self._toolchain_env, variable, env.get(variable))
+            if value:
+                env[variable] = value
         if self._env_dir:                                   # the server environment's CUDA libraries
             from linecaster.components.servers.provision import ld_library_path
 
@@ -133,7 +144,10 @@ class VendorServer(Contracted, PipelineStep):
     def prepare(self) -> str | None:
         """Fetch the weights the service reads: vLLM's model folder (returned), or a vendor's ``weights_dir``."""
         from linecaster.catalog.fetch import check, hf_snapshot
+        from linecaster.components.servers.provision import use_toolchains
 
+        # before anything is fetched or started: a toolchain that applies here and is not installed stops the run
+        self._toolchain_env, self.toolchains = use_toolchains(self.requires, f"service of {self.ref}")
         if self.server == "vllm":
             from linecaster.catalog.schema import Serve
 

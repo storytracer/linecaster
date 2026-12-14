@@ -185,6 +185,10 @@ class VLMServer(Contracted, PipelineStep):
         self._env_dir: str | None = None
         self._asked = port
         self._server = self._lock = None
+        #: the variables of the toolchains the preset requires that apply here, and whether each was applied
+        #: (``prepare`` decides, before the server starts)
+        self._toolchain_env: dict[str, str] = {}
+        self.toolchains: list[dict] = []
 
     def reserve(self) -> str:
         """Reserve the server's port for this task (the port asked for, else a free one that no other linecaster
@@ -299,19 +303,25 @@ class VLMServer(Contracted, PipelineStep):
             import shlex
 
             cmd = cmd + args if cmd[0] != "bash" else [*cmd[:-1], cmd[-1] + " " + shlex.join(args)]
-        toolkit = {}
-        if self._env_dir:                                    # a server environment's own CUDA toolkit and libraries
-            import os
+        import os
 
+        from linecaster.components.servers.provision import with_toolchains
+
+        tools = self._toolchain_env                          # the required toolchains that apply here: first
+        current = with_toolchains(tools, "LD_LIBRARY_PATH", os.environ.get("LD_LIBRARY_PATH"))
+        toolkit = {"LD_LIBRARY_PATH": current} if tools.get("LD_LIBRARY_PATH") else {}
+        if self._env_dir:                                    # a server environment's own CUDA toolkit and libraries
             from linecaster.components.servers.provision import cuda_home, ld_library_path
 
             home = cuda_home(self._env_dir)
-            libs = ld_library_path(self._env_dir, os.environ.get("LD_LIBRARY_PATH"))
+            libs = ld_library_path(self._env_dir, current)
             toolkit = {**({"CUDA_HOME": home} if home else {}), **({"LD_LIBRARY_PATH": libs} if libs else {})}
         env = [f"{k}={v}" for k, v in {**toolkit, **(getattr(self.spec, "server_env", None) or {}), **trace_env,
                                        **self.flashinfer_env(), **self.compile_env()}.items()]
         if self.outside_venv:
-            env = ["-u", "VIRTUAL_ENV", f"PATH={self.server_path()}", *env]
+            env = ["-u", "VIRTUAL_ENV", f"PATH={with_toolchains(tools, 'PATH', self.server_path())}", *env]
+        elif tools.get("PATH"):
+            env = [f"PATH={with_toolchains(tools, 'PATH', os.environ.get('PATH'))}", *env]
         return ["env", *env, *cmd] if env else cmd
 
     def container_command(self) -> list[str]:
@@ -402,6 +412,11 @@ class VLMServer(Contracted, PipelineStep):
             check_default_branch(spec.model, spec.revision, getattr(spec, "pin_ignore", ()))
         if self.server_env == "auto":                       # the server here if it is the preset's release
             self.server_env = self.found_here()
+        from linecaster.components.servers.provision import use_toolchains
+
+        # before anything is built or started: a toolchain that applies here and is not installed stops the run
+        self._toolchain_env, self.toolchains = use_toolchains(
+            getattr(spec, "requires", ()), f"{self.server} for {spec.model}", container=self.server_env == "docker")
         if self.server_env == "docker":
             if not self.in_a_container():
                 raise PipelineConfigError(f"{spec.model}: its server cannot run from an image as it is (the preset "

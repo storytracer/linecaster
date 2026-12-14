@@ -73,6 +73,9 @@ def preset_page(c: Catalog, pid: str) -> str:
         rows.append(("Server", f"{p.serve.server} {p.serve.version or ''}".strip()))
         if p.serve.image:
             rows.append(("Image", f"`{p.serve.image}`"))
+    if p.requires:
+        rows.append(("Requires", ", ".join(f"[`{t}`](../../toolchains/{t}.md)" for t in p.requires)
+                     + " (`linecaster toolchains install`)"))
     if p.capabilities.produces:
         rows.append(("Produces", ", ".join(p.capabilities.produces)))
     if p.superseded_by:
@@ -274,8 +277,20 @@ def toolchain_page(c: Catalog, tid: str) -> str:
     lines = [f"# {tid}", "", f"*Toolchain · {', '.join(doc.platforms)} · {doc.support}*", "", _md(doc.description), "",
              f"Install with `linecaster toolchains install {tid}`: about {doc.download_mb:,} MB are downloaded and "
              f"{doc.installed_mb:,} MB installed, into linecaster's cache, without root.", "",
-             "## Provides", "", *_table(("Program", "Version output matches"), [
-                 (f"`{p.name}`", f"`{p.version}`" if p.version else "") for p in doc.provides])]
+             "## Provides", ""]
+    if doc.terms:
+        lines[-2:-2] = [f"Whoever installs it accepts the terms of what it installs: {_md(doc.terms)}", ""]
+    if doc.provides:
+        lines += _table(("Program", "Version output matches"), [
+            (f"`{p.name}`", f"`{p.version}`" if p.version else "") for p in doc.provides])
+    if doc.libraries:
+        lines += _table(("Library", "Checked"), [
+            (f"`{x.name}`", "is there and loads" if x.load else "is there") for x in doc.libraries])
+    if doc.applies:
+        lines += ["## Applied", "", f"Only on a machine whose NVIDIA driver supports a CUDA version below "
+                  f"{doc.applies.cuda_driver_below} and on which CUDA initializes with the toolchain's "
+                  f"`{doc.applies.library}`; elsewhere it is neither applied nor needed, and whatever requires it "
+                  "says which it was.", ""]
     if doc.probe.kpsewhich:
         lines += ["Its `kpsewhich` finds: " + ", ".join(f"`{f}`" for f in doc.probe.kpsewhich) + ".", ""]
     lines += ["## Parts", ""]
@@ -286,6 +301,9 @@ def toolchain_page(c: Catalog, tid: str) -> str:
             rows += [(f"Packages, {platform}", f"{len(packages)} conda packages, each pinned by SHA-256: " + ", ".join(
                 f"`{p.url.rsplit('/', 1)[-1].rsplit('.', 2 if p.url.endswith('.tar.bz2') else 1)[0]}`"
                 for p in packages)) for platform, packages in part.packages.items()]
+        elif part.kind == "deb":
+            rows = [(f"Package, {platform}", f"<{pin.url}>, SHA-256 `{pin.sha256}`")
+                    for platform, pin in part.packages.items()]
         else:
             rows = [("Release", f"TeX Live {part.year}, its frozen repository"),
                     ("Repository", ", ".join(f"<{r}>" for r in part.repositories)),
@@ -293,9 +311,12 @@ def toolchain_page(c: Catalog, tid: str) -> str:
                     ("Package database", f"`{part.database}`, SHA-512 `{part.database_sha512}`"),
                     ("Scheme", f"`{part.scheme}`"), ("Packages", ", ".join(f"`{p}`" for p in part.packages))]
         lines += [f"### `{name}` ({part.kind})", "", *_table(("", ""), rows)]
-    users = sorted(sid for sid, (_, s) in c.scorers.items() if tid in s.requires)
+    users = [f"- scorer [`{sid}`](../scorers/{sid}.md)" for sid, (_, s) in sorted(c.scorers.items())
+             if tid in s.requires]
+    users += [f"- preset [`{pid}`](../{preset_path(c, pid)})" for pid, (_, p) in sorted(c.presets.items())
+              if tid in p.requires]
     if users:
-        lines += ["## Required by", "", *[f"- scorer [`{sid}`](../scorers/{sid}.md)" for sid in users], ""]
+        lines += ["## Required by", "", *users, ""]
     if body:
         lines += ["## Notes", "", body, ""]
     lines += [f"Hash in this release: `{c.toolchain(tid).sha256}`", ""]
@@ -430,7 +451,8 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
         lines += ["## 🧰 Toolchains", "", "Programs a machine may lack, pinned so that every machine installs the "
                   "same ones (`linecaster toolchains install ID`); an entry that needs one requires it.", "",
                   *_table(("Toolchain", "Provides", "Platforms", "Installed size"), [
-                      (f"[`{tid}`](toolchains/{tid}.md)", ", ".join(f"`{p.name}`" for p in doc.provides),
+                      (f"[`{tid}`](toolchains/{tid}.md)",
+                       ", ".join(f"`{p.name}`" for p in [*doc.provides, *doc.libraries]),
                        ", ".join(doc.platforms), f"{doc.installed_mb:,} MB")
                       for tid, (_, doc) in sorted(c.toolchains.items())])]
     if c.vocabularies:

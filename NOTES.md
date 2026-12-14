@@ -2,6 +2,28 @@
 
 Measurements, decisions and open questions, newest first.
 
+## CUDA's compatibility libraries as a toolchain a preset requires (2026-12-14; aarch64 machine with a GB10 GPU)
+
+- **What it replaces.** `granite-docling-v2-2b` needed NVIDIA's CUDA 13.2 compatibility libraries set on
+  `LD_LIBRARY_PATH` by hand (the entry of 2026-12-07 below). It now requires the toolchain `cuda-compat-13.2`:
+  NVIDIA's own package `cuda-compat-13-2` (595.112.13), fetched from NVIDIA's repository with its checksum and
+  unpacked by linecaster into its cache. Nothing is redistributed, and whoever installs it accepts NVIDIA's driver
+  license, which the install command shows first.
+- **Source.** NVIDIA's apt repository, pinned from its `Packages` index. A conda package of the same name is
+  repackaged by a third party and exists only at a later CUDA; it was not taken.
+- **When it is applied** (decided from NVIDIA's documentation: a compatibility package older than the driver is not
+  supported, the libraries are meant for some GPUs only, and the system should be asked before they are loaded):
+  only where the machine's own `libcuda` reports a CUDA below 13.2 and CUDA initializes with the toolchain's, both
+  asked in a process of their own. Elsewhere it is neither applied nor needed, and the log and the run record say
+  which. The record's value is the launching machine's; on a remote executor the task's log counts.
+- **On the aarch64 machine** (driver 580, CUDA 13.0): installed in 6 s (88 MB downloaded, 415 MB unpacked, byte
+  for byte the files of the apt package). The preset read 8 pages with no `LD_LIBRARY_PATH` set; its server's
+  processes mapped the toolchain's `libcuda.so.595.112.13` and no other; the text equals that of a run with the
+  hand-installed libraries on all 8 pages. With the hand-installed libraries on `LD_LIBRARY_PATH` the same code
+  finds CUDA 13.2 and does not apply the toolchain.
+- **Not validated**: a driver newer than the libraries and a GPU the libraries do not support (in tests only); a
+  server in a container; a vendor's service image with a required toolchain; remote executors.
+
 ## Scoring is outsourced: the rule, the entries relabelled, two word scores from outside code (2026-12-14; aarch64 machine with a GB10 GPU)
 
 **Decided by the maintainer.** linecaster ties every number to an outside reference as closely as it can: run the

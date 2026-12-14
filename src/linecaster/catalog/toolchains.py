@@ -5,13 +5,19 @@ that every machine installs the same ones, without root, into linecaster's cache
 * ``path(id)``: the installed, complete toolchain: ``<cache>/toolchains/<id>/<the first 16 digits of its hash>/``
   (the cache: ``$LINECASTER_CACHE``, else ``$XDG_CACHE_HOME/linecaster``, else ``~/.cache/linecaster``), or
   ``None``. A changed pin is another hash and installs beside the old one.
-* ``environment(id)``: what a process needs to use it: ``PATH`` with the toolchain's ``bin`` folders first.
+* ``environment(id)``: what a process needs to use it: ``PATH`` with the toolchain's ``bin`` folders first, and
+  ``LD_LIBRARY_PATH`` with its ``lib`` folders first.
 * ``check(id)``: what is wrong with it, as sentences (empty: complete): every program the entry says it provides is
-  in its ``bin`` folders and its version output matches, and its ``kpsewhich`` finds the probe's files.
+  in its ``bin`` folders and its version output matches, every library is in its ``lib`` folders (and loads, where
+  the entry says so), and its ``kpsewhich`` finds the probe's files.
 * ``install(id)``: installs it, once (``linecaster toolchains install``); nothing installs one in passing.
+* ``applies(id)`` and ``use(ids)``: a toolchain may say where it is applied (``ToolchainDoc.applies``): CUDA's
+  compatibility libraries only where the machine's NVIDIA driver is older than they are, because libraries older
+  than the driver stop CUDA from initializing. Where the condition does not hold the toolchain is neither applied
+  nor needed, and ``use`` says so for each one: nothing is applied or left out silently.
 
 **An entry is data, and nothing it says is run.** Its parts name installers this module implements
-(``INSTALLERS``), and an installer runs exactly two things that are not linecaster's own code, each only after its
+(``INSTALLERS``), and the installers run exactly two things that are not linecaster's own code, each only after its
 checksum was verified:
 
 * ``conda``: the pinned **micromamba** program (SHA-256 in the entry), which unpacks the entry's explicit list of
@@ -19,6 +25,9 @@ checksum was verified:
   before micromamba sees it; micromamba then runs offline on the local files and solves nothing. (micromamba does
   not check the ``#sha256`` an explicit list carries, so the check is not left to it.) Packages' link scripts are
   part of the packages, so they are covered by the same hashes.
+* ``deb``: nothing is run. linecaster checks the package's SHA-256 (in the entry, as the publisher's repository
+  index states it) and unpacks its files itself (an ``ar`` archive holding a tar archive); no maintainer script of
+  the package runs, and no ``dpkg``.
 * ``texlive``: TeX Live's own installer, **install-tl** and then **tlmgr**, from the installer archive (SHA-512 in
   the entry, as the repository publishes it), run by the ``perl`` of an earlier part against a local copy of the
   frozen repository that linecaster builds: the package database (``texlive.tlpdb``; SHA-512 in the entry, as the
@@ -115,7 +124,16 @@ def path(toolchain: str) -> Path | None:
 
 def _bin(content: dict, root: Path) -> list[Path]:
     name = TEXLIVE_PLATFORMS.get(platform(), "unknown")
-    return [root / b.replace("{texlive_platform}", name) for b in content["bin"]]
+    return [root / b.replace("{texlive_platform}", name) for b in content.get("bin") or []]
+
+
+def _lib(content: dict, root: Path) -> list[Path]:
+    return [root / folder for folder in content.get("lib") or []]
+
+
+def lib_folders(toolchain: str) -> list[Path]:
+    """The installed toolchain's folders of shared libraries, first on the library path first."""
+    return _lib(_resolved(toolchain).content, _installed(toolchain))
 
 
 def bin_folders(toolchain: str) -> list[Path]:
@@ -133,11 +151,16 @@ def _installed(toolchain: str) -> Path:
 
 def environment(toolchain: str, base: dict[str, str] | None = None) -> dict[str, str]:
     """The variables a process needs to use the installed toolchain: ``PATH``, its ``bin`` folders first and then
-    ``base``'s (this process's by default)."""
+    ``base``'s (this process's by default), and ``LD_LIBRARY_PATH``, its ``lib`` folders first and then ``base``'s;
+    each only where the toolchain has such folders."""
     base = os.environ if base is None else base
-    folders = [str(b) for b in bin_folders(toolchain)]
-    rest = [p for p in base.get("PATH", "").split(os.pathsep) if p and p not in folders]
-    return {"PATH": os.pathsep.join(folders + rest)}
+    out = {}
+    for variable, folders in (("PATH", bin_folders(toolchain)), ("LD_LIBRARY_PATH", lib_folders(toolchain))):
+        own = [str(f) for f in folders]
+        if own:
+            rest = [p for p in base.get(variable, "").split(os.pathsep) if p and p not in own]
+            out[variable] = os.pathsep.join(own + rest)
+    return out
 
 
 def _output(cmd: list[str], env: dict[str, str]) -> str:
@@ -150,12 +173,25 @@ def _output(cmd: list[str], env: dict[str, str]) -> str:
 
 def _problems(content: dict, root: Path) -> list[str]:
     """What is wrong with the toolchain in ``root``: programs missing from its ``bin`` folders, version outputs
-    that do not match, files its ``kpsewhich`` does not find."""
+    that do not match, libraries missing from its ``lib`` folders or that do not load, files its ``kpsewhich``
+    does not find."""
     folders = _bin(content, root)
     own = os.pathsep.join(str(b) for b in folders)
-    env = {"PATH": own + os.pathsep + SYSTEM_PATH, "HOME": str(root), "LC_ALL": "C"}
+    libraries = [str(folder) for folder in _lib(content, root)]
+    env = {"PATH": own + os.pathsep + SYSTEM_PATH if own else SYSTEM_PATH, "HOME": str(root), "LC_ALL": "C"}
+    if libraries:
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(libraries)
     problems, found = [], {}
-    for program in content["provides"]:
+    for library in content.get("libraries") or []:
+        where = next((os.path.join(folder, library["name"]) for folder in libraries
+                      if os.path.isfile(os.path.join(folder, library["name"]))), None)
+        if where is None:
+            problems.append(f"{library['name']} is not in its lib folders")
+        elif library.get("load"):
+            said = _output([sys.executable, "-c", "import ctypes, sys; ctypes.CDLL(sys.argv[1])", where], env).strip()
+            if said:
+                problems.append(f"{library['name']} does not load ({said.splitlines()[-1]})")
+    for program in content.get("provides") or []:
         name = program["name"]
         found[name] = shutil.which(name, path=own)
         if found[name] is None:
@@ -198,6 +234,83 @@ def require(toolchains: list[str]) -> None:
         lines = [f"- {t}: {'; '.join(problems)}" for t, problems in broken.items()]
         raise ToolchainError("toolchains this needs are not complete on this machine:\n" + "\n".join(lines)
                              + "\ninstall with: " + " && ".join(f"linecaster toolchains install {t}" for t in broken))
+
+
+# ------------------------------------------------------------------------------------- where one is applied
+
+#: asks a CUDA driver library whether CUDA initializes and which CUDA version it supports (1000 x major + 10 x minor)
+CUDA_PROBE = ("import ctypes, json, sys\n"
+              "lib = ctypes.CDLL(sys.argv[1])\n"
+              "version = ctypes.c_int(0)\n"
+              "init = lib.cuInit(0)\n"
+              "lib.cuDriverGetVersion(ctypes.byref(version))\n"
+              "print('linecaster-cuda ' + json.dumps({'init': init, 'version': version.value}))\n")
+
+
+def cuda_driver(library: str = "libcuda.so.1", env: dict[str, str] | None = None) -> dict | None:
+    """What the CUDA driver library a process with the environment ``env`` (this one's by default) loads says, asked
+    in a process of its own: ``{"init": cuInit's result (0: CUDA initializes), "version": (major, minor)}``; ``None``
+    where no such library loads (a machine without an NVIDIA driver)."""
+    import json as _json
+
+    said = _output([sys.executable, "-c", CUDA_PROBE, library], dict(os.environ if env is None else env))
+    line = next((x for x in said.splitlines() if x.startswith("linecaster-cuda ")), None)
+    if line is None:
+        return None
+    found = _json.loads(line.removeprefix("linecaster-cuda "))
+    return {"init": found["init"], "version": (found["version"] // 1000, found["version"] % 1000 // 10)}
+
+
+def applies(toolchain: str) -> dict:
+    """Whether the toolchain is applied on this machine: ``{"id", "sha256", "applied", "reason"}``. A toolchain
+    without a condition (``ToolchainDoc.applies``) is applied wherever it is required. One with
+    ``cuda_driver_below`` is applied where the machine's own NVIDIA driver supports an older CUDA than that
+    version and CUDA initializes with the toolchain's library, which then supports at least that version; on a
+    machine whose driver is as new or newer, or that has none, it is not applied and need not be installed
+    (libraries older than the driver stop CUDA from initializing), and neither where CUDA does not initialize with
+    them (hardware they do not support). Raises ``ToolchainError`` (naming the install command) where it would be
+    applied and is not installed and complete."""
+    resolved = _resolved(toolchain)
+    out = {"id": toolchain, "sha256": resolved.sha256}
+    rule = resolved.content.get("applies")
+    if not rule:
+        require([toolchain])
+        return {**out, "applied": True, "reason": "required"}
+    want = tuple(int(x) for x in rule["cuda_driver_below"].split("."))
+    name = ".".join(str(x) for x in want)
+    machine = cuda_driver(rule["library"])
+    if machine is None:
+        return {**out, "applied": False, "reason": f"this machine has no NVIDIA driver ({rule['library']} does not "
+                                                   "load)"}
+    has = ".".join(str(x) for x in machine["version"])
+    found = f"the NVIDIA driver library found on this machine supports CUDA {has}"
+    if machine["version"] >= want:
+        return {**out, "applied": False, "reason": f"{found}, which is not below {name}: its own libraries are used"}
+    require([toolchain])
+    own = cuda_driver(rule["library"], {**os.environ, **environment(toolchain)})
+    if own is None or own["init"] != 0:
+        result = "its library does not load" if own is None else f"cuInit returned {own['init']}"
+        return {**out, "applied": False,
+                "reason": f"{found}, below {name}, but CUDA does not initialize with the toolchain here ({result})"}
+    with_it = ".".join(str(x) for x in own["version"])
+    if own["version"] < want:
+        return {**out, "applied": False, "reason": f"with the toolchain CUDA is {with_it} here, still below {name}"}
+    return {**out, "applied": True,
+            "reason": f"{found}, below {name}; with the toolchain CUDA {with_it} initializes"}
+
+
+def use(toolchains: list[str], base: dict[str, str] | None = None) -> tuple[dict[str, str], list[dict]]:
+    """What a process that requires ``toolchains`` gets on this machine: the variables to merge into its
+    environment (``environment`` of each toolchain that applies here, the first named first on the paths, over
+    ``base``: this process's by default) and, for every toolchain, whether it was applied and why (``applies``).
+    Raises ``ToolchainError`` where one that applies is not installed and complete."""
+    records = [applies(t) for t in toolchains]
+    env: dict[str, str] = {}
+    current = dict(os.environ if base is None else base)
+    for record in reversed(records):
+        if record["applied"]:
+            env.update(environment(record["id"], {**current, **env}))
+    return env, records
 
 
 # ---------------------------------------------------------------------------------------------- downloading
@@ -406,8 +519,63 @@ def _texlive(part: dict, root: Path, work: Path, platform_: str, programs: str, 
                          if "revision" in entry and not name.startswith("00texlive")}}
 
 
+def deb_members(file: Path) -> dict[str, tuple[int, int]]:
+    """The members of a Debian package (an ``ar`` archive): name -> (offset, size)."""
+    members = {}
+    with open(file, "rb") as fh:
+        if fh.read(8) != b"!<arch>\n":
+            raise ToolchainError(f"{file.name} is no Debian package (no ar archive)")
+        while len(header := fh.read(60)) == 60:
+            size = int(header[48:58])
+            members[header[:16].decode("ascii", "replace").strip().rstrip("/")] = (fh.tell(), size)
+            fh.seek(size + size % 2, os.SEEK_CUR)
+    return members
+
+
+def _deb_tar(file: Path, members: dict[str, tuple[int, int]], stem: str, target: Path) -> Path:
+    """The member ``<stem>.tar.*`` of a Debian package copied to ``target``'s folder, under its own name."""
+    name = next((n for n in members if n.startswith(f"{stem}.tar")), None)
+    if name is None or not name.endswith((".tar", ".tar.xz", ".tar.gz", ".tar.bz2")):
+        raise ToolchainError(f"{file.name}: its {stem} archive is {name or 'missing'}; linecaster unpacks .tar, "
+                             ".tar.xz, .tar.gz and .tar.bz2")
+    offset, size = members[name]
+    out = target / name
+    with open(file, "rb") as fh, open(out, "wb") as dst:
+        fh.seek(offset)
+        while size:
+            block = fh.read(min(size, 1 << 20))
+            dst.write(block)
+            size -= len(block)
+    return out
+
+
+def _deb(part: dict, folder: Path, work: Path, platform_: str, programs: str, log: Log) -> dict:
+    """A Debian package's files unpacked into ``folder`` as the package lays them out (module docstring). Returns
+    the package installed: name -> version, from its control file."""
+    import tarfile
+
+    pin = part["packages"][platform_]
+    name = pin["url"].rsplit("/", 1)[-1]
+    log(f"downloading {name}")
+    package = fetch([pin["url"]], work / name, _is("sha256", pin["sha256"]))
+    members = deb_members(package)
+    control = {}
+    with tarfile.open(_deb_tar(package, members, "control", work)) as tar:
+        member = next((m for m in tar.getmembers() if m.name.lstrip("./") == "control"), None)
+        if member is not None:
+            for line in tar.extractfile(member).read().decode("utf-8", "replace").splitlines():
+                key, _, value = line.partition(": ")
+                control[key] = value
+    log(f"unpacking it into {folder}")
+    folder.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(_deb_tar(package, members, "data", work)) as tar:
+        tar.extractall(folder, filter="data")
+    return {"package": pin["url"], "packages": {control.get("Package", name): control.get("Version", "unknown")}}
+
+
 #: a part's ``kind`` -> its installer: ``(part, folder, work, platform, programs' path, log) -> what it installed``
-INSTALLERS: dict[str, Callable[[dict, Path, Path, str, str, Log], dict]] = {"conda": _conda, "texlive": _texlive}
+INSTALLERS: dict[str, Callable[[dict, Path, Path, str, str, Log], dict]] = {"conda": _conda, "texlive": _texlive,
+                                                                              "deb": _deb}
 
 
 @contextmanager
@@ -452,6 +620,8 @@ def install(toolchain: str, log: Log = lambda line: None) -> dict:
         need = (doc.download_mb + doc.installed_mb) * 1.2
         free = shutil.disk_usage(target.parent).free / 1e6
         log(f"{toolchain}: about {doc.download_mb} MB to download, {doc.installed_mb} MB installed, in {target}")
+        if doc.terms:
+            log(f"{toolchain}: by installing it you accept the terms of what it installs: {doc.terms}")
         if free < need:
             raise ToolchainError(f"the toolchain {toolchain} needs about {need:,.0f} MB in {target.parent} while it "
                                  f"is installed ({doc.installed_mb:,} MB afterwards); {free:,.0f} MB are free")
@@ -471,7 +641,8 @@ def install(toolchain: str, log: Log = lambda line: None) -> dict:
                 raise ToolchainError(f"the toolchain {toolchain} was installed but is not complete: "
                                      + "; ".join(problems))
             record = {"id": toolchain, "sha256": resolved.sha256, "platform": platform(), "folder": str(target),
-                      "bin": [str(b) for b in _bin(content, target)], "parts": parts,
+                      "bin": [str(b) for b in _bin(content, target)],
+                      "lib": [str(b) for b in _lib(content, target)], "parts": parts,
                       "megabytes": round(_size(target) / 1e6), "seconds": round(time.monotonic() - started, 1),
                       "date": time.strftime("%Y-%m-%d")}
             temporary = target / f"{MANIFEST}.part"
@@ -486,5 +657,6 @@ def install(toolchain: str, log: Log = lambda line: None) -> dict:
         return {**record, "installed": True}
 
 
-__all__ = ["INSTALLERS", "MANIFEST", "ToolchainError", "bin_folders", "cache_dir", "check", "environment", "fetch",
-           "folder", "install", "manifest", "path", "platform", "require", "texlive_closure", "texlive_packages"]
+__all__ = ["INSTALLERS", "MANIFEST", "ToolchainError", "applies", "bin_folders", "cache_dir", "check", "cuda_driver",
+           "deb_members", "environment", "fetch", "folder", "install", "lib_folders", "manifest", "path", "platform",
+           "require", "texlive_closure", "texlive_packages", "use"]

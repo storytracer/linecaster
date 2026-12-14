@@ -13,7 +13,7 @@ presets:
   falcon-ocr-1.5: sha256:e51581da8ac0dc5483a4491db0a07e7e58582c4b330278f8680d598eb2ae8d32
   geometry-tags: sha256:e41eeba81418bb50f7be4e322c48021b09cdb4d38cc4a96a5122ee3af4f2df1b
   glm-ocr: sha256:aa3ff34b639695ee76706af9a2c984ffc9300c3c2ada50c499b672e1a21fcfa2
-  granite-docling-v2-2b: sha256:8a3611a99a54ed182ade86a0f4cd7bd674630ece463539220576640a045c04fd
+  granite-docling-v2-2b: sha256:3782ea9d6e0668de6006a08fe75ce8a65244f5a188b7cf6bf167539543d56a48
   hocr-import: sha256:434b44ca4651d73479cdd4681e9e1b54ce0aacc0fca998d2f4a7f4eafb8a60ba
   html-import: sha256:bfdbff2f7892908dc5723e57072175b9acb1f810cd8af2898517cb0da36afdde
   iiif-import: sha256:32ede4a4691bf69e36c5bddb9111ada94748ba152d51aa7f99bf9e607ef0df2e
@@ -174,6 +174,7 @@ vocabularies:
   status: sha256:d787e6b2ccdfd226d4c3d55e1e70dd6a23cee90e5de22d1102436cd4be69d9f0
   tiny: sha256:a76580dc9effe1bb33742419f3daae1646af91f2778848521e9f85b85dab3de7
 toolchains:
+  cuda-compat-13.2: sha256:cff7debb1152b4c2d085fe45577864a43c3402067a552034222fae6c7fe32935
   texlive-imagemagick-ghostscript: sha256:b071d1a9de5c817eeef5b93a0aeff549f4455d7ef831a83a5823c795551ea806
 scorers:
   bag-of-words: sha256:b4b29eab6bf1864c116ccbdfc16ffb4831880c03657c56972e27756cdf5f1476

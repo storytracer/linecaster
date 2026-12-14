@@ -309,6 +309,14 @@
       ],
       "default": null
     },
+    "requires": {
+      "description": "the toolchains its server needs (ids): installed by linecaster toolchains install, in the server's environment where each one applies; the preset's hash covers each one's",
+      "items": {
+        "type": "string"
+      },
+      "title": "Requires",
+      "type": "array"
+    },
     "capabilities": {
       "$ref": "#/$defs/Capabilities"
     },

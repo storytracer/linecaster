@@ -160,6 +160,41 @@ def library_path(folder: str | Path) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def use_toolchains(requires, what: str, container: bool = False) -> tuple[dict[str, str], list[dict]]:
+    """The toolchains a preset's server requires, decided before the server starts: the variables of those that
+    apply on this machine (``linecaster.catalog.toolchains.use``; raises ``ToolchainError`` with the install
+    command where one that applies is not installed and complete) and, for each, whether it was applied and why,
+    which is logged: nothing is applied or left out silently. A server that runs in a container (``container``) gets
+    none: the image has its own programs and libraries, and the NVIDIA container runtime gives it the machine's
+    driver."""
+    from loguru import logger
+
+    from linecaster.catalog import toolchains
+
+    requires = list(requires or ())
+    if not requires:
+        return {}, []
+    if container:
+        records = [{"id": t, "applied": False, "reason": "the server runs in its image, with the image's own "
+                                                          "libraries"} for t in requires]
+        env: dict[str, str] = {}
+    else:
+        env, records = toolchains.use(requires, {})
+    for record in records:
+        logger.info("{what}: toolchain {id} {how}: {reason}", what=what, id=record["id"],
+                    how="applied" if record["applied"] else "not applied", reason=record["reason"])
+    return env, records
+
+
+def with_toolchains(env: dict[str, str], variable: str, current: str | None) -> str | None:
+    """``variable`` (``PATH``, ``LD_LIBRARY_PATH``) for a server: the applied toolchains' folders (``env``, of
+    ``use_toolchains``) first, then ``current``; ``current`` where no toolchain names the variable."""
+    own = [p for p in (env.get(variable) or "").split(os.pathsep) if p]
+    if not own:
+        return current
+    return os.pathsep.join(dict.fromkeys(own + [p for p in (current or "").split(os.pathsep) if p]))
+
+
 def ld_library_path(folder: str | Path, current: str | None) -> str | None:
     """``LD_LIBRARY_PATH`` for a server in ``folder``'s environment: the folder that hides the machine's cuDNN
     (``cudnn_shield``), then the current path (the machine's own, e.g. CUDA's compatibility libraries), then the

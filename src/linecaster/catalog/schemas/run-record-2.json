@@ -132,7 +132,8 @@
             "recipe",
             "policy",
             "conventions",
-            "strategy"
+            "strategy",
+            "toolchain"
           ],
           "title": "Kind",
           "type": "string"
@@ -151,6 +152,32 @@
           "description": "its functional content: what the hash covers",
           "title": "Settings",
           "type": "object"
+        },
+        "applied": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "a toolchain: whether it applies on the machine that launched the run (a server decides again where it starts, and logs it)",
+          "title": "Applied"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "a toolchain: why it applies there or does not",
+          "title": "Reason"
         }
       },
       "required": [

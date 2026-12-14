@@ -241,12 +241,15 @@ stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows 
 
 ### Toolchain (`toolchains/<id>.yaml`)
 
-A toolchain is a set of programs a machine may lack, pinned so that every machine installs the same ones
+A toolchain is a set of programs or shared libraries a machine may lack, pinned so that every machine installs the same ones
 (`ToolchainDoc`): its `platforms`; its `parts`, each of a `kind` linecaster implements (`conda`: the explicit list
 of a channel's packages for each platform with the SHA-256 of every file, unpacked by a pinned micromamba;
 `texlive`: a scheme and packages from the frozen repository of a finished TeX Live year, the installer and the
-package database pinned by SHA-512); its `bin` folders; the programs it `provides`, with the pattern each one's
-version output must match; and a `probe` (files its `kpsewhich` must find).
+package database pinned by SHA-512; `deb`: a Debian package of its publisher's repository for each platform with
+its SHA-256, unpacked and never run); its folders of programs (`bin`) and of shared libraries (`lib`); the programs
+it `provides`, with the pattern each one's version output must match; the `libraries` it must hold; a `probe`
+(files its `kpsewhich` must find); optionally where it is applied (`applies`); and the `terms` of what it installs,
+shown before anything is downloaded.
 
 - **An entry is data.** Nothing it says is run as a command. linecaster downloads only the URLs it names, from
   their publishers, and checks every file before an installer sees it; it hosts and redistributes none of them.
@@ -254,8 +257,14 @@ version output must match; and a `probe` (files its `kpsewhich` must find).
   root; `check ID` says whether it is complete (exit code 1 if not); `path ID` prints its folder; `list` names
   them all. Nothing installs a toolchain in passing.
 - **Its hash** covers every pin and names its folder, so a changed toolchain installs beside the old one.
-- **Requiring one.** A scorer names the toolchains it needs under `requires`. Its hash covers theirs, a scoring
-  stops with the install command where one is missing, and the scorer takes its programs from there alone.
+- **Requiring one.** A scorer or a preset names the toolchains it needs under `requires`, and its hash covers
+  theirs. A scoring stops with the install command where one is missing, and the scorer takes its programs from
+  there alone. A preset's server gets its toolchains first on its paths, and the run stops with the install command
+  before the server is built; a server in a container gets none.
+- **Applied only where it holds.** CUDA's compatibility libraries are applied only on a machine whose NVIDIA
+  driver supports an older CUDA and takes them (`applies`), because libraries older than the driver stop CUDA from
+  initializing. Where the condition does not hold, the toolchain is neither applied nor needed. The log says
+  which, and the run record lists each required toolchain with `applied` and `reason`.
 
 ### Scorer (`scorers/<id>.yaml`)
 

@@ -227,6 +227,9 @@ class PresetDoc(_Doc):
                                                   "every other script (required) -> the preset (its id) of the "
                                                   "same step")
     serve: Serve | None = None
+    requires: list[str] = Field(default_factory=list, description=(
+        "the toolchains its server needs (ids): installed by linecaster toolchains install, in the server's "
+        "environment where each one applies; the preset's hash covers each one's"))
     capabilities: Capabilities = Field(default_factory=Capabilities)
     provenance: Provenance = Field(default_factory=Provenance)
     support: Literal["core", "experimental", "legacy"] = "experimental"
@@ -518,6 +521,40 @@ class TexlivePart(_Doc):
         return self
 
 
+class DebPart(_Doc):
+    """The files of a Debian package (``.deb``) of its publisher's repository, unpacked into the part's folder as
+    the package lays them out (``usr/...``): for each platform the package's URL and SHA-256, as the repository's
+    index states it. Nothing of the package is run: no maintainer script, no ``dpkg``."""
+
+    kind: Literal["deb"]
+    packages: dict[Literal[PLATFORMS], Download] = Field(description="platform -> the package")
+
+    @model_validator(mode="after")
+    def _packages(self):
+        if any(not p.url.endswith(".deb") for p in self.packages.values()):
+            raise ValueError("deb packages: a file that is no .deb")
+        return self
+
+
+class Library(_Doc):
+    """A shared library a toolchain puts on its ``lib`` path."""
+
+    name: str = Field(pattern=r"^lib[A-Za-z0-9._+-]*\.so(\.[0-9]+)*$", description="its file name (libcuda.so.1)")
+    load: bool = Field(False, description="whether check also loads it (dlopen), with the toolchain's environment")
+
+
+class Applies(_Doc):
+    """Where a toolchain is applied. Without one it is applied wherever something requires it. With one, only on
+    a machine the condition holds on; elsewhere it is neither applied nor needed, and whoever requires it records
+    which it was and why (``linecaster.catalog.toolchains.applies``)."""
+
+    cuda_driver_below: str = Field(pattern=r"^[0-9]+\.[0-9]+$", description=(
+        "applied where the machine's NVIDIA driver supports a CUDA version below this one (13.2), and CUDA "
+        "initializes with the toolchain's library and then supports at least this one"))
+    library: str = Field("libcuda.so.1", pattern=r"^lib[A-Za-z0-9._+-]*\.so(\.[0-9]+)*$",
+                         description="the CUDA driver library asked, the machine's and the toolchain's")
+
+
 class Program(_Doc):
     """A program a toolchain puts on its ``bin`` path, and what its version output must match."""
 
@@ -554,14 +591,21 @@ class ToolchainDoc(_Doc):
     id: str
     description: str = Field(min_length=1)
     platforms: list[Literal[PLATFORMS]] = Field(min_length=1, description="the platforms it is pinned for")
-    parts: dict[str, CondaPart | TexlivePart] = Field(
+    parts: dict[str, CondaPart | TexlivePart | DebPart] = Field(
         min_length=1, description="part name -> what is installed into the folder of that name, in this order; a "
                                   "later part's installer may use the programs of an earlier one")
-    bin: list[str] = Field(min_length=1, description="its folders of programs, relative to the toolchain's folder, "
-                                                     "first on the path first; {texlive_platform} is TeX Live's "
-                                                     "name of the platform (aarch64-linux)")
-    provides: list[Program] = Field(min_length=1, description="the programs it must hold on its bin path")
+    bin: list[str] = Field(default_factory=list, description=(
+        "its folders of programs, relative to the toolchain's folder, first on the path first; {texlive_platform} "
+        "is TeX Live's name of the platform (aarch64-linux)"))
+    lib: list[str] = Field(default_factory=list, description=(
+        "its folders of shared libraries, relative to the toolchain's folder, first on the library path "
+        "(LD_LIBRARY_PATH) first"))
+    provides: list[Program] = Field(default_factory=list, description="the programs it must hold on its bin path")
+    libraries: list[Library] = Field(default_factory=list, description="the libraries it must hold on its lib path")
     probe: Probe = Field(default_factory=Probe)
+    applies: Applies | None = Field(None, description="where it is applied; without: wherever it is required")
+    terms: str | None = Field(None, description="the license terms of what it installs, which whoever installs it "
+                                                "accepts: said before anything is downloaded")
     download_mb: int = Field(gt=0, description="about how much is downloaded, in megabytes (the largest platform)")
     installed_mb: int = Field(gt=0, description="about how much it takes installed, in megabytes")
     provenance: Provenance = Field(default_factory=Provenance)
@@ -578,23 +622,39 @@ class ToolchainDoc(_Doc):
         for name, part in self.parts.items():
             if not re.fullmatch(r"[a-z][a-z0-9_-]*", name):
                 raise ValueError(f"a part's name is its folder's, lowercase: {name!r}")
-            if isinstance(part, CondaPart):
-                for table in (part.micromamba, part.packages):
-                    if set(table) != set(self.platforms):
-                        raise ValueError(f"part {name}: pinned for {sorted(table)}, not for the toolchain's "
-                                         f"platforms {sorted(self.platforms)}")
-        for folder in self.bin:
-            if folder.startswith("/") or ".." in folder or folder.split("/")[0] not in self.parts:
-                raise ValueError(f"bin: {folder!r} is not a folder of one of the parts {sorted(self.parts)}")
-        names = [p.name for p in self.provides]
-        if len(set(names)) != len(names):
-            raise ValueError(f"provides: a program twice in {names}")
+            tables = ((part.micromamba, part.packages) if isinstance(part, CondaPart)
+                      else (part.packages,) if isinstance(part, DebPart) else ())
+            for table in tables:
+                if set(table) != set(self.platforms):
+                    raise ValueError(f"part {name}: pinned for {sorted(table)}, not for the toolchain's "
+                                     f"platforms {sorted(self.platforms)}")
+        for field_name, folders in (("bin", self.bin), ("lib", self.lib)):
+            for folder in folders:
+                if folder.startswith("/") or ".." in folder or folder.split("/")[0] not in self.parts:
+                    raise ValueError(f"{field_name}: {folder!r} is not a folder of one of the parts "
+                                     f"{sorted(self.parts)}")
+        if not self.bin and not self.lib:
+            raise ValueError("a toolchain names its folders of programs (bin) or of libraries (lib)")
+        if not self.provides and not self.libraries:
+            raise ValueError("a toolchain names the programs (provides) or the libraries (libraries) it must hold")
+        if (self.provides and not self.bin) or (self.libraries and not self.lib):
+            raise ValueError("programs need a bin folder, libraries a lib folder")
+        for what, names in (("provides", [p.name for p in self.provides]),
+                            ("libraries", [x.name for x in self.libraries])):
+            if len(set(names)) != len(names):
+                raise ValueError(f"{what}: {'a program' if what == 'provides' else 'a library'} twice in {names}")
+        if self.applies and not self.lib:
+            raise ValueError("applies: a condition on the CUDA driver needs a lib folder that holds the library")
         return self
 
     def functional(self) -> dict:
         """What the hash covers: everything that decides what is installed and what counts as complete (the
-        platforms, the parts with every pin, the bin folders, the programs, the probe), not the prose."""
-        return self.model_dump(mode="json", by_alias=True, include={"platforms", "parts", "bin", "provides", "probe"})
+        platforms, the parts with every pin, the bin and lib folders, the programs, the libraries, the probe, where
+        it is applied), not the prose. What an entry does not state is not in it, so that a field added to the
+        schema leaves the hashes of the entries without it as they are."""
+        data = self.model_dump(mode="json", by_alias=True, include={"platforms", "parts", "bin", "provides", "probe"})
+        more = self.model_dump(mode="json", by_alias=True, include={"lib", "libraries", "applies"})
+        return {**data, **{key: value for key, value in more.items() if value}}
 
 
 # ------------------------------------------------------------------------------------------- the scorer entry

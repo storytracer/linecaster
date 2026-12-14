@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../schemas/toolchain.json
+schema: linecaster.toolchain
+id: cuda-compat-13.2
+description: >-
+  NVIDIA's CUDA 13.2 forward-compatibility libraries (libcuda and its compilers, 595.112.13): what lets a
+  program built with CUDA 13.2 run on a machine whose NVIDIA driver is older.
+platforms:
+- linux-aarch64
+- linux-x86_64
+parts:
+  compat:
+    kind: deb
+    packages:
+      linux-aarch64:
+        url: https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/sbsa/cuda-compat-13-2_595.112.13-1ubuntu1_arm64.deb
+        sha256: 00ed9ea05248a3028f0008f00e19f6a45c32d3f975bb1089e756afdbd6da6477
+      linux-x86_64:
+        url: https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-compat-13-2_595.112.13-1ubuntu1_amd64.deb
+        sha256: 4f9da9a375d81919a7013ea0281d0c12318566e0470285783e741cde61916dee
+lib:
+- compat/usr/local/cuda-13.2/compat
+libraries:
+- name: libcuda.so.1
+  load: true
+- name: libnvidia-ptxjitcompiler.so.1
+- name: libnvidia-nvvm.so.4
+applies:
+  cuda_driver_below: '13.2'
+terms: >-
+  the NVIDIA Driver License Agreement (https://www.nvidia.com/en-us/drivers/nvidia-license/; in the package as
+  usr/share/doc/cuda-compat-13-2/copyright). The files are downloaded from NVIDIA's own repository; linecaster
+  holds and redistributes none of them.
+download_mb: 97
+installed_mb: 430
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

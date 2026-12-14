@@ -39,6 +39,8 @@ serve:
   - '{"method": "mtp", "num_speculative_tokens": 3}'
   env:
     VLLM_USE_DEEP_GEMM: '0'
+requires:
+- cuda-compat-13.2
 capabilities:
   unit: page
   produces:

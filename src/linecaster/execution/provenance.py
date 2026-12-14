@@ -451,8 +451,27 @@ def catalog_entries(pipeline: list[dict], recipe: dict[str, Any] | None = None) 
         except (CatalogError, KeyError):
             continue
         out.append({"kind": kind, "id": eid, "sha256": sha, "settings": content})
+        if kind == "preset":                                   # the toolchains its server requires
+            out += [toolchain_entry(t["id"]) for t in content.get("requires") or []]
     unique = {(e["kind"], e["id"]): e for e in out}
     return [unique[k] for k in sorted(unique)]
+
+
+def toolchain_entry(toolchain: str) -> dict[str, Any]:
+    """A toolchain a preset of the run requires, as a catalog entry of the record: its hash and functional content,
+    and whether it applies on this machine, the one that launches the run, with the reason
+    (``linecaster.catalog.toolchains.applies``; not installed though it applies: said as the reason)."""
+    from linecaster.catalog import toolchains
+    from linecaster.catalog.registry import catalog
+
+    r = catalog().toolchain(toolchain)
+    try:
+        decided = toolchains.applies(toolchain)
+        applied, reason = decided["applied"], decided["reason"]
+    except toolchains.ToolchainError:
+        applied, reason = None, "it applies on this machine and is not installed and complete"
+    entry = {"kind": "toolchain", "id": toolchain, "sha256": r.sha256, "settings": r.content, "reason": reason}
+    return entry if applied is None else {**entry, "applied": applied}
 
 
 def canonical(content: Any) -> str:

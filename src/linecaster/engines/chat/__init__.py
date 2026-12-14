@@ -86,6 +86,7 @@ class ChatPreset:
     settings: dict = field(default_factory=dict)
     serve: dict = field(default_factory=dict)    # the serve block
     draft: dict | None = None                    # a speculative-decoding draft: repo, revision, its config
+    requires: tuple = ()                         # the toolchains its server needs (ids)
 
 
 class ChatAdapter:
@@ -176,6 +177,8 @@ class ChatAdapter:
         self.job_image: str | None = serve.get("image")
         self.serve_args: list[str] = list(serve.get("flags") or [])
         self.server_env: dict[str, str] = dict(serve.get("env") or {})
+        #: the toolchains the preset's server needs (ids; ``PresetDoc.requires``)
+        self.requires: tuple[str, ...] = tuple(p.requires)
         given = self.sampling.pop("repetition_detection", None)
         if given is not None and given is not False:                    # the preset's, checked as a run's would be
             self.sampling["repetition_detection"] = self._detection(given)
@@ -608,7 +611,8 @@ def chat_model(ref: str, served_name: str | None = None, catalog=None, prefer: s
         draft = {"repo": dm.source.ref, "revision": d["revision"], "speculative": d.get("speculative") or {}}
     preset = ChatPreset(ref=r.ref, sha256=r.sha256, repo=m.source.ref, revision=content["model"]["revision"],
                         unit=c.preset(r.id).capabilities.unit or "page", options=options, settings=dict(content.get("settings") or {}),
-                        serve=dict(content.get("serve") or {}), draft=draft)
+                        serve=dict(content.get("serve") or {}), draft=draft,
+                        requires=tuple(t["id"] for t in content.get("requires") or ()))
     return adapter(options["adapter"])(preset, served_name=served_name).apply_overrides(overrides)
 
 

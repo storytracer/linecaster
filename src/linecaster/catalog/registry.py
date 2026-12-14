@@ -506,6 +506,8 @@ class Catalog:
         if p.by_script:          # each strategy with its hash, as a recipe names its presets
             data["by_script"] = {code: {"ref": ref, "sha256": self.resolve(ref).sha256}
                                  for code, ref in sorted(p.by_script.items())}
+        if p.requires:           # each toolchain with its hash: a changed toolchain is a changed preset
+            data["requires"] = [{"id": tid, "sha256": self.toolchain(tid).sha256} for tid in p.requires]
         return data
 
     def _strategy_problems(self, pid: str, p: PresetDoc) -> list[str]:
@@ -716,7 +718,9 @@ class Catalog:
                     if pin.license_file and not (d.root / "models" / mid / pin.license_file).exists():
                         problems.append(f"model {mid}: license file {pin.license_file} is missing")
             for pid, p in d.presets.items():
-                bad = []
+                bad = [f"preset {pid}: requires {tid}: no toolchain of that id (known: "
+                       f"{', '.join(sorted(self.toolchains)) or 'none'})" for tid in p.requires
+                       if tid not in self.toolchains]
                 for ref in ([p.model] if p.model is not None else []) + list(p.submodels.values()):
                     try:
                         self.model(ref.id).pin(ref.revision)

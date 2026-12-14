@@ -6,6 +6,24 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **Toolchains may hold shared libraries**: the part kind `deb` (a publisher's Debian package, checked and unpacked
+  by linecaster, never run), `lib` folders that go first on `LD_LIBRARY_PATH`, `libraries` that `check` looks for,
+  `applies` (a condition under which a toolchain is applied) and `terms` (the license of what is installed, shown
+  before anything is downloaded).
+- **A preset names the toolchains its server needs** (`requires`). Its hash covers theirs, and a run stops with the
+  install command before the server is built where one applies and is missing. A run record names the toolchains
+  its presets require, with whether each was applied and why.
+- **The toolchain `cuda-compat-13.2`**: NVIDIA's CUDA 13.2 compatibility libraries from NVIDIA's own repository,
+  applied only where the machine's driver is older than CUDA 13.2 and takes them.
+
+### Changed
+
+- **`granite-docling-v2-2b` requires the toolchain `cuda-compat-13.2`** instead of libraries set on
+  `LD_LIBRARY_PATH` by hand: on a machine whose NVIDIA driver is older than CUDA 13.2, run
+  `linecaster toolchains install cuda-compat-13.2` once. Its hash changes; what it reads does not.
+
 ## 0.16.2 (2026-12-14)
 
 Scoring is outsourced, and says so: every scorer's entry states where its number comes from, in an order of

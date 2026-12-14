@@ -1,6 +1,30 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "Applies": {
+      "additionalProperties": false,
+      "description": "Where a toolchain is applied. Without one it is applied wherever something requires it. With one, only on\na machine the condition holds on; elsewhere it is neither applied nor needed, and whoever requires it records\nwhich it was and why (``linecaster.catalog.toolchains.applies``).",
+      "properties": {
+        "cuda_driver_below": {
+          "description": "applied where the machine's NVIDIA driver supports a CUDA version below this one (13.2), and CUDA initializes with the toolchain's library and then supports at least this one",
+          "pattern": "^[0-9]+\\.[0-9]+$",
+          "title": "Cuda Driver Below",
+          "type": "string"
+        },
+        "library": {
+          "default": "libcuda.so.1",
+          "description": "the CUDA driver library asked, the machine's and the toolchain's",
+          "pattern": "^lib[A-Za-z0-9._+-]*\\.so(\\.[0-9]+)*$",
+          "title": "Library",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cuda_driver_below"
+      ],
+      "title": "Applies",
+      "type": "object"
+    },
     "CondaPart": {
       "additionalProperties": false,
       "description": "Packages of a conda channel, unpacked into one prefix by a pinned micromamba (a single program): for each\nplatform the program and the explicit list of packages, every file with its SHA-256. Nothing is solved when it\nis installed: the list is the solver's result, made when the toolchain was pinned.",
@@ -50,6 +74,37 @@
       "title": "CondaPart",
       "type": "object"
     },
+    "DebPart": {
+      "additionalProperties": false,
+      "description": "The files of a Debian package (``.deb``) of its publisher's repository, unpacked into the part's folder as\nthe package lays them out (``usr/...``): for each platform the package's URL and SHA-256, as the repository's\nindex states it. Nothing of the package is run: no maintainer script, no ``dpkg``.",
+      "properties": {
+        "kind": {
+          "const": "deb",
+          "title": "Kind",
+          "type": "string"
+        },
+        "packages": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Download"
+          },
+          "description": "platform -> the package",
+          "propertyNames": {
+            "enum": [
+              "linux-aarch64",
+              "linux-x86_64"
+            ]
+          },
+          "title": "Packages",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "packages"
+      ],
+      "title": "DebPart",
+      "type": "object"
+    },
     "Download": {
       "additionalProperties": false,
       "description": "One pinned file: its URL and the SHA-256 its content must have.",
@@ -68,6 +123,29 @@
         "sha256"
       ],
       "title": "Download",
+      "type": "object"
+    },
+    "Library": {
+      "additionalProperties": false,
+      "description": "A shared library a toolchain puts on its ``lib`` path.",
+      "properties": {
+        "name": {
+          "description": "its file name (libcuda.so.1)",
+          "pattern": "^lib[A-Za-z0-9._+-]*\\.so(\\.[0-9]+)*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "load": {
+          "default": false,
+          "description": "whether check also loads it (dlopen), with the toolchain's environment",
+          "title": "Load",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Library",
       "type": "object"
     },
     "Probe": {
@@ -268,6 +346,9 @@
           },
           {
             "$ref": "#/$defs/TexlivePart"
+          },
+          {
+            "$ref": "#/$defs/DebPart"
           }
         ]
       },
@@ -281,8 +362,15 @@
       "items": {
         "type": "string"
       },
-      "minItems": 1,
       "title": "Bin",
+      "type": "array"
+    },
+    "lib": {
+      "description": "its folders of shared libraries, relative to the toolchain's folder, first on the library path (LD_LIBRARY_PATH) first",
+      "items": {
+        "type": "string"
+      },
+      "title": "Lib",
       "type": "array"
     },
     "provides": {
@@ -290,12 +378,44 @@
       "items": {
         "$ref": "#/$defs/Program"
       },
-      "minItems": 1,
       "title": "Provides",
+      "type": "array"
+    },
+    "libraries": {
+      "description": "the libraries it must hold on its lib path",
+      "items": {
+        "$ref": "#/$defs/Library"
+      },
+      "title": "Libraries",
       "type": "array"
     },
     "probe": {
       "$ref": "#/$defs/Probe"
+    },
+    "applies": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Applies"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "where it is applied; without: wherever it is required"
+    },
+    "terms": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the license terms of what it installs, which whoever installs it accepts: said before anything is downloaded",
+      "title": "Terms"
     },
     "download_mb": {
       "description": "about how much is downloaded, in megabytes (the largest platform)",
@@ -329,8 +449,6 @@
     "description",
     "platforms",
     "parts",
-    "bin",
-    "provides",
     "download_mb",
     "installed_mb"
   ],
