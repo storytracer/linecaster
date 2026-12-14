@@ -13,9 +13,12 @@ metric:
 implementation:
   kind: native
   class: linecaster.evaluation.scorers:Teds
-  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py
+  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py at 7b03ef8f54f747fa3accf7b9354520a41b30ab40
   differs: >-
-    As teds: the tree is built from the table's cells, not from HTML.
+    As teds: the tree is built from the table's cells, not from HTML (header cells are cells, no thead
+    or tbody nodes), and the score divides by the tree's nodes including the table node, where the
+    reference divides by the elements below the table and also counts tags inside cells among them.
+    Equal to the reference (tests/test_teds_reference.py) for cells written as td in one tbody.
 settings:
   unit: grapheme
   structure_only: true

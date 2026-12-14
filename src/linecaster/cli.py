@@ -356,22 +356,14 @@ def _fractions(specs: list[str]) -> dict[str, float] | None:
 def _scorers(a) -> None:
     """``linecaster scorers list|show|run|check``."""
     from linecaster.catalog.registry import catalog
+    from linecaster.catalog.schema import SCORER_SLOTS
 
     c = catalog()
     if a.action == "list":
-        from rich import box
-        from rich.console import Console
-        from rich.table import Table
-
-        table = Table(box=box.SIMPLE)
-        for name in ("scorer", "slot", "measure", "implementation", "rates"):
-            table.add_column(name)
-        for sid, (_, doc) in sorted(c.scorers.items(), key=lambda kv: (kv[1][1].slot, kv[0])):
+        for sid, (_, doc) in sorted(c.scorers.items(), key=lambda kv: (SCORER_SLOTS.index(kv[1][1].slot), kv[0])):
             imp = doc.implementation
-            table.add_row(sid, doc.slot, doc.metric.name,
-                          f"{imp.kind}: {imp.reference or imp.class_}" if imp.kind == "reference" else imp.kind,
-                          ", ".join(doc.rates))
-        Console().print(table)
+            how = f"reference ({imp.reference})" if imp.kind == "reference" else imp.kind
+            print(f"{sid:20s} {doc.slot:8s} {doc.metric.name}; {how}; rates: {', '.join(doc.rates)}")
         recipes = sorted(k for k, (_, r) in c.recipes.items() if r.scorers)
         for rid in recipes:
             print(f"scoring recipe {rid}: {', '.join(c.recipes[rid][1].scorers)}")

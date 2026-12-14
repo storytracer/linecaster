@@ -1,5 +1,6 @@
-"""The word metrics' tokenizers on scripts with combining marks and without spaces; a benchmark names its tokenizer
-and keeps its hash when it names the default; evidence compares the word metrics too."""
+"""The tokenizers on scripts with combining marks and without spaces; the bag-of-words scorer cuts words by UAX #29
+and the role words by the tokenizer named; a benchmark/2's tokenizer is read as that scorer; evidence compares the
+word rules too."""
 from __future__ import annotations
 
 import pytest
@@ -74,33 +75,64 @@ def test_role_words_count_what_the_texts_count():
     assert role_words(t, lane="diplomatic", strategy="long-s")["header"] == {"The": 1, "ship": 1}
 
 
-def test_score_page_names_its_tokenizer():
+def test_the_bag_of_words_scorer_cuts_by_uax29_and_the_tokenizer_named_cuts_the_role_words():
     t = _page([("paragraph", "東京は晴れです")])
     o = _page([("paragraph", "東京は晴れでず")])
-    (row, _body) = score_page(t, o, tokenizer="uax29")["rows"]
-    assert (row["words"], row["words_true"], row["words_both"]) == ("uax29", 7, 6)
-    (row, _body) = score_page(t, o, tokenizer="whitespace")["rows"]
-    assert (row["words"], row["words_true"], row["words_both"]) == ("whitespace", 1, 0)
-    assert score_page(t, o)["rows"][0]["words"] == "uax29"                  # the default
+    for tokenizer in ("uax29", "whitespace"):                    # the scorer's words are its entry's setting
+        got = score_page(t, o, scorers=("bag-of-words",), tokenizer=tokenizer)
+        (row, _body) = got["rows"]
+        # seven ideographs and kana a side, the last one differing: 7 + 7 - 2 x 6 = 2
+        assert (row["words_true"], row["words_output"], row["words_both"], row["words_differing"]) == (7, 7, 6, 2)
+        assert "words" not in row
+    assert score_page(t, o, tokenizer="uax29")["roles"]["paragraph"] == {"true": 7, "output": 7, "both": 6}
+    assert got["roles"]["paragraph"] == {"true": 1, "output": 1, "both": 0}      # whitespace: one word per run
+    assert score_page(t, o)["roles"] == score_page(t, o, tokenizer="uax29")["roles"]    # the default
 
 
 def _bench(**fields):
     from linecaster.evaluation.benchmark import Benchmark
 
-    return Benchmark.model_validate({"schema": "linecaster.benchmark/2", "id": "b",
+    return Benchmark.model_validate({"schema": "linecaster.benchmark/3", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
-                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields})
+                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
+                                     "scorers": ["cer", "bag-of-words"], **fields})
 
 
-def test_a_benchmark_names_its_tokenizer_and_keeps_its_hash_with_the_default():
-    assert _bench().words == "uax29" and _bench().sha256 == _bench(words="uax29").sha256
-    # a benchmark/2 naming 0.10.5's default metrics keeps 0.10.5's hash (the default now adds element metrics)
+def _bench_2(**fields):
+    from linecaster.evaluation.benchmark import read_benchmark
+
+    return read_benchmark({"schema": "linecaster.benchmark/2", "id": "b",
+                           "dataset": {"repo": "x@1", "importer": "alto"},
+                           "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields})
+
+
+def test_a_benchmark_2_s_tokenizer_is_read_as_the_bag_of_words_scorer_which_cuts_by_uax29():
+    """A benchmark names no tokenizer any more (it is a scorer's setting): an older file's is dropped, with a warning
+    where it was not the one the scorer has."""
+    import warnings
+
+    from linecaster.evaluation.benchmark import BenchmarkWarning
+
     old = ["cer", "token_recall", "over_extraction"]
-    assert _bench(metrics=old).sha256 == "sha256:0098ab3838d45cb503fe940ae30becdf0eacde58b447e1262d8d21a045b2f056"
-    assert _bench().sha256 != _bench(metrics=old).sha256
-    assert _bench(words="whitespace").sha256 != _bench().sha256
+    with pytest.warns(BenchmarkWarning, match="bag_of_words") as caught:
+        default = _bench_2(metrics=old, words="uax29")
+    assert not any("cuts words by UAX #29" in str(w.message) for w in caught)
+    with pytest.warns(BenchmarkWarning) as caught:
+        other = _bench_2(metrics=old, words="whitespace")
+    assert any("words whitespace: bag-of-words cuts words by UAX #29" in str(w.message) for w in caught)
+    assert default.scorers == other.scorers == ["cer", "bag-of-words"]
+    assert not hasattr(default, "words") and default.sha256 == other.sha256 == _bench().sha256
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", BenchmarkWarning)                 # no word scorer: nothing to say
+        assert _bench_2(metrics=["cer"], words="whitespace").scorers == ["cer"]
     with pytest.raises(ValueError):
-        _bench(words="nowhere")
+        _bench(words="uax29")                                             # benchmark/3 has no such field
+
+
+def test_a_benchmark_s_hash_covers_its_scorers():
+    assert _bench().sha256 == _bench(description="another").sha256
+    assert _bench(scorers=["cer"]).sha256 != _bench().sha256
+    assert _bench(scorers=["cer-codepoint", "bag-of-words"]).sha256 != _bench().sha256
 
 
 def test_an_output_strategy_that_changes_structure_is_refused():

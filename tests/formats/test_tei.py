@@ -254,13 +254,16 @@ def test_a_tei_page_scored_against_itself():
     full, body = rendered(t, "full"), rendered(t, "body")
     assert "�" * 3 + " letters" in full and "teh" in full     # unclear text illegible, corrections not applied
     assert "ON TESTS" in full and "ON TESTS" not in body            # furniture in full only
-    out = score_page(t, t)
-    assert out["rows"] and all(r["s"] == r["d"] == r["i"] == 0 for r in out["rows"])
+    out = score_page(t, t, scorers=("cer", "bag-of-words"))
+    cer = [r for r in out["rows"] if r["scorer"] == "cer"]
+    bag = [r for r in out["rows"] if r["scorer"] == "bag-of-words"]
+    assert len(cer) == len(bag) == 2 and all(r["s"] == r["d"] == r["i"] == 0 and r["n"] > 0 for r in cer)
+    assert all(r["words_differing"] == 0 and r["words_both"] == r["words_true"] > 0 for r in bag)
     assert {"paragraph", "header", "page_number", "catch_word", "signature_mark"} <= set(out["roles"])
     d = from_tei(DIPLOMATIC)
-    scored = score_page(d, d)
+    scored = score_page(d, d, scorers=("cer",))
     assert {"header", "page_number", "paragraph", "footnote"} <= set(scored["roles"])
-    assert all(r["s"] == r["d"] == r["i"] == 0 for r in scored["rows"])
+    assert scored["rows"] and all(r["s"] == r["d"] == r["i"] == 0 for r in scored["rows"])
 
 
 def test_blocks_inside_a_cell_or_a_caption_are_their_text():

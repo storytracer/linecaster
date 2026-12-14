@@ -1,0 +1,27 @@
+[project]
+name = "linecaster-dinglehopper"
+version = "0.1.0"
+description = "dinglehopper's scorers for linecaster: its character and word error rates, run as their authors wrote them"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # the linecaster releases this package works with: its scorer API (linecaster.evaluation.api) and data model
+    "linecaster>=0.16,<0.17",
+    # the reference code, at the exact release the catalog's scorers name (implementation.reference)
+    "dinglehopper==0.11.0",
+    # dinglehopper asks for uniseg>=0.8.0 only; with 0.10.1 its patch of the word-break property (Private Use Area
+    # characters as letters) has no effect and words are cut differently
+    "uniseg==0.10.0",
+    # dinglehopper asks for multimethod>=1.3 only; with 2.1 word_error_rate_n(str, str) is an ambiguous dispatch
+    "multimethod==2.0.2",
+]
+
+# the scorers by the name a catalog entry gives them (implementation.scorer); the entries live in linecaster's catalog
+[project.entry-points."linecaster.scorers"]
+"dinglehopper.cer" = "linecaster_dinglehopper:DinglehopperCer"
+"dinglehopper.wer" = "linecaster_dinglehopper:DinglehopperWer"
+
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"

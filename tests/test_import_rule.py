@@ -2,7 +2,8 @@
 engines and the scorer (every module of ``linecaster.data``, ``linecaster.formats``, ``linecaster.text``,
 ``linecaster.images``, ``linecaster.engines`` and ``linecaster.evaluation``) load neither datatrove nor saturate, nor linecaster's components or runtime; checked in a fresh
 interpreter, so nothing another test imported counts. The engine packages (``engines/*``) import from linecaster
-only the data model and the engine API (``linecaster.engines.api``), read with ``ast``."""
+only the data model and the engine API (``linecaster.engines.api``), the scorer packages (``scorers/*``) only the
+data model and the scorer API (``linecaster.evaluation.api``), read with ``ast``."""
 import ast
 import json
 import subprocess
@@ -55,6 +56,24 @@ def test_engine_packages_use_only_the_engine_api():
     offenders = []
     for f in files:
         ok = ENGINE_API if "/src/" in f.as_posix() else allowed
+        offenders += [f"{f.relative_to(ROOT)}:{line}: {m}" for line, m in linecaster_imports(f)
+                      if not any(m == a or m.startswith(a + ".") for a in ok)]
+    assert offenders == []
+
+
+#: what a scorer package may import from linecaster: the data model and the scorer API
+SCORER_API = ("linecaster.data", "linecaster.evaluation.api")
+
+
+def test_scorer_packages_use_only_the_scorer_api():
+    """A scorer package's code imports the data model and the scorer API; its tests also the test helpers and what
+    they hold their scorers against: linecaster's own scorers, the runner and the catalog."""
+    files = sorted(ROOT.glob("scorers/*/src/**/*.py")) + sorted(ROOT.glob("scorers/*/tests/**/*.py"))
+    assert files
+    allowed = (*SCORER_API, "linecaster.testing", "linecaster.evaluation", "linecaster.catalog")
+    offenders = []
+    for f in files:
+        ok = SCORER_API if "/src/" in f.as_posix() else allowed
         offenders += [f"{f.relative_to(ROOT)}:{line}: {m}" for line, m in linecaster_imports(f)
                       if not any(m == a or m.startswith(a + ".") for a in ok)]
     assert offenders == []

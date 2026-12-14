@@ -243,13 +243,18 @@ def pipelines(repo: Path | None = REPO) -> dict[str, Pipeline]:
 
 def recipe_packages(recipe_id: str, c=None, repo: Path | None = REPO) -> set[str]:
     """The engine packages the presets of the recipe ``recipe_id`` need: recipe -> presets ->
-    engines -> the packages that provide them (``engines``); linecaster's own engines need none."""
+    engines -> the packages that provide them (``engines``); linecaster's own engines need none. For a scoring
+    recipe: the scorer packages that host its reference scorers (linecaster's own scorers need none)."""
     from linecaster.catalog.registry import catalog
 
     c = catalog() if c is None else c
+    content = c.resolve_recipe(recipe_id).content
+    if "scorers" in content:
+        return {imp["package"] for imp in (c.scorer(s["id"]).content["implementation"] for s in content["scorers"])
+                if imp["kind"] == "reference"}
     found = engines(repo)
     packages = set()
-    for ref in c.resolve_recipe(recipe_id).content["presets"].values():
+    for ref in content["presets"].values():
         engine = found.get(c.preset(ref["ref"].split("@")[0]).engine)
         if engine is not None and engine.package != "linecaster":
             packages.add(engine.package)

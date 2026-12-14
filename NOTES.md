@@ -36,6 +36,101 @@ counterpart leaves the rates.
 - **The slot's word**: "slot" already names the places of a pipeline that presets fill. The scorers' slots are the
   same idea on the scoring side, and the glossary keeps the two apart ("slot (of a scorer)").
 
+**TEDS against its reference implementation.** `tests/test_teds_reference.py` runs the native table score against
+the TEDS paper's own code (`src/metric.py` of its repository at commit `7b03ef8`, downloaded at test time and
+checked by its hash, apted 1.0.3) on fixtures in four scripts, with spans, missing rows and cells, empty cells and
+empty tables, and on 300 random pairs of tables. The two are equal within 1e-12 (largest difference seen: 2.2e-16,
+the two algorithms adding the same costs in another order) when the reference is given each table as
+`<html><body><table><tbody><tr><td rowspan colspan>`, all rows in exactly one `tbody` and every cell a `td` holding
+the whitespace-collapsed text, and linecaster compares code points. They differ, each difference pinned in the test
+with both numbers:
+
+1. **The denominator.** The reference divides by the elements below `table`, linecaster by the tree's nodes with
+   the table node. On HTML without `thead` or `tbody` (as OmniDocBench's normalization leaves it) the reference is
+   therefore lower: a 3×2 table missing a row scores 2/3 there and 7/10 here; two empty tables divide by zero
+   there and score 1 here. **Open, the maintainer's to decide**: dividing by the nodes below the table would make
+   `teds` equal to the reference on plain `<table><tr><td>` HTML, and would lower every imperfect table's score a
+   little (N instead of N + 1 nodes); it is a changed output of a rate that keeps its name, so it was not done here.
+2. `thead` and `tbody` are nodes of the reference (the same case with both: 8/11).
+3. A `th` is a node without content or spans there, so a misread header cell costs the reference nothing.
+4. Tags inside cells are tokens of the content and count in the reference's denominator, in TEDS-S too.
+5. The reference does not collapse whitespace.
+6. An empty `tr` for a row that cells span entirely is a node of the reference.
+7. The unit: code points equal the reference on combining marks, grapheme clusters (the scorers' setting) do not
+   ("été" read "ete": 67/80 against 3/4).
+
+Not run: OmniDocBench's own copy of the code with its normalization (that number is the scorer `omnidocbench`'s),
+and an x86_64 machine.
+
+**dinglehopper as a hosted scorer** (Python 3.12). `linecaster-dinglehopper` runs dinglehopper 0.11.0 from PyPI
+with `uniseg==0.10.0` and `multimethod==2.0.2`; the lock holds 143 packages (ocrd and its tree, rapidfuzz, numpy;
+no torch).
+
+- **NFC only on strings.** Its string functions normalize both strings to NFC and nothing else (checked by
+  running: `e` + U+0301 against `é` is distance 0; a ligature, a long s, surrounding spaces and another dash are
+  errors). The substitutions of its file readers are not applied.
+- **Counts.** A CRLF is one grapheme cluster; whitespace counts in the length. `distance / n_characters` reproduces
+  its own rate on all 20 fixtures with a non-empty reference. For an empty reference it returns infinity (0 when
+  the output is empty too): the row holds `null`, and the page adds its distance to the corpus rate and nothing to
+  the length.
+- **Equal to `cer`.** linecaster's `cer` gives the same distance and reference length on all 20 fixtures (Latin
+  with combining marks, Greek, Cyrillic, Chinese, Japanese, Hebrew, Arabic, Devanagari, Thai, Hangul, emoji, CRLF)
+  wherever both strings are NFC and the reference has no U+FFFD. The two designed differences are pinned in the
+  package's tests: a U+FFFD in the reference (dinglehopper 1 error of 13, linecaster 0 of 12) and text that is not
+  NFC (dinglehopper normalizes; linecaster's `cer` does not: the lane has).
+- **Clusters.** uniseg 0.10.0 (dinglehopper's pin) and 0.10.1 (linecaster's lock) cut the same grapheme clusters
+  on every fixture.
+- **Why the pins.** With uniseg 0.10.1 dinglehopper's treatment of Private Use Area characters as letters no longer
+  takes effect; multimethod 2.1 makes its word error rate on two strings an ambiguous dispatch. linecaster's
+  `uax29` tokenizer needs uniseg 0.10.1 or later, so `bag-of-words` does not run in the dinglehopper environment;
+  it never has to, since only reference scorers run there.
+- **Weight.** Importing the scorer package loads neither dinglehopper nor numpy; building a scorer imports
+  dinglehopper (numpy, lxml, PIL among its imports; 0.05 to 0.2 s warm). `cysignals`, a dependency of ocrd, has no
+  Linux aarch64 wheel and is built from source there; the scorers never import it.
+- **Words: dinglehopper against linecaster's `uax29` tokenizer** (for `bag-of-words`). Both take UAX #29 segments
+  and drop those without content; the tokens are identical on the fixtures in Latin (`3.14`, `can't`, `U.S.A` whole;
+  `foo-bar` divided), Greek, Cyrillic, Chinese, Japanese, Hebrew and Arabic with points, Devanagari, Thai, Hangul.
+  They differ in three cases: a U+FFFD (a letter to linecaster, which then leaves the word out; a symbol that
+  divides the word for dinglehopper), Private Use Area characters (letters for dinglehopper), and a combining mark
+  alone (no word for dinglehopper, a token for linecaster).
+- **OCR-D's bag-of-words error has no reference implementation** that was found: none in dinglehopper; another
+  evaluation tool's measure of the same name uses another formula (the larger of missing and spurious words over
+  the reference's). The specification's own illustration keeps punctuation on words, against its word definition.
+  `bag-of-words` follows the formula, with UAX #29 words.
+
+**OmniDocBench as a hosted scorer.** The suite has no tags; its versions are branches (`main`, `v1_0`, `v1_5`), so
+the scorer `omnidocbench` pins a commit of `main` (`ae0617a6`, 2026-12-07). It needs Python 3.10 or 3.11 (3.10
+used: its lxml has no aarch64 wheel for 3.11), is no installable library (its package is named `src`; it writes
+`./result` and `./logs` where it is started) and has no lock: its `pyproject.toml` pins its 17 direct dependencies,
+and uv resolved 47 further packages freely. The scorer therefore runs
+`uv run --project <checkout> --python 3.10 --exclude-newer <date> python <checkout>/pdf_validation.py --config
+<work>/config.yaml` in its work folder, the date a setting of the entry (an addition to the plan, to hold the free
+packages still), and writes the versions that ran to `environment.txt`. linecaster itself needs Python 3.12, so
+the adapter package imports nothing of the suite. uv leaves `.venv` and `uv.lock` in the checkout, untracked; the
+scorer checks `HEAD` against the pin and that no tracked file is changed.
+
+- **Result files** (checked by running, on a five-page export written for the test): per-sample scores in
+  `<save>_<element>_result.json` (`img_id` is the image's name; formula samples `<image name>_<n>`), per-page edit
+  distances in `<save>_<element>_per_page_edit.json`, table pairs in `<save>_table_per_table_TEDS.json`, aggregates
+  and `metric_debug.TEDS.timeout_cases` in `<save>_metric_result.json`. There is no per-page file for TEDS or CDM:
+  the scorer groups samples by page. `<save>` is the prediction folder's name plus `_quick_match`.
+- **Pages and predictions**: a page is named by the file name of `page_info.image_path`, its prediction is that
+  name without its last four characters plus `.md`; a missing or empty prediction is an empty page (text edit 1,
+  TEDS 0). The suite accepts linecaster's export as it is.
+- **Three averages**: the suite averages by page (its leaderboard's numbers), by sample and whole; each is a rate
+  of the scorer, and on the test export all 15 of them equal the suite's aggregate file to 1e-12. For its page mean
+  of TEDS the suite counts a ground-truth page with a table and no sample as 0; the rows do the same.
+- **TEDS timeouts** (120 s a table pair by default) score the pair 0 on both TEDS variants, visible only under
+  `metric_debug`; the rows count them (`teds_timeouts`), checked by forcing timeouts.
+- **Timings**: 5 pages about 1 s a run with the environment built, about 5 s the first run (fetch and environment,
+  wheels cached).
+- **Not validated**: formula scores by CDM (no TeX installation or ImageMagick on the machine; the rows say
+  `formula_metric: edit`), an x86_64 machine, large page counts. **Open**: with `cdm: auto` a row depends on the
+  machine's toolchain, which sits badly with "a different setting is a different scorer"; the edit-distance values
+  are the same either way, and two entries (with and without CDM) would settle it. Observed and not explained: a
+  page with tables, read in the right order, got a reading-order edit distance above 0 from the suite (its
+  predicted order was shorter than the ground truth's).
+
 **The same numbers, checked.** A fixture of 200 pages of a wiki's transcriptions (80 with data tables, 50 with
 formulas, 70 plain; the output the ground truth with 3 % of characters changed, cells dropped, one table in ten
 output as text, a third of the formulas rewritten, three pages missing), scored with 0.15.2 and with this code

@@ -57,8 +57,15 @@ def test_words_by_each_tokenizer(sid):
 @pytest.mark.parametrize("tokenizer", ["whitespace", "uax29", "characters"])
 def test_a_page_scored_against_itself_is_perfect(sid, tokenizer):
     t = script_page(sid)
-    for row in score_page(t, script_page(sid), tokenizer=tokenizer)["rows"]:
-        assert row["s"] + row["d"] + row["i"] == 0 and row["words_both"] == row["words_true"] > 0
+    got = score_page(t, script_page(sid), tokenizer=tokenizer, scorers=("cer", "bag-of-words"))
+    assert len(got["rows"]) == 2 * 2                                     # full and body, by each scorer
+    for row in got["rows"]:
+        if row["scorer"] == "cer":
+            assert row["s"] + row["d"] + row["i"] == 0 and row["n"] > 0
+        else:
+            assert row["words_both"] == row["words_true"] > 0 and row["words_differing"] == 0
+    # the words per content role, cut by the tokenizer named
+    assert got["roles"] and all(r["both"] == r["true"] == r["output"] > 0 for r in got["roles"].values())
 
 
 @pytest.mark.parametrize("sid", SAMPLES)

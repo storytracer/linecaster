@@ -157,6 +157,8 @@ def test_torch_per_environment(script):
 SOURCE_BUILDS = {
     # kraken's CoreML format (the blla .mlmodel); no Linux aarch64 wheel; not on the recognition path
     "coremltools": "aarch64",
+    # a dependency of ocrd, which dinglehopper depends on; no Linux aarch64 wheel; the scorers never import it
+    "cysignals": "aarch64",
 }
 
 
@@ -241,7 +243,12 @@ def test_every_engine_package_has_its_environment():
     from linecaster.execution.environments import environment_of, script_of
 
     packages = {p.parent.name for p in ROOT.glob("engines/*/pyproject.toml")} - {"mediawiki"}   # an importer: in-process
-    assert {p.name for p in (ROOT / "environments").glob("*.py")} == {f"linecaster-{n}.py" for n in packages | {"pipeline"}}
+    scorers = {p.parent.name for p in ROOT.glob("scorers/*/pyproject.toml")}       # each with an environment too
+    assert {p.name for p in (ROOT / "environments").glob("*.py")} == {
+        f"linecaster-{n}.py" for n in packages | scorers | {"pipeline"}}
+    for name in sorted(scorers):
+        deps = {_name(d) for d in script_metadata(script_of(name)).get("dependencies", [])}
+        assert deps == {"linecaster", f"linecaster-{name}"}, name
     for name in sorted(packages):
         script = script_of(name)
         deps = {_name(d) for d in script_metadata(script).get("dependencies", [])}

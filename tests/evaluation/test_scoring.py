@@ -9,6 +9,7 @@ pytest.importorskip("rapidfuzz")
 from linecaster.data import Annotator, Source, Transcription  # noqa: E402
 from linecaster.evaluation import (confusion, edit_counts, normalize, rates, role_rates, score_page,  # noqa: E402
                                 text, words)
+from linecaster.evaluation.aggregate import spec  # noqa: E402
 
 
 @pytest.mark.parametrize("lane,raw,want", [
@@ -134,22 +135,48 @@ def test_a_page_is_in_every_slice_its_ground_truth_meets():
     assert page_slices(t) == ["tables", "formulas"]
 
 
-def test_score_page_counts_each_text_and_lane_and_the_roles():
+def test_score_page_counts_each_text_and_lane_by_each_scorer_and_the_roles():
     truth = _page([("header", "THE HISTORY"), ("paragraph", "The ship sailed."), ("page_number", "12")])
     out = _page([("paragraph", "THE HISTORY"), ("paragraph", "The shjp sailed."), ("footer", "12")])
-    got = score_page(truth, out, lanes=("diplomatic", "alnum-nonmark"))
-    rows = {(r["text"], r["lane"]): r for r in got["rows"]}
-    assert rows[("full", "diplomatic")]["s"] == 1 and rows[("full", "diplomatic")]["unit"] == "grapheme"
+    got = score_page(truth, out, lanes=("diplomatic", "alnum-nonmark"), scorers=("cer", "bag-of-words"))
+    assert len(got["rows"]) == 2 * 2 * 2                                  # one per text, lane and scorer
+    assert all(r["slot"] == "text" and "unit" not in r and "words" not in r for r in got["rows"])
+    rows = {(r["text"], r["lane"]): r for r in got["rows"] if r["scorer"] == "cer"}
+    assert rows[("full", "diplomatic")]["s"] == 1 and set(rows[("full", "diplomatic")]) >= set("sdihn")
+    assert "words_true" not in rows[("full", "diplomatic")]              # a row holds its own scorer's values
     assert rows[("body", "diplomatic")]["i"] == len("THE HISTORY\n")      # its head read as body text
+    bag = {(r["text"], r["lane"]): r for r in got["rows"] if r["scorer"] == "bag-of-words"}
+    # full: THE HISTORY The ship sailed 12 against THE HISTORY The shjp sailed 12: ship and shjp differ
+    assert {k: v for k, v in bag[("full", "diplomatic")].items() if k.startswith("words_")} == {
+        "words_true": 6, "words_output": 6, "words_both": 5, "words_differing": 2}
     assert got["roles"]["header"] == {"true": 2, "output": 0, "both": 0}
     assert got["roles"]["paragraph"]["output"] == 5
     conf = {(c["role_true"], c["role_output"]): c["count"] for c in got["confusion"]}
     assert conf == {("header", "paragraph"): 1, ("paragraph", "paragraph"): 1, ("page_number", "footer"): 1}
 
 
+def test_score_page_without_scorers_has_no_rows_but_the_page_s_summaries():
+    """linecaster prescribes no metric: nothing is counted that no scorer was named for."""
+    truth = _page([("header", "THE HISTORY"), ("paragraph", "The ship sailed.")])
+    got = score_page(truth, truth)
+    assert got["rows"] == [] and got["roles"]["header"] == {"true": 2, "output": 2, "both": 2}
+
+
+def test_a_scorer_may_be_given_as_an_id_with_its_scorer():
+    from linecaster.evaluation.scorers import Cer
+
+    truth, out = _page([("paragraph", "q\u0308bc")]), _page([("paragraph", "qbc")])    # no composed form
+    (full, _body) = score_page(truth, out, scorers=[("mine", Cer(unit="codepoint"))])["rows"]
+    assert (full["scorer"], full["s"], full["d"], full["n"]) == ("mine", 0, 1, 4)
+    (full, _body) = score_page(truth, out, scorers=("cer-codepoint",))["rows"]
+    assert (full["scorer"], full["d"], full["n"]) == ("cer-codepoint", 1, 4)
+    (full, _body) = score_page(truth, out, scorers=("cer",))["rows"]
+    assert (full["s"], full["d"], full["n"]) == (1, 0, 3)                # a grapheme cluster: one substitution
+
+
 def test_a_failed_page_counts_as_empty():
     truth = _page([("paragraph", "abc")])
-    (full, body) = score_page(truth, None)["rows"]
+    (full, body) = score_page(truth, None, scorers=("cer",))["rows"]
     assert full["d"] == 3 and full["n"] == 3
 
 
@@ -166,10 +193,15 @@ def test_words_drop_punctuation_and_illegible_words_and_follow_the_lane():
 
 def test_corpus_rates_pool_the_counts_and_the_bootstrap_is_deterministic():
     recs = [{"page_id": f"p{k}", "item_id": f"i{k % 3}", "s": k % 2, "d": 0, "i": 0, "h": 9, "n": 10,
-             "words_true": 4, "words_output": 4, "words_both": 3} for k in range(30)]
-    a = rates(recs, "cer", seed=0, resamples=200)
+             "words_true": 4, "words_output": 4, "words_both": 3, "words_differing": 2} for k in range(30)]
+    cer = spec("cer", "cer")
+    assert cer == (("s", "d", "i"), ("n",))                               # the catalog entry's rate
+    a = rates(recs, cer, seed=0, resamples=200)
     assert a["value"] == pytest.approx(15 / 300) and a["n"] == 30
-    assert a == rates(recs, "cer", seed=0, resamples=200) and a["lo"] <= a["value"] <= a["hi"]
-    assert rates(recs, "token_recall", resamples=0) == {"value": 0.75, "n": 30}
+    assert a == rates(recs, cer, seed=0, resamples=200) and a["lo"] <= a["value"] <= a["hi"]
+    # the bag-of-words error: 30 x 2 differing words over 30 x (4 + 4) words of both texts = 60 / 240
+    assert rates(recs, spec("bag-of-words", "bag_of_words"), resamples=0) == {"value": 0.25, "n": 30}
+    assert rates(recs, (("words_both",), ("words_true",)), resamples=0)["value"] == 0.75    # any rate of the values
+    assert rates(recs, (("s",), 1), resamples=0)["value"] == pytest.approx(15 / 30)           # a denominator of 1: a mean
     assert role_rates([{"header": {"true": 2, "output": 4, "both": 2}}]) == {"header": {"precision": 0.5,
                                                                                          "recall": 1.0}}

@@ -488,6 +488,7 @@ def upgrade_scores(records: list[dict]) -> list[dict]:
 
     out: list[dict] = []
     old = 0
+    formulas: set[tuple] = set()
 
     def row(r: dict, sid: str, slot: str, values: dict, drop: tuple = ()) -> dict:
         keep = {k: v for k, v in r.items() if k not in _VALUES_1 and k not in drop and k not in ("scorer", "unit", "words")}
@@ -513,10 +514,11 @@ def upgrade_scores(records: list[dict]) -> list[dict]:
         if r.get("side") == "truth" and r.get("kind") == "table" and r.get("teds") is not None:
             out.append(row(r, "teds", "table", {"teds": r["teds"]}))
             out.append(row(r, "teds-structure", "table", {"teds_s": r["teds_s"]}))
-        if r.get("latex_n") is not None:
+        if r.get("latex_n") is not None and (r["page_id"], r.get("index")) not in formulas:
+            formulas.add((r["page_id"], r.get("index")))      # score/1 repeated a formula's counts per text and lane
             latex = {k: r[f"latex_{k}"] for k in ("s", "d", "i", "h", "n", "m")}
-            out.append(row(r, "formula-cer", "formula", latex))
-            out.append(row(r, "formula-ned", "formula", latex))
+            out.append(row({**r, "lane": None}, "formula-cer", "formula", latex))
+            out.append(row({**r, "lane": None}, "formula-ned", "formula", latex))
     if old:
         warnings.warn(f"{old:,} score records of linecaster.score/1 read as rows of the native scorers; their "
                       f"reading-order counts are not in rows (score the pages again for order-edit and "

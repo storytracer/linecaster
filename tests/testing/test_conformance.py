@@ -407,7 +407,7 @@ def public_components(tmp_path: Path, chat_url: str) -> dict[str, tuple[object, 
         (writers.PageFileWriter(str(out / "files"), formats=("hocr", "alto", "page", "txt", "md")), {}),
         (writers.ImageFilesWriter(str(out / "images")), {}),
         (scoring.PageScorer(str(tmp_path / "truth"), {     # the sample pages are outside its page set: passed on
-            "schema": "linecaster.benchmark/2", "id": "conformance",
+            "schema": "linecaster.benchmark/3", "id": "conformance", "scorers": ["cer"],
             "dataset": {"repo": "example.org/gt@0", "importer": "docling"},
             "pages": {"ids": ["elsewhere"], "sha256": listing_sha256(["elsewhere"])}}), {}),
         (writers.RejectWriter(str(out / "rejects")), {}),

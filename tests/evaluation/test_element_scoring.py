@@ -1,6 +1,7 @@
 """The element scorer: a page's elements (``linecaster.evaluation.elements``), its counts attributed to them
-(``edit_counts_by``), the reading order (``linecaster.evaluation.order``), ``score_elements``' rows and their accounting,
-the benchmark's element metrics and their hash, ``elements.parquet``, strata and evidence."""
+(``edit_counts_by``), the reading order (``linecaster.evaluation.order``), ``score_elements``' rows (one per scorer
+and element, table, formula or page) and their accounting, the benchmark's scorers of elements and its hash,
+``elements.parquet``, strata and evidence."""
 from __future__ import annotations
 
 import json
@@ -119,11 +120,18 @@ def test_an_output_in_another_order_scores_zero_element_cer_but_not_zero_page_ce
     truth = _truth()
     swapped = _page([("paragraph", ["The crew sang as the wind rose over the sea."]),
                      ("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbor at dawn."])])
-    el = score_elements(truth, swapped, texts=("full",), lanes=("diplomatic",))
-    rows = el["rows"]
-    assert sum(r["s"] + r["d"] + r["i"] for r in rows) == 0
-    assert el["page"]["order_discordant"] > 0 and el["page"]["order_edits"] > 0
-    page = score_page(truth, swapped, texts=("full",), lanes=("diplomatic",))["rows"][0]
+    el = score_elements(truth, swapped, texts=("full",), lanes=("diplomatic",),
+                        scorers=("element-cer", "order-kendall", "order-edit"))
+    rows = [r for r in el["rows"] if r["slot"] == "element"]
+    assert len(rows) == 3 and sum(r["s"] + r["d"] + r["i"] for r in rows) == 0
+    # the reading order: one row per order scorer for the page, not in the page's summary
+    order = {r["scorer"]: r for r in el["rows"] if r["slot"] == "order"}
+    assert set(order) == {"order-kendall", "order-edit"} and {r["level"] for r in order.values()} == {"page"}
+    # the output's positions of the three elements are 1, 2, 0: two of three pairs the other way round
+    assert (order["order-kendall"]["order_discordant"], order["order-kendall"]["order_pairs"]) == (2, 3)
+    assert order["order-edit"]["order_edits"] > 0 and order["order-edit"]["order_len"] == 3
+    assert not {k for k in el["page"] if k.startswith("order")}
+    page = score_page(truth, swapped, texts=("full",), lanes=("diplomatic",), scorers=("cer",))["rows"][0]
     assert page["s"] + page["d"] + page["i"] > 0
 
 
@@ -133,9 +141,16 @@ def test_element_rows_account_for_every_edit():
     truth = _truth()
     output = _page([("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbr at dawn."]),
                     ("paragraph", ["A line nobody wrote on the page at all."])])
-    el = score_elements(truth, output, texts=("full",), lanes=("diplomatic",))
+    both = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("element-cer", "ned"))
+    el = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("element-cer",))
     rows = el["rows"]
-    assert all(set(r) == set(ELEMENT_FIELDS) for r in rows)                  # a constant key set
+    # every row: the element's fields and its scorer's values
+    assert all(set(r) == {*ELEMENT_FIELDS, "s", "d", "i", "h", "n", "m"} for r in rows)
+    assert {(r["level"], r["slot"], r["scorer"]) for r in rows} == {("element", "element", "element-cer")}
+    # the same elements once per scorer: ned's rows hold the counts element-cer's hold
+    assert [{**r, "scorer": "ned"} for r in rows] == [r for r in both["rows"] if r["scorer"] == "ned"]
+    assert len(both["rows"]) == 2 * len(rows)
+    assert score_elements(truth, output, texts=("full",), lanes=("diplomatic",))["rows"] == []    # no scorer, no rows
     truth_rows = [r for r in rows if r["side"] == "truth"]
     extra = [r for r in rows if r["side"] == "output"]
     assert [r["match"] for r in truth_rows] == ["one", "one", "missed"]
@@ -150,8 +165,76 @@ def test_element_rows_account_for_every_edit():
 def test_a_missing_output_is_all_deletions():
     from linecaster.evaluation.metrics import score_elements
 
-    rows = score_elements(_truth(), None, texts=("full",), lanes=("diplomatic",))["rows"]
-    assert all(r["match"] == "missed" and r["d"] == r["n"] for r in rows)
+    rows = score_elements(_truth(), None, texts=("full",), lanes=("diplomatic",), scorers=("element-cer",))["rows"]
+    assert len(rows) == 3 and all(r["match"] == "missed" and r["d"] == r["n"] for r in rows)
+
+
+def _table(rows) -> "Table":
+    from linecaster.data.transcription import Cell, Table
+
+    cells = [Cell(start_row=i, end_row=i + 1, start_col=j, end_col=j + 1, text=s)
+             for i, row in enumerate(rows) for j, s in enumerate(row)]
+    return Table(annotator=0, target="r1", num_rows=len(rows), num_cols=len(rows[0]), cells=cells)
+
+
+GRID = [["Name", "Year"], ["Ship", "1850"], ["Boat", "1851"]]
+
+
+def _with_table(grid=GRID, as_table: bool = True) -> Transcription:
+    t = _page([("paragraph", ["The ships of the harbor, by year."]),
+               ("table", [" ".join(row) for row in grid])])
+    if as_table:
+        t.tables.append(_table(grid))
+    return t
+
+
+def test_a_table_row_says_whether_the_table_was_output_as_a_table():
+    """What ``table_recall`` counted: a ground-truth table's row holds ``as_table``; a table output as text scores 0."""
+    from linecaster.evaluation.metrics import score_elements
+
+    def tables(output, scorers=("teds", "teds-structure")):
+        got = score_elements(_with_table(), output, texts=("full",), lanes=("diplomatic",), scorers=scorers)
+        return {r["scorer"]: r for r in got["rows"] if r["slot"] == "table"}, got
+
+    same, got = tables(_with_table())
+    assert set(same) == {"teds", "teds-structure"} and all(r["kind"] == "table" for r in same.values())
+    assert (same["teds"]["teds"], same["teds"]["as_table"]) == (1.0, True)
+    assert (same["teds-structure"]["teds_s"], same["teds-structure"]["as_table"]) == (1.0, True)
+    assert "teds_s" not in same["teds"] and "teds" not in same["teds-structure"]     # each row its scorer's value
+    assert (got["page"]["tables_output"], got["page"]["tables_output_matched"]) == (1, 1)
+    misread, _ = tables(_with_table([["Name", "Year"], ["Shop", "1850"], ["Boat", "1851"]]))
+    assert 0 < misread["teds"]["teds"] < 1 and misread["teds-structure"]["teds_s"] == 1.0
+    as_text, got = tables(_with_table(as_table=False))
+    assert (as_text["teds"]["teds"], as_text["teds"]["as_table"]) == (0.0, False)
+    assert (as_text["teds-structure"]["teds_s"], as_text["teds-structure"]["as_table"]) == (0.0, False)
+    assert (got["page"]["tables_output"], got["page"]["tables_output_matched"]) == (0, 0)
+    missing, _ = tables(None)
+    assert (missing["teds"]["teds"], missing["teds"]["as_table"]) == (0.0, False)
+    # the table is an element too: a scorer of the element slot counts its text
+    _, got = tables(_with_table(), scorers=("teds", "element-cer"))
+    assert [r["kind"] for r in got["rows"] if r["slot"] == "element"] == ["text", "table"]
+
+
+def test_a_formula_row_holds_the_counts_of_its_latex_once_for_the_first_text():
+    from linecaster.data.transcription import Formula
+    from linecaster.evaluation.metrics import score_elements
+
+    def page(latex: str | None) -> Transcription:
+        t = _page([("paragraph", ["The energy of a body at rest."]), ("formula", ["E = mc2"])])
+        if latex is not None:
+            t.formulas.append(Formula(annotator=0, target="r1", latex=latex))
+        return t
+
+    got = score_elements(page("E = mc^{2}"), page("E=mc^{3}"), lanes=("diplomatic", "alnum"),
+                         scorers=("formula-cer", "formula-ned"))
+    rows = got["rows"]
+    assert [(r["scorer"], r["slot"], r["text"], r["lane"], r["kind"]) for r in rows] == [
+        ("formula-cer", "formula", "full", None, "formula"), ("formula-ned", "formula", "full", None, "formula")]
+    # E=mc^{2} against E=mc^{3}, spaces removed: one of eight characters substituted
+    assert all((r["s"], r["d"], r["i"], r["h"], r["n"], r["m"]) == (1, 0, 0, 7, 8, 8) for r in rows)
+    assert not {k for r in rows for k in r if k.startswith("latex_")}
+    (gone,) = score_elements(page("E = mc^{2}"), None, scorers=("formula-cer",))["rows"]
+    assert (gone["d"], gone["n"]) == (8, 8)                               # no output formula: all deletions
 
 
 @pytest.mark.parametrize("sample", ["latin", "arabic", "devanagari", "japanese", "mongolian"])
@@ -160,10 +243,11 @@ def test_script_samples_in_every_direction_score_zero_against_themselves_and_spl
     from linecaster.testing.scripts import SCRIPT_SAMPLES, script_page
 
     page = script_page(sample)
-    el = score_elements(page, page, texts=("full",), lanes=("diplomatic",))
-    rows = el["rows"]
+    el = score_elements(page, page, texts=("full",), lanes=("diplomatic",), scorers=("element-cer", "order-kendall"))
+    rows = [r for r in el["rows"] if r["slot"] == "element"]
+    (order,) = [r for r in el["rows"] if r["slot"] == "order"]
     assert rows and sum(r["s"] + r["d"] + r["i"] for r in rows) == 0
-    assert {r["match"] for r in rows} == {"one"} and el["page"]["order_discordant"] == 0
+    assert {r["match"] for r in rows} == {"one"} and order["order_discordant"] == 0
     assert ["script", SCRIPT_SAMPLES[sample].script] in rows[0]["attributes"]
 
 
@@ -172,27 +256,30 @@ def test_script_samples_in_every_direction_score_zero_against_themselves_and_spl
 def _bench(**fields):
     from linecaster.evaluation.benchmark import Benchmark
 
-    return Benchmark.model_validate({"schema": "linecaster.benchmark/2", "id": "b",
+    return Benchmark.model_validate({"schema": "linecaster.benchmark/3", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
-                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields})
+                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
+                                     "scorers": ["cer", "bag-of-words", "element-cer", "ned"], **fields})
 
 
-def test_the_default_metrics_are_the_element_metrics_and_the_page_ones():
-    from linecaster.evaluation.benchmark import ELEMENT_METRICS
+def test_a_benchmark_cuts_elements_when_it_names_a_scorer_of_elements_tables_formulas_or_the_order():
+    from linecaster.evaluation.benchmark import ELEMENT_SLOTS
 
-    b = _bench()
-    assert {"elements", "tables", "formulas", "cer", "token_recall"} <= set(b.metrics)
-    assert "reading_order" not in b.metrics                                  # supports no reading order
-    assert "reading_order" in _bench(supports={"reading_order": True}).metrics
-    assert b.element_metrics and not _bench(metrics=["cer"]).element_metrics
-    assert set(ELEMENT_METRICS) - {"reading_order"} <= set(b.metrics)
-    with pytest.raises(ValueError):
-        _bench(metrics=["reading_order"])
+    assert ELEMENT_SLOTS == ("element", "table", "formula", "order")
+    assert not _bench(scorers=["cer", "bag-of-words", "cer-codepoint"]).element_metrics        # the text slot alone
+    for sid in ("ned", "element-cer", "teds", "teds-structure", "formula-cer", "formula-ned"):
+        assert _bench(scorers=["cer", sid]).element_metrics
+    b = _bench(scorers=["cer", "ned", "teds", "order-edit"], supports={"reading_order": True})
+    assert b.element_metrics and b.in_slot("element", "table") == ["ned", "teds"] and b.in_slot("order") == ["order-edit"]
+    for sid in ("order-kendall", "order-edit"):
+        assert _bench(scorers=[sid], supports={"reading_order": True}).element_metrics
+        with pytest.raises(ValueError, match="reading_order"):
+            _bench(scorers=[sid])                                             # supports no reading order
 
 
-def test_element_settings_are_in_the_hash_only_with_element_metrics():
-    old = ["cer", "token_recall", "over_extraction"]
-    assert _bench(metrics=old).sha256 == _bench(metrics=old, elements={"containment": 0.7}).sha256
+def test_element_settings_are_in_the_hash_only_with_scorers_that_need_elements():
+    page = ["cer", "bag-of-words"]
+    assert _bench(scorers=page).sha256 == _bench(scorers=page, elements={"containment": 0.7}).sha256
     assert _bench().sha256 != _bench(elements={"containment": 0.7}).sha256
     assert _bench().sha256 == _bench(elements={"containment": 0.5}).sha256
 
@@ -206,6 +293,10 @@ def _records(folder: Path, name: str, transcriptions: dict) -> None:
                     + "\n")
 
 
+SCORERS = ["cer", "bag-of-words", "element-cer", "ned", "teds", "teds-structure", "formula-cer", "formula-ned",
+           "order-kendall", "order-edit"]
+
+
 def _run(tmp_path: Path):
     from linecaster.catalog import yamlio
 
@@ -217,10 +308,11 @@ def _run(tmp_path: Path):
     _records(tmp_path / "gt", "ground_truth", truth)
     _records(tmp_path / "run" / "pages", "ocr_new", {IDS[0]: _truth(), IDS[1]: swapped})
     (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "recipe": {"ref": "kraken-ppocrv6-medium-doclayoutv3"}}))
-    bench = {"schema": "linecaster.benchmark/2", "id": "test-gt", "dataset": {"repo": "example.org/gt@0123abc",
+    bench = {"schema": "linecaster.benchmark/3", "id": "test-gt", "dataset": {"repo": "example.org/gt@0123abc",
                                                                               "importer": "docling"},
              "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "supports": {"reading_order": True},
-             "lanes": ["diplomatic"], "strata": ["match"], "bootstrap": {"seed": 0, "resamples": 20}}
+             "scorers": SCORERS, "lanes": ["diplomatic"], "strata": ["match"],
+             "bootstrap": {"seed": 0, "resamples": 20}}
     (tmp_path / "bench.yaml").write_text(yamlio.dump(bench))
 
 
@@ -241,10 +333,19 @@ def test_a_run_s_element_rates_strata_parquet_and_evidence(tmp_path):
     assert set(ev["strata"]) >= {"role", "kind", "match"}
     assert ev["strata"]["role"]["heading"]["pages"] == 2
     assert ev["strata"]["role"]["heading"]["metrics"]["element_cer"]["value"] == 0
+    assert m["order_edit"]["value"] > 0 and 0 < m["element_ned_full_diplomatic"]["value"] < 1
+    assert not {k for k in m if k.startswith(("teds", "formula", "table_"))}      # the pages have neither
+    assert [x["id"] for x in ev["scoring"]["scorers"]] == SCORERS
     elements = pq.read_table(scores / "elements.parquet").to_pylist()
     assert elements and {r["level"] for r in elements} == {"element"}
+    # one row per scorer, page, text (full, body) and element
+    assert {r["scorer"] for r in elements} == {"element-cer", "ned"} and len(elements) == 2 * 2 * 2 * 3
     pages = pq.read_table(scores / "scores.parquet").to_pylist()
     assert all(r.get("level") != "element" for r in pages)
+    # the page's rows: its texts by the scorers of texts, its reading order by the scorers of the order
+    assert {(r["scorer"], r["slot"]) for r in pages} == {("cer", "text"), ("bag-of-words", "text"),
+                                                         ("order-kendall", "order"), ("order-edit", "order")}
+    assert {r["schema"] for r in pages + elements} == {"linecaster.score/2"}
 
 
 def test_the_score_pipeline_gives_score_run_s_element_rates(tmp_path):

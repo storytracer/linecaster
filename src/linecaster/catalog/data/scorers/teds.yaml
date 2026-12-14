@@ -13,11 +13,16 @@ metric:
 implementation:
   kind: native
   class: linecaster.evaluation.scorers:Teds
-  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py
+  equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py at 7b03ef8f54f747fa3accf7b9354520a41b30ab40
   differs: >-
-    The tree is built from the table's cells, not from HTML: a table, its rows, its cells with their
-    spans; a cell's content is its text as the lane writes it, compared in grapheme clusters. A ground-
-    truth table without an output table scores 0.
+    The tree is built from the table's cells, not from HTML: a table, a row for every row a cell starts
+    in, its cells with their spans; header cells are cells, there are no thead or tbody nodes, and a
+    cell's content is its text as the lane writes it (whitespace collapsed, no inline tags), compared in
+    grapheme clusters. The score divides by the tree's nodes including the table node, where the
+    reference divides by the elements below the table: the two are equal (tests/test_teds_reference.py)
+    for cells written as td in one tbody and compared in code points, and this score is slightly higher
+    than the reference's on HTML without thead or tbody. A ground-truth table without an output table
+    scores 0.
 settings:
   unit: grapheme
   structure_only: false
