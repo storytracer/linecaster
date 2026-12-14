@@ -6,6 +6,13 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.15.1 (2026-12-14)
+
+The page profile and ordered strata rules for samples: a benchmark's pages can be drawn by what their ground truth
+holds, with each stratum's counts recorded. Nothing to change: every addition is optional, and existing sample rules
+and benchmarks keep their selections and hashes. Tried on an aarch64 machine; not tried on an x86_64 machine
+(NOTES.md).
+
 ### Added
 
 - **The page profile** (`linecaster.evaluation.profile`): eight values computed from one page's ground truth that
