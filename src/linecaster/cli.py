@@ -399,9 +399,9 @@ def _truth_profile(a) -> None:
 
     out = Table(box=box.SIMPLE, title=f"page profile of {a.truth} ({a.transcription}): {len(rows):,} pages"
                 + (f", {missing:,} without the transcription" if missing else ""))
-    for name, justify in (("dimension", "left"), ("pages", "right"), ("total", "right"), ("definition", "left")):
-        out.add_column(name, justify=justify)
-    for dim, definition in PROFILE.items():
+    for name, justify in (("dimension", "left"), ("pages", "right"), ("total", "right")):
+        out.add_column(name, justify=justify, no_wrap=True)
+    for dim in PROFILE:
         values = [r[dim] for r in rows]
         known = [v for v in values if v is not None]
         if dim == "digit_share":
@@ -413,7 +413,7 @@ def _truth_profile(a) -> None:
             pages, total = f"{sum(1 for v in known if v > 0):,}", f"{sum(known):,}"
         if len(known) < len(values):
             pages += f"; no value {len(values) - len(known):,}"
-        out.add_row(dim, pages, total, definition)
+        out.add_row(dim, pages, total)
     Console().print(out)
     if a.out:
         print(a.out)
