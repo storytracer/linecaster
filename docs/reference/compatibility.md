@@ -3,7 +3,23 @@
 What linecaster keeps stable for downstream projects, pipelines and stored outputs, and how a change that breaks it is
 announced. Terms are the [glossary](glossary.md)'s.
 
-## What counts as a breaking change
+## The interface and the results
+
+linecaster keeps two things apart, and its version number speaks about one of them.
+
+- **The interface** is what a user writes against: commands and options, ids, file formats, the Python API (the
+  table below). The version number describes it. A change is **breaking** when something written against the
+  interface stops working or starts to mean something else.
+- **The results** are what linecaster computes through an unchanged interface: the text it reads, the scores it
+  gives. Hashes describe them, not the version number: every record names what produced it (the catalog entries,
+  lanes and scorers by their hashes, the linecaster that ran), and records made in different ways are told apart and
+  not compared. A change of results is never breaking. It is a **changed output**: CHANGELOG.md names it under
+  *Changed outputs*, with what to run again.
+- **A fault corrected is no breaking change either.** A fault is behavior that contradicts what linecaster itself
+  says, in its documentation or in its own output. Correcting it is a fix even where the correction shows at the
+  interface; an upgrade note tells those who relied on the fault.
+
+## What the interface consists of
 
 A change is breaking when code, a command line, a stored file or a catalog reference that worked before stops
 working or starts to mean something else:
@@ -16,10 +32,10 @@ working or starts to mean something else:
 | pipeline ids and slots | a pipeline id or a slot renamed or removed, a slot's step changed | a new pipeline; a new slot that can stay empty |
 | data formats (page records, documents, run records, evidence, benchmarks, scores, samples) | a field renamed, removed or given another meaning (a new format version, `linecaster.page/5`); a format version a reader no longer reads | a new optional field (the version stays); a new version that its readers read together with the older ones, upgraded on load |
 | the run layout | a folder or file name under `OUT` (`pages/`, `rejects/`, `logs/`, `traces/`, `run.yaml`) or its format changed | a new file or folder |
-| the catalog | a catalog id (model, preset, recipe, policy, conventions) renamed or removed; a field of an entry's file renamed or removed | a new entry; a change of what an entry does (its hash in `catalog.index` changes), named in CHANGELOG.md under *Changed outputs* |
+| the catalog | a catalog id (model, preset, recipe, policy, conventions) renamed or removed; a field of an entry's file renamed or removed | a new entry; a change of what an entry does (a changed output: its hash in `catalog.index` changes) |
 | engines | an engine id removed; an option renamed or removed, or a default changed (a new code id, `.v2`, instead) | a new engine; a new option whose default keeps the old behavior (the same id) |
 | the Python API | a public name renamed, removed or given another meaning in `linecaster.data`, `linecaster.formats`, `linecaster.text`, `linecaster.images`, `linecaster.engines.api` and `linecaster.evaluation.api`, `linecaster.templates` (the shapes), `linecaster.execution.run` (`main`, `recipe`, the helpers the shapes use) or `linecaster.testing` (its checks and markers) | a new name |
-| the output files' contents | a change of structure in the files a pipeline writes (ALTO, PAGE-XML, hOCR, Markdown, HTML, JSON) that breaks a reader of the old ones: other elements, attributes or fields | better text; a new optional element or field |
+| the output files' contents | a change of structure in the files a pipeline writes (ALTO, PAGE-XML, hOCR, Markdown, HTML, JSON) that breaks a reader of the old ones: other elements, attributes or fields | other text in them (a changed output); a new optional element or field |
 | resuming a run | an unchanged command line gets another fingerprint (`pipeline_sha256`), so a run no longer continues in its folder without `--new-pipeline` | a new operational parameter (left out of the fingerprint) |
 | how a run runs | a run that succeeded before now fails or stops | an operational default that leaves the outputs as they were (workers, tasks, threads, windows, timeouts, retries) |
 | dependencies and environment | an extra or a dependency removed; a raised minimum (Python, uv, datatrove); another version of a pinned numerical library (torch, ONNX Runtime, a CUDA build), which can change the text a run produces | a relock that moves only other packages; a new extra |
@@ -32,7 +48,8 @@ docs build and NOTES.md are not part of it: a change there is never more than a 
 
 There is no deprecation period and there are no aliases: a breaking change takes effect in the release that makes
 it, and every breaking change is an upgrade note in `CHANGELOG.md` (what changed, who is affected, what to do),
-listed first.
+listed first. A changed output or a corrected fault that a user may meet gets an upgrade note too; the note does
+not make it breaking.
 
 ## Versions and releases
 
@@ -41,9 +58,10 @@ from 1.0 on. What a change bumps follows from the table above:
 
 | Change | While 0.x | From 1.0 |
 |---|---|---|
-| fixes, performance, corrections of the docs, dependency updates that change no output | patch | patch |
+| fixes of faults, performance, corrections of the docs, dependency updates that change no output | patch | patch |
+| changed outputs: other results through the same interface | patch | patch |
 | new components, options, presets, recipes, commands or features that keep the old behavior | patch | minor |
-| breaking (any surface above; it needs an upgrade note) | minor, collected (0.4.0 → 0.5.0) | major |
+| breaking: a change of the interface (any surface above) | minor, collected (0.4.0 → 0.5.0) | major |
 
 A release bumps by its largest change; patches are the rule. Ranges such as the engine packages'
 `linecaster>=0.10,<0.11` then hold: every release inside them keeps what worked.
@@ -51,8 +69,9 @@ A release bumps by its largest change; patches are the rule. Ranges such as the 
 - **Breaking changes are collected, not released one by one.** They are made on a branch and released together as
   one minor, proposed when the branch's work is finished. `main` carries only
   patch-level changes, so a fix can go out as a patch at any time.
-- **A minor needs something users must change:** its upgrade notes name it. A release with nothing to change is a
-  patch.
+- **A minor changes the interface:** something written against it must change, and its upgrade notes name what. A
+  release that changes only results, or corrects a fault, is a patch; its upgrade notes say what to run again and
+  what a script may meet.
 - **When:** when the maintainer decides; never one per piece of work or per commit. Finished work is merged into
   `main` and collects in `CHANGELOG.md`'s Unreleased section until then. A release is proposed to the maintainer
   when it is due: the latest release is wrong or incomplete where its users meet it, a user or downstream project needs what

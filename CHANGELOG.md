@@ -19,7 +19,8 @@ scorers check`.
   benchmark that names one has another hash. *Who:* everyone with evidence made by 0.16.0 or before. *What to do:*
   score again; evidence made before is not comparable with evidence made after. Nothing in a benchmark file needs
   changing.
-- **`linecaster score` ends with the exit code 1 for a run that lacks pages of the benchmark** (it was 0). The
+- **`linecaster score` ends with the exit code 1 for a run that lacks pages of the benchmark** (it was 0, a fault:
+  the command reported success for a result it called not eligible). The
   pages are still scored as empty, everything is still written and "NOT eligible" still printed
   (`linecaster.errors.NotEligible`). *Who:* scripts that score runs known to be incomplete and go on. *What to do:*
   accept the exit code 1 there; 2 still means that nothing was scored.
@@ -32,6 +33,14 @@ scorers check`.
   (`linecaster.testing.scorers`: `table_form`, `formula_form`).
 - **The normalization `html-entities`** (the rule `entities: decode`): each HTML character reference that ends in a
   semicolon as its character.
+
+### Changed
+
+- **The compatibility statement keeps the interface and the results apart**
+  ([compatibility](docs/reference/compatibility.md#the-interface-and-the-results)): the version number describes
+  the interface, hashes describe results. A release that changes only what is computed, or corrects a fault, is a
+  patch with its changed outputs named; a minor changes the interface. This release is the first under that
+  wording.
 
 ### Changed outputs
 
