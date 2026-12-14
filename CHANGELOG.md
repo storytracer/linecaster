@@ -6,6 +6,13 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.15.2 (2026-12-14)
+
+The page profile counts letters of another script against the page's language, and `ground-truth profile` says
+which language each page was profiled with. One thing to know: `other_script_characters` gives other values on a
+ground truth that records languages on passages. Tried on an aarch64 machine, on 150,941 pages of a wiki's
+transcriptions; not tried on an x86_64 machine (NOTES.md).
+
 ### Upgrade notes
 
 - **The page profile's `other_script_characters` is judged against the page's language, not the passage's.** A
