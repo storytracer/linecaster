@@ -2,6 +2,28 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Letters of another script are judged against the page's language (2026-12-14)
+
+**Decided by the maintainer** after the first profile of a large ground truth: `other_script_characters` compares
+every letter with the scripts of the page's language (recorded for the page, else given), not of its passage's. On
+150,941 pages of a wiki's transcriptions of English books, profiled with `--language en`, 245 pages had five or more
+letters of another script under the first definition and 656 have under this one (920 with any; 11,431 letters
+against 4,968). The difference is the passages the source marks with their language, nearly all Ancient Greek:
+their letters were in their passage's own script and counted for nothing. The dimension is there to find pages that
+mix scripts, and whether a source marks its quotations must not decide that. The other seven dimensions give the
+same values on every page; `long_tail_characters` still judges a letter in its passage's language.
+
+**A page wholly in another language than the one given** (a Greek page in a collection profiled as English, its
+regions marked Greek and the page itself unmarked) counts all its letters as another script. That is kept: the
+reference is the language the page is read as, and such a page is as far from it as a page can be, which is what
+a sample by this dimension looks for. A page that records its own language is judged by that one, before the
+language given, so a ground truth that marks such pages as wholes decides it itself. A language recorded only on
+every region is not taken for the page's.
+
+**A count by Unicode blocks gives slightly more** (on the same pages about 930 and 664): letters of the Latin
+script outside the Latin blocks (phonetic letters, ligatures written as one character; 131 pages have some) are
+Latin by Unicode's Script property and are not another script here.
+
 ## The page profile and strata rules (2026-12-14; aarch64 machine with a GB10 GPU)
 
 **Decisions.**

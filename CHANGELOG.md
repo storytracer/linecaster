@@ -6,6 +6,24 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Upgrade notes
+
+- **The page profile's `other_script_characters` is judged against the page's language, not the passage's.** A
+  letter counts when its script is not one the page's language is written in (the language recorded for the page,
+  else the one given), whatever language its own passage records. *Who:* anyone who drew a sample or reported
+  rates by `other_script_characters` (a strata rule, `profile.other_script_characters`) on a ground truth that
+  marks passages in other languages. *What to do:* compute the profile again; a benchmark written by
+  `benchmark init --strata` lists its page ids and keeps them, but its rule now selects other pages from the same
+  ground truth, so write it again if the rule should hold. A ground truth without languages on passages gives the
+  values it gave.
+
+### Changed outputs
+
+- **`other_script_characters`** (`linecaster.evaluation.profile`): a marked passage in another script (a quotation
+  recorded as Greek on an English page) now counts; before, the language recorded for the passage made its script
+  the passage's own, and a ground truth with careful language tags showed almost no mixed pages.
+  `long_tail_characters` is unchanged: each letter is still judged in its passage's language.
+
 ## 0.15.1 (2026-12-14)
 
 The page profile and ordered strata rules for samples: a benchmark's pages can be drawn by what their ground truth

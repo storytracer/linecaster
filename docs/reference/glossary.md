@@ -116,7 +116,7 @@ one subject each and link to the page that explains it.
 | **match group** | Elements of the ground truth and of the output that were matched to each other and are compared as wholes. |
 | **lane** | A strategy both sides of a comparison go through before they are counted (`diplomatic`, `reading`, `alnum`). |
 | **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample. Rates are reported per stratum. |
-| **page profile** | The values computed from one page's ground truth, by dimension: whether it is blank or holds only a picture, its data tables, formulas and footnotes, its share of digits, its letters of other scripts and its long-tail characters. Computed when asked, never stored in a page record. |
+| **page profile** | The values computed from one page's ground truth, by dimension: whether it is blank or holds only a picture, its data tables, formulas and footnotes, its share of digits, its letters in scripts other than its language's and its long-tail characters. Computed when asked, never stored in a page record. |
 | **long-tail character** | A letter of a language's own script that is not among the language's exemplar characters in Unicode's CLDR (a historic letterform, a rare ideograph). |
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
 | **split** | A named share of a ground truth's items (`test`, `train`). Every page of an item is in the same split. |

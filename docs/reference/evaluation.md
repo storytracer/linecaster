@@ -225,22 +225,28 @@ language, script and source (`linecaster.evaluation.profile`: `page_profile(gt, 
 | `formulas` | a count | the formulas: formula regions and formula spans of lines |
 | `footnotes` | a count | the regions with a note's role (`footnote`, `footnote_continued`, `endnote`) and the `note_of` links |
 | `digit_share` | 0 to 1 | the decimal digits (Unicode `Nd`, of any script) among the characters of the page's text that are not spaces |
-| `other_script_characters` | a count | the letters in a script other than those the passage's language is written in |
-| `long_tail_characters` | a count, or none | the letters of the language's own scripts that are not written with its exemplar characters |
+| `other_script_characters` | a count | the letters in a script other than those the page's language is written in, whatever language a passage records |
+| `long_tail_characters` | a count, or none | the letters of their passage's language's own scripts that are not written with its exemplar characters |
 
 The text is the page's read lines as the default rendering policy shows them: lines and regions it puts nowhere
 (removed, suppressed, duplicate; separators and noise) are left out, furniture is not.
 
-The last two dimensions compare each passage with what Unicode's CLDR says of its language
-(`linecaster.text.cldr`, an extract of one CLDR release shipped as package data; `tools/cldr_extract.py` writes it):
+The last two dimensions compare the text with what Unicode's CLDR says of a language (`linecaster.text.cldr`, an
+extract of one CLDR release shipped as package data; `tools/cldr_extract.py` writes it), each with the language its
+question is about:
 
-- **The language of a passage** is the one recorded for it: on a span of the line, the line, its region or the page
-  (`Transcription.written`), else the `language` given to `page_profile`. A quotation marked as Greek on an English
-  page is judged as Greek.
-- **Its scripts** are those of the script its tag names (`sr-Latn`: Latin; `en-Latf`: Latin), else those CLDR lists
-  as usual for the language (`ja`: Han, Hiragana and Katakana). For a passage without a language CLDR lists, the
+- **`other_script_characters` asks whether the page mixes scripts**, so every letter is compared with the scripts
+  of the page's language: the one recorded for the page, else the `language` given to `page_profile`. A language
+  recorded for a passage does not exempt its letters: a Greek quotation on an English page counts whether the
+  source marks it as Greek or not, so that a ground truth with careful language tags shows its mixed pages too.
+- **A language's scripts** are those of the script its tag names (`sr-Latn`: Latin; `en-Latf`: Latin), else those
+  CLDR lists as usual for the language (`ja`: Han, Hiragana and Katakana). Without a language CLDR lists, the
   letters outside the dominant script of the page's text count.
-- **Its exemplar characters** are CLDR's main and auxiliary sets together (the auxiliary set holds the letters of
+- **`long_tail_characters` asks whether a letter is unusual in its own language**, so each passage is compared with
+  the language recorded for it: on a span of the line, the line, its region or the page (`Transcription.written`),
+  else the `language` given. A quotation marked as Greek on an English page is judged as Greek here, and only its
+  letters in that language's scripts are.
+- **A language's exemplar characters** are CLDR's main and auxiliary sets together (the auxiliary set holds the letters of
   borrowed words and names: `é` in English). A tag falls back to what it starts with (`en-Latf` to `en`); a tag
   without a script takes the sets of every script its language has a locale in (`zh`: simplified and traditional).
   Letters are compared as grapheme clusters, NFC, lowercased; a letter with marks counts as written with the set
