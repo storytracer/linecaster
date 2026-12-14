@@ -42,7 +42,8 @@ def test_teds_is_one_for_equal_tables_and_less_for_other_cells_or_structure():
     misread = _table([["Name", "Year"], ["Shop", "1850"], ["Port", "1851"]])
     assert 0.9 < teds(truth, misread) < 1.0 and teds(truth, misread, structure_only=True) == 1.0
     dropped = _table([["Name", "Year"], ["Ship", "1850"]])
-    assert teds(truth, dropped) == pytest.approx(1 - 3 / 10)        # a row and its two cells of ten nodes
+    assert teds(truth, dropped) == pytest.approx(1 - 3 / 9)         # a row and its two cells of the nine nodes
+                                                                    # below the table, as the reference counts
     merged = _table([["Name", "Year"], ["Ship 1850"], ["Port", "1851"]], spans={(1, 0): (1, 2)})
     assert teds(truth, merged, structure_only=True) < 1.0
 
@@ -70,8 +71,8 @@ def test_the_distance_agrees_with_apted():
 
 def _reference_teds(truth: Table, output: Table, text=lambda s: s, unit: str = "grapheme",
                     structure_only: bool = False) -> float:
-    """TEDS as it was computed before the cells' costs were computed at once: each pair of cells cut into its units
-    and compared when the tree edit distance asks for it."""
+    """TEDS computed the plain way: each pair of cells cut into its units and compared when the tree edit distance
+    asks for it."""
     from rapidfuzz.distance import Levenshtein
     from uniseg.graphemecluster import grapheme_clusters
 
@@ -92,11 +93,11 @@ def _reference_teds(truth: Table, output: Table, text=lambda s: s, unit: str = "
         m = max(len(ux), len(uy))
         return Levenshtein.distance(ux, uy) / m if m else 0.0
 
-    n = max(size(a), size(b))
+    n = max(size(a), size(b)) - 1                          # the nodes below the table
     return 1.0 - distance(a, b, rename) / n if n else 1.0
 
 
-def test_the_score_is_what_it_was_before_the_cells_costs_were_computed_at_once():
+def test_the_score_is_the_same_with_the_cells_costs_computed_at_once():
     import random
 
     r = random.Random(11)

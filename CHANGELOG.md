@@ -17,7 +17,7 @@ record and evidence record names each scorer. Reference implementations run in t
   (ids) or `scoring` (a scoring recipe), one of which is required; `role_words` and `confusion` are `summaries`.
   *Who:* everyone with a benchmark file. *What to do:* nothing to read an old file: `/1` and `/2` are upgraded on
   load to the scorers that give the same numbers (`cer` → `cer`, or `cer-codepoint` with `unit: codepoint`;
-  `elements` → `element-cer`, `ned`; `tables` → `teds`, `teds-structure`; `formulas` → `formula-cer`, `formula-ned`;
+  `elements` → `element-cer`, `ned`; `tables` → `teds`, `teds-structure` (whose denominator changed, below); `formulas` → `formula-cer`, `formula-ned`;
   `reading_order` → `order-kendall`, `order-edit`), with a warning for what changed its name. To write the new
   format, replace the three fields by `scorers: [...]`. A benchmark's hash is another one in any case: it now
   covers each scorer's hash, so evidence made with 0.16 is not comparable with evidence made before.
@@ -26,6 +26,10 @@ record and evidence record names each scorer. Reference implementations run in t
   `words_output`, `words_both`). *Who:* anyone who reads those two rates from evidence or scores. *What to do:*
   read `bag_of_words_<text>_<lane>`, or compute the two from the counts: `words_both / words_true` and
   `(words_output - words_both) / words_output`.
+- **TEDS divides as its reference implementation does.** `teds` and `teds_s` divide the tree edit distance by the
+  nodes below the table (rows and cells), not by the tree's nodes with the table node. Every table that is not
+  scored 1 scores a little lower (a 3×2 table missing a row: 2/3, before 7/10). *Who:* anyone who compares table
+  scores across versions. *What to do:* score again with 0.16; scores made before are not comparable with it.
 - **`table_recall` and `table_precision` are no rates any more.** No published measure corresponds to them. A
   table's row still says whether it was output as a table (`as_table`), and a missed table still scores 0 in
   `teds`. *What to do:* count `as_table` in the rows of the scorer `teds` where the share is needed.
@@ -74,6 +78,13 @@ record and evidence record names each scorer. Reference implementations run in t
 - **`linecaster.testing.check_scorer`** and **`linecaster scorers check`**: that a scorer follows the API and its
   entry, and how scorers behave on a ground truth (the ground truth as output, digits changed, tables rewritten,
   a page left out).
+
+### Changed outputs
+
+- **`teds`, `teds_s`** (the scorers `teds` and `teds-structure`): the denominator is the reference
+  implementation's, the nodes below the table. The native score then equals the TEDS paper's code on a table
+  written as plain rows and cells (`tests/test_teds_reference.py`). Every other rate that keeps its name gives the
+  numbers it gave.
 
 ### Fixed
 

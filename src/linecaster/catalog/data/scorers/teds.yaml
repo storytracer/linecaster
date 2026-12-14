@@ -15,13 +15,13 @@ implementation:
   class: linecaster.evaluation.scorers:Teds
   equal_to: https://github.com/ibm-aur-nlp/PubTabNet src/metric.py at 7b03ef8f54f747fa3accf7b9354520a41b30ab40
   differs: >-
-    The tree is built from the table's cells, not from HTML: a table, a row for every row a cell starts
-    in, its cells with their spans; header cells are cells, there are no thead or tbody nodes, and a
-    cell's content is its text as the lane writes it (whitespace collapsed, no inline tags), compared in
-    grapheme clusters. The score divides by the tree's nodes including the table node, where the
-    reference divides by the elements below the table: the two are equal (tests/test_teds_reference.py)
-    for cells written as td in one tbody and compared in code points, and this score is slightly higher
-    than the reference's on HTML without thead or tbody. A ground-truth table without an output table
+    The tree is built from the table's cells, not from HTML: a row for every row a cell starts in, its
+    cells with their spans; header cells are cells, there are no thead or tbody nodes, and a cell's
+    content is its text as the lane writes it (whitespace collapsed, no inline tags), compared in
+    grapheme clusters. It equals the reference (tests/test_teds_reference.py) on HTML with the rows
+    directly in the table and every cell a td, compared in code points; on HTML with thead, tbody, th or
+    tags inside cells the reference counts those as nodes and scores differently. Two tables without
+    cells score 1 (the reference divides by zero), and a ground-truth table without an output table
     scores 0.
 settings:
   unit: grapheme

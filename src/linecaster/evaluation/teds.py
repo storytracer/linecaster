@@ -7,7 +7,8 @@ row a cell starts in) → one ``td`` per cell with its row and column spans and 
 (``th`` and ``thead`` are not distinguished, as OmniDocBench's normalization has it). Inserting or deleting a node
 costs 1; renaming costs 1 between nodes of different tags or spans, else the normalized edit distance of the two
 cells' contents (``content``: the caller's comparison, after its strategy and lane, in its unit; 0 for TEDS-S, the
-structure alone). ``TEDS = 1 - distance / max(nodes)``.
+structure alone). ``TEDS = 1 - distance / max(nodes)``, the nodes those below the table (its rows and cells), as the
+paper's reference implementation counts them; two tables without cells score 1.
 
 A cell's content is cut into its units once, and the edit distances of every cell of one table to every cell of the
 other are computed in one call (``cell_costs``); the tree edit distance looks them up.
@@ -134,7 +135,7 @@ def teds(truth: Table, output: Table, text: Callable[[str], str] = lambda s: s, 
             return 0.0
         return costs[id(x), id(y)]
 
-    size = max(_size(a), _size(b))
+    size = max(_size(a), _size(b)) - 1                     # the nodes below the table, as the reference counts
     return 1.0 - distance(a, b, rename) / size if size else 1.0
 
 

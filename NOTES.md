@@ -39,25 +39,25 @@ counterpart leaves the rates.
 **TEDS against its reference implementation.** `tests/test_teds_reference.py` runs the native table score against
 the TEDS paper's own code (`src/metric.py` of its repository at commit `7b03ef8`, downloaded at test time and
 checked by its hash, apted 1.0.3) on fixtures in four scripts, with spans, missing rows and cells, empty cells and
-empty tables, and on 300 random pairs of tables. The two are equal within 1e-12 (largest difference seen: 2.2e-16,
-the two algorithms adding the same costs in another order) when the reference is given each table as
-`<html><body><table><tbody><tr><td rowspan colspan>`, all rows in exactly one `tbody` and every cell a `td` holding
-the whitespace-collapsed text, and linecaster compares code points. They differ, each difference pinned in the test
-with both numbers:
+tables without cells, and on 300 random pairs of tables. The two are equal within 1e-12 (largest difference seen:
+2.2e-16, the two algorithms adding the same costs in another order) when the reference is given each table as plain
+`<html><body><table><tr><td rowspan colspan>`: the rows directly in `table`, every cell a `td` holding the
+whitespace-collapsed text, and linecaster comparing code points. Both divide by the nodes below the table (a 3×2
+table missing a row: 2/3 in both).
 
-1. **The denominator.** The reference divides by the elements below `table`, linecaster by the tree's nodes with
-   the table node. On HTML without `thead` or `tbody` (as OmniDocBench's normalization leaves it) the reference is
-   therefore lower: a 3×2 table missing a row scores 2/3 there and 7/10 here; two empty tables divide by zero
-   there and score 1 here. **Open, the maintainer's to decide**: dividing by the nodes below the table would make
-   `teds` equal to the reference on plain `<table><tr><td>` HTML, and would lower every imperfect table's score a
-   little (N instead of N + 1 nodes); it is a changed output of a rate that keeps its name, so it was not done here.
-2. `thead` and `tbody` are nodes of the reference (the same case with both: 8/11).
-3. A `th` is a node without content or spans there, so a misread header cell costs the reference nothing.
-4. Tags inside cells are tokens of the content and count in the reference's denominator, in TEDS-S too.
-5. The reference does not collapse whitespace.
-6. An empty `tr` for a row that cells span entirely is a node of the reference.
-7. The unit: code points equal the reference on combining marks, grapheme clusters (the scorers' setting) do not
-   ("été" read "ete": 67/80 against 3/4).
+- **The denominator was decided by the maintainer (2026-12-14): as the reference's.** linecaster divided by the
+  tree's nodes with the table node, so its score was a little higher on every imperfect table (the same case:
+  7/10). On the 200-page fixture `teds` moves from 0.7838 to 0.7828 and `teds_s` from 0.7977 to 0.7973, every other
+  rate that keeps its name staying equal; on a 20-page run scored by both, linecaster's `teds` and the OmniDocBench
+  suite's own TEDS by table are then the same number (0.6634, with the same interval; before 0.6644).
+- **They differ**, each difference pinned in the test with both numbers: (1) two tables without cells divide by
+  zero in the reference and score 1 here; (2) `thead` and `tbody` are nodes of the reference, so on HTML that has
+  them it scores higher (the same case in one `tbody`: 7/10; with `thead` and `tbody`: 8/11), and a row moved
+  between the two costs it nodes; (3) a `th` is a node without content or spans, so a misread header cell costs
+  the reference nothing; (4) tags inside cells are tokens of the content and count among the elements divided by,
+  in TEDS-S too; (5) the reference does not collapse whitespace; (6) an empty `tr` for a row that cells span
+  entirely is a node; (7) the unit: code points equal the reference on combining marks, grapheme clusters (the
+  scorers' setting) do not ("été", "não" read "ete", "nao": 47/60 against 2/3).
 
 Not run: OmniDocBench's own copy of the code with its normalization (that number is the scorer `omnidocbench`'s),
 and an x86_64 machine.

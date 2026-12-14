@@ -23,9 +23,10 @@ The reference is never copied into the repository: the test downloads that one f
 It is skipped without the network, and in the core environment, which lacks the reference's dependencies; with them:
 ``uv run tests/test_teds_reference.py``.
 
-The two scores are equal when the reference is given each table as ``<html><body><table><tbody><tr><td rowspan colspan>``:
-every cell a ``td`` holding the text linecaster compares, the rows inside exactly one ``tbody``, linecaster's unit
-``codepoint`` (``equal_form``). Every way in which they differ has a test below that pins both numbers.
+The two scores are equal when the reference is given each table as ``<html><body><table><tr><td rowspan colspan>``:
+the rows directly in ``table`` (no ``thead``, no ``tbody``), every cell a ``td`` holding the text linecaster compares,
+linecaster's unit ``codepoint`` (``equal_form``). Every way in which they differ has a test below that pins both
+numbers.
 """
 import hashlib
 import importlib.util
@@ -57,7 +58,7 @@ URL = f"https://raw.githubusercontent.com/ibm-aur-nlp/PubTabNet/{COMMIT}/src/met
 USER_AGENT = "HF-Research/1.0"
 #: how far the two scores may be apart where they are equal. Both are ``1 - distance / nodes`` in double precision
 #: with the same costs, but Zhang–Shasha and APTED add the costs in different orders: the largest difference found
-#: over 3000 random pairs of tables was 2.2e-16 (one unit in the last place at 1.0). 1e-12 leaves room for longer
+#: over 2600 random pairs of tables was 2.2e-16 (one unit in the last place at 1.0). 1e-12 leaves room for longer
 #: sums and is far below the smallest step of the score (one misread character in a large table: about 1e-6)
 TOLERANCE = 1e-12
 
@@ -139,16 +140,19 @@ def _document(inside: str) -> str:
     return f"<html><body><table>{inside}</table></body></html>"
 
 
-def equal_form(table: Table) -> str:
-    """The HTML under which the reference scores as linecaster does: the rows in one ``tbody``. The reference counts
-    the elements below ``table``, linecaster the tree's nodes with ``table``: the ``tbody`` is the one node more."""
-    return _document(f"<tbody>{''.join(_rows(table))}</tbody>")
-
-
-def bare_form(table: Table, raw: bool = False) -> str:
-    """The rows directly in ``table``, as linecaster writes a table as HTML and as OmniDocBench's normalization
-    leaves one."""
+def equal_form(table: Table, raw: bool = False) -> str:
+    """The HTML under which the reference scores as linecaster does: the rows directly in ``table``, every cell a
+    ``td`` (as OmniDocBench's normalization leaves a table). Both divide by the nodes below ``table``: its rows and
+    cells. ``raw``: the cells' whitespace as it is."""
     return _document("".join(_rows(table, raw)))
+
+
+def sections_form(table: Table, header_rows: int | None = None) -> str:
+    """The rows in one ``tbody``, or with ``header_rows`` the first rows in ``thead`` and the others in ``tbody``."""
+    rows = _rows(table)
+    if header_rows is None:
+        return _document(f"<tbody>{''.join(rows)}</tbody>")
+    return _document(f"<thead>{''.join(rows[:header_rows])}</thead><tbody>{''.join(rows[header_rows:])}</tbody>")
 
 
 def _reference(module, truth: str, output: str, structure_only: bool = False) -> float:
@@ -205,7 +209,6 @@ EQUAL = {
                                          _table([["a", "b"], ["c"]], spans={(0, 0): (2, 1)})),
     "characters HTML escapes": (_table([["a<b & c>", "x"]]), _table([["a<b> & c", "x"]])),
     "whitespace, written as linecaster compares it": (_table([["New  York", " 1850 "]]), _table([["New York", "1850"]])),
-    "an empty table against itself": (EMPTY, EMPTY),
     "a table against an empty table": (SHIPS, EMPTY),
     "an empty table against a table": (EMPTY, SHIPS),
 }
@@ -227,14 +230,14 @@ def test_the_fixtures_score_what_their_trees_say(reference):
         return _both(reference, truth, output, equal_form(truth), equal_form(output))
 
     assert scores("the same table") == (1, 1, 1, 1)
-    # a row and its two cells, of ten nodes (table, three rows, six cells)
-    assert scores("a missing row") == (Fraction(7, 10),) * 4
-    assert scores("a missing cell") == (Fraction(9, 10),) * 4
-    # one of four characters in each of two cells: 2 × 1/4 of ten nodes
-    assert scores("Latin, misread cells") == (Fraction(19, 20), Fraction(19, 20), 1, 1)
-    # nine nodes deleted of ten: the ``table`` nodes match
-    assert scores("a table against an empty table") == (Fraction(1, 10),) * 4
-    assert scores("an empty table against itself") == (1, 1, 1, 1)
+    # a row and its two cells, of nine nodes (three rows, six cells)
+    assert scores("a missing row") == (Fraction(2, 3),) * 4
+    assert scores("a missing cell") == (Fraction(8, 9),) * 4
+    # one of four characters in each of two cells: 2 × 1/4 of nine nodes
+    assert scores("Latin, misread cells") == (Fraction(17, 18), Fraction(17, 18), 1, 1)
+    # all nine nodes deleted: the matching ``table`` nodes count for nothing
+    assert scores("a table against an empty table") == (0, 0, 0, 0)
+    assert scores("an empty table against a table") == (0, 0, 0, 0)
 
 
 def test_a_table_without_an_output_table_scores_zero_in_both(reference):
@@ -242,7 +245,7 @@ def test_a_table_without_an_output_table_scores_zero_in_both(reference):
         assert _reference(reference, equal_form(SHIPS), "", structure_only) == 0.0
         assert _linecaster(SHIPS, None, structure_only=structure_only) == 0.0
     # the reference also scores 0 when it finds no ``body/table``: a table not wrapped in ``<html><body>``
-    table = "<table><tbody>" + "".join(_rows(SHIPS)) + "</tbody></table>"
+    table = "<table>" + "".join(_rows(SHIPS)) + "</table>"
     assert _reference(reference, table, table) == 0.0
 
 
@@ -272,6 +275,8 @@ def test_random_tables_score_the_same_in_the_equal_form(reference):
     for n in range(300):
         truth = table()
         output = misread(truth) if n % 2 else table()
+        if not truth.cells and not output.cells:        # the reference has nothing to divide by (tested below)
+            continue
         for structure_only in (False, True):
             want = _reference(reference, equal_form(truth), equal_form(output), structure_only)
             for unit in ("codepoint", "grapheme"):
@@ -287,62 +292,63 @@ def test_difference_the_unit_grapheme_clusters_against_code_points(reference):
     # 1 of 3 clusters replaced
     truth, output = _table([["été", "não"]]), _table([["ete", "nao"]])
     forms = equal_form(truth), equal_form(output)
-    assert _both(reference, truth, output, *forms, unit="codepoint")[:2] == (Fraction(67, 80), Fraction(67, 80))
-    assert _both(reference, truth, output, *forms, unit="grapheme")[:2] == (Fraction(67, 80), Fraction(3, 4))
+    assert _both(reference, truth, output, *forms, unit="codepoint")[:2] == (Fraction(47, 60), Fraction(47, 60))
+    assert _both(reference, truth, output, *forms, unit="grapheme")[:2] == (Fraction(47, 60), Fraction(2, 3))
     # the same letter decomposed and precomposed ("Zoë"): neither normalizes, so one cluster differs for linecaster,
     # and one code point is replaced and one deleted for the reference
     truth, output = _table([["Zoë", "1850"]]), _table([["Zoë", "1850"]])
     forms = equal_form(truth), equal_form(output)
-    assert _both(reference, truth, output, *forms, unit="codepoint")[:2] == (Fraction(7, 8), Fraction(7, 8))
-    assert _both(reference, truth, output, *forms, unit="grapheme")[:2] == (Fraction(7, 8), Fraction(11, 12))
+    assert _both(reference, truth, output, *forms, unit="codepoint")[:2] == (Fraction(5, 6), Fraction(5, 6))
+    assert _both(reference, truth, output, *forms, unit="grapheme")[:2] == (Fraction(5, 6), Fraction(8, 9))
     # a Hangul syllable written as its three jamo, its final consonant not read
     truth, output = _table([["각"]]), _table([["가"]])
     forms = equal_form(truth), equal_form(output)
-    assert _both(reference, truth, output, *forms, unit="codepoint")[:2] == (Fraction(8, 9), Fraction(8, 9))
-    assert _both(reference, truth, output, *forms, unit="grapheme")[:2] == (Fraction(8, 9), Fraction(2, 3))
+    assert _both(reference, truth, output, *forms, unit="codepoint")[:2] == (Fraction(5, 6), Fraction(5, 6))
+    assert _both(reference, truth, output, *forms, unit="grapheme")[:2] == (Fraction(5, 6), Fraction(1, 2))
     # TEDS-S compares no text: equal
     assert _both(reference, truth, output, *forms, unit="grapheme")[2:] == (1, 1)
 
 
-def test_difference_the_table_node_is_not_among_the_reference_s_nodes(reference):
-    """The reference divides by the number of elements below ``table`` (``.//*``), linecaster by the number of the
-    tree's nodes, ``table`` included: one more. With the rows directly in ``table`` (as linecaster writes a table as
-    HTML, and as OmniDocBench's normalization leaves one) the reference's score is the lower one."""
-    missing_row = _table([["Name", "Year"], ["Ship", "1850"]])
-    # three nodes of nine against three of ten
-    assert _both(reference, SHIPS, missing_row, bare_form(SHIPS), bare_form(missing_row)) == (
-        Fraction(2, 3), Fraction(7, 10), Fraction(2, 3), Fraction(7, 10))
-    misread = _table([["Name", "Year"], ["Shop", "1850"], ["Port", "1851"]])
-    assert _both(reference, SHIPS, misread, bare_form(SHIPS), bare_form(misread)) == (
-        Fraction(35, 36), Fraction(39, 40), 1, 1)
-    # against an empty table: the matching ``table`` nodes are a tenth to linecaster and nothing to the reference
-    assert _both(reference, SHIPS, EMPTY, bare_form(SHIPS), bare_form(EMPTY)) == (0, Fraction(1, 10), 0, Fraction(1, 10))
-    # two empty tables: no element to divide by
-    with pytest.raises(ZeroDivisionError):
-        _reference(reference, bare_form(EMPTY), bare_form(EMPTY))
-    assert _linecaster(EMPTY, EMPTY) == 1.0 and _linecaster(EMPTY, EMPTY, structure_only=True) == 1.0
-    # equal tables score 1 either way
-    assert _both(reference, SHIPS, SHIPS, bare_form(SHIPS), bare_form(SHIPS)) == (1, 1, 1, 1)
+def test_difference_two_tables_without_cells(reference):
+    """Two tables without a row have no node below ``table``: the reference divides by zero, linecaster scores the
+    two equal tables 1."""
+    for structure_only in (False, True):
+        with pytest.raises(ZeroDivisionError):
+            _reference(reference, equal_form(EMPTY), equal_form(EMPTY), structure_only)
+        assert _linecaster(EMPTY, EMPTY, structure_only=structure_only) == 1.0
+    # a table against a table without cells is 0 in both (``EQUAL``)
+    assert _both(reference, SHIPS, EMPTY, equal_form(SHIPS), equal_form(EMPTY)) == (0, 0, 0, 0)
 
 
 def test_difference_thead_and_tbody_are_nodes_of_the_reference(reference):
-    """The reference's own data writes the header rows in ``thead`` and the others in ``tbody``, both nodes of its
-    tree; linecaster's tree has rows only. Two more nodes to divide by, and a header row is tied to its ``thead``."""
-    def sections(table: Table, header_rows: int = 1) -> str:
-        rows = _rows(table)
-        return _document(f"<thead>{''.join(rows[:header_rows])}</thead><tbody>{''.join(rows[header_rows:])}</tbody>")
-
+    """``thead`` and ``tbody`` are nodes of the reference's tree, and elements it divides by (the reference's own
+    data writes the header rows in ``thead`` and the others in ``tbody``); linecaster's tree has rows only. On HTML
+    with them the reference is higher where nodes are missing or misread, and a header row is tied to its ``thead``."""
     missing_row = _table([["Name", "Year"], ["Ship", "1850"]])
-    # three nodes of eleven (two sections, three rows, six cells) against three of ten
-    assert _both(reference, SHIPS, missing_row, sections(SHIPS), sections(missing_row)) == (
-        Fraction(8, 11), Fraction(7, 10), Fraction(8, 11), Fraction(7, 10))
     misread = _table([["Name", "Year"], ["Shop", "1850"], ["Port", "1851"]])
-    assert _both(reference, SHIPS, misread, sections(SHIPS), sections(misread)) == (
-        Fraction(43, 44), Fraction(39, 40), 1, 1)
+    # one ``tbody``: three nodes of ten (the section, three rows, six cells) against three of nine
+    assert _both(reference, SHIPS, missing_row, sections_form(SHIPS), sections_form(missing_row)) == (
+        Fraction(7, 10), Fraction(2, 3), Fraction(7, 10), Fraction(2, 3))
+    assert _both(reference, SHIPS, misread, sections_form(SHIPS), sections_form(misread)) == (
+        Fraction(39, 40), Fraction(35, 36), 1, 1)
+    # against a table without cells the two ``tbody`` match: a tenth to the reference, nothing to linecaster
+    assert _both(reference, SHIPS, EMPTY, sections_form(SHIPS), sections_form(EMPTY)) == (
+        Fraction(1, 10), 0, Fraction(1, 10), 0)
+    # two tables without cells, each with its ``tbody``: one element to divide by, and no ZeroDivisionError
+    assert _both(reference, EMPTY, EMPTY, sections_form(EMPTY), sections_form(EMPTY)) == (1, 1, 1, 1)
+    # ``thead`` and ``tbody``: three nodes of eleven against three of nine
+    assert _both(reference, SHIPS, missing_row, sections_form(SHIPS, 1), sections_form(missing_row, 1)) == (
+        Fraction(8, 11), Fraction(2, 3), Fraction(8, 11), Fraction(2, 3))
+    assert _both(reference, SHIPS, misread, sections_form(SHIPS, 1), sections_form(misread, 1)) == (
+        Fraction(43, 44), Fraction(35, 36), 1, 1)
     # the same cells, the second row read as a header row too: the same table to linecaster
-    assert _both(reference, SHIPS, SHIPS, sections(SHIPS, 1), sections(SHIPS, 2)) == (
+    assert _both(reference, SHIPS, SHIPS, sections_form(SHIPS, 1), sections_form(SHIPS, 2)) == (
         Fraction(7, 11), 1, Fraction(7, 11), 1)
-    assert _both(reference, SHIPS, SHIPS, sections(SHIPS), sections(SHIPS)) == (1, 1, 1, 1)
+    # sections on one side only: the unmatched ``tbody`` is one node of ten to the reference
+    assert _both(reference, SHIPS, SHIPS, sections_form(SHIPS), equal_form(SHIPS)) == (
+        Fraction(9, 10), 1, Fraction(9, 10), 1)
+    # the same sections on both sides of equal tables: 1
+    assert _both(reference, SHIPS, SHIPS, sections_form(SHIPS, 1), sections_form(SHIPS, 1)) == (1, 1, 1, 1)
 
 
 def test_difference_a_th_is_no_cell_to_the_reference(reference):
@@ -361,48 +367,44 @@ def test_difference_a_th_is_no_cell_to_the_reference(reference):
     # a misread header cell ("Nome" for "Name") costs the reference nothing
     truth, output = headed(SHIPS), headed(_table([["Nome", "Year"], ["Ship", "1850"], ["Port", "1851"]]))
     assert _both(reference, truth, output, with_th(equal_form(truth)), with_th(equal_form(output))) == (
-        1, Fraction(39, 40), 1, 1)
-    # the same with the rows directly in ``table``, the HTML linecaster writes for a table with a header row
-    assert _both(reference, truth, output, with_th(bare_form(truth)), with_th(bare_form(output))) == (
-        1, Fraction(39, 40), 1, 1)
+        1, Fraction(35, 36), 1, 1)
     # a header cell over two columns read as two cells: its span is lost on the reference, which only sees a ``th``
-    # more (one node of ten); to linecaster the cell's span differs too (two nodes of ten)
+    # more (one node of nine); to linecaster the cell's span differs too (two nodes of nine)
     truth = headed(_table([["Voyages"], ["Out", "Back"], ["3", "4"]], spans={(0, 0): (1, 2)}))
     output = headed(_table([["Voyages", ""], ["Out", "Back"], ["3", "4"]]))
     assert _both(reference, truth, output, with_th(equal_form(truth)), with_th(equal_form(output))) == (
-        Fraction(9, 10), Fraction(4, 5), Fraction(9, 10), Fraction(4, 5))
-    assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (Fraction(4, 5),) * 4
-    # the same table with its header cells as ``th`` on one side and ``td`` on the other: two nodes of ten differ
+        Fraction(8, 9), Fraction(7, 9), Fraction(8, 9), Fraction(7, 9))
+    assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (Fraction(7, 9),) * 4
+    # the same table with its header cells as ``th`` on one side and ``td`` on the other: two nodes of nine differ
     # for the reference
     truth = headed(SHIPS)
     assert _both(reference, truth, SHIPS, with_th(equal_form(truth)), equal_form(SHIPS)) == (
-        Fraction(4, 5), 1, Fraction(4, 5), 1)
+        Fraction(7, 9), 1, Fraction(7, 9), 1)
 
 
 def test_difference_tags_inside_cells_count_for_the_reference(reference):
     """An element inside a cell (bold, italic, superscript) is two tokens of the cell's content to the reference
     (``<b>``, ``</b>``) and one element more to divide by; a linecaster cell has its plain text."""
-    def marked(rows: str) -> str:
-        return _document(f"<tbody>{rows}</tbody>")
+    marked = _document
 
     first, second = "<tr><td><b>Name</b></td><td>H<sub>2</sub>O</td></tr>", "<tr><td><i>Ship</i></td><td>x<sup>2</sup></td></tr>"
     truth = _table([["Name", "H2O"], ["Ship", "x2"]])
     # the same markup on both sides: 1
     assert _both(reference, truth, truth, marked(first + second), marked(first + second)) == (1, 1, 1, 1)
     # markup in the ground truth, the same text without it in the output: equal to linecaster; the reference counts
-    # the tags as deleted tokens (2 of 6, 2 of 5, 2 of 6, 2 of 4) and divides by eleven elements (seven and four tags)
-    assert _both(reference, truth, truth, marked(first + second), equal_form(truth)) == (Fraction(283, 330), 1, 1, 1)
-    # one misread character ("Nome"), the same markup on both sides: 1/6 of eleven against 1/4 of seven
+    # the tags as deleted tokens (2 of 6, 2 of 5, 2 of 6, 2 of 4) and divides by ten elements (six and four tags)
+    assert _both(reference, truth, truth, marked(first + second), equal_form(truth)) == (Fraction(253, 300), 1, 1, 1)
+    # one misread character ("Nome"), the same markup on both sides: 1/6 of ten against 1/4 of six
     output = _table([["Nome", "H2O"], ["Ship", "x2"]])
     assert _both(reference, truth, output, marked(first + second), marked(first.replace("Name", "Nome") + second)) == (
-        Fraction(65, 66), Fraction(27, 28), 1, 1)
+        Fraction(59, 60), Fraction(23, 24), 1, 1)
     assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (
-        Fraction(27, 28), Fraction(27, 28), 1, 1)
-    # a missing row: three nodes of eleven against three of seven, in TEDS-S too, which counts the tags it ignores
+        Fraction(23, 24), Fraction(23, 24), 1, 1)
+    # a missing row: three nodes of ten against three of six, in TEDS-S too, which counts the tags it ignores
     output = _table([["Name", "H2O"]])
     assert _both(reference, truth, output, marked(first + second), marked(first)) == (
-        Fraction(8, 11), Fraction(4, 7), Fraction(8, 11), Fraction(4, 7))
-    assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (Fraction(4, 7),) * 4
+        Fraction(7, 10), Fraction(1, 2), Fraction(7, 10), Fraction(1, 2))
+    assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (Fraction(1, 2),) * 4
 
 
 def test_difference_whitespace_in_cells(reference):
@@ -410,9 +412,9 @@ def test_difference_whitespace_in_cells(reference):
     ideographic space is whitespace); to the reference every whitespace character is a token."""
     truth = _table([["New  York", " 1850 "], ["東京　都", "a\nb"]])
     output = _table([["New York", "1850"], ["東京 都", "a b"]])
-    # 1/9, 2/6, 1/4 and 1/3 of nine elements against no difference
-    assert _both(reference, truth, output, _document(f"<tbody>{''.join(_rows(truth, raw=True))}</tbody>"),
-                 _document(f"<tbody>{''.join(_rows(output, raw=True))}</tbody>")) == (Fraction(215, 252), 1, 1, 1)
+    # 1/9, 2/6, 1/4 and 1/3 of six nodes against no difference
+    assert _both(reference, truth, output, equal_form(truth, raw=True), equal_form(output, raw=True)) == (
+        Fraction(179, 216), 1, 1, 1)
     assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (1, 1, 1, 1)
 
 
@@ -425,12 +427,12 @@ def test_difference_a_row_in_which_no_cell_starts(reference):
              Cell(start_row=2, end_row=3, start_col=1, end_col=2, text="D")]
     truth = Table(annotator=0, target="", num_rows=3, num_cols=2, cells=cells)
     output = _table([["A", "B"], ["C", "D"]])
-    with_empty_row = _document('<tbody><tr><td rowspan="2">A</td><td rowspan="2">B</td></tr><tr></tr>'
-                               "<tr><td>C</td><td>D</td></tr></tbody>")
-    # the two spans, and for the reference the empty row: three nodes of eight against two of seven
+    with_empty_row = _document('<tr><td rowspan="2">A</td><td rowspan="2">B</td></tr><tr></tr>'
+                               "<tr><td>C</td><td>D</td></tr>")
+    # the two spans, and for the reference the empty row: three nodes of seven against two of six
     assert _both(reference, truth, output, with_empty_row, equal_form(output)) == (
-        Fraction(5, 8), Fraction(5, 7), Fraction(5, 8), Fraction(5, 7))
-    assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (Fraction(5, 7),) * 4
+        Fraction(4, 7), Fraction(2, 3), Fraction(4, 7), Fraction(2, 3))
+    assert _both(reference, truth, output, equal_form(truth), equal_form(output)) == (Fraction(2, 3),) * 4
 
 
 if __name__ == "__main__":
