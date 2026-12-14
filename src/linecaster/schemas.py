@@ -32,7 +32,7 @@ FORMATS: dict[str, type[BaseModel]] = {
     "linecaster.evidence/1": Evidence,
     "linecaster.evidence/2": Evidence2,
     "linecaster.evidence/3": Evidence3,
-    "linecaster.benchmark/2": Benchmark,
+    "linecaster.benchmark/3": Benchmark,
     "linecaster.run-record/2": RunRecord,
     PAGE_SCHEMA: Page,                   # a page record's `page` (the row: schema, id, text, page, errors)
     DOCUMENT_SCHEMA: Document,

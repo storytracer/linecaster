@@ -154,7 +154,12 @@ class EvidenceScoring3(_Doc):
     policy: Named = Field(description="the rendering policy both sides were rendered with")
     output: Named = Field(description="the output strategy both texts were written with (literal: as read)")
     lanes: list[Named] = Field(description="the lanes (comparison strategies)")
-    unit: Literal["grapheme", "codepoint"] = Field(description="what a character error counts")
+    scorers: list[Named] | None = Field(None, description="the scorers (catalog entries), each with its hash; absent "
+                                                          "in records from before 0.16, whose measures were "
+                                                          "linecaster's own, named by its release (scorer)")
+    unit: Literal["grapheme", "codepoint"] = Field(description="what a character error counts (since 0.16 a "
+                                                               "setting of the scorers: codepoint where "
+                                                               "cer-codepoint is among them)")
     words: Words | None = Field(None, description="the word metrics' tokenizer and the version of their rules; absent "
                                                   "(records from before 0.11): whitespace, version 1")
     elements: EvidenceElements | None = Field(None, description="how elements were matched, when the element "
@@ -233,9 +238,9 @@ class Evidence3(_Doc):
         return self.preset or self.recipe
 
     def comparable(self, other: "Evidence3") -> bool:
-        """Scored the same way: the same benchmark (hash), policy, output strategy, lanes (by hash), unit, word
-        metrics (tokenizer and rules) and element metrics (rules and matching lane); a record with a hash missing
-        (upgraded from evidence/2) is comparable to none."""
+        """Scored the same way: the same benchmark (hash), policy, output strategy, lanes and scorers (by hash),
+        unit, word rules and element matching (rules and lane); a record with a hash missing (upgraded from
+        evidence/2) is comparable to none, and a record from before 0.16, which names no scorers, only to such."""
         def key(e):
             sc = e.scoring
             named = [sc.policy, sc.output, *sc.lanes] if sc else []
@@ -243,8 +248,9 @@ class Evidence3(_Doc):
                 return None
             words = sc.words or Words()
             el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256) if sc.elements else None
+            scorers = tuple((n.id, n.sha256) for n in sc.scorers) if sc.scorers is not None else None
             return (e.benchmark.sha256, *((n.id, n.sha256) for n in named), sc.unit, words.tokenizer, words.version,
-                    el)
+                    el, scorers)
         a, b = key(self), key(other)
         return a is not None and a == b
 

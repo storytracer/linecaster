@@ -62,6 +62,14 @@
       "title": "Presets",
       "type": "object"
     },
+    "scorers": {
+      "description": "a scoring recipe's scorers, by id (a recipe of the pipeline score.v1 names scorers and no presets)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Scorers",
+      "type": "array"
+    },
     "options": {
       "additionalProperties": true,
       "description": "the pipeline's options, by name",
@@ -97,8 +105,7 @@
   "required": [
     "schema",
     "id",
-    "pipeline",
-    "presets"
+    "pipeline"
   ],
   "title": "RecipeDoc",
   "type": "object"

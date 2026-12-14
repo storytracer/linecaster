@@ -7,7 +7,7 @@ reading order (present, complete: every region and line ranked), its conventions
 and direction it records (on the page and anywhere), its roles, statuses, tables (by ``linecaster.evaluation.tables``'s
 kinds), formulas, notes and continuations. ``check`` reads a folder of page records and adds the totals and the pages
 whose texts are the same (duplicates). ``supports`` is what a benchmark's ``supports`` says of those pages;
-``benchmark`` writes a ``linecaster.benchmark/2`` definition from them, ``page_values`` gives a page's value for a
+``benchmark`` writes a ``linecaster.benchmark/3`` definition from them, ``page_values`` gives a page's value for a
 stratified sample (``linecaster.data.sample``).
 
 Import-light, like the rest of ``linecaster.evaluation``: a folder is read through datatrove's ``DataFolder``, imported
@@ -350,12 +350,11 @@ def script_note(script: str) -> str:
     ``benchmark`` writes."""
     notes = []
     if script in UNSPACED:
-        notes.append("written without spaces between words: words uax29 (the default) cuts its text by Unicode's "
-                     "word boundaries (ideographs, Hiragana and Thai one word per character); whitespace would make "
-                     "each run between spaces one word")
+        notes.append("written without spaces between words: scorers of words cut its text by Unicode's word "
+                     "boundaries (UAX #29: ideographs, Hiragana and Thai one word per character)")
     if script in MARKED:
-        notes.append("its letters take combining marks: unit grapheme (the default) counts a letter with its marks "
-                     "as one character, and the word metrics keep the marks")
+        notes.append("its letters take combining marks: a scorer that counts grapheme clusters (cer) counts a "
+                     "letter with its marks as one character, one that counts code points (cer-codepoint) each mark")
     from linecaster.text.scripts import RIGHT_TO_LEFT
 
     if script in RIGHT_TO_LEFT:
@@ -397,9 +396,11 @@ def profiles(pages: Iterable[Page], transcription: str = "ground_truth", languag
 
 
 def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=None, dataset: str | None = None,
-              importer: str | None = None, profile_language: str | None = None) -> tuple[dict, list[str]]:
-    """A ``linecaster.benchmark/2`` definition of the ground truth's pages (a folder of page records), checked by
-    ``Benchmark.model_validate``, and the comment lines that go above it: ``pages`` its page ids with their hash
+              importer: str | None = None, profile_language: str | None = None, scoring: str | None = None,
+              scorers: Iterable[str] = ()) -> tuple[dict, list[str]]:
+    """A ``linecaster.benchmark/3`` definition of the ground truth's pages (a folder of page records), checked by
+    ``Benchmark.model_validate``, and the comment lines that go above it: ``scoring`` (a scoring recipe) or
+    ``scorers`` (ids), one of which must be given (linecaster prescribes no metric); ``pages`` its page ids with their hash
     (and ``rule``, a ``linecaster.data.sample.SampleRule``, where one chose them; its ``stratify`` names a page
     value, ``page_values``), ``supports`` from the data (``supports``), the lanes ``diplomatic`` and ``reading``, and
     the dataset (``dataset``, else the one its sources name) and importer (``importer``, else the preset or engine
@@ -452,7 +453,10 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
                             "dataset": {"repo": dataset, "transcription": transcription, "importer": importer},
                             "pages": {**({"rule": rule.to_dict()} if rule is not None else {}), "ids": ids,
                                       "sha256": listing_sha256(ids)},
-                            "supports": supports(reports), "lanes": ["diplomatic", "reading"]}
+                            "supports": supports(reports),
+                            **({"scoring": scoring} if scoring else {"scorers": list(scorers)})}
+    if not scoring:
+        data["lanes"] = ["diplomatic", "reading"]
     if rule is not None and rule.stratify is not None:
         data["strata"] = [rule.stratify]
     uses_profile = rule is not None and (rule.strata is not None or (rule.stratify or "").startswith("profile."))
@@ -473,7 +477,9 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
             + f"; in no stratum {chosen.no_stratum:,}")
     possible = [m for m, ok in (("role_words", bool(s["roles"])), ("confusion", s["boxes"])) if ok]
     if possible:
-        comments.append(f"metrics it supports besides the defaults: {', '.join(possible)}")
+        comments.append(f"summaries it supports (summaries: [...]): {', '.join(possible)}")
+    if not s["reading_order"]:
+        comments.append("it orders no blocks: scorers of the order slot (order-edit, order-kendall) cannot be named")
     for script, n in sorted(_scripts(reports).items()):
         comments.append(f"script {script} (recorded on {n:,} pages): {script_note(script)}")
     return data, comments

@@ -90,11 +90,18 @@ def _memo(memo: dict, scorer, key, comparison):
     return memo[k]
 
 
+def _named(scorers) -> list[tuple[str, Any]]:
+    """``scorers`` as pairs of an id and its scorer: an id alone is the catalog entry's native scorer."""
+    from linecaster.evaluation.scorers import native
+
+    return [(s, native(s)) if isinstance(s, str) else tuple(s) for s in scorers]
+
+
 def score_page(truth: Transcription, output: Transcription | None, texts=tuple(TEXTS), lanes=(DEFAULT_LANE,),
                policy: RenderingPolicy = DEFAULT_POLICY, boxes: bool = True, strategy: str = "literal",
                scorers=(), tokenizer: str = DEFAULT_WORDS, prepare: bool = False) -> dict[str, Any]:
-    """One page's texts compared: ``rows``, one per text, lane and scorer of the text slot (``scorers``: pairs of a
-    scorer's id and the scorer, ``linecaster.evaluation.scorers.native``): the scorer's values, and ``conventions``:
+    """One page's texts compared: ``rows``, one per text, lane and scorer of the text slot (``scorers``: ids of
+    catalog entries with a native scorer, or pairs of an id and a scorer): the scorer's values, and ``conventions``:
     the normalizations the ground truth declares (``Source.normalized``) that the lane and the output strategy do not
     apply (``linecaster.evaluation.lanes.uncovered``). ``roles`` (role -> true, output, both word counts, by the first
     lane and ``tokenizer``) and, with ``boxes``, ``confusion``. With ``prepare``, ``prepared``: the two strings of
@@ -106,6 +113,7 @@ def score_page(truth: Transcription, output: Transcription | None, texts=tuple(T
 
     output = output if output is not None else Transcription()
     written = catalog().strategy(strategy, use="output")
+    scorers = _named(scorers)
     rows, prepared, memo = [], [], {}
     for name in texts:
         ref, hyp = written.text(text(truth, name, policy)), written.text(text(output, name, policy))
@@ -147,7 +155,8 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                    tables: str = "data", matching_lane: str | None = None, scorers=(),
                    matching_unit: str = "grapheme") -> dict[str, Any]:
     """One page compared element by element (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``)
-    by ``scorers`` (pairs of an id and a scorer of the element, table, formula or order slot). ``rows``, one per
+    by ``scorers`` (ids of catalog entries, or pairs of an id and a scorer, of the element, table, formula or order
+    slot). ``rows``, one per
     scorer and:
 
     * element slot: each ground-truth element (``side`` ``truth``) of a text and lane, with the values its group's
@@ -177,7 +186,7 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
     lanes = [lane_of(x) for x in lanes] or [DEFAULT_LANE]
     ml = lane_of(matching_lane) if matching_lane else lanes[0]
     by_slot: dict[str, list] = {}
-    for sid, scorer in scorers:
+    for sid, scorer in _named(scorers):
         by_slot.setdefault(scorer.slot, []).append((sid, scorer))
     memo: dict = {}
 

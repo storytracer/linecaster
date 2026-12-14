@@ -197,8 +197,24 @@
           "title": "Lanes",
           "type": "array"
         },
+        "scorers": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Named"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the scorers (catalog entries), each with its hash; absent in records from before 0.16, whose measures were linecaster's own, named by its release (scorer)",
+          "title": "Scorers"
+        },
         "unit": {
-          "description": "what a character error counts",
+          "description": "what a character error counts (since 0.16 a setting of the scorers: codepoint where cer-codepoint is among them)",
           "enum": [
             "grapheme",
             "codepoint"

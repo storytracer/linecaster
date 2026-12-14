@@ -20,7 +20,7 @@ from linecaster.execution import run
 
 def options(ap):
     ap.add_argument("--ground-truth", dest="truth", help="the ground truth's page records (a folder: local or fsspec URI; needed)")
-    ap.add_argument("--benchmark", help="the benchmark definition (linecaster.benchmark/2 YAML; needed)")
+    ap.add_argument("--benchmark", help="the benchmark definition (linecaster.benchmark/3 YAML; /1 and /2 are read; needed)")
     ap.add_argument("--transcription", default="ocr_new", help="the run's transcription scored")
     ap.add_argument("--preset", help="the preset measured (id), when the run follows no recipe")
     ap.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")
@@ -62,7 +62,7 @@ def report(out: str, pages: str, truth: str, bench_data: dict, transcription: st
     from linecaster.evaluation.run import aggregate, write_scores
 
     bench = read_benchmark(bench_data)
-    result = aggregate(out, truth, bench, transcription, rendering_policy(bench.policy))
+    result = aggregate(out, truth, bench, transcription, rendering_policy(bench.policy), pages_folder=pages)
     write_scores(result["records"], f"{out}/scores.parquet")
     run_folder = pages.rstrip("/").rsplit("/", 1)[0] if pages.rstrip("/").endswith("/pages") else pages
     write_evidence(evidence(result, bench, run_folder, preset=preset, context=context), f"{out}/evidence.yaml")

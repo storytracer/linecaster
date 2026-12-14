@@ -165,8 +165,9 @@ def _score(a) -> None:
 
     bench = read_benchmark(yamlio.read(a.benchmark))
     pages = Path(a.run) / "pages" if (Path(a.run) / "pages").is_dir() else Path(a.run)
-    result = score_run(pages, a.truth, bench, transcription=a.transcription, policy=rendering_policy(bench.policy))
     out = Path(a.out) if a.out else Path(a.run) / "scores"
+    result = score_run(pages, a.truth, bench, transcription=a.transcription, policy=rendering_policy(bench.policy),
+                       out=out)
     write_scores(result["records"], out / "scores.parquet")
     ev = evidence(result, bench, a.run, preset=a.preset, context=a.context)
     write_evidence(ev, out / "evidence.yaml")
@@ -352,6 +353,56 @@ def _fractions(specs: list[str]) -> dict[str, float] | None:
     return out or None
 
 
+def _scorers(a) -> None:
+    """``linecaster scorers list|show|run|check``."""
+    from linecaster.catalog.registry import catalog
+
+    c = catalog()
+    if a.action == "list":
+        from rich import box
+        from rich.console import Console
+        from rich.table import Table
+
+        table = Table(box=box.SIMPLE)
+        for name in ("scorer", "slot", "measure", "implementation", "rates"):
+            table.add_column(name)
+        for sid, (_, doc) in sorted(c.scorers.items(), key=lambda kv: (kv[1][1].slot, kv[0])):
+            imp = doc.implementation
+            table.add_row(sid, doc.slot, doc.metric.name,
+                          f"{imp.kind}: {imp.reference or imp.class_}" if imp.kind == "reference" else imp.kind,
+                          ", ".join(doc.rates))
+        Console().print(table)
+        recipes = sorted(k for k, (_, r) in c.recipes.items() if r.scorers)
+        for rid in recipes:
+            print(f"scoring recipe {rid}: {', '.join(c.recipes[rid][1].scorers)}")
+    elif a.action == "show":
+        if not a.scorer:
+            raise PipelineConfigError("scorers show: name the scorer (--scorer ID)")
+        from linecaster.catalog import yamlio
+
+        for sid in a.scorer:
+            r = c.scorer(sid)
+            print(yamlio.dump({"id": sid, "sha256": r.sha256, **c.scorers[sid][1].model_dump(
+                mode="json", by_alias=True, exclude_none=True, exclude={"schema_", "id"})}))
+    elif a.action == "run":
+        from linecaster.evaluation.outside import run_here
+
+        if not (a.scorer and a.prepared and a.out):
+            raise PipelineConfigError("scorers run: --scorer ID ..., --prepared FOLDER and --out FILE")
+        print(f"{run_here(a.scorer, a.prepared, a.out):,} rows; {a.out}")
+    else:
+        from linecaster.testing.scorers import behavior, render_behavior
+
+        if not (a.scorer and a.truth and a.benchmark):
+            raise PipelineConfigError("scorers check: --scorer ID ..., --ground-truth TRUTH and --benchmark FILE")
+        report = behavior(a.scorer, a.truth, a.benchmark, pages=a.pages, seed=a.seed)
+        if a.json:
+            from pathlib import Path
+
+            Path(a.json).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(render_behavior(report))
+
+
 def _truth_check(a) -> None:
     """``linecaster ground-truth check``: what a ground truth's page records hold, per page and in total."""
     from pathlib import Path
@@ -479,7 +530,8 @@ def _benchmark_init(a) -> None:
 
     try:
         data, comments = benchmark(a.truth, a.id or Path(a.out).name.split(".")[0], a.transcription, rule,
-                                   dataset=a.dataset, importer=a.importer, profile_language=a.profile_language)
+                                   dataset=a.dataset, importer=a.importer, profile_language=a.profile_language,
+                                   scoring=a.scoring, scorers=a.scorer)
     except ValueError as e:
         raise PipelineConfigError(f"benchmark init: {e}") from None
     write_benchmark(data, comments, a.out)
@@ -545,13 +597,31 @@ def _ground_truth_parsers(sub) -> None:
     tp.add_argument("--name", help="the card's title (default: OUT's name)")
     tp.add_argument("--shard-pages", type=int, default=1000, help="pages per Parquet file")
     tp.set_defaults(handler=_truth_publish)
+    sc = sub.add_parser("scorers", help="the scorers of the catalog: list them and the scoring recipes (list), one "
+                                        "with its hash (show), run reference scorers on prepared comparisons in "
+                                        "their package's environment (run), check how scorers behave on a ground "
+                                        "truth (check) (docs/reference/evaluation.md)")
+    sc.add_argument("action", choices=["list", "show", "run", "check"])
+    sc.add_argument("--scorer", action="append", default=[], metavar="ID", help="a scorer; repeatable")
+    sc.add_argument("--prepared", metavar="FOLDER", help="run: a scoring's prepared comparisons (OUT/prepared)")
+    sc.add_argument("--out", metavar="FILE", help="run: the rows' file (JSON Lines, gzipped)")
+    sc.add_argument("--ground-truth", dest="truth", help="check: the ground truth's page records")
+    sc.add_argument("--benchmark", help="check: a benchmark definition (its texts, lanes, policy and page set)")
+    sc.add_argument("--pages", type=int, default=50, help="check: at most this many pages of the benchmark")
+    sc.add_argument("--seed", type=int, default=0, help="check: the seed of the changes it makes")
+    sc.add_argument("--json", metavar="OUT", help="check: also write the report as JSON to OUT")
+    sc.set_defaults(handler=_scorers)
     bm = sub.add_parser("benchmark", help="benchmark definitions: one from a ground truth's data (init)")
     bsub = bm.add_subparsers(dest="action", required=True)
-    bi = bsub.add_parser("init", help="a linecaster.benchmark/2 definition: supports from the data, the page set "
+    bi = bsub.add_parser("init", help="a linecaster.benchmark/3 definition: the scorers named, supports from the data, the page set "
                                       "with its hash (all pages, or a sample, stratified, of a split), lanes "
                                       "diplomatic and reading, a comment per script recorded")
     bi.add_argument("truth", help="the ground truth's page records")
     bi.add_argument("out", help="the definition's file (YAML)")
+    bi.add_argument("--scoring", metavar="RECIPE", help="the scoring recipe the benchmark names (linecaster recipes "
+                                                         "of the pipeline score.v1); this or --scorer is needed")
+    bi.add_argument("--scorer", action="append", default=[], metavar="ID",
+                    help="a scorer the benchmark names (linecaster scorers list); repeatable")
     bi.add_argument("--id", help="the benchmark's id (default: OUT's name)")
     bi.add_argument("--transcription", default="ground_truth", help="the ground truth's transcription")
     bi.add_argument("--dataset", metavar="REPO@REVISION", help="the dataset (default: the one its sources name)")
@@ -748,7 +818,7 @@ def main(argv: list[str] | None = None) -> None:
                                       "records and an evidence record (docs/reference/evaluation.md)")
     sc.add_argument("run", help="the run folder (OUT) or its pages/")
     sc.add_argument("truth", help="the ground truth's page records")
-    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/2 YAML; /1 is read)")
+    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/3 YAML; /1 and /2 is read)")
     sc.add_argument("--transcription", default="ocr_new", help="the run's transcription scored")
     sc.add_argument("--preset", help="the preset measured (its id), when the run follows no recipe")
     sc.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")
@@ -814,7 +884,7 @@ def main(argv: list[str] | None = None) -> None:
             _score(a)
         elif a.command == "evidence":
             _evidence(a)
-        elif a.command in ("ground-truth", "benchmark"):
+        elif a.command in ("ground-truth", "benchmark", "scorers"):
             a.handler(a)
     except LinecasterError as e:            # the exit code (2: a pipeline that cannot run)
         print(e, file=sys.stderr)

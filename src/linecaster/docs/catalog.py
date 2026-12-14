@@ -24,7 +24,7 @@ STEP_TITLES = {"layout": "🗺️ Layout", "lines": "📏 Lines", "recognition":
 #: the preset sections of the index: one per step, page presets (VLMs reading whole pages) last
 SECTIONS = (*((STEP_TITLES[s], s, False) for s in STEPS), ("🤖 Vision-language models, whole pages", "recognition", True))
 KINDS = ("engines", "models", "presets", "pipelines", "recipes", "policies", "conventions", "normalizations",
-         "strategies", "vocabularies")
+         "strategies", "vocabularies", "scorers")
 
 
 def preset_path(c: Catalog, pid: str) -> str:
@@ -168,11 +168,18 @@ def recipe_page(c: Catalog, rid: str) -> str:
                              f"{rc.pipeline}.md) · {rc.support}*", ""]
     if body:
         lines += [body, ""]
-    lines += ["```bash", f"linecaster transcribe IMAGES OUT --recipe {rid}", "```", "",
-              "A slot named on the command line replaces the recipe's preset there, and the run record lists it as "
-              "an override.", ""]
-    lines += _table(("Slot", "Preset"), [(slot, f"[`{ref}`](../{preset_path(c, ref.rsplit('@', 1)[0])})")
-                                         for slot, ref in rc.presets.items()])
+    if rc.scorers:                                           # a scoring recipe: named by a benchmark
+        lines += ["A benchmark names this scoring recipe (`scoring: " + rid + "`), or `linecaster benchmark init "
+                  f"TRUTH OUT.yaml --scoring {rid}` writes one that does.", ""]
+        lines += _table(("Scorer", "Slot", "Measure"), [
+            (f"[`{sid}`](../scorers/{sid}.md)", c.scorers[sid][1].slot, _md(c.scorers[sid][1].metric.name))
+            for sid in rc.scorers])
+    else:
+        lines += ["```bash", f"linecaster transcribe IMAGES OUT --recipe {rid}", "```", "",
+                  "A slot named on the command line replaces the recipe's preset there, and the run record lists it "
+                  "as an override.", ""]
+        lines += _table(("Slot", "Preset"), [(slot, f"[`{ref}`](../{preset_path(c, ref.rsplit('@', 1)[0])})")
+                                             for slot, ref in rc.presets.items()])
     if rc.options:
         lines += _table(("Option", "Value"), [(k, f"`{v}`") for k, v in rc.options.items()])
     if rc.provenance.derived_from:
@@ -259,6 +266,40 @@ def strategy_page(c: Catalog, sid: str) -> str:
     return "\n".join(lines)
 
 
+def scorer_page(c: Catalog, sid: str) -> str:
+    """A scorer: its measure with its sources, its implementation, its settings and rates, and its prose."""
+    d, doc = c.scorers[sid]
+    imp = doc.implementation
+    body = d.bodies["scorer"][sid].strip()
+    body = "\n".join(body.split("\n")[1:]).strip() if body.startswith("# ") else body
+    lines = [f"# {sid}", "", f"*Scorer · slot `{doc.slot}` · {imp.kind} implementation · {doc.support}*", "",
+             f"**{_md(doc.metric.name)}.** {_md(doc.metric.definition)}", ""]
+    if doc.metric.sources:
+        lines += ["Defined in:", "", *[f"- {_md(s)}" for s in doc.metric.sources], ""]
+    rows = [("Kind", imp.kind)]
+    if imp.class_:
+        rows.append(("Class", f"`{imp.class_}`"))
+    if imp.package:
+        rows += [("Scorer package", f"`{imp.package}` (`{imp.scorer}`)"), ("Runs", _md(imp.reference or ""))]
+    if imp.equal_to:
+        rows.append(("Tested equal to", f"[`{imp.equal_to}`]({imp.equal_to}.md)" if imp.equal_to in c.scorers
+                     else _md(imp.equal_to)))
+    if imp.differs:
+        rows.append(("Differs" if imp.equal_to else "Reference", _md(imp.differs)))
+    lines += ["## Implementation", "", *_table(("", ""), rows)]
+    if doc.settings:
+        lines += ["## Settings", "", *_table(("Setting", "Value"), [(k, f"`{v}`") for k, v in doc.settings.items()])]
+    lines += ["## Rates", "", *_table(("Rate", "Is", "Better"), [
+        (f"`{name}`", ("the sum of " + " + ".join(f"`{x}`" for x in r.numerator) + (
+            " over the rows (a mean)" if r.denominator == 1 else
+            " over the sum of " + " + ".join(f"`{x}`" for x in r.denominator))), r.better)
+        for name, r in doc.rates.items()])]
+    if body:
+        lines += ["## Notes", "", body, ""]
+    lines += [f"Hash in this release: `{c.scorer(sid).sha256}`", ""]
+    return "\n".join(lines)
+
+
 def _terms(terms: dict, answers: dict | None = None) -> list[str]:
     """A vocabulary's values (or reasons) as sections: the definition, what counts and what does not."""
     out = []
@@ -330,6 +371,12 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
                   *_table(("Strategy", "For", "Normalizations"), [
                       (f"[`{sid}`](strategies/{sid}.md)", doc.use, ", ".join(f"`{n}`" for n in doc.normalizations))
                       for sid, (_, doc) in sorted(c.strategies.items())])]
+    if c.scorers:
+        lines += ["## 🎯 Scorers", "", "A benchmark names its scorers or a scoring recipe: linecaster prescribes no "
+                  "metric. Each scorer computes one published measure in one slot.", "",
+                  *_table(("Scorer", "Slot", "Measure", "Implementation"), [
+                      (f"[`{sid}`](scorers/{sid}.md)", doc.slot, _md(doc.metric.name), doc.implementation.kind)
+                      for sid, (_, doc) in sorted(c.scorers.items(), key=lambda kv: (kv[1][1].slot, kv[0]))])]
     if c.vocabularies:
         lines += ["## 📖 Vocabularies", "", "What the values of a classification scheme mean; the taggers' questions "
                   "are generated from them.", "", *_table(("Scheme", "Values", "Classifies"), [
@@ -370,6 +417,8 @@ def pages(c: Catalog, out: str | Path, links: Links | None = None, repo: Path | 
         found[f"strategies/{sid}.md"] = strategy_page(c, sid)
     for sid in c.vocabularies:
         found[f"vocabularies/{sid}.md"] = vocabulary_page(c, sid)
+    for sid in c.scorers:
+        found[f"scorers/{sid}.md"] = scorer_page(c, sid)
     for eid, e in engines.items():
         found[f"engines/{eid}.md"] = engine_page(c, e, out, links)
     for pid, pl in pipelines.items():

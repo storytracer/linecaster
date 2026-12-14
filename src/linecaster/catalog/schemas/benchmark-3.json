@@ -258,11 +258,11 @@
     }
   },
   "additionalProperties": false,
-  "description": "A benchmark definition (``linecaster.benchmark/2``): ``benchmark/1`` with the lanes as comparison strategies of\nthe catalog, the output strategy both texts are written with, and the unit a character error counts.\n``read_benchmark`` reads a ``benchmark/1`` as one: its lanes by the strategy that does the same, the unit\n``codepoint``.",
+  "description": "A benchmark definition (``linecaster.benchmark/3``). ``read_benchmark`` reads the older formats as one: their\nmetrics by the scorers that give the same numbers.",
   "properties": {
     "schema": {
-      "const": "linecaster.benchmark/2",
-      "default": "linecaster.benchmark/2",
+      "const": "linecaster.benchmark/3",
+      "default": "linecaster.benchmark/3",
       "title": "Schema",
       "type": "string"
     },
@@ -296,6 +296,39 @@
       "title": "Policy",
       "type": "string"
     },
+    "scoring": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "a scoring recipe (a recipe of the pipeline score.v1): its scorers, and its texts and lanes where this file names none",
+      "title": "Scoring"
+    },
+    "scorers": {
+      "description": "the scorers, by id (catalog entries); in place of scoring",
+      "items": {
+        "type": "string"
+      },
+      "title": "Scorers",
+      "type": "array"
+    },
+    "summaries": {
+      "description": "the page's summaries besides the scorers' rows: role_words (the words per content role), confusion (the role confusion of regions matched by their boxes)",
+      "items": {
+        "enum": [
+          "role_words",
+          "confusion"
+        ],
+        "type": "string"
+      },
+      "title": "Summaries",
+      "type": "array"
+    },
     "texts": {
       "items": {
         "type": "string"
@@ -317,37 +350,9 @@
       "title": "Lanes",
       "type": "array"
     },
-    "unit": {
-      "default": "grapheme",
-      "description": "what a character error counts: a grapheme cluster (what a reader sees as one character) or a code point",
-      "enum": [
-        "grapheme",
-        "codepoint"
-      ],
-      "title": "Unit",
-      "type": "string"
-    },
-    "words": {
-      "default": "uax29",
-      "description": "the tokenizer of the word metrics (linecaster.evaluation.tokens): uax29 (Unicode's word boundaries, the default), whitespace or characters",
-      "enum": [
-        "whitespace",
-        "uax29",
-        "characters"
-      ],
-      "title": "Words",
-      "type": "string"
-    },
-    "metrics": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Metrics",
-      "type": "array"
-    },
     "elements": {
       "$ref": "#/$defs/ElementSettings",
-      "description": "how elements are cut and matched (with element metrics)"
+      "description": "how elements are cut and matched (for scorers of the element, table, formula and order slots)"
     },
     "bootstrap": {
       "$ref": "#/$defs/Bootstrap"

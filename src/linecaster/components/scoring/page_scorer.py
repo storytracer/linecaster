@@ -27,7 +27,7 @@ class PageScorer(Contracted, PipelineStep):
 
     Args:
         truth: the ground truth's page records (a folder: local path or fsspec URI).
-        benchmark: the benchmark definition (its YAML's content: ``linecaster.benchmark/2``).
+        benchmark: the benchmark definition (its YAML's content: ``linecaster.benchmark/3``; older formats are read).
         transcription: the run's transcription scored.
         run_id: the scored run's id, on every score record.
     """

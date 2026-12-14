@@ -6,6 +6,61 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Scorers in slots: linecaster prescribes no metric any more. A measure is a scorer, a catalog entry with a published
+definition, an implementation and its hash; a benchmark names its scorers or a scoring recipe, and every score
+record and evidence record names each scorer. Reference implementations run in their own environments
+(dinglehopper's CER and WER, OmniDocBench's end-to-end evaluation).
+
+### Upgrade notes
+
+- **A benchmark names its scorers: `linecaster.benchmark/3`.** `metrics`, `unit` and `words` give way to `scorers`
+  (ids) or `scoring` (a scoring recipe), one of which is required; `role_words` and `confusion` are `summaries`.
+  *Who:* everyone with a benchmark file. *What to do:* nothing to read an old file: `/1` and `/2` are upgraded on
+  load to the scorers that give the same numbers (`cer` → `cer`, or `cer-codepoint` with `unit: codepoint`;
+  `elements` → `element-cer`, `ned`; `tables` → `teds`, `teds-structure`; `formulas` → `formula-cer`, `formula-ned`;
+  `reading_order` → `order-kendall`, `order-edit`), with a warning for what changed its name. To write the new
+  format, replace the three fields by `scorers: [...]`. A benchmark's hash is another one in any case: it now
+  covers each scorer's hash, so evidence made with 0.16 is not comparable with evidence made before.
+- **`token_recall` and `over_extraction` are no rates any more; `bag_of_words` is.** The scorer `bag-of-words`
+  reports OCR-D's bag-of-words error from the same three word counts, which stay in its rows (`words_true`,
+  `words_output`, `words_both`). *Who:* anyone who reads those two rates from evidence or scores. *What to do:*
+  read `bag_of_words_<text>_<lane>`, or compute the two from the counts: `words_both / words_true` and
+  `(words_output - words_both) / words_output`.
+- **`table_recall` and `table_precision` are no rates any more.** No published measure corresponds to them. A
+  table's row still says whether it was output as a table (`as_table`), and a missed table still scores 0 in
+  `teds`. *What to do:* count `as_table` in the rows of the scorer `teds` where the share is needed.
+- **No default metrics.** `linecaster benchmark init` needs `--scoring RECIPE` or `--scorer ID` (repeatable) and
+  refuses without; `score_page` and `score_elements` score nothing unless given `scorers`. *What to do:* name them;
+  `linecaster scorers list` shows the scorers and the scoring recipes.
+- **Score records are `linecaster.score/2`: one row per scorer.** A row names its `scorer` (the catalog id) with
+  `scorer_sha256` and its `slot`, and holds that scorer's values; the linecaster release that scored is in
+  `linecaster` (it was in `scorer`). `unit` and `words` are gone from the rows (they are settings of the scorers),
+  a formula's counts are `s d i h n m` in the rows of `formula-cer` and `formula-ned` (they were `latex_*`), and
+  the reading order's counts are rows of `order-edit` and `order-kendall` (they were in the page summaries).
+  *Who:* anyone who reads `scores.parquet` or `elements.parquet`. *What to do:* filter by `scorer`. Score files
+  of `score/1` are read as rows of the native scorers (`linecaster.evaluation.run.upgrade_scores`), except the
+  reading order's, which need the pages scored again.
+- **Python API:** `linecaster.evaluation.RATES` is gone (`aggregate.spec(scorer, rate)` gives a rate's numerator and
+  denominator from the catalog; `rates(records, spec(...))`); `score_page` and `score_elements` take `scorers` and
+  no `unit`; `Benchmark` has no `metrics`, `unit`, `words`.
+- **The scoring with `unit: codepoint`** keeps its page CER (`cer-codepoint`); elements, tables and formulas are
+  counted and matched in grapheme clusters, whatever an old benchmark's unit.
+- **Engine packages** need `linecaster>=0.16,<0.17`: kraken, surya, indra, tesseract 0.2.8; paddlex, services,
+  falcon 0.2.9; mediawiki 0.2.6.
+
+### Added
+
+- **Scorers** as catalog entries (`scorers/<id>.yaml`, `linecaster scorers list|show`), each with its measure's
+  definition and sources, its implementation and kind (`reference`, `library`, `native`), its settings and how its
+  values become rates; hashed and listed in `catalog.index`.
+- **Slots**: a scorer compares what linecaster prepares for its slot (`text`, `element`, `table`, `formula`,
+  `order`, `page`; `linecaster.evaluation.api`).
+- **Evidence names every scorer with its hash** (`scoring.scorers`), beside the lanes; two records are comparable
+  only with the same scorers.
+- **`linecaster.testing.check_scorer`** and **`linecaster scorers check`**: that a scorer follows the API and its
+  entry, and how scorers behave on a ground truth (the ground truth as output, digits changed, tables rewritten,
+  a page left out).
+
 ## 0.15.3 (2026-12-14)
 
 The table score is many times faster and gives the same numbers. Nothing to change. Tried on an aarch64 machine;

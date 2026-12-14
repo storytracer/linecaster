@@ -2,6 +2,48 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Scorers in slots (0.16; 2026-12-14; aarch64 machine with a GB10 GPU)
+
+**Decided by the maintainer**: linecaster prescribes no metric. A measure is a scorer, a catalog entry with a
+published definition, an implementation at a version and its settings; reference implementations run as their
+authors wrote them; measures without a published definition are replaced by published ones, and what has no
+counterpart leaves the rates.
+
+**The definitions, and what each native scorer is held against.**
+
+| Scorer | Slot | Definition | Published in | Reference it is tested against |
+|---|---|---|---|---|
+| `cer`, `cer-codepoint` | text | Levenshtein distance over the reference's length, in grapheme clusters or code points | OCR-D's evaluation specification | `dinglehopper-cer` (the scorer package's tests) |
+| `bag-of-words` | text | Σ\|count in reference − count in output\| / (words of both) | OCR-D's evaluation specification | none found (see below) |
+| `ned` | element | edit distance over the longer of the two, per matched element | OmniDocBench | none run: the suite's own number is the scorer `omnidocbench` |
+| `element-cer` | element | `cer` of a matched group | as `cer` | `cer` (the same counts) |
+| `teds`, `teds-structure` | table | 1 − tree edit distance / nodes of the larger tree | Zhong et al. 2020 | PubTabNet's `src/metric.py` (`tests/test_teds_reference.py`) |
+| `formula-cer`, `formula-ned` | formula | the two above on cleaned LaTeX | OCR-D; OmniDocBench | `cer`; none run |
+| `order-edit` | order | edit distance of the two orders of the matched elements | OmniDocBench | none run |
+| `order-kendall` | order | discordant pairs over comparable pairs | Kendall 1938 | none: computed directly |
+
+- **`element-cer` is one scorer more than the plan listed.** The plan's table has `ned` alone in the element slot;
+  the rate `element_cer` is CER applied to a matched group, a published measure on linecaster's matching, and
+  evaluations report it. It shares its computation with `ned`.
+- **`token_recall` and `over_extraction` left the rates**, replaced by `bag_of_words`; the three counts they were
+  made of stay in the rows. **`table_recall` and `table_precision` left the rates** with no counterpart.
+- **`role_words` and `confusion` are summaries of a page, not scorers** (`summaries` in a benchmark).
+- **A setting is a scorer**: the unit is `cer` against `cer-codepoint`. Elements, tables and formulas are counted
+  and matched in grapheme clusters; a benchmark of an older format with `unit: codepoint` keeps its page CER and
+  is warned about the rest.
+- **A rate is a numerator and a denominator of row values, both sums**, stated in the entry. The bag-of-words
+  error needs a difference, so its row holds `words_differing` beside the three counts.
+- **The slot's word**: "slot" already names the places of a pipeline that presets fill. The scorers' slots are the
+  same idea on the scoring side, and the glossary keeps the two apart ("slot (of a scorer)").
+
+**The same numbers, checked.** A fixture of 200 pages of a wiki's transcriptions (80 with data tables, 50 with
+formulas, 70 plain; the output the ground truth with 3 % of characters changed, cells dropped, one table in ten
+output as text, a third of the formulas rewritten, three pages missing), scored with 0.15.2 and with this code
+through a `benchmark/2` file with its default metrics, two lanes, strata by slice and table kind: every rate that
+keeps its name is equal, value and interval (24 rates, 18 rates on slices, 79 on strata); the old word recall and
+share of extra words are what the `bag-of-words` rows' counts give, to the last digit; `pages_scored`, `missing`,
+`failed`, `eligible` and the role rates are equal. Scoring took 102.5 s with 0.15.2 and 37.4 s with this code.
+
 ## The table score, faster (2026-12-14; aarch64 machine with a GB10 GPU, one core)
 
 TEDS spent its time in the rename cost: every call cut both cells into grapheme clusters again, and the tree edit

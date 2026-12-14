@@ -38,7 +38,7 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
     from linecaster.evaluation.evidence_format import Evidence3
     from linecaster.evaluation.elements import ELEMENTS_VERSION
     from linecaster.evaluation.lanes import resolve
-    from linecaster.evaluation.tokens import WORDS_VERSION
+    from linecaster.evaluation.tokens import DEFAULT_WORDS, WORDS_VERSION
 
     record, record_sha = _run_record(run)
     recipe = (record.get("recipe") or {}) if preset is None else {}
@@ -71,7 +71,9 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
         "scoring": {"policy": {"id": entry_id(benchmark.policy), "sha256": policy_sha},
                     "output": {"id": benchmark.output, "sha256": c.strategy(benchmark.output, use="output").sha256},
                     "lanes": [{"id": ln, "sha256": resolve(ln).sha256} for ln in benchmark.lanes],
-                    "unit": benchmark.unit, "words": {"tokenizer": benchmark.words, "version": WORDS_VERSION},
+                    "scorers": [{"id": s, "sha256": c.scorer(s).sha256} for s in benchmark.scorers],
+                    "unit": "codepoint" if "cer-codepoint" in benchmark.scorers else "grapheme",
+                    "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION},
                     "elements": {"version": ELEMENTS_VERSION, "lane": {"id": matching,
                                                                        "sha256": resolve(matching).sha256}}
                     if matching else None,

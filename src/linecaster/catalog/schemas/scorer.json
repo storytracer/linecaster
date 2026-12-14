@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Implementation": {
+      "additionalProperties": false,
+      "description": "The code that computes the measure. ``reference``: its authors' code, run as it is, by a scorer package in\nits own environment; ``library``: a maintained package that implements the definition; ``native``: linecaster's\nown, with ``equal_to`` (the reference a test shows it equal to) or, where no reference code exists, a\n``differs`` that says so.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "reference",
+            "library",
+            "native"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "native and library code: module:Class in linecaster",
+          "title": "Class"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "reference code: the scorer package that hosts it",
+          "title": "Package"
+        },
+        "scorer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "reference code: the package's name for it (its entry point in the group linecaster.scorers)",
+          "title": "Scorer"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "reference code: what is run, at its exact version (a distribution==version, or a repository at a commit)",
+          "title": "Reference"
+        },
+        "equal_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the reference it is tested equal to: a scorer id, or code at a commit",
+          "title": "Equal To"
+        },
+        "differs": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "where it departs from that reference and why; or, without equal_to, why there is no reference to be equal to",
+          "title": "Differs"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Implementation",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "description": "The measure a scorer computes: its name, its definition in a sentence, and where it is published.",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "definition": {
+          "minLength": 1,
+          "title": "Definition",
+          "type": "string"
+        },
+        "sources": {
+          "description": "the paper or specification that defines it, each as a citation or URL; empty only where implementation.differs or the prose says why",
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "definition",
+        "sources"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "derived_from": {
+          "description": "sources of the settings, each at a commit or revision",
+          "items": {
+            "type": "string"
+          },
+          "title": "Derived From",
+          "type": "array"
+        },
+        "authored_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authored By",
+          "type": "array"
+        },
+        "created": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Rate": {
+      "additionalProperties": false,
+      "description": "A rate over a scorer's rows: the sum of the ``numerator`` values over the sum of the ``denominator`` values;\na denominator of 1 is a mean of the rows.",
+      "properties": {
+        "numerator": {
+          "description": "the values of a row that are summed",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Numerator",
+          "type": "array"
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": 1,
+              "type": "integer"
+            }
+          ],
+          "description": "the values summed below the line, or 1: a mean",
+          "title": "Denominator"
+        },
+        "better": {
+          "description": "which way is better",
+          "enum": [
+            "lower",
+            "higher"
+          ],
+          "title": "Better",
+          "type": "string"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "better"
+      ],
+      "title": "Rate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A scorer (``scorers/<id>.yaml``): one published measure computed by one implementation with fixed settings,\nin one slot. A different setting is a different scorer.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.scorer",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "slot": {
+      "description": "what it compares (linecaster.evaluation.api)",
+      "enum": [
+        "text",
+        "element",
+        "table",
+        "formula",
+        "order",
+        "page"
+      ],
+      "title": "Slot",
+      "type": "string"
+    },
+    "metric": {
+      "$ref": "#/$defs/Metric"
+    },
+    "implementation": {
+      "$ref": "#/$defs/Implementation"
+    },
+    "settings": {
+      "additionalProperties": true,
+      "description": "the implementation's settings",
+      "title": "Settings",
+      "type": "object"
+    },
+    "rates": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Rate"
+      },
+      "description": "rate name -> how it is computed from the rows; the names are unique among all scorers",
+      "minProperties": 1,
+      "title": "Rates",
+      "type": "object"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "support": {
+      "default": "experimental",
+      "enum": [
+        "core",
+        "experimental",
+        "legacy"
+      ],
+      "title": "Support",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "slot",
+    "metric",
+    "implementation",
+    "rates"
+  ],
+  "title": "ScorerDoc",
+  "type": "object"
+}

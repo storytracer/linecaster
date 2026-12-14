@@ -197,6 +197,15 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   claim is never a measurement.** linecaster is not a data repository, and a number that is not shipped cannot go
   stale.
 
+## Scoring
+
+- **linecaster prescribes no metric and invents none.** A scorer is a catalog entry: a published definition with
+  its source, an implementation at a version, its settings. Reference code runs as its authors wrote it, in its
+  own environment, never copied in; a native implementation needs a test that shows it equal to a reference, and
+  says where it differs. A different setting is a different scorer. No scorer is a default: a benchmark names its
+  scorers or a scoring recipe. linecaster decides what is compared and how results are combined; the scorer
+  decides the number. A measure nobody else can check weakens every result reported with it.
+
 ## Determinism
 
 - **One page per request; batching only within a page.** A page's result then depends only on the page, never on

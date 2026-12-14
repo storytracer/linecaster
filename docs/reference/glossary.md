@@ -110,7 +110,12 @@ one subject each and link to the page that explains it.
 | **ground truth** | A transcription made or checked by people, which runs are scored against. |
 | **benchmark** | A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the lanes and the metrics. |
 | **evaluation** | Runs scored under a benchmark, with their score records and evidence records. An evaluation lives in its own repository. |
-| **score record** | One page's counts for one text and one lane. Every rate is derived from the counts. |
+| **scorer** | A catalog entry that turns one comparison of ground truth and output into values under a published definition: the definition with its source, an implementation at a version, its settings. A different setting is a different scorer. |
+| **slot** (of a scorer) | What a scorer compares, which is what linecaster prepares for it: `text`, `element`, `table`, `formula`, `order` or `page`. A pipeline's slots are filled by presets, a scoring's by scorers. |
+| **scoring recipe** | A recipe of the pipeline `score.v1`: the scorers, texts and lanes of a scoring, named after its components like every recipe. |
+| **kind of implementation** | How a scorer's measure is computed: `reference` (its authors' code, run as it is in its own environment), `library` (a maintained package that implements the definition) or `native` (linecaster's own, tested equal to a reference or saying why there is none). |
+| **scorer package** | A package that hosts reference scorers (`linecaster-dinglehopper`), with an environment of its own, as an engine package hosts engines. |
+| **score record** | One scorer's values for one comparison: a page's text in one lane, an element, a table, a formula, a page's reading order. It names its scorer with the hash, and every rate is derived from the values. |
 | **evidence record** | A measurement of a preset or recipe with its source: the run, the benchmark and the scoring it was measured with. Kept by an evaluation, never in the catalog. |
 | **element** | A part of a page that is scored on its own: a region's text, a table or a formula. |
 | **match group** | Elements of the ground truth and of the output that were matched to each other and are compared as wholes. |

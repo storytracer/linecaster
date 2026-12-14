@@ -360,6 +360,14 @@ def score_run(run: str | Path, truth: str | Path, benchmark: Benchmark, transcri
     wanted = wanted_pages(benchmark, truths)
     want = set(wanted)
     outputs = {r["id"]: r for r in read_records(run) if r["id"] in want}
+    return score_rows(truths, outputs, benchmark, wanted, transcription, policy, run_id, out)
+
+
+def score_rows(truths: dict[str, dict], outputs: dict[str, dict | None], benchmark: Benchmark, wanted: list[str],
+               transcription: str = "ocr_new", policy: RenderingPolicy = DEFAULT_POLICY, run_id: str | None = None,
+               out: str | Path | None = None) -> dict[str, Any]:
+    """``score_run`` on rows in memory: the ground truth's and the run's page-record rows by page id, the pages
+    ``wanted`` scored in that order."""
     records, pages = [], []
     for pid in wanted:
         tr = truths.get(pid)
