@@ -88,6 +88,11 @@ class SampleRecord(_Record):
     items: int | None = Field(None, description="M: at most this many items")
     per_item: int | None = Field(None, description="K: at most this many pages of each item")
     seed: int
+    strata: list[dict[str, Any]] | None = Field(None, description="strata rules, in order: name, where (dimension "
+                                                "-> true, false or {min, max}) and take (a number or all)")
+    stratum_counts: list[dict[str, Any]] | None = Field(None, description="with strata rules, per stratum: name, "
+                                                        "listed (its pages in the listing), selected")
+    no_stratum: int | None = Field(None, description="with strata rules: the listing's pages in no stratum")
     listing: SampleListing
     selected: SampleSelected
     file: str = Field(description="the sample's file in the run folder")

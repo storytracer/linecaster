@@ -4,11 +4,13 @@ always given by ``role`` and ``kind``; a benchmark's ``strata`` add dimensions:
 * of an element (``linecaster.evaluation.elements``): ``role``, ``kind``, ``layer``, ``match`` (its group's kind),
   ``table_kind``, and any scheme it records (``language``, ``script``, ``direction``: the writing system that holds for
   it; its region's classifications: a tag such as ``degraded``);
-* of a page: ``slice`` (``linecaster.evaluation.slices``) and any scheme the page records (its ``""`` classifications:
-  ``language``, ``script``, ``direction``, a tag), for the page-level rates too.
+* of a page: ``slice`` (``linecaster.evaluation.slices``), any scheme the page records (its ``""`` classifications:
+  ``language``, ``script``, ``direction``, a tag), ``profile.<dimension>`` (a dimension of the page profile,
+  ``linecaster.evaluation.profile``: ``yes`` or ``no``) and ``stratum`` (the page's stratum under the strata rules of
+  the benchmark's sample rule), for the page-level rates too.
 
 Only recorded values count: an element or page without one is in the stratum ``unrecorded``, never given an
-inferred value.
+inferred value. The page profile is computed from the ground truth, and says so by its name.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ from typing import Any
 ELEMENT_FIELDS = ("role", "kind", "layer", "match", "table_kind")
 #: the stratum of what records no value
 UNRECORDED = "unrecorded"
+#: the page dimensions that are dimensions of the page profile: ``profile.<dimension>``
+PROFILE_PREFIX = "profile."
 
 
 def element_value(row: dict[str, Any], dim: str, page: dict[str, Any] | None = None) -> str:
@@ -28,15 +32,26 @@ def element_value(row: dict[str, Any], dim: str, page: dict[str, Any] | None = N
     else:
         value = next((v for s, v in (row.get("attributes") or []) if s == dim), None)
         if value is None and page is not None:
-            value = (page.get("strata") or {}).get(dim)
+            value = _page_value(page, dim)
     return str(value) if value not in (None, "") else UNRECORDED
 
 
+def _page_value(page: dict[str, Any], dim: str):
+    if dim == "stratum":
+        return page.get("stratum")
+    if dim.startswith(PROFILE_PREFIX):
+        from linecaster.evaluation.profile import profile_value
+
+        return profile_value(page.get("profile"), dim.removeprefix(PROFILE_PREFIX))
+    return (page.get("strata") or {}).get(dim)
+
+
 def page_values(page: dict[str, Any], dim: str) -> list[str]:
-    """The strata of a page (its summary, ``score_pair``) in dimension ``dim``: its slices, or its recorded value."""
+    """The strata of a page (its summary, ``score_pair``) in dimension ``dim``: its slices, its value in a dimension
+    of its profile (``profile.<dimension>``), its ``stratum``, or its recorded value."""
     if dim == "slice":
         return list(page.get("slices") or ()) or [UNRECORDED]
-    value = (page.get("strata") or {}).get(dim)
+    value = _page_value(page, dim)
     return [str(value)] if value not in (None, "") else [UNRECORDED]
 
 
@@ -69,4 +84,4 @@ def group(rows: list[dict[str, Any]], dim: str, pages: dict[str, dict[str, Any]]
     return dict(sorted(out.items()))
 
 
-__all__ = ["ELEMENT_FIELDS", "UNRECORDED", "element_value", "group", "page_strata", "page_values"]
+__all__ = ["ELEMENT_FIELDS", "PROFILE_PREFIX", "UNRECORDED", "element_value", "group", "page_strata", "page_values"]

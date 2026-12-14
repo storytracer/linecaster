@@ -165,6 +165,49 @@
           "description": "sha256:<hex> of the page ids, sorted, one per line (data.sample.listing_sha256)",
           "title": "Sha256",
           "type": "string"
+        },
+        "profile_language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the language (BCP 47) page profiles are computed with where a page records none (linecaster.evaluation.profile)",
+          "title": "Profile Language"
+        },
+        "stratum_counts": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "with strata rules, per stratum: name, listed (its pages in the ground truth), selected (in the page set)",
+          "title": "Stratum Counts"
+        },
+        "no_stratum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "with strata rules: the ground truth's pages in no stratum",
+          "title": "No Stratum"
         }
       },
       "required": [

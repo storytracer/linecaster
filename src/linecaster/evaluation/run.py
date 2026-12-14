@@ -88,9 +88,17 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
                 "output": benchmark.output, "scorer": scorer()} for r in got["rows"]]
     from linecaster.evaluation.slices import page_slices
 
+    from linecaster.evaluation.profile import page_profile
+
+    profile = page_profile(gt, benchmark.pages.profile_language)
     summary = {"page_id": pid, "item_id": item_id, "roles": got["roles"] if roles else {},
                "confusion": got.get("confusion", []), "missing": out_row is None,
-               "failed": flags["error"] is not None, "slices": page_slices(gt), "strata": page_strata(gt)}
+               "failed": flags["error"] is not None, "slices": page_slices(gt), "profile": profile,
+               "strata": page_strata(gt)}
+    if (benchmark.pages.rule or {}).get("strata"):
+        from linecaster.data.sample import SampleRule, stratum_of
+
+        summary["stratum"] = stratum_of(SampleRule(seed=0, strata=benchmark.pages.rule["strata"]), profile)
     if benchmark.element_metrics:
         el = score_elements(gt, out, benchmark.texts, benchmark.lanes, policy, benchmark.unit, benchmark.output,
                             benchmark.elements.matching(), benchmark.elements.tables, benchmark.elements.lane)
@@ -212,7 +220,8 @@ def _element_results(records: list[dict], pages: list[dict], benchmark: Benchmar
 
 
 def _page_strata(by: dict[tuple[str, str], list[dict]], pages: list[dict], benchmark: Benchmark) -> dict:
-    """The page-level rates (CER, word recall) by the benchmark's page strata: ``slice`` and recorded schemes."""
+    """The page-level rates (CER, word recall) by the benchmark's page strata: ``slice``, recorded schemes, the page
+    profile's dimensions (``profile.<dimension>``) and ``stratum``."""
     b = benchmark.bootstrap
     by_page = {p["page_id"]: p for p in pages}
     first = by.get((benchmark.texts[0], benchmark.lanes[0]), []) if benchmark.texts and benchmark.lanes else []
@@ -233,12 +242,13 @@ def _page_strata(by: dict[tuple[str, str], list[dict]], pages: list[dict], bench
 def wanted_pages(benchmark: Benchmark, truths=None) -> list[str]:
     """The benchmark's page set, checked against its hash: its ids; else its sample rule (``linecaster.data.sample``)
     applied to the ground truth, ``truths`` its rows by id or the folder of its page records (a rule that
-    ``stratify``s by the pages' values, ``linecaster.evaluation.truth.page_values``); else every ground-truth page."""
+    ``stratify``s by the pages' values, ``linecaster.evaluation.truth.page_values``, or has strata rules over their profiles); else
+    every ground-truth page."""
     ps = benchmark.pages
     if ps.ids is not None:
         wanted = ps.ids
     elif ps.rule is not None and truths is not None:
-        wanted = _sampled(ps.rule, truths, benchmark.dataset.transcription)
+        wanted = _sampled(ps.rule, truths, benchmark.dataset.transcription, ps.profile_language)
     else:
         wanted = sorted(truths or ())
     if listing_sha256(wanted) != ps.sha256:
@@ -246,20 +256,23 @@ def wanted_pages(benchmark: Benchmark, truths=None) -> list[str]:
     return wanted
 
 
-def _sampled(rule: dict, truths, transcription: str) -> list[str]:
+def _sampled(rule: dict, truths, transcription: str, language: str | None = None) -> list[str]:
     from linecaster.data.page import Page
     from linecaster.data.sample import SampleRule, sample_pairs
-    from linecaster.evaluation.truth import page_values, read_rows
+    from linecaster.evaluation.truth import page_values, profiles, read_rows
 
     rows = truths.values() if isinstance(truths, dict) else read_rows(str(truths))
-    pairs, strata = [], {}
+    pairs, strata, found = [], {}, {}
     r = SampleRule(**{k: v for k, v in rule.items() if v is not None})
     for row in rows:
         page = Page.model_validate(row["page"])
         pairs.append((page.item_id, row["id"]))
         if r.stratify:
-            strata[row["id"]] = page_values(page, r.stratify, transcription)
-    return [s.page_id for s in sample_pairs(pairs, r, strata if r.stratify else None).selected]
+            strata[row["id"]] = page_values(page, r.stratify, transcription, language)
+        if r.strata:
+            found.update(profiles([page], transcription, language))
+    return [s.page_id for s in sample_pairs(pairs, r, strata if r.stratify else None,
+                                            found if r.strata else None).selected]
 
 
 def score_run(run: str | Path, truth: str | Path, benchmark: Benchmark, transcription: str = "ocr_new",

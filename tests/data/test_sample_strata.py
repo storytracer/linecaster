@@ -148,3 +148,127 @@ def test_strata_and_a_split_together():
     got = sample_pairs(pairs, rule, strata=language)
     assert {split_of(9, s.item_id, rule.splits) for s in got.selected} == {"test"}
     assert Counter(language(*x) for x in ids(got)) == {"de": 3, "en": 3, "he": 3}
+
+
+# ------------------------------------------------------------------------------------------- strata rules
+RULES = [{"name": "blank", "where": {"blank": True}, "take": "all"},
+         {"name": "tables", "where": {"data_tables": {"min": 1}}, "take": "all"},
+         {"name": "numeric", "where": {"digit_share": {"min": 0.2, "max": 0.6}, "blank": False}, "take": 5},
+         {"name": "other", "where": {}, "take": 30}]
+
+
+def profile(item, page):
+    """A page's profile from its id: a few blank pages, some with tables, a spread of digit shares."""
+    n = int(page[-4:]) + 7 * int(item.removeprefix("item"))
+    return {"blank": n % 23 == 0, "data_tables": 2 if n % 11 == 0 else 0, "digit_share": (n % 10) / 10,
+            "long_tail_characters": None}
+
+
+def test_the_first_rule_a_page_meets_is_its_stratum():
+    from linecaster.data.sample import stratum_of
+
+    rule = SampleRule(strata=RULES)
+    base = {"blank": False, "data_tables": 0, "digit_share": 0.0}
+    assert stratum_of(rule, {**base, "blank": True, "data_tables": 3}) == "blank"       # the first, not the second
+    assert stratum_of(rule, {**base, "data_tables": 1}) == "tables"
+    assert stratum_of(rule, {**base, "digit_share": 0.2}) == "numeric"                  # min is inclusive
+    assert stratum_of(rule, {**base, "digit_share": 0.6}) == "other"                    # max is exclusive
+    assert stratum_of(rule, base) == "other"
+    narrow = SampleRule(strata=RULES[:3])
+    assert stratum_of(narrow, base) is None                                             # meets no rule
+    tail = SampleRule(strata=[{"name": "tail", "where": {"long_tail_characters": {"min": 0}}}])
+    assert stratum_of(tail, {"long_tail_characters": None}) is None                     # no value meets no condition
+    assert stratum_of(tail, {"long_tail_characters": 0}) == "tail"
+    with pytest.raises(ValueError, match="no dimension 'density'"):
+        stratum_of(SampleRule(strata=[{"name": "x", "where": {"density": True}}]), base)
+    with pytest.raises(ValueError, match="not a number"):
+        stratum_of(SampleRule(strata=[{"name": "x", "where": {"blank": {"min": 1}}}]), base)
+
+
+def test_strata_rules_take_all_or_a_number_and_record_their_counts():
+    from linecaster.data.sample import stratum_of
+
+    pairs = listing()
+    got = sample_pairs(pairs, SampleRule(strata=RULES, seed=2), profiles=profile)
+    names = {(i, p): stratum_of(SampleRule(strata=RULES), profile(i, p)) for i, p in pairs}
+    listed = Counter(names.values())
+    chosen = Counter(names[k] for k in ids(got))
+    assert chosen["blank"] == listed["blank"] and chosen["tables"] == listed["tables"]   # take: all
+    assert chosen["numeric"] == 5 and chosen["other"] == 30
+    assert got.stratum_counts == [{"name": n, "listed": listed[n], "selected": chosen[n]}
+                                  for n in ("blank", "tables", "numeric", "other")]
+    assert got.no_stratum == 0
+    record = got.record()
+    assert record["stratum_counts"] == got.stratum_counts and record["no_stratum"] == 0
+    assert record["strata"] == SampleRule(strata=RULES).to_dict()["strata"] == [
+        {"name": "blank", "where": {"blank": True}, "take": "all"},
+        {"name": "tables", "where": {"data_tables": {"min": 1}}, "take": "all"},
+        {"name": "numeric", "where": {"digit_share": {"min": 0.2, "max": 0.6}, "blank": False}, "take": 5},
+        {"name": "other", "where": {}, "take": 30}]
+    from linecaster.execution.record import SampleRecord
+
+    SampleRecord.model_validate(record)
+    # the sample is in the order of the hashes, as every sample
+    keys = [(s.item_hash, s.item_id, s.page_hash, s.page_id) for s in got.selected]
+    assert keys == sorted(keys) and [s.rank for s in got.selected] == list(range(1, len(keys) + 1))
+    # a mapping of page ids gives the same
+    by_page = {p: profile(i, p) for i, p in pairs}
+    assert ids(sample_pairs(pairs, SampleRule(strata=RULES, seed=2), profiles=by_page)) == ids(got)
+
+
+def test_a_page_that_meets_no_rule_is_not_sampled_and_is_counted():
+    pairs = listing()
+    got = sample_pairs(pairs, SampleRule(strata=RULES[:2]), profiles=profile)
+    inside = sum(c["listed"] for c in got.stratum_counts)
+    assert len(got.selected) == inside and got.no_stratum == len(set(pairs)) - inside > 0
+
+
+def test_a_smaller_take_is_the_first_pages_of_a_larger_within_its_stratum():
+    from linecaster.data.sample import stratum_of
+
+    pairs = listing()
+
+    def numeric(take):
+        rule = SampleRule(strata=[*RULES[:2], {**RULES[2], "take": take}, RULES[3]], seed=5)
+        return [k for k in ids(sample_pairs(pairs, rule, profiles=profile)) if stratum_of(rule, profile(*k)) == "numeric"]
+
+    small, large = numeric(4), numeric(12)
+    assert len(small) == 4 and len(large) == 12 and set(small) <= set(large)
+    order = sorted(large, key=lambda k: (hashlib.sha256(f"5\t{k[0]}".encode()).digest()[:8],
+                                         k[0], hashlib.sha256(f"5\t{k[0]}\t{k[1]}".encode()).digest()[:8]))
+    assert sorted(small) == sorted(order[:4])
+    # the other strata's pages do not move
+    rest = lambda take: set(ids(sample_pairs(pairs, SampleRule(strata=[*RULES[:2], {**RULES[2], "take": take},  # noqa: E731
+                                                                       RULES[3]], seed=5), profiles=profile))) - set(
+        numeric(take))
+    assert rest(4) == rest(12)
+
+
+def test_items_and_per_item_apply_inside_each_stratum_and_a_split_comes_first():
+    pairs = listing()
+    got = sample_pairs(pairs, SampleRule(strata=[{"name": "all", "where": {}}], per_item=2, items=7), profiles=profile)
+    per = Counter(s.item_id for s in got.selected)
+    assert len(per) == 7 and max(per.values()) <= 2
+    splits = {"test": 0.5, "train": 0.5}
+    half = sample_pairs(pairs, SampleRule(strata=[{"name": "all", "where": {}}], splits=splits, split="test"),
+                        profiles=profile)
+    assert all(split_of(0, s.item_id, splits) == "test" for s in half.selected)
+    assert half.stratum_counts == [{"name": "all", "listed": len(half.selected), "selected": len(half.selected)}]
+
+
+def test_strata_rules_are_checked():
+    for bad, message in (([], "at least one"), ([{"where": {}}], "name, where, take"),
+                         ([{"name": "a"}, {"name": "a"}], "twice"), ([{"name": "a", "take": 0}], "take"),
+                         ([{"name": "a", "where": {"x": "yes"}}], "true, false or"),
+                         ([{"name": "a", "where": {"x": {"min": 2, "max": 1}}}], "not under"),
+                         ([{"name": "a", "where": {"x": {"least": 2}}}], "true, false or"),
+                         ([{"name": "a", "limit": 3}], "name, where, take")):
+        with pytest.raises(ValueError, match=message):
+            SampleRule(strata=bad)
+    for extra in ({"stratify": "language"}, {"pages": 10}, {"stratify": "language", "per_stratum": 2}):
+        with pytest.raises(ValueError, match="no stratify, per_stratum or pages"):
+            SampleRule(strata=RULES, **extra)
+    with pytest.raises(ValueError, match="needs each page's profile"):
+        sample_pairs(listing(), SampleRule(strata=RULES))
+    rule = SampleRule(strata=RULES, seed=4, per_item=3)
+    assert SampleRule(**{k: v for k, v in rule.to_dict().items() if v is not None}) == rule

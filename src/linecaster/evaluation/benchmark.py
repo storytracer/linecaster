@@ -51,6 +51,11 @@ class PageSet(_Model):
     rule: dict | None = Field(None, description="a sample rule: seed, items, per_item, pages")
     ids: list[str] | None = Field(None, description="the page ids, when the set is a list")
     sha256: str = Field(description="sha256:<hex> of the page ids, sorted, one per line (data.sample.listing_sha256)")
+    profile_language: str | None = Field(None, description="the language (BCP 47) page profiles are computed with "
+                                         "where a page records none (linecaster.evaluation.profile)")
+    stratum_counts: list[dict] | None = Field(None, description="with strata rules, per stratum: name, listed (its "
+                                              "pages in the ground truth), selected (in the page set)")
+    no_stratum: int | None = Field(None, description="with strata rules: the ground truth's pages in no stratum")
 
     @model_validator(mode="after")
     def _listed(self):
@@ -147,6 +152,11 @@ class Benchmark(_Model):
         if structural:
             raise ValueError(f"output: {self.output} holds normalizations of a document's structure "
                              f"({', '.join(structural)}), which scoring cannot apply to a page's text")
+        from linecaster.evaluation.profile import PROFILE
+
+        unknown = [s for s in self.strata if s.startswith("profile.") and s.removeprefix("profile.") not in PROFILE]
+        if unknown:
+            raise ValueError(f"strata: {', '.join(unknown)}: the page profile's dimensions are {', '.join(PROFILE)}")
         if "metrics" not in self.model_fields_set and not self.supports.reading_order:
             self.metrics = [m for m in self.metrics if m != "reading_order"]      # the default, where it holds
         if "reading_order" in self.metrics and not self.supports.reading_order:
@@ -177,6 +187,10 @@ class Benchmark(_Model):
         from linecaster.catalog.registry import catalog
 
         content = self.model_dump(mode="json", by_alias=True, exclude={"description"})
+        if content["pages"].get("profile_language") is None:                 # unset: benchmarks without one keep
+            content["pages"].pop("profile_language", None)                   # their hash
+        content["pages"].pop("stratum_counts", None)                         # counts describe, they decide nothing
+        content["pages"].pop("no_stratum", None)
         if content["words"] == DEFAULT_WORDS:
             del content["words"]                               # the default: benchmarks that name none keep their hash
         if not self.element_metrics:

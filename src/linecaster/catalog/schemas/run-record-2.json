@@ -512,6 +512,53 @@
           "title": "Seed",
           "type": "integer"
         },
+        "strata": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "strata rules, in order: name, where (dimension -> true, false or {min, max}) and take (a number or all)",
+          "title": "Strata"
+        },
+        "stratum_counts": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "with strata rules, per stratum: name, listed (its pages in the listing), selected",
+          "title": "Stratum Counts"
+        },
+        "no_stratum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "with strata rules: the listing's pages in no stratum",
+          "title": "No Stratum"
+        },
         "listing": {
           "$ref": "#/$defs/SampleListing"
         },

@@ -26,8 +26,9 @@ from linecaster.data.transcription import Transcription
 
 SCHEMA = "linecaster.truth-check/1"
 #: the page values a stratified sample or a benchmark's strata may name besides a classification scheme:
-#: ``metadata.<key>`` (the page's metadata), ``source.<field>`` (the transcription's source, an extension field too)
-VALUE_PREFIXES = ("metadata.", "source.")
+#: ``metadata.<key>`` (the page's metadata), ``source.<field>`` (the transcription's source, an extension field too),
+#: ``profile.<dimension>`` (a dimension of the page profile, ``linecaster.evaluation.profile``)
+VALUE_PREFIXES = ("metadata.", "source.", "profile.")
 #: the roles of notes (``supports.notes``), besides ``note_of`` links
 NOTE_ROLES = frozenset({"footnote", "footnote_continued", "endnote"})
 #: scripts written without spaces between words
@@ -83,16 +84,21 @@ def read_pages(folder: str, ids: set[str] | None = None) -> Iterator[Page]:
 
 
 # ------------------------------------------------------------------------------------------------ one page
-def page_values(page: Page, name: str, transcription: str = "ground_truth") -> str | None:
+def page_values(page: Page, name: str, transcription: str = "ground_truth", language: str | None = None) -> str | None:
     """A page's value of ``name``: a classification scheme recorded on the page (``language``, ``script`` and
-    ``direction`` as ``Transcription.language`` reads them: on the page), ``metadata.<key>`` (the page's metadata)
-    or ``source.<field>`` (the transcription's source: a field or an extension field); ``None`` where it records
-    none."""
+    ``direction`` as ``Transcription.language`` reads them: on the page), ``metadata.<key>`` (the page's metadata),
+    ``source.<field>`` (the transcription's source: a field or an extension field) or ``profile.<dimension>`` (the
+    page profile's value as ``linecaster.evaluation.profile.profile_value`` gives it, ``language`` holding where the
+    page records none); ``None`` where it records none."""
     t = page.transcriptions.get(transcription)
     if name.startswith("metadata."):
         value = page.metadata.get(name.removeprefix("metadata."))
     elif t is None:
         return None
+    elif name.startswith("profile."):
+        from linecaster.evaluation.profile import page_profile, profile_value
+
+        return profile_value(page_profile(t, language), name.removeprefix("profile."))
     elif name.startswith("source."):
         field = name.removeprefix("source.")
         value = getattr(t.source, field, None) if field in type(t.source).model_fields else t.source.extensions.get(
@@ -376,15 +382,33 @@ def _scripts(pages: list[dict]) -> Counter:
     return found
 
 
+def profiles(pages: Iterable[Page], transcription: str = "ground_truth", language: str | None = None) -> dict[str, dict]:
+    """Each page's profile by page id (``linecaster.evaluation.profile.page_profile``); a page without the
+    transcription is a ``ValueError``."""
+    from linecaster.evaluation.profile import page_profile
+
+    out = {}
+    for p in pages:
+        t = p.transcriptions.get(transcription)
+        if t is None:
+            raise ValueError(f"page {p.page_id} has no transcription {transcription!r}: it has no profile")
+        out[p.page_id] = page_profile(t, language)
+    return out
+
+
 def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=None, dataset: str | None = None,
-              importer: str | None = None) -> tuple[dict, list[str]]:
+              importer: str | None = None, profile_language: str | None = None) -> tuple[dict, list[str]]:
     """A ``linecaster.benchmark/2`` definition of the ground truth's pages (a folder of page records), checked by
     ``Benchmark.model_validate``, and the comment lines that go above it: ``pages`` its page ids with their hash
     (and ``rule``, a ``linecaster.data.sample.SampleRule``, where one chose them; its ``stratify`` names a page
     value, ``page_values``), ``supports`` from the data (``supports``), the lanes ``diplomatic`` and ``reading``, and
     the dataset (``dataset``, else the one its sources name) and importer (``importer``, else the preset or engine
     of the import annotator, else the source's format). A comment per script recorded says what the lanes and the
-    tokenizer do with it."""
+    tokenizer do with it.
+
+    A rule with ``strata`` rules chooses by each page's profile (``profiles``, ``profile_language`` holding where a
+    page records no language): the page set then records the language, each stratum's pages in the ground truth and in
+    the page set and the pages in no stratum, and the benchmark reports rates by ``stratum``."""
     from linecaster.data.sample import listing_sha256, sample_pairs
     from linecaster.data.transcription import producer
     from linecaster.evaluation.benchmark import SCHEMA as BENCHMARK
@@ -393,12 +417,14 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
     pages = list(read_pages(truth))
     if not pages:
         raise ValueError(f"{truth}: no page records")
+    chosen = None
     if rule is not None:
         strata = None
         if rule.stratify is not None:
-            values = {p.page_id: page_values(p, rule.stratify, transcription) for p in pages}
+            values = {p.page_id: page_values(p, rule.stratify, transcription, profile_language) for p in pages}
             strata = values
-        chosen = sample_pairs([(p.item_id, p.page_id) for p in pages], rule, strata)
+        found = profiles(pages, transcription, profile_language) if rule.strata is not None else None
+        chosen = sample_pairs([(p.item_id, p.page_id) for p in pages], rule, strata, found)
         wanted = {s.page_id for s in chosen.selected}
         pages = [p for p in pages if p.page_id in wanted]
     reports = [check_page(p, transcription) for p in pages]
@@ -429,11 +455,22 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
                             "supports": supports(reports), "lanes": ["diplomatic", "reading"]}
     if rule is not None and rule.stratify is not None:
         data["strata"] = [rule.stratify]
+    uses_profile = rule is not None and (rule.strata is not None or (rule.stratify or "").startswith("profile."))
+    if uses_profile and profile_language is not None:
+        data["pages"]["profile_language"] = profile_language
+    if rule is not None and rule.strata is not None:
+        data["pages"]["stratum_counts"] = chosen.stratum_counts
+        data["pages"]["no_stratum"] = chosen.no_stratum
+        data["strata"] = ["stratum"]
     Benchmark.model_validate(data)
     s = data["supports"]
     comments = [f"written by linecaster benchmark init ({producer()}) from {truth} ({transcription}): "
                 f"{len(ids):,} pages",
                 "supports: from the ground truth's data (linecaster ground-truth check)"]
+    if rule is not None and rule.strata is not None:
+        comments.append("strata (pages in the ground truth, in the page set): " + "; ".join(
+            f"{c['name']} {c['listed']:,}, {c['selected']:,}" for c in chosen.stratum_counts)
+            + f"; in no stratum {chosen.no_stratum:,}")
     possible = [m for m, ok in (("role_words", bool(s["roles"])), ("confusion", s["boxes"])) if ok]
     if possible:
         comments.append(f"metrics it supports besides the defaults: {', '.join(possible)}")

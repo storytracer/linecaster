@@ -175,3 +175,92 @@ def test_a_benchmark_s_sample_rule_chooses_its_pages(tmp_path):
     bench.pages.sha256 = listing_sha256(IDS)
     with pytest.raises(ValueError, match="page set"):
         wanted_pages(bench, tmp_path / "gt")
+
+
+def _profiled(tmp_path: Path):
+    """A ground truth of six pages of two items (two blank, two with digits, two of text) and a run that read them."""
+    from linecaster.data.transcription import Annotator, Source, Transcription
+
+    def page(text: str | None) -> Transcription:
+        t = Transcription(source=Source(kind="ground_truth", dataset="example.org/gt@0123abc", format="text"))
+        a = t.add_annotator(Annotator(step="import", name="test", kind="human"))
+        t.add_region(a, "p", role="paragraph")
+        if text is not None:
+            t.add_line(a, "p_l0", region="p", text=text)
+        return t
+
+    texts = [None, "1848 1849 1850 12", "The quick brown fox", None, "Table of 44 55 66 77", "jumps over the lazy dog"]
+    ids = [f"library.test_item{n // 3 + 1}_{n % 3 + 1:04d}" for n in range(6)]
+    for name, folder in (("ground_truth", tmp_path / "gt"), ("ocr_new", tmp_path / "run" / "pages")):
+        folder.mkdir(parents=True)
+        with open(folder / "00000.jsonl", "w") as f:
+            for pid, text in zip(ids, texts):
+                t = page(text if name == "ground_truth" or text is None else text.replace("quick", "quiek"))
+                p = Page(page_id=pid, item_id=pid.rsplit("_", 1)[0], transcriptions={name: t})
+                f.write(json.dumps({"schema": "linecaster.page/3", "id": pid, "text": t.text, "page": p.record()})
+                        + "\n")
+    (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "pipeline_sha256": "sha256:" + "1" * 64,
+                                                            "recipe": {"ref": "kraken-ppocrv6-medium-doclayoutv3"}}))
+    (tmp_path / "strata.yaml").write_text(yamlio.dump({"strata": [
+        {"name": "blank", "where": {"blank": True}, "take": 1},
+        {"name": "numeric", "where": {"digit_share": {"min": 0.5}}, "take": "all"},
+        {"name": "other", "where": {}, "take": "all"}]}))
+    return ids
+
+
+def test_profile_and_strata_rules_from_the_ground_truth_to_the_evidence(tmp_path, capsys):
+    """``ground-truth profile``, ``benchmark init --strata``, ``score``: rates by stratum and by profile dimension."""
+    import pyarrow.parquet as pq
+
+    from linecaster.evaluation.benchmark import read_benchmark
+
+    ids = _profiled(tmp_path)
+    cli.main(["ground-truth", "profile", str(tmp_path / "gt"), "--language", "en", "--out",
+              str(tmp_path / "profile.parquet")])
+    table = pq.read_table(tmp_path / "profile.parquet")
+    rows = {r["page_id"]: r for r in table.to_pylist()}
+    assert [rows[i]["blank"] for i in ids] == [True, False, False, True, False, False]
+    assert rows[ids[1]]["digit_share"] == 1.0 and rows[ids[0]]["long_tail_characters"] is None
+    assert table.schema.metadata[b"language"] == b"en" and table.schema.metadata[b"cldr"]
+    assert "blank" in capsys.readouterr().out
+    cli.main(["benchmark", "init", str(tmp_path / "gt"), str(tmp_path / "bench.yaml"), "--strata",
+              str(tmp_path / "strata.yaml"), "--profile-language", "en", "--seed", "1"])
+    data = yamlio.read(tmp_path / "bench.yaml")
+    assert data["pages"]["stratum_counts"] == [{"name": "blank", "listed": 2, "selected": 1},
+                                               {"name": "numeric", "listed": 2, "selected": 2},
+                                               {"name": "other", "listed": 2, "selected": 2}]
+    assert data["pages"]["no_stratum"] == 0 and data["pages"]["profile_language"] == "en"
+    assert data["pages"]["rule"]["strata"][0] == {"name": "blank", "where": {"blank": True}, "take": 1}
+    assert data["strata"] == ["stratum"] and len(data["pages"]["ids"]) == 5
+    out = capsys.readouterr().out
+    assert "stratum blank: 1 of 2 pages" in out
+    bench = read_benchmark(data)
+    # the counts describe the page set and are not part of what the benchmark does; the language is
+    assert read_benchmark({**data, "pages": {k: v for k, v in data["pages"].items()
+                                             if k not in ("stratum_counts", "no_stratum")}}).sha256 == bench.sha256
+    assert read_benchmark({**data, "pages": {**data["pages"], "profile_language": "de"}}).sha256 != bench.sha256
+    # the rule alone gives the same page set
+    from linecaster.evaluation.run import wanted_pages
+
+    ruled = read_benchmark({**data, "pages": {k: v for k, v in data["pages"].items() if k != "ids"}})
+    assert set(wanted_pages(ruled, tmp_path / "gt")) == set(data["pages"]["ids"])
+    data["strata"] = ["stratum", "profile.blank", "profile.digit_share"]
+    (tmp_path / "bench.yaml").write_text(yamlio.dump(data))
+    cli.main(["score", str(tmp_path / "run"), str(tmp_path / "gt"), "--benchmark", str(tmp_path / "bench.yaml")])
+    evidence = yamlio.read(next((tmp_path / "run" / "scores").glob("evidence*.yaml")))
+    strata = evidence["strata"]
+    assert {k: v["pages"] for k, v in strata["pages:stratum"].items()} == {"blank": 1, "numeric": 2, "other": 2}
+    assert {k: v["pages"] for k, v in strata["pages:profile.blank"].items()} == {"no": 4, "yes": 1}
+    assert set(strata["pages:profile.digit_share"]) == {"0.0", "0.5", "1.0"}
+    assert strata["pages:stratum"]["other"]["metrics"]["cer"]["value"] > 0
+    assert strata["pages:stratum"]["numeric"]["metrics"]["cer"]["value"] == 0
+
+
+def test_a_benchmark_checks_the_profile_dimensions_its_strata_name(tmp_path):
+    from linecaster.evaluation.benchmark import read_benchmark
+
+    _setup(tmp_path)
+    bench = yamlio.read(tmp_path / "bench.yaml")
+    with pytest.raises(ValueError, match="page profile's dimensions"):
+        read_benchmark({**bench, "strata": ["profile.density"]})
+    read_benchmark({**bench, "strata": ["profile.footnotes"]})

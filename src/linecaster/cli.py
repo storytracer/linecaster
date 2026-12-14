@@ -365,6 +365,60 @@ def _truth_check(a) -> None:
     print(render(report))
 
 
+def _truth_profile(a) -> None:
+    """``linecaster ground-truth profile``: each page's profile, and the totals by dimension."""
+    from linecaster.evaluation.profile import PROFILE, page_profile
+    from linecaster.evaluation.truth import read_pages
+
+    rows, missing = [], 0
+    for page in read_pages(a.truth):
+        t = page.transcriptions.get(a.transcription)
+        if t is None:
+            missing += 1
+            continue
+        rows.append({"page_id": page.page_id, "item_id": page.item_id, **page_profile(t, a.language)})
+    if a.out:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        from linecaster.data.transcription import producer
+        from linecaster.text import cldr
+
+        types = {"page_id": pa.string(), "item_id": pa.string(), "blank": pa.bool_(), "picture_only": pa.bool_(),
+                 "data_tables": pa.int64(), "formulas": pa.int64(), "footnotes": pa.int64(),
+                 "digit_share": pa.float64(), "other_script_characters": pa.int64(),
+                 "long_tail_characters": pa.int64()}
+        table = pa.Table.from_pylist(rows, schema=pa.schema(list(types.items())))
+        meta = {b"linecaster": producer().encode(), b"cldr": cldr.version().encode(),
+                b"language": (a.language or "").encode(), b"transcription": a.transcription.encode(),
+                b"profile": json.dumps(PROFILE).encode()}
+        pq.write_table(table.replace_schema_metadata(meta), a.out, compression="zstd")
+    from rich import box
+    from rich.console import Console
+    from rich.table import Table
+
+    out = Table(box=box.SIMPLE, title=f"page profile of {a.truth} ({a.transcription}): {len(rows):,} pages"
+                + (f", {missing:,} without the transcription" if missing else ""))
+    for name, justify in (("dimension", "left"), ("pages", "right"), ("total", "right"), ("definition", "left")):
+        out.add_column(name, justify=justify)
+    for dim, definition in PROFILE.items():
+        values = [r[dim] for r in rows]
+        known = [v for v in values if v is not None]
+        if dim == "digit_share":
+            pages = f"{sum(1 for v in known if v >= 0.2):,} (0.2 or more)"
+            total = f"{sum(known) / len(known):.3f} (mean)" if known else ""
+        elif all(isinstance(v, bool) for v in known):
+            pages, total = f"{sum(known):,}", ""
+        else:
+            pages, total = f"{sum(1 for v in known if v > 0):,}", f"{sum(known):,}"
+        if len(known) < len(values):
+            pages += f"; no value {len(values) - len(known):,}"
+        out.add_row(dim, pages, total, definition)
+    Console().print(out)
+    if a.out:
+        print(a.out)
+
+
 def _truth_publish(a) -> None:
     """``linecaster ground-truth publish``: a ground truth's page records as a Hub dataset (Parquet and a dataset card)."""
     from linecaster.evaluation.publish import publish
@@ -388,30 +442,43 @@ def _benchmark_init(a) -> None:
     splits = _fractions(a.split)
     limits = (a.sample, a.sample_items, a.sample_per_item, a.per_stratum)
     rule = None
-    if any(x is not None for x in limits) or splits or a.stratify:
+    from pathlib import Path
+
+    strata = None
+    if a.strata:
+        from linecaster.catalog import yamlio
+
+        strata = yamlio.read(Path(a.strata))
+        strata = strata.get("strata") if isinstance(strata, dict) else strata
+        if not isinstance(strata, list):
+            raise PipelineConfigError(f"benchmark init: {a.strata} holds no list of strata rules (strata: [...])")
+    if any(x is not None for x in limits) or splits or a.stratify or strata:
         try:
             rule = SampleRule(pages=a.sample, items=a.sample_items, per_item=a.sample_per_item, seed=a.seed,
                               stratify=a.stratify, per_stratum=a.per_stratum, splits=splits,
-                              split=(a.in_split or next(iter(splits))) if splits else None)
+                              split=(a.in_split or next(iter(splits))) if splits else None, strata=strata)
         except ValueError as e:
             raise PipelineConfigError(f"benchmark init: {e}") from None
-    from pathlib import Path
 
     try:
         data, comments = benchmark(a.truth, a.id or Path(a.out).name.split(".")[0], a.transcription, rule,
-                                   dataset=a.dataset, importer=a.importer)
+                                   dataset=a.dataset, importer=a.importer, profile_language=a.profile_language)
     except ValueError as e:
         raise PipelineConfigError(f"benchmark init: {e}") from None
     write_benchmark(data, comments, a.out)
     s = data["supports"]
+    for c in data["pages"].get("stratum_counts") or ():
+        print(f"stratum {c['name']}: {c['selected']:,} of {c['listed']:,} pages")
+    if data["pages"].get("no_stratum"):
+        print(f"in no stratum: {data['pages']['no_stratum']:,} pages")
     print(f"{data['id']}: {len(data['pages']['ids']):,} pages ({data['pages']['sha256']}); supports roles "
           f"{', '.join(s['roles']) or 'none'}, boxes {s['boxes']}, reading order {s['reading_order']}, notes "
           f"{s['notes']}, continuations {s['continuations']}; {a.out}")
 
 
 def _ground_truth_parsers(sub) -> None:
-    """``linecaster ground-truth check|export|publish`` and ``linecaster benchmark init``."""
-    tr = sub.add_parser("ground-truth", help="ground truths' page records: check what they hold (check), write them "
+    """``linecaster ground-truth check|profile|export|publish`` and ``linecaster benchmark init``."""
+    tr = sub.add_parser("ground-truth", help="ground truths' page records: check what they hold (check), compute their page profiles (profile), write them "
                                              "and a run in an external benchmark's formats (export), publish them "
                                              "as a Hugging Face dataset (publish) (docs/reference/evaluation.md)")
     tsub = tr.add_subparsers(dest="action", required=True)
@@ -423,6 +490,14 @@ def _ground_truth_parsers(sub) -> None:
     tc.add_argument("--ids", help="a file of page ids (one per line): only these pages")
     tc.add_argument("--json", metavar="OUT", help="also write the report as JSON to OUT")
     tc.set_defaults(handler=_truth_check)
+    pf = tsub.add_parser("profile", help="each page's profile (blank, picture only, data tables, formulas, footnotes, "
+                                         "share of digits, letters of other scripts, letters outside the "
+                                         "language's usual ones) and the totals by dimension")
+    pf.add_argument("truth", help="the ground truth's page records (a folder: local or fsspec URI)")
+    pf.add_argument("--transcription", default="ground_truth", help="the ground truth's transcription")
+    pf.add_argument("--language", metavar="TAG", help="the language (BCP 47) that holds where a page records none")
+    pf.add_argument("--out", metavar="FILE.parquet", help="also write a row per page to this Parquet file")
+    pf.set_defaults(handler=_truth_profile)
     ex = tsub.add_parser("export", help="a ground truth and a run in an external benchmark's formats, for its own "
                                         "evaluation to score (omnidocbench)")
     ex.add_argument("format", choices=["omnidocbench"], help="the benchmark's formats")
@@ -470,8 +545,13 @@ def _ground_truth_parsers(sub) -> None:
     bi.add_argument("--sample-per-item", type=int, metavar="K", help="at most K pages of each item")
     bi.add_argument("--seed", "--sample-seed", type=int, default=0, help="the sample's and splits' seed")
     bi.add_argument("--stratify", metavar="SCHEME", help="strata by a page value: a scheme recorded on the page "
-                                                         "(language, script, direction, ...), metadata.KEY or "
-                                                         "source.FIELD")
+                                                         "(language, script, direction, ...), metadata.KEY, "
+                                                         "source.FIELD or profile.DIMENSION")
+    bi.add_argument("--strata", metavar="FILE.yaml", help="strata rules over the page profile, in order: a list of "
+                                                          "{name, where, take} (or a mapping with it under strata); "
+                                                          "in place of --stratify, --per-stratum and --sample")
+    bi.add_argument("--profile-language", metavar="TAG", help="the language (BCP 47) page profiles are computed "
+                                                              "with where a page records none")
     bi.add_argument("--per-stratum", type=int, metavar="K", help="K pages of each stratum")
     bi.add_argument("--split", action="append", default=[], metavar="NAME:FRACTION",
                     help="splits of the items, e.g. test:0.2 and train:0.8; the benchmark takes --in-split's pages")
