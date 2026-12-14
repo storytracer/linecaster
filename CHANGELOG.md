@@ -6,6 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.16.3 (2026-12-14)
+
+CUDA's compatibility libraries become a toolchain that a preset requires, and a wait for a proxy that stayed open
+is closed. Tried on an aarch64 and an x86_64 machine (NOTES.md).
+
 ### Added
 
 - **Toolchains may hold shared libraries**: the part kind `deb` (a publisher's Debian package, checked and unpacked
