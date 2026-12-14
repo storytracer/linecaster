@@ -2259,7 +2259,7 @@ paragraphs, are equal), case, punctuation, ſ, ligatures, diacritics and markup 
 </tr>
 <tr>
 <td><code>reading</code></td>
-<td>formulas as the characters they print (<code>latex-text</code>: <code>$\frac{1}{2}$</code> as <code>1⁄2</code>, which NFKC makes of <code>½</code> too; <code>$\alpha$</code> as <code>α</code>; sub- and superscripts as their characters); markup removed (special tokens, box arrays, HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the characters <code>` * \| ~ { } $ \</code>); NFKC; invisible format characters removed; quotes and dashes unified; casefolded; whitespace collapsed. No hyphen at a line end is joined: that is a strategy's choice, never a lane's</td>
+<td>formulas as the characters they print (<code>latex-text</code>: <code>$\frac{1}{2}$</code> as <code>1⁄2</code>, which NFKC makes of <code>½</code> too; <code>$\alpha$</code> as <code>α</code>; sub- and superscripts as their characters); markup removed (the HTML tags that mark text inside a word or a line, such as <code>sub</code>, <code>sup</code>, <code>b</code>, <code>i</code> and <code>span</code>, without a trace, so that <code>185&lt;sup&gt;mm&lt;/sup&gt;</code> is the word <code>185mm</code>; as a space: special tokens, box arrays, the other HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the characters <code>` * \| ~ { } $ \</code>); HTML character references that end in a semicolon as their characters (<code>&amp;amp;</code> as <code>&amp;</code>); NFKC; invisible format characters removed; quotes and dashes unified; casefolded; whitespace collapsed. No hyphen at a line end is joined: that is a strategy's choice, never a lane's</td>
 </tr>
 <tr>
 <td><code>typographic</code></td>
@@ -2683,8 +2683,21 @@ the texts render it: illegible spans as U+FFFD), a table (by <code>table_kind</c
 unless the benchmark's <code>elements.tables</code> is <code>all</code>), a formula (a formula region, or a line that is a display
 formula), a description where the policy scores it (<code>page-layers-described</code>). An output without regions (a model's
 Markdown) is cut into its lines, with the components that span lines
-recognized: an HTML table, a pipe table, a <code>$$…$$</code> or <code>\[…\]</code> formula, a <code>#</code> heading. Each element records its role,
+recognized: an HTML table, a pipe table, a display formula, a <code>#</code> heading. Each element records its role,
 kind, layer, and the writing system and classifications that hold for it.</p>
+<p>What is written in several ways is read as one thing, the same on both sides:</p>
+<ul>
+<li><strong>A display formula</strong> is one in any of its delimiters: <code>$$…$$</code> or <code>\[…\]</code>, on one line or over several, and <code>$…$</code>
+  or <code>\(…\)</code> filling a line (the opening <code>$</code> followed and the closing one preceded by something other than a
+  space, so that two prices on a line are no formula). Its equation number is no part of it: a number after the
+  closing delimiter, one on a line of its own at the formula's end, or a <code>\tag</code>.</li>
+<li><strong>A formula goes through the lanes as LaTeX</strong> between delimiters, on one line: a lane that reads formulas reads it
+  as the characters it prints, so a formula of Greek letters and signs has text to be matched by.</li>
+<li><strong>A pipe table's cells</strong> are divided by the bars no backslash escapes; <code>\|</code> is a bar in its cell, and character
+  references are decoded as an HTML table's are.</li>
+<li><strong>A table's grid is filled</strong>: a position no cell covers is an empty cell, so a table that writes its empty cells
+  and one that leaves them out are the same table (<a href="#scorers">scorers</a>: <code>teds</code>).</li>
+</ul>
 <p><strong>Matching</strong> (<code>linecaster.evaluation.matching</code>): both sides' contents written by the output strategy and the matching
 lane (<code>elements.lane</code>, default <code>alnum</code>: letters, marks and digits of any script, so markup, punctuation and
 formula notation do not keep a match apart), as grapheme clusters, so it works the same in
@@ -2731,7 +2744,9 @@ group (<code>page</code>). The matching is deterministic.</p>
 <a href="../../catalog/scorers/ned/"><code>ned</code></a> attribute a group's edits to the ground-truth elements they fall in
 (<code>edit_counts_by</code>, summing to the group's counts): the element rates forgive the order between groups. They are no
 bound on the page rates: a wrong match costs, and tables are compared by their cells' text where the page texts write
-them as HTML or Markdown. A missed element counts all deletions, an extra element all insertions: extra text is
+them as HTML or Markdown. An element with nothing in the matching lane (a row of asterisks, a rule of dashes)
+cannot be matched there: such elements are matched among themselves by their text as written, before any of them
+counts as missed or extra. A missed element counts all deletions, an extra element all insertions: extra text is
 never free. <a href="../../catalog/scorers/teds/"><code>teds</code></a> and <a href="../../catalog/scorers/teds-structure/"><code>teds-structure</code></a> build
 each table's tree from its cells (<code>linecaster.evaluation.teds</code>) and score a ground-truth table without an output
 table 0. <a href="../../catalog/scorers/order-kendall/"><code>order-kendall</code></a> and <a href="../../catalog/scorers/order-edit/"><code>order-edit</code></a>
@@ -2945,7 +2960,9 @@ order, so <code>order-edit</code> and <code>order-kendall</code> need the pages 
 <li><strong>Slices</strong>: the rates of the scorers of the <code>text</code> slot on the pages whose ground truth has data tables
   (<code>tables</code>), formulas (<code>formulas</code>) or neither (<code>plain</code>; <code>linecaster.evaluation.slices</code>).</li>
 <li><strong>Eligibility</strong>: a run is scored only on exactly the benchmark's page set; a page the run failed counts as an empty
-  output, and the evidence says how many there were. A run that lacks pages of the set is not eligible.</li>
+  output, and the evidence says how many there were. A run that lacks pages of the set is not eligible: they are
+  scored as empty outputs and everything is written, and <code>linecaster score</code> then ends with the exit code 1, so that
+  a script does not take the result for a complete one.</li>
 </ul>
 <h2 id="scoring-many-pages-linecaster-score">Scoring many pages (<code>linecaster score</code>)<a class="headerlink" href="#scoring-many-pages-linecaster-score" title="Permanent link">&para;</a></h2>
 <p><code>linecaster score RUN TRUTH --benchmark FILE</code> scores a run in one process. With <code>--on</code>, <code>--tasks</code> or <code>--workers</code> it
@@ -3311,7 +3328,7 @@ entry's settings.</p>
 </code></pre></div>
 <p>scores at most <code>--pages</code> pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
 under its texts, lanes, policy and matching (<code>linecaster.testing.scorers.behavior</code>). The run is made from the ground
-truth itself, four times:</p>
+truth itself:</p>
 <table>
 <thead>
 <tr>
@@ -3323,7 +3340,7 @@ truth itself, four times:</p>
 <tbody>
 <tr>
 <td><code>identical</code></td>
-<td>the ground truth as the output</td>
+<td>the ground truth's records as the output</td>
 <td>every rate at its best value: 0 where lower is better, 1 where higher is</td>
 </tr>
 <tr>
@@ -3341,9 +3358,29 @@ truth itself, four times:</p>
 <td>the first page missing from the run</td>
 <td>a rate worsens, or the run is not eligible</td>
 </tr>
+<tr>
+<td><code>dots</code></td>
+<td>a paragraph of 2,000 dots appended to each page</td>
+<td>nothing: the report names the rates that see it, so that one knows in which lanes a run of filler shows</td>
+</tr>
+<tr>
+<td><code>as_text</code></td>
+<td>the ground truth written as text (Markdown: a heading as <code>#</code>, a table as HTML, a display formula in <code>$$</code>; no regions), as a model that returns text writes a page</td>
+<td>the rates of tables, formulas and the reading order at their best value; those of texts and elements are reported (a text's lines are elements of their own there, and markup counts in a lane that keeps it)</td>
+</tr>
+<tr>
+<td><code>table_compact</code>, <code>table_pretty</code>, <code>table_header</code>, <code>table_pipe</code></td>
+<td>that text with every table as compact HTML, as HTML with a tag a line, with its first row in <code>thead</code> as <code>th</code>, and as a pipe table</td>
+<td>the tables' rates the same in all four</td>
+</tr>
+<tr>
+<td><code>formula_dollars</code>, <code>formula_brackets</code>, <code>formula_dollar</code>, <code>formula_parentheses</code></td>
+<td>that text with every display formula in <code>$$…$$</code>, <code>\[…\]</code>, <code>$…$</code> and <code>\(…\)</code></td>
+<td>the rates of formulas and elements the same in all four</td>
+</tr>
 </tbody>
 </table>
-<p>The command prints each rate on the four outputs and the expectations that did not hold, and <code>--json</code> writes the
+<p>The command prints each rate on these outputs and the expectations that did not hold, and <code>--json</code> writes the
 report (<code>linecaster.scorer-check/1</code>: the scorers with their hashes, the pages, the seed, the rates of each output).
 Nothing is judged beyond those expectations: the report is the evaluation's to keep.</p>
 <p><strong>Equality with a reference</strong> is tested where the reference can run. A scorer package's tests hold linecaster's
