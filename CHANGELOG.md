@@ -6,10 +6,14 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.16.0 (2026-12-14)
+
 Scorers in slots: linecaster prescribes no metric any more. A measure is a scorer, a catalog entry with a published
 definition, an implementation and its hash; a benchmark names its scorers or a scoring recipe, and every score
 record and evidence record names each scorer. Reference implementations run in their own environments
-(dinglehopper's CER and WER, OmniDocBench's end-to-end evaluation).
+(dinglehopper's CER and WER, OmniDocBench's end-to-end evaluation), and the programs one of them needs are a pinned
+toolchain. Several things to change: see the upgrade notes. Tried on an aarch64 and on an x86_64 machine; not
+tried on Hugging Face Jobs or a cluster (NOTES.md).
 
 ### Upgrade notes
 
