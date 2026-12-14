@@ -10,7 +10,14 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
 
 ## Scope
 
-- **linecaster is a generalist tool: it never depends on a specific collection, site, institution or project.** It
+- **linecaster is a generalist OCR harness focused on historical texts.** Its purpose is to transcribe digitised
+  historical material (printed books, newspapers, journals, manuscripts, in any language and script) and to measure
+  how well that was done. The focus decides what is built first and what the defaults and the docs assume: whole
+  items as well as pages, the text as printed beside the text as read, ground truth made by libraries and
+  volunteers, existing OCR as a baseline, samples drawn from large collections. It restricts nothing: any model and
+  any page image run through linecaster, and work for modern documents is welcome where it costs historical work
+  nothing. A tool for every kind of document has no way to choose between features; a stated focus gives one.
+- **It is generalist in what it depends on: never a specific collection, site, institution or project.** It
   is built on protocols (HTTP, S3/fsspec, OAI-PMH, IIIF), formats (ALTO, PAGE-XML, hOCR, Parquet, JSON Lines) and
   standards (METS/MODS, Unicode). Project-specific code, defaults and names belong in downstream projects, and no project,
   collection, institution or machine is named in the repository (code, docs, catalog, tests, NOTES.md,
