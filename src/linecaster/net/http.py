@@ -1196,6 +1196,7 @@ class HTTPFetcher:
         pool, record, ticket = self._proxies, _FETCH.get(), _TICKET.get()
         if ticket is not None:
             ticket.queue(True)
+        waiting = False                                    # this request has waited for a usable proxy at the host
         try:
             while True:
                 got = pool.pick(host, self.interval)
@@ -1213,17 +1214,19 @@ class HTTPFetcher:
                 if await asyncio.to_thread(pool.fill, host) or pool.has_usable(host):
                     continue                                   # claimed (here or by a request alongside)
                 started = self._clock()
-                self._no_proxy_waiters[host] = self._no_proxy_waiters.get(host, 0) + 1
-                try:
-                    await self._sleep(self._no_proxy(host))
-                except asyncio.CancelledError:            # the last one waiting gone: the wait ends here
-                    if self._no_proxy_waiters[host] == 1:
-                        self._end_no_proxy(host)
-                    raise
-                finally:
-                    self._no_proxy_waiters[host] -= 1
+                pause = self._no_proxy(host)
+                if not waiting:                            # counted until it has a proxy or ends, not only while it
+                    waiting = True                         # sleeps: between two sleeps it looks for a proxy (`fill`)
+                    self._no_proxy_waiters[host] = self._no_proxy_waiters.get(host, 0) + 1
+                await self._sleep(pause)
                 _paused_for(self._clock() - started)
+        except asyncio.CancelledError:                     # the last one waiting gone: the wait ends here,
+            if waiting and self._no_proxy_waiters[host] == 1:   # wherever the cancellation reached it
+                self._end_no_proxy(host)
+            raise
         finally:
+            if waiting:
+                self._no_proxy_waiters[host] -= 1
             if ticket is not None:
                 ticket.queue(False)
 

@@ -46,10 +46,13 @@ def _deb(members: dict[str, bytes]) -> bytes:
 
 
 def _loadable() -> bytes:
-    """A shared object that loads on this machine (the interpreter's own ``_ctypes``)."""
-    import _ctypes
-
-    return Path(_ctypes.__file__).read_bytes()
+    """A shared object that loads on this machine: the C library this process has mapped (an interpreter may have
+    every extension module built in, so none of them is a file)."""
+    for line in Path("/proc/self/maps").read_text().splitlines():
+        path = line.split(maxsplit=5)[-1]
+        if path.startswith("/") and Path(path).name.startswith(("libc.so", "libc-", "ld-musl")):
+            return Path(path).read_bytes()
+    raise RuntimeError("no C library among this process's mapped files")
 
 
 def _package(library: bytes | None = None) -> bytes:

@@ -24,6 +24,12 @@ the tags; the first is `v0.1.0`.
   `LD_LIBRARY_PATH` by hand: on a machine whose NVIDIA driver is older than CUDA 13.2, run
   `linecaster toolchains install cuda-compat-13.2` once. Its hash changes; what it reads does not.
 
+### Fixed
+
+- **A wait for a usable proxy ended only when its last request was cancelled during a pause.** Cancelled while it
+  looked for a proxy to claim, between two pauses, the wait stayed open: its time was never added to the host's
+  total, and the next wait at that host logged no warning.
+
 ## 0.16.2 (2026-12-14)
 
 Scoring is outsourced, and says so: every scorer's entry states where its number comes from, in an order of

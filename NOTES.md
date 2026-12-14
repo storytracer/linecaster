@@ -21,8 +21,31 @@ Measurements, decisions and open questions, newest first.
   processes mapped the toolchain's `libcuda.so.595.112.13` and no other; the text equals that of a run with the
   hand-installed libraries on all 8 pages. With the hand-installed libraries on `LD_LIBRARY_PATH` the same code
   finds CUDA 13.2 and does not apply the toolchain.
-- **Not validated**: a driver newer than the libraries and a GPU the libraries do not support (in tests only); a
-  server in a container; a vendor's service image with a required toolchain; remote executors.
+- **On an x86_64 machine** (an Ada-generation GPU, driver 615, CUDA 13.4): the x86_64 package installed in 6 s
+  (431 MB) and `check` passed. The machine's own driver is newer than the libraries, so the toolchain is not
+  applied and is not needed: the preset read the same 8 pages on the machine's libraries without it, and the log
+  and the run record say so. 5 of the 8 pages have the same text as on the aarch64 machine.
+- **Not validated**: a machine where the libraries are applied on x86_64; a GPU the libraries do not support (in
+  tests only); a server in a container; a vendor's service image with a required toolchain; remote executors.
+
+## Tests that fail now and then: what the whole suite run 50 times showed (2026-12-14; aarch64 machine)
+
+Three tests failed once each in about 50 runs of the whole suite, all of the proxy and broker code, none of them
+alone:
+
+- **`test_a_wait_for_a_proxy_that_nobody_waits_for_any_more_ends`: a fault of the code, fixed.** A request waiting
+  for a proxy alternates between a pause and a look for a proxy to claim; only a cancellation during the pause
+  ended the wait. A script that cancels at a random moment left the wait open in 72 of 150 tries before and in 0
+  of 150 after.
+- **`test_brokers_started_together_claim_distinct_slots_in_one_attempt_each`: a race of the claim, open.** A claim
+  writes a lease named by its time, lists, and wins if its lease is the earliest. A process held up between taking
+  the time and writing can write the earlier name after the other has listed: both win. For resources `renew`
+  finds and settles this; for a machine's slots nothing does, so two processes can be one worker. With 16 claims
+  for one slot at once and 40 busy processes beside them, 13 of 400 rounds ended with a slot held twice. Processes
+  with a worker index do not claim the same slot, so a run meets it only where processes start at random slots (no
+  index) and one is held up. Not changed: it is a change of the broker's protocol.
+- **`test_two_workers_share_the_proxies_and_their_rate_limits[1]`: not found.** It failed once in the first 25
+  runs, where its message was not kept, and not again in 24 further runs nor in 120 runs alone under load.
 
 ## Scoring is outsourced: the rule, the entries relabelled, two word scores from outside code (2026-12-14; aarch64 machine with a GB10 GPU)
 

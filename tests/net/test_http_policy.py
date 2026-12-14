@@ -970,6 +970,51 @@ def test_the_manifest_readers_window_follows_the_page_fetcher(site, tmp_path):
     assert seen and set(seen) == {1}                                    # never the manifests' fetcher (4 retries)
 
 
+def test_a_wait_for_a_proxy_ends_when_its_last_request_is_cancelled_while_it_looks_for_one(tmp_path):
+    """Between two pauses a waiting request looks for a proxy to claim (``fill``, in a thread): cancelled there, the
+    wait ends as it does when cancelled in a pause."""
+    clocks, in_fill, go_on = Clocks(), threading.Event(), threading.Event()
+
+    async def slow_sleep(seconds: float) -> None:
+        clocks.t += seconds
+        await asyncio.sleep(0.01)
+
+    class NoProxy:
+        fills = 0
+
+        def pick(self, host, interval):
+            return None
+
+        def fill(self, host, force=False):
+            NoProxy.fills += 1
+            if NoProxy.fills == 2:                                 # the second look: after the first pause
+                in_fill.set()
+                go_on.wait(5)
+            return 0
+
+        def has_usable(self, host):
+            return False
+
+        def outlook(self, host):
+            return 60.0, 0, 0
+
+    f = HTTPFetcher(trust_env=False, clock=clocks.clock, wall_clock=clocks.wall_clock, sleep=slow_sleep)
+    f._proxies = NoProxy()
+    try:
+        future = asyncio.run_coroutine_threadsafe(f._proxy_turn(HOST), f._loop)
+        assert in_fill.wait(5) and HOST in f._no_proxy_since and f._no_proxy_waiters[HOST] == 1
+        future.cancel()
+        deadline = time.monotonic() + 5
+        while (HOST in f._no_proxy_since or f._no_proxy_waiters.get(HOST)) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert HOST not in f._no_proxy_since and not f._no_proxy_waiters.get(HOST)
+        assert 0 < f.total_for(HOST).spent < 60
+    finally:
+        go_on.set()
+        f._proxies = None
+        f.close()
+
+
 def test_a_wait_for_a_proxy_that_nobody_waits_for_any_more_ends(tmp_path):
     """Every request waiting for a usable proxy at a host is cancelled (the task ended): the wait ends then, and
     counts as long as it lasted; a request much later that finds a proxy at once adds nothing for the time between."""
