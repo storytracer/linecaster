@@ -202,9 +202,61 @@ always given by `role` and `kind`; a benchmark's `strata` adds dimensions:
 - of an element: `role`, `kind`, `layer`, `match` (its group's kind), `table_kind`, and any scheme it records:
   `language`, `script`, `direction` (the writing system that holds for it), its region's classifications (a tag such
   as `degraded`);
-- of a page (`pages:<dimension>` in the result): `slice` and any scheme the page records, for the page rates.
+- of a page (`pages:<dimension>` in the result): `slice`, any scheme the page records, `profile.<dimension>` (a
+  dimension of the [page profile](#the-page-profile)) and `stratum` (the page's stratum under the
+  [strata rules](#samples-strata-and-splits-linecasterdatasample) of the benchmark's sample rule), for the page
+  rates.
 
-Only recorded values count: what records none is in the stratum `unrecorded`, never given an inferred value.
+Only recorded values count: what records none is in the stratum `unrecorded`, never given an inferred value. The
+page profile is computed from the ground truth and says so by its name; a page whose profile has no value in a
+dimension is `unrecorded` there too.
+
+## The page profile
+
+The page profile is what one page's ground truth says of the page, by dimension, in terms that mean the same in any
+language, script and source (`linecaster.evaluation.profile`: `page_profile(gt, language=None)`, the definitions in
+`PROFILE`). It is computed when asked and never stored in a page record.
+
+| Dimension | Value | Is |
+|---|---|---|
+| `blank` | true or false | no line with text, no picture or chart region and no formula |
+| `picture_only` | true or false | a picture or chart region (a picture, chart, map, music or advertisement), and no text but captions, credits, text inside the pictures and the page's furniture (running heads and feet, page numbers) |
+| `data_tables` | a count | the tables printed as tables ([table kinds](#elements): `data`) |
+| `formulas` | a count | the formulas: formula regions and formula spans of lines |
+| `footnotes` | a count | the regions with a note's role (`footnote`, `footnote_continued`, `endnote`) and the `note_of` links |
+| `digit_share` | 0 to 1 | the decimal digits (Unicode `Nd`, of any script) among the characters of the page's text that are not spaces |
+| `other_script_characters` | a count | the letters in a script other than those the passage's language is written in |
+| `long_tail_characters` | a count, or none | the letters of the language's own scripts that are not written with its exemplar characters |
+
+The text is the page's read lines as the default rendering policy shows them: lines and regions it puts nowhere
+(removed, suppressed, duplicate; separators and noise) are left out, furniture is not.
+
+The last two dimensions compare each passage with what Unicode's CLDR says of its language
+(`linecaster.text.cldr`, an extract of one CLDR release shipped as package data; `tools/cldr_extract.py` writes it):
+
+- **The language of a passage** is the one recorded for it: on a span of the line, the line, its region or the page
+  (`Transcription.written`), else the `language` given to `page_profile`. A quotation marked as Greek on an English
+  page is judged as Greek.
+- **Its scripts** are those of the script its tag names (`sr-Latn`: Latin; `en-Latf`: Latin), else those CLDR lists
+  as usual for the language (`ja`: Han, Hiragana and Katakana). For a passage without a language CLDR lists, the
+  letters outside the dominant script of the page's text count.
+- **Its exemplar characters** are CLDR's main and auxiliary sets together (the auxiliary set holds the letters of
+  borrowed words and names: `é` in English). A tag falls back to what it starts with (`en-Latf` to `en`); a tag
+  without a script takes the sets of every script its language has a locale in (`zh`: simplified and traditional).
+  Letters are compared as grapheme clusters, NFC, lowercased; a letter with marks counts as written with the set
+  when each of its code points is in it. A passage whose language has no exemplar characters in CLDR (Latin, Ancient
+  Greek and many other historical languages) is not judged, and a page none of whose letters could be judged has no
+  value.
+
+As a page value ([strata](#strata), `--stratify`), a dimension is `profile.<dimension>`: `yes` or `no` for the two
+that hold or not and for a count above zero or not, and for `digit_share` the tenth it lies in, by its lower bound
+(`0.2`: from 0.2 to under 0.3). A page's summary in a scored run holds its profile (`profile`) beside its slices.
+
+    linecaster ground-truth profile TRUTH [--transcription ground_truth] [--language TAG] [--out FILE.parquet]
+
+prints, per dimension, the pages it holds for (for `digit_share`: those at 0.2 or more, and the mean) and the total
+count, and with `--out` writes a row per page (`page_id`, `item_id` and the dimensions; the file's metadata names
+the linecaster, the CLDR release, the language given and the definitions).
 
 ## Score records (`linecaster.score/1`)
 
@@ -246,7 +298,7 @@ A benchmark definition is a YAML file in the evaluation's repository:
 | `schema` | `linecaster.benchmark/2` (`/1` is read, upgraded: its lanes by today's names, `unit: codepoint`) |
 | `id`, `edition` | its name and edition (the evaluation's own versioning); its hash covers its functional content |
 | `dataset` | the ground truth: `repo@revision`, the transcription's name, the importer |
-| `pages` | the page set: a list of page ids, or a sample rule (`linecaster.data.sample`: seed, items, pages per item, pages, and `stratify`, `per_stratum`, `splits`, `split`) applied to the ground truth when no ids are listed, and its `sha256` (of the sorted page ids, one per line) |
+| `pages` | the page set: a list of page ids, or a sample rule (`linecaster.data.sample`: seed, items, pages per item, pages, and `stratify`, `per_stratum`, `splits`, `split`, `strata`) applied to the ground truth when no ids are listed, and its `sha256` (of the sorted page ids, one per line). Where the rule reads the page profile: `profile_language` (the language that holds where a page records none; part of the hash) and, with strata rules, `stratum_counts` (per stratum `name`, `listed`, `selected`) and `no_stratum` (descriptions of the page set, not part of the hash) |
 | `supports` | what the ground truth has: `roles` (a list), `boxes`, `reading_order`, `notes`, `continuations` |
 | `policy` | the rendering policy both sides are rendered with |
 | `texts`, `lanes` | which texts and lanes are scored |
@@ -350,6 +402,7 @@ In total also the pages whose texts are the same (whitespace aside: `duplicates`
     linecaster benchmark init TRUTH OUT.yaml [--id ID] [--transcription ground_truth] [--dataset REPO@REVISION]
         [--importer IMPORTER] [--sample N] [--sample-items M] [--sample-per-item K] [--seed S]
         [--stratify SCHEME] [--per-stratum K] [--split NAME:FRACTION ...] [--in-split NAME]
+        [--strata FILE.yaml] [--profile-language TAG]
 
 writes a `linecaster.benchmark/2` definition, validated, of the ground truth's pages (`linecaster.evaluation.truth.benchmark`):
 
@@ -361,7 +414,11 @@ writes a `linecaster.benchmark/2` definition, validated, of the ground truth's p
 - `dataset`: `--dataset`, else the one the sources name (all pages one); `importer`: `--importer`, else the import
   annotator's preset or engine, else the source's format;
 - `lanes`: `diplomatic` and `reading`; with `--stratify`, its scheme as the benchmark's `strata`; the other fields their
-  defaults.
+  defaults;
+- with `--strata` (a YAML file: a list of strata rules, or a mapping with the list under `strata`): the rules in
+  `pages.rule`, each stratum's pages in the ground truth and in the page set (`pages.stratum_counts`), the pages in
+  no stratum (`pages.no_stratum`), `--profile-language` as `pages.profile_language`, and `stratum` as the
+  benchmark's `strata`. `--strata` takes the place of `--stratify`, `--per-stratum` and `--sample`.
 
 Comment lines above it say where it was made from, the metrics the data supports besides the defaults
 (`role_words` with roles, `confusion` with boxes) and, for each script recorded (a `script`, else the script subtag of a
@@ -371,7 +428,7 @@ right-to-left script is compared in the order stored. The definition is the eval
 
 ## Samples: strata and splits (`linecaster.data.sample`)
 
-The sample rule (`linecaster.sample/1`) takes two optional parts; a rule without them selects, and is written and
+The sample rule (`linecaster.sample/1`) takes three optional parts; a rule without them selects, and is written and
 hashed, as before:
 
 - **splits**: named fractions of the items (`--split test:0.2 --split train:0.8`, `SampleRule(splits=..., split=...)`).
@@ -385,9 +442,30 @@ hashed, as before:
   of each, or `pages` shared in proportion to the strata's pages (largest remainders, ties by the value), or the
   rule's `items` and `per_item` in each. The strata's pages together come in the order of the rule's hashes; a page
   without a value is in the stratum `""`. A stratified sample reads the whole listing.
+- **strata rules** (`strata`, in place of `stratify`, `per_stratum` and `pages`): an ordered list of
+  `{name, where, take}` over each page's profile, which the caller supplies (`select(..., profiles=...)`: a mapping
+  of page ids or a function of the item and page id; the [page profile](#the-page-profile)).
 
-Both are recorded in the rule (`stratify`, `per_stratum`, `splits`, `split`), and a sample's record
-(`Sample.record()`) names the split hash (`split_hash`) where splits were used.
+      strata:                                  # the first rule a page meets is its stratum
+        - {name: blank,      where: {blank: true},                       take: all}
+        - {name: formula,    where: {formulas: {min: 1}},                take: all}
+        - {name: data-table, where: {data_tables: {min: 1}},             take: all}
+        - {name: scripts,    where: {other_script_characters: {min: 5}}, take: all}
+        - {name: numeric,    where: {digit_share: {min: 0.2}},           take: 500}
+        - {name: other,      where: {},                                  take: 4000}
+
+  A condition is `true` or `false`, or `{min, max}` (from `min`, inclusive, to under `max`; either may be left out);
+  every condition of a rule must hold, `where: {}` holds for every page, and a dimension without a value meets no
+  condition. There is no expression language. A page that meets no rule is in no stratum and is not sampled. Each
+  stratum is sampled apart by the rule's hashes with `take` as its number of pages (`all`: every page), `items`
+  and `per_item` applying inside each stratum, so a stratum's sample with a smaller `take` is the first pages of
+  one with a larger and leaves the other strata's pages where they are. The strata's pages together come in the
+  order of the rule's hashes. `stratum_of(rule, profile)` names a page's stratum.
+
+All are recorded in the rule (`stratify`, `per_stratum`, `splits`, `split`, `strata`), and a sample's record
+(`Sample.record()`) names the split hash (`split_hash`) where splits were used and, with strata rules, each
+stratum's pages in the listing and in the sample (`stratum_counts`: `name`, `listed`, `selected`) and the listing's
+pages in no stratum (`no_stratum`). A stratum's sampling weight is `listed / selected`.
 
 ## Publishing a ground truth (`linecaster ground-truth publish`)
 

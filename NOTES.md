@@ -2,6 +2,55 @@
 
 Measurements, decisions and open questions, newest first.
 
+## The page profile and strata rules (2026-12-14; aarch64 machine with a GB10 GPU)
+
+**Decisions.**
+
+- **A profile is computed, never stored**, as a table's kind is: the ground truth keeps what the page holds. A
+  benchmark that samples by it records the rules, the language given and each stratum's counts, which is what a
+  reader needs to draw the same pages or weigh them.
+- **Standard characters are CLDR's main and auxiliary exemplar sets together.** On 10,000 pages of English books
+  from a wiki's transcriptions, 1,326 pages have a Latin letter outside the main set and 160 one outside both. The
+  main set alone counts every `é`, `æ` and `œ` of a borrowed word or a name (the most frequent after the long s:
+  `æ` 1,134, `é` 627); with the auxiliary set what is left is the long s (3,622 letters), the ligatures `ﬂ` and
+  `ﬁ` written as one character, and a handful of phonetic and turned letters. Historic letterforms are therefore
+  long-tail characters, which is what the dimension is for.
+- **A tag without a script takes the exemplar sets of every script its language has a locale in** (`zh`: simplified
+  and traditional; `sr`: Cyrillic and Latin). The tag does not say which one a text is in, and with one set alone a
+  page in the other would be long tail throughout.
+- **A language without exemplar characters is not judged.** CLDR 49 has none for Latin, Ancient Greek, Church
+  Slavic, Old English and most other historical languages (it has exemplar characters for 293 locales and scripts
+  for 811 languages). Such a passage counts for `other_script_characters` (its scripts are listed) and not for
+  `long_tail_characters`; a page with no judged letter has no value there (`unrecorded`). No set is invented.
+- **`blank` also asks for no formula**, beyond the plan's "no line with text and no picture or chart region": a
+  page whose only content is a formula region without lines is not blank.
+- **`digit_share` as a page value is the tenth it lies in** (`0.2`: from 0.2 to under 0.3). The plan gave yes and no
+  for the booleans and the counts and left the share open; a stratum per value would be one per page.
+- **The counts of a benchmark's page set are not part of its hash; the profile language is.** The counts describe
+  what the rule did; the language changes which pages it takes.
+- **The licence allows shipping the extract**: CLDR's data files are under the Unicode License v3, which permits
+  copies and modifications with the notice; the notice is beside the data (`text/data/cldr.LICENSE`). The extract
+  is 207 kB.
+
+**A page without reference text in a score.** Checked on three hand-built pages (a blank page read as blank, a blank
+page on which the output has 18 characters, a page of text read right). Counts are pooled, so a blank page adds no
+reference characters: read as blank it changes no rate, and what an output writes on it enters the pooled CER as
+insertions (18 insertions over the 14 reference characters of the third page: 1.29) and over-extraction. On blank
+pages alone (a `blank` stratum, `profile.blank: yes`) CER and word recall have no value (`None`, with the pages
+counted) and over-extraction is 1.0 as soon as any output has text, whatever its amount. A blank page may be part of
+a benchmark, and belongs there if hallucinated text is to cost something; no page rate describes blank pages by
+themselves. A measure for them (the share of blank pages left blank, the characters written on them) is later work.
+
+**Tried.** The new tests (each dimension on hand-built transcriptions in Latin with Greek, Japanese, pre-reform
+Cyrillic, Chinese with a rare character, Hindi, Hebrew; the rules: first match, `take`, counts, the prefix within a
+stratum, a rule without strata written as before) and the whole suite; `ground-truth profile`, `benchmark init
+--strata` and `score` end to end on a fixture of six pages, the evidence giving rates by `stratum` and by
+`profile.*`. A profile takes 0.75 ms a page on pages of books (5,000 pages, one core).
+
+**Not tried**: an x86_64 machine; `linecaster score` over several tasks or on a cluster with a benchmark that has
+strata rules (the page summaries carry the profile through the same code); a sample of a run (`--sample`) by strata
+rules, which the command line does not offer: a run's reader has no ground truth to profile.
+
 ## Recipes by component, PP-DocLayoutV4 before line detection, imported text, Wikisource's unmapped classes, a decision model (2026-12-07; aarch64 machine with a GB10 GPU)
 
 **Recipes named after their components.** `squiddle` is `kraken-ppocrv6-medium-doclayoutv3`; two more fill the same

@@ -6,6 +6,29 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **The page profile** (`linecaster.evaluation.profile`): eight values computed from one page's ground truth that
+  mean the same in any language, script and source: `blank`, `picture_only`, `data_tables`, `formulas`,
+  `footnotes`, `digit_share`, `other_script_characters` and `long_tail_characters`
+  ([evaluation](docs/reference/evaluation.md#the-page-profile)). It is computed when asked and never stored in a
+  page record. `linecaster ground-truth profile TRUTH [--language TAG] [--out FILE.parquet]` prints the totals by
+  dimension and writes a row per page.
+- **Profile dimensions as page values**: `--stratify profile.<dimension>` and a benchmark's
+  `strata: [profile.<dimension>]` report rates by them (`yes`, `no`; for `digit_share` the tenth it lies in). A scored
+  page's summary holds its profile beside its slices.
+- **Strata rules in the sample rule**: `SampleRule(strata=[{name, where, take}, ...])`, ordered rules over the page
+  profile: the first rule a page meets is its stratum, a condition is `true`, `false` or `{min, max}`, `take` is a
+  number or `all` ([evaluation](docs/reference/evaluation.md#samples-strata-and-splits-linecasterdatasample)). A
+  sample records each stratum's pages in the listing and in the sample (`stratum_counts`) and the pages in no
+  stratum (`no_stratum`). `linecaster benchmark init --strata FILE.yaml [--profile-language TAG]` writes a
+  benchmark whose page set is drawn that way, with the rules, the counts and the language, and reports rates by
+  `stratum`. A rule without `strata` selects, and is written and hashed, as before (`linecaster.sample/1`); the
+  benchmark and run-record formats gain optional fields only, and a benchmark without them keeps its hash.
+- **Unicode CLDR's exemplar characters and scripts of a language** (`linecaster.text.cldr`), from an extract of
+  CLDR 49 shipped as package data under the Unicode License v3 (`tools/cldr_extract.py` writes it). No new
+  dependency.
+
 ## 0.15.0 (2026-12-07)
 
 Recipes are named after their components, an imported text gets the steps after recognition, English Wikisource is
