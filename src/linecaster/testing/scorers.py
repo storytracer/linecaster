@@ -41,7 +41,7 @@ def check_scorer(scorer_id: str, scorer=None) -> Any:
     class with the entry's settings); default the entry's native or library class.
 
     The checks: the class fills the entry's slot; it scores the sample twice with the same result; its values are a
-    mapping (the element slot: one per segment) of names to numbers, flags or ``None``; every value a rate of the
+    mapping (the element slot: one per segment) of names to numbers, flags, strings or ``None``; every value a rate of the
     entry names is among them and is a number; and a rate's denominator is not zero on the sample."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.scorers import native

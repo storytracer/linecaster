@@ -3,7 +3,9 @@ scores a share of the run's pages (``PageScorer``: their ground truth read in on
 normalized as the benchmark says) and writes their score records (``ScoreWriter``: OUT/records, OUT/pages); when
 every task is done the driver puts them together (``linecaster.evaluation.run.aggregate``: the pages the run lacks
 scored as empty outputs, the corpus rates with their bootstrap intervals, the conventions check) into
-OUT/scores.parquet and OUT/evidence.yaml, as ``linecaster score`` writes them in one process.
+OUT/scores.parquet (element rows in OUT/elements.parquet) and OUT/evidence.yaml, as ``linecaster score`` writes them
+in one process. Scorers that are reference code run then too, in the driver, each in its scorer package's
+environment (``linecaster.evaluation.outside``; they need a local OUT).
 
     linecaster score RUN/scores --pages RUN/pages --ground-truth TRUTH --benchmark benchmark.yaml
     linecaster score s3://bucket/run/scores --pages s3://bucket/run/pages --ground-truth s3://bucket/truth \

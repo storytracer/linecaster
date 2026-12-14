@@ -1,6 +1,7 @@
 """An evidence record (``linecaster.evidence/3``) from a scored run: the subject (the run's recipe, or the preset
 named) with its hash, the run (from its run record), the benchmark, the scoring (policy, output strategy, lanes, each
-with its hash; the unit; the word and element metrics' rules; the scorer), the metrics with their intervals, the
+with its hash; the scorers, each with its hash; the unit; the word and element rules; the linecaster that scored),
+the rates with their intervals, the
 slices and strata, the counts and the hardware."""
 from __future__ import annotations
 

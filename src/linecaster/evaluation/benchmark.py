@@ -70,7 +70,7 @@ class PageSet(_Model):
 
 
 class Supports(_Model):
-    """What the ground truth has, so that metrics needing what it lacks are not computed."""
+    """What the ground truth has: a scorer or a summary that needs what it lacks is refused."""
 
     roles: list[str] = Field(default_factory=list, description="the content roles it marks")
     boxes: bool = Field(False, description="its regions have boxes")

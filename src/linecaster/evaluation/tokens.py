@@ -1,9 +1,10 @@
-"""Words for the word metrics (recall, over-extraction, role words): a text's tokens by a tokenizer a benchmark names.
+"""Words: a text's tokens by a tokenizer, for the scorers that count words (``bag-of-words``: ``uax29``) and for a
+page's role words.
 
-* ``whitespace`` (the default): runs between whitespace, everything but letters, combining marks, digits, the
+* ``whitespace``: runs between whitespace, everything but letters, combining marks, digits, the
   underscore and U+FFFD a word boundary: a word keeps its combining marks (Devanagari vowel signs, Arabic vowel marks,
   Hebrew points, Thai vowels), a text without spaces (Chinese, Japanese, Thai) is one word per run.
-* ``uax29``: Unicode's word boundaries (UAX #29, ``uniseg``), tokens with a letter, mark or digit: Chinese ideographs,
+* ``uax29`` (the default): Unicode's word boundaries (UAX #29, ``uniseg``), tokens with a letter, mark or digit: Chinese ideographs,
   Hiragana and Thai one token per character (UAX #29 leaves those scripts to a dictionary), Katakana runs whole, the
   other scripts by their own boundaries; U+FFFD counts as a letter, so an illegible character stays in its word.
 * ``characters``: grapheme clusters with a letter, mark or digit, for scripts whose words mean little to a count.
@@ -19,9 +20,9 @@ import regex
 
 REPLACEMENT = "�"
 ZERO_WIDTH_SPACE = "\u200b"
-#: the tokenizers a benchmark may name
+#: the tokenizers
 WORDS = ("whitespace", "uax29", "characters")
-#: the tokenizer of a benchmark that names none: Unicode's word boundaries
+#: the default tokenizer: Unicode's word boundaries
 DEFAULT_WORDS = "uax29"
 #: the version of the word metrics' rules, in evidence: 2 since combining marks stay in their words
 WORDS_VERSION = 2

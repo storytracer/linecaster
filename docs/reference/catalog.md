@@ -1,6 +1,7 @@
-# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, vocabularies
+# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, vocabularies, scorers
 
-The catalog describes every model Linecaster can run, how it runs it, and the tested combinations. Its entries live in one folder, `src/linecaster/catalog/data/`, shipped with
+The catalog describes every model Linecaster can run, how it runs it, the tested combinations, and the scorers a
+benchmark can name. Its entries live in one folder, `src/linecaster/catalog/data/`, shipped with
 linecaster; `linecaster.catalog` reads, validates and resolves them.
 
 ```
@@ -13,15 +14,16 @@ src/linecaster/catalog/data/
   normalizations/<id>.yaml                # one rule each
   strategies/<id>.yaml                    # named lists of normalizations
   vocabularies/<scheme>.yaml              # what a classification scheme's values mean
+  scorers/<id>.yaml, <id>.md              # one measure, one implementation, its settings; the prose is required
   catalog.index                           # generated: every entry's hash
 src/linecaster/catalog/schemas/<kind>.json        # generated from the Pydantic models
 ```
 
 ## What the catalog holds
 
-The catalog and its docs are organized by ten kinds: engines and pipelines (code, by versioned id) and
-eight kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
-vocabularies; a YAML file each). The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
+The catalog and its docs are organized by eleven kinds: engines and pipelines (code, by versioned id) and
+nine kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
+vocabularies, scorers; a YAML file each). The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
 format, id rule, index table and prose rule), so loading, the index and the checks of prose are the same for all.
 
 | Kind | Is | Named | Lives in |
@@ -30,12 +32,13 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | model | one upstream artifact at pinned revisions, with its card | slug: `kraken-ppocrv6-medium` | `models/<id>/model.yaml` |
 | preset | an engine, a model pin and the engine's options, ready to use | slug: `kraken-ppocrv6-medium` | `presets/<step>/<id>.yaml` |
 | pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe.v1` (the template's name) | `linecaster.templates.<name>` |
-| recipe | a named combination: a pipeline, a preset per slot, options | slug, its components: `kraken-ppocrv6-medium-doclayoutv3` | `recipes/<id>.yaml` |
+| recipe | a named combination: a pipeline, a preset per slot, options; a scoring recipe names scorers in place of presets | slug, its components: `kraken-ppocrv6-medium-doclayoutv3`, `cer-wer-bow-teds-order` | `recipes/<id>.yaml` |
 | policy | a [rendering policy](data-model.md#rendering): which annotations go into which layer of a rendering, and whose count where several annotators gave one | slug: `page-layers` | `policies/<id>.yaml` |
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
 | normalization | one named change of a text, applied when a text is written, never stored | slug: `long-s` | `normalizations/<id>.yaml` |
 | strategy | a transcription strategy: normalizations in order, to write texts or to compare them (a lane) | slug: `latin-historic`, `alnum` | `strategies/<id>.yaml` |
 | vocabulary | what the values of one classification scheme mean: each value's definition, what counts and what does not | the scheme: `role`, `degraded` | `vocabularies/<scheme>.yaml` |
+| scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | slug: `cer`, `teds-structure` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
 
 Besides these: the **index** (`catalog.index`: every entry's hash) and the **run record** (`OUT/run.yaml`, and per
 page each `Annotator` of the page record: what a run resolved).
@@ -68,7 +71,7 @@ page each `Annotator` of the page record: what a run resolved).
 A catalog entry is a YAML file, the data, validated strictly by `linecaster.catalog.schema` (unknown
 keys are errors), and a Markdown file of the same name next to it, the prose for people (why these settings,
 limitations, changes), without front matter. Tools read only the YAML; the docs generator also includes the
-prose. The prose is optional, except for presets and recipes with `support: core` and conventions. The index
+prose. The prose is optional, except for presets and recipes with `support: core`, conventions and scorers. The index
 is YAML only, and so is an evidence record (kept outside the catalog, [below](#measurements-live-elsewhere)). Bulk data (page records,
 exports) is JSON Lines or Parquet, not catalog data.
 
@@ -82,8 +85,9 @@ exports) is JSON Lines or Parquet, not catalog data.
 | normalization | `linecaster.normalization` | `schemas/normalization.json` |
 | strategy | `linecaster.strategy` | `schemas/strategy.json` |
 | vocabulary | `linecaster.vocabulary` | `schemas/vocabulary.json` |
+| scorer | `linecaster.scorer` | `schemas/scorer.json` |
 | evidence (not catalog data; its schema ships here) | `linecaster.evidence/3` (`/2` and `/1` are read too) | `schemas/evidence-3.json`, `-2`, `-1` |
-| benchmark (not catalog data) | `linecaster.benchmark/2` (`/1` is read, upgraded) | `schemas/benchmark-2.json` |
+| benchmark (not catalog data) | `linecaster.benchmark/3` (`/2` and `/1` are read, upgraded) | `schemas/benchmark-3.json` |
 | run record (`OUT/run.yaml`, not catalog data) | `linecaster.run-record/2` | `schemas/run-record-2.json` |
 | page record, document (data, not catalog data) | `linecaster.page/6`, `linecaster.document/2` | `schemas/page-6.json`, `schemas/document-2.json` |
 
@@ -141,12 +145,18 @@ are written by `linecaster catalog pin`.
 | `id` | |
 | `pipeline` | the pipeline it fills: `pipeline: transcribe.v1` |
 | `presets` | slot → preset `id` |
-| `options` | the pipeline's options, by name (`text`: the item texts the recipe writes, `<strategy>:<format>`) |
+| `scorers` | a scoring recipe's scorers, by `id`, each once |
+| `options` | the pipeline's options, by name (`text`: the item texts the recipe writes, `<strategy>:<format>`; a scoring recipe: `texts` and `lanes`) |
 | `provenance`, `support`, `superseded_by` | as for presets |
 
 `linecaster transcribe IMAGES OUT --recipe <id>` runs a recipe (see Pipelines and recipes); a recipe a downstream
 project runs lives in this catalog too. A recipe is named after its components, the recognizer and the layout model
 (`kraken-ppocrv6-medium-doclayoutv3`), never after a project.
+
+A **scoring recipe** is a recipe of the pipeline `score.v1`: it names `scorers` and no `presets`, and every other
+recipe names presets and no scorers. A benchmark names it as its `scoring` and takes its scorers, and its `texts`
+and `lanes` where the benchmark's file names none ([evaluation](evaluation.md#scoring-recipes)). It is named after
+its scorers (`cer-wer-bow-teds-order`).
 
 ### Policy (`policies/<id>.yaml`)
 
@@ -229,6 +239,45 @@ each defines a scheme of the data model and that `role`, `status` and the proper
 ([data model](data-model.md#classifications)). The content roles' PAGE-XML types, region labels and default layers
 stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows them.
 
+### Scorer (`scorers/<id>.yaml`)
+
+A scorer turns one comparison of ground truth and output into values under a published definition
+([evaluation](evaluation.md#scorers)). A different setting is a different scorer, with an id of its own.
+
+| Field | Meaning |
+|---|---|
+| `id` | |
+| `slot` | what it compares, which is what linecaster prepares for it: `text`, `element`, `table`, `formula`, `order` or `page` (`linecaster.evaluation.api`) |
+| `metric` | the measure: its `name`, its `definition` in a sentence, and `sources`, the paper or specification that defines it, each as a citation or URL |
+| `implementation` | the code that computes it: `kind` (`reference`, `library` or `native`), and by kind the fields below |
+| `settings` | the implementation's settings, given to its class as keyword arguments |
+| `rates` | rate name → `numerator` (the values of a row that are summed), `denominator` (the values summed below the line, or `1`: a mean of the rows) and `better` (`lower` or `higher`). Rate names are lowercase with underscores and unique among all scorers |
+| `provenance`, `support` | as for presets |
+
+| `implementation` | Names |
+|---|---|
+| `kind: reference` | `package` (the scorer package that hosts it), `scorer` (the package's name for it: its entry point in the group `linecaster.scorers`) and `reference` (what is run, at its exact version: a distribution and its version, or a repository at a commit) |
+| `kind: library`, `kind: native` | `class` (`module:Class` in linecaster) |
+| `kind: native` | also `equal_to` (the reference a test shows it equal to: a scorer id, or code at a commit) with `differs` (where it departs from that reference and why); or `differs` alone, which then says why there is no reference to be equal to |
+
+The Markdown file is required: it says what a row holds and what the entry's fields cannot.
+`linecaster catalog verify` checks that a `class` can be imported and fills the entry's slot, that an `equal_to`
+that is an id names a scorer, and that no two scorers share a rate's name. The shipped scorers are listed with their
+slots and kinds in the [evaluation reference](evaluation.md#the-shipped-scorers).
+
+**Adding a scorer:**
+
+1. Find the published definition and its reference code. A measure without a published definition is no scorer.
+2. Where the reference code can run per page, host it: a scorer package (`scorers/<name>/`) with the adapter class,
+   its entry point in `linecaster.scorers` and its environment (`environments/linecaster-<name>.py`), and an entry
+   of `kind: reference` that names the exact version. The reference code is never copied into the repository.
+3. A native implementation is a class in `linecaster.evaluation.scorers` with the slot as its `slot` and a `score`
+   method ([slots](evaluation.md#slots)). Its entry names `equal_to`, and a test shows the two equal and pins each
+   difference `differs` names. Where no reference code exists, `differs` says so and there is no `equal_to`.
+4. Write the entry and its Markdown, then `linecaster catalog index`.
+   `linecaster.testing.check_scorer` and `linecaster scorers check` test it
+   ([checking scorers](evaluation.md#checking-scorers-linecaster-scorers-check)).
+
 ## Measurements live elsewhere
 
 linecaster is not a data repository: the catalog holds no measurements, and neither do the docs. An evaluation
@@ -252,9 +301,9 @@ by id and hash. linecaster provides the format and the tooling to produce them:
 
 - **Scoring** (`linecaster.evaluation`, the [evaluation](evaluation.md)): ground truths imported as transcriptions,
   rendered under the same rendering policy as the output they are compared with, compared through lanes
-  (comparison strategies), scored per page into score records (`linecaster.score/1`) and aggregated into one
-  evidence record, which names the run, the benchmark (`linecaster.benchmark/2`), the policy, the scorer (the
-  linecaster release) and each lane by id and hash. A benchmark
+  (comparison strategies), scored by the benchmark's scorers into score records (`linecaster.score/2`) and aggregated
+  into one evidence record, which names the run, the benchmark (`linecaster.benchmark/3`), the policy, the linecaster
+  release that scored, and each lane and each scorer by id and hash. A benchmark
   definition lives with the evaluation, like its evidence; linecaster ships the format, never a benchmark.
   `linecaster score RUN TRUTH --benchmark FILE` scores a run (score records and an evidence record, by default in
   `RUN/scores/`), `linecaster evidence check FILES` validates evidence records and `linecaster evidence compare
@@ -271,13 +320,18 @@ content (`canonical_sha256`):
   counts, so a new optional schema field changes no hash; the prose, provenance, support level and capabilities are
   not part of it;
 - **a recipe's**: its pipeline, each slot's preset with its hash and the options it states; the index also keeps
-  `pipeline_sha256`, the hash of the pipeline its script builds from them (below);
+  `pipeline_sha256`, the hash of the pipeline its script builds from them (below). A scoring recipe's: its pipeline,
+  each scorer with its hash and the options it states; it fills no slots of components, so the index keeps no
+  `pipeline_sha256` for it;
 - **a policy's**: everything but its `description`;
 - **conventions'**: the format, the resolved rules (each rule's id, match, decision, fields, who and place) and the
   normalizations the transcription embodies (`transcription`);
 - **a normalization's**: its rule; **a strategy's**: its normalizations, each with its hash, and its use;
 - **a vocabulary's**: everything but its `description` and `provenance` (a definition is what a model tagger is
-  shown, so a changed definition is a change of behaviour).
+  shown, so a changed definition is a change of behaviour);
+- **a scorer's**: its slot, its implementation (all but `differs`), its settings and its rates; not the measure's
+  description or the prose. A score record, an evidence record and a benchmark's hash name each scorer with this
+  hash.
 
 `linecaster catalog index` writes every entry's hash to `catalog.index` (committed, never edited by hand);
 `linecaster catalog verify` fails when it is stale. So a change of an entry's behaviour is a visible line in a
@@ -288,7 +342,8 @@ hashes) stay as they were: they identify weights, not behaviour of ours.
 
 ### A recipe's expanded pipeline
 
-A recipe names a pipeline id, presets and options; what runs is the pipeline its template builds from them.
+A recipe of a pipeline with slots names a pipeline id, presets and options; what runs is the pipeline its template
+builds from them.
 `catalog index` builds each recipe's pipeline (its template with `--recipe id` on placeholder folders, one task) and records its `pipeline_sha256`, the hash a run record of that recipe names; `verify` builds
 it again, so a component, a parameter or a default that changed in code shows in the index.
 
@@ -519,14 +574,22 @@ slot, or names a recipe (`--recipe id`), with single flags on top recorded as ov
 (`recipe`: the id, the pipeline id, the hash and the overrides). The texts a run writes are no slot:
 `--text <strategy>:<format>` names each (a recipe may name them in its `options`).
 
-The recipes fill `transcribe.v1` with a layout model, PP-OCRv6 line detection, a line recognizer, tables, formulas
-and the rule-based steps, and differ in two of them:
+The recipes of `transcribe.v1` fill it with a layout model, PP-OCRv6 line detection, a line recognizer, tables,
+formulas and the rule-based steps, and differ in two of them:
 
 | Recipe | Layout | Recognition |
 |---|---|---|
 | `kraken-ppocrv6-medium-doclayoutv3` | `pp-doclayoutv3` | `kraken-ppocrv6-medium` |
 | `kraken-ppocrv6-medium-doclayoutv4` | `pp-doclayoutv4` | `kraken-ppocrv6-medium` |
 | `tesseract-best-eng-doclayoutv4` | `pp-doclayoutv4` | `tesseract-best-eng` (English, on the CPU) |
+
+`score.v1` has no slots of presets: its recipes are the scoring recipes, which name scorers
+([evaluation](evaluation.md#scoring-recipes)):
+
+| Scoring recipe | Scorers |
+|---|---|
+| `cer-wer-bow-teds-order` | `cer`, `dinglehopper-wer`, `bag-of-words`, `teds`, `teds-structure`, `order-edit` |
+| `omnidocbench-suite` | `omnidocbench` |
 
 The item stage (`bind.v1`) has no recipe: its presets are
 named (`--paragraphs unicode-paragraphs --document linked-document`, and the texts with `--text`). A recipe needs no
@@ -546,6 +609,8 @@ that names `transcribe_modular.v1`, `transcribe_vlm.v1` or `transcribe_page.v1` 
 | Command | Does |
 |---|---|
 | `linecaster presets [--step STEP]` | lists the presets (and the recipes) |
+| `linecaster scorers list` | lists the scorers by slot, and the scoring recipes |
+| `linecaster scorers show --scorer ID` | a scorer's entry, with its hash |
 | `linecaster catalog pin ID --hf REPO [--revision REV]` | pins a Hugging Face model: model entry, card, file hashes |
 | `linecaster catalog pin ID --github OWNER/NAME --revision COMMIT --file F [--tag T]` | pins files of a GitHub repository |
 | `linecaster catalog index` | writes `catalog.index`: every entry's hash, and each recipe's pipeline hash |
@@ -555,5 +620,5 @@ that names `transcribe_modular.v1`, `transcribe_vlm.v1` or `transcribe_page.v1` 
 | `linecaster docs [--out docs] [--readme README.md]` | writes the generated docs (the catalog's pages among them; not in git, written before the site is built) |
 
 The catalog's generated pages are grouped by kind: `docs/catalog/{engines, models, presets/<step>, pipelines,
-recipes, policies, conventions, normalizations, strategies}/` and an index. Engine and pipeline pages are read from the source (`linecaster.catalog.code`, with
+recipes, policies, conventions, normalizations, strategies, vocabularies, scorers}/` and an index. Engine and pipeline pages are read from the source (`linecaster.catalog.code`, with
 `ast`), so the engines need not be installed. The pages quote no measurements.

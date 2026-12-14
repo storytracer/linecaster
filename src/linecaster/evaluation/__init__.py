@@ -1,7 +1,8 @@
 """Scoring transcriptions against ground truths: the texts a benchmark scores, rendered under a rendering policy
-(``render``), normalized by lanes (comparison strategies of the catalog, ``lanes``), counted per page by grapheme
-cluster or code point (``counts``, ``metrics``) and aggregated into corpus rates with bootstrap intervals over items
-(``aggregate``). A score names the linecaster that made it (``scorer``). Import-light, like ``linecaster.data``: the
+(``render``), normalized by lanes (comparison strategies of the catalog, ``lanes``), compared by the scorers the
+benchmark names (``api``, ``scorers``, ``metrics``; reference code in its scorer package's environment, ``outside``)
+and aggregated into corpus rates with bootstrap intervals over items (``aggregate``). A score record names its
+scorer with the hash, and the linecaster that made it (``scorer()``). Import-light, like ``linecaster.data``: the
 alignment needs ``rapidfuzz`` (the extra ``linecaster[rapidfuzz]``), imported when counting."""
 from linecaster.evaluation.aggregate import rates, role_rates
 from linecaster.evaluation.counts import UNITS, EditCounts, edit_counts
@@ -13,8 +14,8 @@ from linecaster.evaluation.tokens import WORDS, WORDS_VERSION, tokens
 
 
 def scorer() -> str:
-    """What scored: the linecaster release and commit (``linecaster.data.transcription.producer``), in every score
-    and evidence record (before 0.10, ``linecaster-scorer@1``)."""
+    """The linecaster that scored: its release and commit (``linecaster.data.transcription.producer``), in every
+    score record (``linecaster``) and evidence record (``scoring.scorer``)."""
     from linecaster.data.transcription import producer
 
     return f"linecaster {producer()}"

@@ -57,9 +57,29 @@ record and evidence record names each scorer. Reference implementations run in t
   `order`, `page`; `linecaster.evaluation.api`).
 - **Evidence names every scorer with its hash** (`scoring.scorers`), beside the lanes; two records are comparable
   only with the same scorers.
+- **Scorer packages**, as engine packages host engines: `linecaster-dinglehopper` (`dinglehopper-cer`,
+  `dinglehopper-wer`: dinglehopper 0.11.0's own functions on two strings) and `linecaster-omnidocbench`
+  (`omnidocbench`: the suite's end-to-end evaluation at a pinned commit, run in an environment of its own, its
+  scores read back per page, with the table pairs it timed out on). Each has an environment
+  (`environments/linecaster-<name>.py`); `linecaster score` prepares what they compare once (`OUT/prepared`), runs
+  them there (`linecaster scorers run`) and merges their rows (`OUT/outside`). They need a local scores folder.
+- **Native scorers**: `cer`, `cer-codepoint`, `bag-of-words`, `ned`, `element-cer`, `teds`, `teds-structure`,
+  `formula-cer`, `formula-ned`, `order-edit`, `order-kendall`, each naming the reference it is tested equal to or
+  why there is none. `cer` is tested equal to dinglehopper's CER (the scorer package's tests), `teds` and
+  `teds-structure` to the TEDS paper's reference code (`tests/test_teds_reference.py`), with the differences
+  pinned and stated in the entries.
+- **Scoring recipes** (recipes of the pipeline `score.v1`): `cer-wer-bow-teds-order` (CER, dinglehopper's WER, the
+  bag-of-words error, TEDS with its structure-only form and the reading order's edit distance, for printed
+  historical text) and `omnidocbench-suite` (the suite alone).
 - **`linecaster.testing.check_scorer`** and **`linecaster scorers check`**: that a scorer follows the API and its
   entry, and how scorers behave on a ground truth (the ground truth as output, digits changed, tables rewritten,
   a page left out).
+
+### Fixed
+
+- **`linecaster score RUN TRUTH --tasks N`** (and `--workers`, `--on`) from a checkout stopped with "argument --pages:
+  expected one argument": the command turned its arguments into the pipeline's twice when it re-started itself in
+  the pipelines' environment.
 
 ## 0.15.3 (2026-12-14)
 

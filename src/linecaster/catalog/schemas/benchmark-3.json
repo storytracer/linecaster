@@ -218,7 +218,7 @@
     },
     "Supports": {
       "additionalProperties": false,
-      "description": "What the ground truth has, so that metrics needing what it lacks are not computed.",
+      "description": "What the ground truth has: a scorer or a summary that needs what it lacks is refused.",
       "properties": {
         "roles": {
           "description": "the content roles it marks",

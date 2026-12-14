@@ -202,7 +202,7 @@ def _evidence(a) -> None:
     base = new[0][1]
     apart = [p for p, e in new[1:] if not base.comparable(e)]
     if apart or not base.comparable(base):
-        sys.exit(f"not scored like {new[0][0]} (benchmark, policy, output strategy, lanes, unit or word metrics differ, or a "
+        sys.exit(f"not scored like {new[0][0]} (benchmark, policy, output strategy, lanes, scorers, unit or word rules differ, or a "
                  f"record from before 0.10 names no hashes): {', '.join(apart) or new[0][0]}")
     names = sorted({k for _, e in new for k in e.metrics})
     print("metric".ljust(32) + "".join(e.subject[:24].rjust(26) for _, e in new))
@@ -735,7 +735,8 @@ def main(argv: list[str] | None = None) -> None:
     head = argv[0] if argv else None
     try:
         if head == "score" and any(x == o or x.startswith(o + "=") for x in argv for o in SCORE_AS_PIPELINE):
-            return _verb("score", _score_pipeline(argv[1:]))
+            _in_environment("pipeline", argv)                 # as given: the environment's command turns them
+            return _verb("score", _score_pipeline(argv[1:]))    # into the pipeline's arguments itself
         if head in VERBS and head != "score":
             return _verb(head, argv[1:])
         if head == "ray":                                      # Ray's own commands, with the pipelines' packages
@@ -810,7 +811,7 @@ def main(argv: list[str] | None = None) -> None:
                                       "records and an evidence record (docs/reference/evaluation.md)")
     sc.add_argument("run", help="the run folder (OUT) or its pages/")
     sc.add_argument("truth", help="the ground truth's page records")
-    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/3 YAML; /1 and /2 is read)")
+    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/3 YAML; /1 and /2 are read)")
     sc.add_argument("--transcription", default="ocr_new", help="the run's transcription scored")
     sc.add_argument("--preset", help="the preset measured (its id), when the run follows no recipe")
     sc.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")

@@ -16,7 +16,7 @@ from linecaster.evaluation.tokens import DEFAULT_WORDS, tokens
 
 
 def words(s: str, lane: str = DEFAULT_LANE, tokenizer: str = DEFAULT_WORDS) -> Counter:
-    """The words of a text for recall and role agreement: the ``tokenizer``'s tokens (``linecaster.evaluation.tokens``)
+    """The words of a text, for a page's role words: the ``tokenizer``'s tokens (``linecaster.evaluation.tokens``)
     of the lane's text (the one scored); a word with an illegible character is left out (no output can be required to
     have it)."""
     return Counter(w for w in tokens(normalize(s, lane), tokenizer) if REPLACEMENT not in w)

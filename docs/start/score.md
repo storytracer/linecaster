@@ -25,11 +25,18 @@ This reports what the ground truth holds: how many pages, lines, tables and form
 
 ## 3. Write a benchmark
 
-A benchmark says how to score: which pages, which comparison and which metrics. This writes one that fits the
-ground truth:
+A benchmark says how to score: which pages, which comparison and which scorers. A scorer computes one published
+measure, and Linecaster picks none for you:
 
 ```bash
-linecaster benchmark init truth/pages benchmark.yaml
+linecaster scorers list
+```
+
+This writes a benchmark that fits the ground truth and scores it by the character error rate and the bag-of-words
+error:
+
+```bash
+linecaster benchmark init truth/pages benchmark.yaml --scorer cer --scorer bag-of-words
 ```
 
 Open `benchmark.yaml` and read it. It is short, and every choice in it is yours to change.
@@ -44,7 +51,7 @@ The results are in `out/scores/`:
 
 | File | What it is |
 |---|---|
-| `scores.parquet` | the counts for every page |
+| `scores.parquet` | each scorer's values for every page |
 | `evidence.yaml` | the summary: error rates with their confidence intervals, and exactly how they were measured |
 
 ## 5. Compare two runs
@@ -55,4 +62,4 @@ way, so their numbers can be compared.
 ## Next
 
 - [Evaluation](../concepts/evaluation.md) explains the parts.
-- The [evaluation reference](../reference/evaluation.md) defines every metric.
+- The [evaluation reference](../reference/evaluation.md) lists the scorers and defines the record formats.

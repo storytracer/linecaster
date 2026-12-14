@@ -7,8 +7,9 @@ Linecaster measures how well a run read its pages by comparing it with ground tr
 | Part | What it is |
 |---|---|
 | ground truth | transcriptions made or checked by people, as page records |
-| benchmark | a definition of how to score against one ground truth: which pages, which lanes, which metrics |
-| score record | one page's counts for one lane |
+| benchmark | a definition of how to score against one ground truth: which pages, which lanes, which scorers |
+| scorer | a catalog entry that computes one published measure, such as the character error rate |
+| score record | one scorer's values for one comparison, such as a page's text in one lane |
 | evidence record | the result of scoring one run, with everything needed to compare it with another |
 
 ## How scoring works
@@ -26,15 +27,16 @@ flowchart LR
 1. An **importer** reads the ground truth (ALTO, PAGE-XML, hOCR, TEI, HTML, plain text) into page records.
 2. A pipeline transcribes the same pages.
 3. Both sides are rendered the same way and normalized by the same **lane**.
-4. The scorer counts character and word errors for the page, and for each region, table and formula on its own.
+4. The benchmark's scorers compare the two: the page's text, and each region, table and formula on its own.
+   Linecaster prescribes no metric: the benchmark names its scorers.
 
-Rates are computed from counts, so results can be added up across pages without bias.
+Rates are computed from the scorers' values, so results can be added up across pages without bias.
 
 ## What linecaster does not hold
 
-Linecaster ships the scorer and the formats. Ground truths, benchmarks and results are data: they live in the
+Linecaster ships the scorers and the formats. Ground truths, benchmarks and results are data: they live in the
 repository of the evaluation that made them, not in linecaster.
 
 ## Reference
 
-[Evaluation](../reference/evaluation.md) defines the lanes, the metrics and the record formats.
+[Evaluation](../reference/evaluation.md) defines the lanes, the scorers and the record formats.
