@@ -115,7 +115,9 @@ one subject each and link to the page that explains it.
 | **element** | A part of a page that is scored on its own: a region's text, a table or a formula. |
 | **match group** | Elements of the ground truth and of the output that were matched to each other and are compared as wholes. |
 | **lane** | A strategy both sides of a comparison go through before they are counted (`diplomatic`, `reading`, `alnum`). |
-| **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag). Rates are reported per stratum. |
+| **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample. Rates are reported per stratum. |
+| **page profile** | The values computed from one page's ground truth, by dimension: whether it is blank or holds only a picture, its data tables, formulas and footnotes, its share of digits, its letters of other scripts and its long-tail characters. Computed when asked, never stored in a page record. |
+| **long-tail character** | A letter of a language's own script that is not among the language's exemplar characters in Unicode's CLDR (a historic letterform, a rare ideograph). |
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
 | **split** | A named share of a ground truth's items (`test`, `train`). Every page of an item is in the same split. |
 | **export** | A ground truth and a run written as another project's benchmark files (`linecaster ground-truth export omnidocbench`). |
@@ -132,6 +134,7 @@ Explained in [pipelines](pipelines.md).
 | **partial run** | A run of part of a pipeline: up to a component (`--until`) or from the page records after one (`--after`). |
 | **item rank**, **page rank** | An item's place in the sample order, and a page's place within its item. Both come from a hash of the seed and the ids. |
 | **stratified sample** | A sample whose pages are chosen separately for each stratum. |
+| **strata rule** | One entry of a sample rule's ordered `strata`: a name, conditions on the page profile and how many pages to take. The first rule a page meets is its stratum. |
 | **secret reference** | `EnvVar("NAME")`: a credential named by its environment variable. It is read in the task and never stored. |
 | **image warning** | A fault in an image file that is read around and recorded, without failing the page: for example an optional PNG chunk with a wrong checksum, or EXIF that cannot be read. |
 | **working image** | The image preset `working-image`: lossless WebP at full resolution, 8-bit sRGB. |
