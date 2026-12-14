@@ -222,7 +222,11 @@ def test_profile_and_strata_rules_from_the_ground_truth_to_the_evidence(tmp_path
     assert [rows[i]["blank"] for i in ids] == [True, False, False, True, False, False]
     assert rows[ids[1]]["digit_share"] == 1.0 and rows[ids[0]]["long_tail_characters"] is None
     assert table.schema.metadata[b"language"] == b"en" and table.schema.metadata[b"cldr"]
-    assert "blank" in capsys.readouterr().out
+    assert {(r["language"], r["language_source"]) for r in rows.values()} == {("en", "given")}
+    assert all(r["passage_languages"] == [] for r in rows.values())
+    printed = capsys.readouterr().out
+    assert "blank" in printed and "given on 6 pages (en 6)" in printed
+    assert "languages recorded on passages: on 0 pages" in printed
     cli.main(["benchmark", "init", str(tmp_path / "gt"), str(tmp_path / "bench.yaml"), "--strata",
               str(tmp_path / "strata.yaml"), "--profile-language", "en", "--seed", "1"])
     data = yamlio.read(tmp_path / "bench.yaml")

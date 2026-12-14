@@ -166,3 +166,16 @@ def test_a_ground_truth_page_answers_profile_dimensions():
     assert summary_values(summary, "profile.long_tail_characters") == ["yes"]
     assert summary_values(summary, "stratum") == ["numeric"]
     assert summary_values({}, "profile.blank") == ["unrecorded"] and summary_values({}, "stratum") == ["unrecorded"]
+
+
+def test_the_page_s_language_and_where_it_comes_from():
+    from linecaster.evaluation.profile import page_language, passage_languages
+
+    t = truth(("p", "paragraph", ["The word λόγος."]), ("q", "paragraph", ["Εν αρχή"]))
+    assert page_language(t) == (None, "none") and page_language(t, "en") == ("en", "given")
+    t.classify(0, "q", "language", "el")
+    t.classify(0, span("p_l0", 9, 14), "language", "grc")
+    assert page_language(t, "en") == ("en", "given")                  # a passage's language is not the page's
+    assert passage_languages(t) == ["el", "grc"]
+    t.classify(0, "", "language", "de")
+    assert page_language(t, "en") == ("de", "recorded") and passage_languages(t) == ["el", "grc"]

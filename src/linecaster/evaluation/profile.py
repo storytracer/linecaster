@@ -90,6 +90,26 @@ def _passages(gt: Transcription, lines, language: str | None) -> list[tuple[str,
     return out
 
 
+#: where a page's language comes from (``page_language``)
+LANGUAGE_SOURCES = ("recorded", "given", "none")
+
+
+def page_language(gt: Transcription, language: str | None = None) -> tuple[str | None, str]:
+    """The language a profile takes for the page, and where it comes from (``LANGUAGE_SOURCES``): ``recorded`` on
+    the page, else ``given`` (the ``language`` argument), else ``none`` (the page's dominant script then stands for
+    its scripts, and only passages that record a language are judged for long-tail characters)."""
+    recorded = gt.written("", "language")
+    if recorded:
+        return recorded, "recorded"
+    return (language, "given") if language else (None, "none")
+
+
+def passage_languages(gt: Transcription) -> list[str]:
+    """The languages recorded on parts of the page (a region, a line, a span), sorted: those
+    ``long_tail_characters`` judges their passages by."""
+    return sorted({c.value for c in gt.classifications if c.scheme == "language" and c.target != ""})
+
+
 def page_profile(gt: Transcription, language: str | None = None) -> dict[str, Any]:
     """The profile of a page with ground truth ``gt`` (``PROFILE``'s dimensions, in its order); ``language`` (BCP 47)
     holds where the ground truth records none (for the page, for a passage)."""
@@ -120,8 +140,8 @@ def page_profile(gt: Transcription, language: str | None = None) -> dict[str, An
     non_space = len(_NON_SPACE.findall(whole))
     fallback = dominant_script(whole)
     fallback_scripts = cldr.script_parts(fallback) if fallback else frozenset()
-    page_language = gt.written("", "language") or language
-    page_scripts = (cldr.language_scripts(page_language) if page_language else None) or fallback_scripts
+    of_page, _ = page_language(gt, language)
+    page_scripts = (cldr.language_scripts(of_page) if of_page else None) or fallback_scripts
     other = long_tail = 0
     judged = False
     for text, lang in _passages(gt, [(ln, text) for ln, text, _ in lines], language):
@@ -169,4 +189,5 @@ def profile_value(profile: dict[str, Any] | None, dimension: str) -> str | None:
     return f"{min(math.floor(value * 10 + 1e-9), 10) / 10:.1f}"
 
 
-__all__ = ["PICTURE_ROLES", "PROFILE", "page_profile", "profile_value"]
+__all__ = ["LANGUAGE_SOURCES", "PICTURE_ROLES", "PROFILE", "page_language", "page_profile", "passage_languages",
+           "profile_value"]

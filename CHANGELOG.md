@@ -17,6 +17,12 @@ the tags; the first is `v0.1.0`.
   ground truth, so write it again if the rule should hold. A ground truth without languages on passages gives the
   values it gave.
 
+### Added
+
+- **`linecaster ground-truth profile` says which language each page was profiled with**: the columns `language`,
+  `language_source` (`recorded` on the page, `given` or `none`) and `passage_languages`, and their totals under
+  the table (`page_language`, `passage_languages` in `linecaster.evaluation.profile`).
+
 ### Changed outputs
 
 - **`other_script_characters`** (`linecaster.evaluation.profile`): a marked passage in another script (a quotation

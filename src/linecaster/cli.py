@@ -367,7 +367,9 @@ def _truth_check(a) -> None:
 
 def _truth_profile(a) -> None:
     """``linecaster ground-truth profile``: each page's profile, and the totals by dimension."""
-    from linecaster.evaluation.profile import PROFILE, page_profile
+    from collections import Counter
+
+    from linecaster.evaluation.profile import PROFILE, page_language, page_profile, passage_languages
     from linecaster.evaluation.truth import read_pages
 
     rows, missing = [], 0
@@ -376,7 +378,9 @@ def _truth_profile(a) -> None:
         if t is None:
             missing += 1
             continue
-        rows.append({"page_id": page.page_id, "item_id": page.item_id, **page_profile(t, a.language)})
+        language, source = page_language(t, a.language)
+        rows.append({"page_id": page.page_id, "item_id": page.item_id, **page_profile(t, a.language),
+                     "language": language, "language_source": source, "passage_languages": passage_languages(t)})
     if a.out:
         import pyarrow as pa
         import pyarrow.parquet as pq
@@ -387,7 +391,8 @@ def _truth_profile(a) -> None:
         types = {"page_id": pa.string(), "item_id": pa.string(), "blank": pa.bool_(), "picture_only": pa.bool_(),
                  "data_tables": pa.int64(), "formulas": pa.int64(), "footnotes": pa.int64(),
                  "digit_share": pa.float64(), "other_script_characters": pa.int64(),
-                 "long_tail_characters": pa.int64()}
+                 "long_tail_characters": pa.int64(), "language": pa.string(), "language_source": pa.string(),
+                 "passage_languages": pa.list_(pa.string())}
         table = pa.Table.from_pylist(rows, schema=pa.schema(list(types.items())))
         meta = {b"linecaster": producer().encode(), b"cldr": cldr.version().encode(),
                 b"language": (a.language or "").encode(), b"transcription": a.transcription.encode(),
@@ -415,6 +420,18 @@ def _truth_profile(a) -> None:
             pages += f"; no value {len(values) - len(known):,}"
         out.add_row(dim, pages, total)
     Console().print(out)
+
+    def counted(values) -> str:
+        return ", ".join(f"{k} {n:,}" for k, n in Counter(values).most_common(8)) or "none"
+
+    sources = Counter(r["language_source"] for r in rows)
+    print("the page's language: " + "; ".join(
+        f"{s} on {sources[s]:,} pages" + (f" ({counted(r['language'] for r in rows if r['language_source'] == s)})"
+                                          if s != "none" and sources[s] else "")
+        for s in ("recorded", "given", "none")))
+    marked = [r for r in rows if r["passage_languages"]]
+    print(f"languages recorded on passages: on {len(marked):,} pages"
+          + (f"; pages per language: {counted(v for r in marked for v in r['passage_languages'])}" if marked else ""))
     if a.out:
         print(a.out)
 

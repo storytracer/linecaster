@@ -264,6 +264,12 @@ prints, per dimension, the pages it holds for (for `digit_share`: those at 0.2 o
 count, and with `--out` writes a row per page (`page_id`, `item_id` and the dimensions; the file's metadata names
 the linecaster, the CLDR release, the language given and the definitions).
 
+It also says which language each page was profiled with, since that decides the last two dimensions: `language` and
+`language_source` (`page_language(gt, language)`): `recorded` on the page, else `given` (`--language`), else `none`;
+and `passage_languages`, the languages recorded on parts of the page, which `long_tail_characters` judges their
+passages by. The totals of both are printed under the table. No language is identified from the text: a language
+is recorded by the source or by a step that says so, or it is given.
+
 ## Score records (`linecaster.score/1`)
 
 One row per page, text and lane, in `OUT/scores/*.parquet`: `page_id`, `item_id`, `text`, `lane`, `unit`, `words`
