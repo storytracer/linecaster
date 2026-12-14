@@ -64,7 +64,9 @@ record and evidence record names each scorer. Reference implementations run in t
 - **Scorer packages**, as engine packages host engines: `linecaster-dinglehopper` (`dinglehopper-cer`,
   `dinglehopper-wer`: dinglehopper 0.11.0's own functions on two strings) and `linecaster-omnidocbench`
   (`omnidocbench`: the suite's end-to-end evaluation at a pinned commit, run in an environment of its own, its
-  scores read back per page, with the table pairs it timed out on). Each has an environment
+  scores read back per page, with the table pairs it timed out on, formulas by edit distance; and
+  `omnidocbench-cdm`: its formula score by CDM, the one its leaderboard reports, a scorer of its own because it
+  needs a TeX installation, ImageMagick 7 and Ghostscript, which it checks and never replaces by edit distance). Each has an environment
   (`environments/linecaster-<name>.py`); `linecaster score` prepares what they compare once (`OUT/prepared`), runs
   them there (`linecaster scorers run`) and merges their rows (`OUT/outside`). They need a local scores folder.
 - **Native scorers**: `cer`, `cer-codepoint`, `bag-of-words`, `ned`, `element-cer`, `teds`, `teds-structure`,
@@ -74,7 +76,8 @@ record and evidence record names each scorer. Reference implementations run in t
   pinned and stated in the entries.
 - **Scoring recipes** (recipes of the pipeline `score.v1`): `cer-wer-bow-teds-order` (CER, dinglehopper's WER, the
   bag-of-words error, TEDS with its structure-only form and the reading order's edit distance, for printed
-  historical text) and `omnidocbench-suite` (the suite alone).
+  historical text), `omnidocbench-suite` (the suite alone) and `omnidocbench-suite-cdm` (the suite with its formulas
+  scored by CDM too).
 - **`linecaster.testing.check_scorer`** and **`linecaster scorers check`**: that a scorer follows the API and its
   entry, and how scorers behave on a ground truth (the ground truth as output, digits changed, tables rewritten,
   a page left out).

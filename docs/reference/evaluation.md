@@ -180,7 +180,8 @@ Each scorer has a page with its definition, its sources, its implementation, its
 | [`formula-ned`](../catalog/scorers/formula-ned.md) | `formula` | normalized edit distance of formulas' LaTeX (OmniDocBench) | native | `formula_ned` |
 | [`order-edit`](../catalog/scorers/order-edit.md) | `order` | reading-order edit distance (OmniDocBench) | native | `order_edit` |
 | [`order-kendall`](../catalog/scorers/order-kendall.md) | `order` | Kendall tau distance of the reading order | native | `order_kendall` |
-| [`omnidocbench`](../catalog/scorers/omnidocbench.md) | `page` | OmniDocBench's end-to-end evaluation | reference (`linecaster-omnidocbench`) | `omnidocbench_*`: the suite's scores of text, formulas, tables and reading order, by its three averages |
+| [`omnidocbench`](../catalog/scorers/omnidocbench.md) | `page` | OmniDocBench's end-to-end evaluation | reference (`linecaster-omnidocbench`) | `omnidocbench_*`: the suite's scores of text, tables, reading order and, by edit distance, formulas, by its three averages |
+| [`omnidocbench-cdm`](../catalog/scorers/omnidocbench-cdm.md) | `page` | OmniDocBench's formula score by character detection matching (CDM) | reference (`linecaster-omnidocbench`) | `omnidocbench_formula_cdm`, `omnidocbench_formula_cdm_sample`: the suite's CDM of display formulas, by page and by formula |
 
 Two scorers of one slot may be one computation with different rates (`element-cer` and `ned`, `formula-cer` and
 `formula-ned`): a page computes it once.
@@ -222,9 +223,10 @@ scorers, and its texts and lanes where the benchmark's file names none.
 |---|---|---|---|
 | [`cer-wer-bow-teds-order`](../catalog/recipes/cer-wer-bow-teds-order.md) | `cer`, `dinglehopper-wer`, `bag-of-words`, `teds`, `teds-structure`, `order-edit` | `full`, `body` | `diplomatic`, `reading` |
 | [`omnidocbench-suite`](../catalog/recipes/omnidocbench-suite.md) | `omnidocbench` | `full` | `diplomatic` |
+| [`omnidocbench-suite-cdm`](../catalog/recipes/omnidocbench-suite-cdm.md) | `omnidocbench`, `omnidocbench-cdm` | `full` | `diplomatic` |
 
-`cer-wer-bow-teds-order` needs a ground truth that orders its blocks, for `order-edit`. The suite of
-`omnidocbench-suite` normalizes by its own rules and uses neither the texts nor the lanes.
+`cer-wer-bow-teds-order` needs a ground truth that orders its blocks, for `order-edit`. The suite of the two
+OmniDocBench recipes normalizes by its own rules and uses neither the texts nor the lanes.
 
 ### Reference scorers
 
@@ -258,7 +260,15 @@ that only prints totals is not hosted.
   ([scoring many pages](#scoring-many-pages-linecaster-score)).
 - **OmniDocBench.** The scorer `omnidocbench` writes the export `linecaster ground-truth export omnidocbench`
   writes and runs the suite on it at the commit its entry pins
-  ([export](#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)).
+  ([export](#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)). It scores formulas by edit
+  distance and needs nothing but uv.
+- **Formulas by CDM.** The scorer `omnidocbench-cdm` runs the same suite for its formula score by character
+  detection matching alone: each formula of both sides is rendered and the characters compared where they stand,
+  so two ways of writing one formula in LaTeX can score alike. It is a scorer of its own because it needs a
+  toolchain on the machine that scores: a TeX installation with the packages the suite's templates load (CJK
+  among them), ImageMagick 7 and Ghostscript. It checks them before it runs, by rendering one formula, and fails
+  naming what is missing: it never scores by edit distance instead. A benchmark names it, or the scoring recipe
+  `omnidocbench-suite-cdm`, where the formula score has to be the one the suite's leaderboard reports.
 
 ### Summaries of a page
 
@@ -571,7 +581,9 @@ benchmark's own evaluation scores them. For OmniDocBench (opendatalab/OmniDocBen
 are two routes on the same export:
 
 - **As a scorer.** A benchmark that names the scorer [`omnidocbench`](../catalog/scorers/omnidocbench.md), or the
-  scoring recipe [`omnidocbench-suite`](../catalog/recipes/omnidocbench-suite.md), has `linecaster score` write the
+  scoring recipe [`omnidocbench-suite`](../catalog/recipes/omnidocbench-suite.md) (with formulas by CDM:
+  [`omnidocbench-cdm`](../catalog/scorers/omnidocbench-cdm.md),
+  [`omnidocbench-suite-cdm`](../catalog/recipes/omnidocbench-suite-cdm.md)), has `linecaster score` write the
   export to `OUT/prepared/omnidocbench/`, run the suite at the commit the entry pins in the environment of the
   scorer package `linecaster-omnidocbench`, and read its scores back as one row per page
   ([reference scorers](#reference-scorers)). The suite's rates are named `omnidocbench_*`.

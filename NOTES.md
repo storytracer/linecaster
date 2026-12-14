@@ -110,7 +110,7 @@ the adapter package imports nothing of the suite. uv leaves `.venv` and `uv.lock
 scorer checks `HEAD` against the pin and that no tracked file is changed.
 
 - **Result files** (checked by running, on a five-page export written for the test): per-sample scores in
-  `<save>_<element>_result.json` (`img_id` is the image's name; formula samples `<image name>_<n>`), per-page edit
+  `<save>_<element>_result.json` (`img_id` is the image's name), per-page edit
   distances in `<save>_<element>_per_page_edit.json`, table pairs in `<save>_table_per_table_TEDS.json`, aggregates
   and `metric_debug.TEDS.timeout_cases` in `<save>_metric_result.json`. There is no per-page file for TEDS or CDM:
   the scorer groups samples by page. `<save>` is the prediction folder's name plus `_quick_match`.
@@ -124,12 +124,25 @@ scorer checks `HEAD` against the pin and that no tracked file is changed.
   `metric_debug`; the rows count them (`teds_timeouts`), checked by forcing timeouts.
 - **Timings**: 5 pages about 1 s a run with the environment built, about 5 s the first run (fetch and environment,
   wheels cached).
-- **Not validated**: formula scores by CDM (no TeX installation or ImageMagick on the machine; the rows say
-  `formula_metric: edit`), an x86_64 machine, large page counts. **Open**: with `cdm: auto` a row depends on the
-  machine's toolchain, which sits badly with "a different setting is a different scorer"; the edit-distance values
-  are the same either way, and two entries (with and without CDM) would settle it. Observed and not explained: a
-  page with tables, read in the right order, got a reading-order edit distance above 0 from the suite (its
-  predicted order was shorter than the ground truth's).
+- **CDM is its own scorer, decided by the maintainer (2026-12-14), and validated on aarch64.**
+  `omnidocbench-cdm` (`cdm: true`) computes the display formulas' CDM alone (the suite's config names no other
+  metric; it still matches every page, and the scores equal those of a full config); `omnidocbench`
+  (`cdm: false`) computes everything else and never looks for a toolchain. No setting lets the machine decide.
+  The suite's CDM starts `pdflatex` and `magick` (ImageMagick 7, through Ghostscript), each with 30 s; where a
+  program or package is missing it does not stop but scores the formula 0, so the scorer proves the toolchain
+  first (the programs, the TeX installation the suite itself resolves, every file its templates load, one formula
+  with CJK text rendered) and fails naming what is missing. Run with TeX Live 2026 (a minimal installation of 244 MB:
+  `latex-bin`, `latex`, `geometry`, `booktabs`, `multirow`, `amsfonts`, `amsmath`, `was` for `upgreek`, `xcolor`,
+  `graphics`, `graphics-def`, `graphics-cfg`, `tools`, `iftex`, `cjk`, `arphic`), ImageMagick 7.1.2 and Ghostscript
+  10.02: on a six-page export written for the test both CDM rates equal the suite's aggregates to 1e-12; a formula
+  with its subscript and superscript in the other order scores 1 where its edit distance is 0.25; a formula with
+  CJK text scores 1; `{a \over 2}` for `\frac{a}{2}` scores 0.9, the fraction's bar being a token of another name
+  to the suite. On the suite's own demo (23 formulas) CDM took about 0.9 s a formula pair on one core, and 13
+  workers gave the same scores.
+- **Not validated**: an x86_64 machine; large page counts (the suite names about 1 GB of memory for each CDM
+  worker); what a formula that does not compile scores (0 without a report, by the code; the rows count the zeros).
+  Observed and not explained: a page with tables, read in the right order, got a reading-order edit distance
+  above 0 from the suite (its predicted order was shorter than the ground truth's).
 
 **The same numbers, checked.** A fixture of 200 pages of a wiki's transcriptions (80 with data tables, 50 with
 formulas, 70 plain; the output the ground truth with 3 % of characters changed, cells dropped, one table in ten

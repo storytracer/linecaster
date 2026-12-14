@@ -7,7 +7,7 @@ metric:
   definition: >-
     The suite matches a page's predicted Markdown to the ground truth's elements by itself and scores what
     it matched: text, display formulas, tables and the reading order by normalized edit distance, tables
-    also by TEDS and TEDS structure-only, formulas also by CDM where its toolchain is installed.
+    also by TEDS and TEDS structure-only.
   sources:
   - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
   - 'OmniDocBench, https://github.com/opendatalab/OmniDocBench'
@@ -23,7 +23,7 @@ settings:
   python: '3.10'
   exclude_newer: '2026-12-14T00:00:00Z'
   teds_timeout_sec: 120
-  cdm: auto
+  cdm: false
 rates:
   omnidocbench_text_edit:
     numerator: [text_edit_page]
@@ -49,14 +49,6 @@ rates:
     numerator: [formula_edit_sum]
     denominator: [formula_n]
     better: lower
-  omnidocbench_formula_cdm:
-    numerator: [formula_cdm_page]
-    denominator: [formula_cdm_pages]
-    better: higher
-  omnidocbench_formula_cdm_sample:
-    numerator: [formula_cdm_sum]
-    denominator: [formula_cdm_n]
-    better: higher
   omnidocbench_table_teds:
     numerator: [table_teds_page]
     denominator: [table_teds_pages]

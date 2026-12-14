@@ -1,6 +1,7 @@
 """linecaster-omnidocbench: reading the suite's result files back per page (on files written for the test), and,
 when asked for (``LINECASTER_TEST_OMNIDOCBENCH=1``; the network, git and uv), the suite itself at the catalog's
-pinned commit on a small export. Run in an environment with the package (README: the test command)."""
+pinned commit on a small export: its scores without CDM, and its CDM where the toolchain is installed. Run in an
+environment with the package (README: the test command)."""
 from __future__ import annotations
 
 import json
@@ -11,18 +12,18 @@ import pytest
 
 import linecaster_omnidocbench as odb
 from linecaster.evaluation.api import PageExport, Scorer
-from linecaster_omnidocbench import OmniDocBenchEnd2End, read_results
+from linecaster_omnidocbench import OmniDocBenchEnd2End, ToolchainError, read_cdm_results, read_results
 
 SAVE = "predictions_quick_match"
-#: the scorer's id in linecaster's catalog: its settings build the scorer, its rates are checked
-SCORER = "omnidocbench"
+#: the scorers' ids in linecaster's catalog: their settings build the scorer, their rates are checked
+SCORER, CDM_SCORER = "omnidocbench", "omnidocbench-cdm"
 
 
-def _entry() -> dict:
-    """The catalog's entry of the scorer, as a scoring reads it (``linecaster.evaluation.outside.run_here``)."""
+def _entry(scorer: str = SCORER) -> dict:
+    """The catalog's entry of a scorer, as a scoring reads it (``linecaster.evaluation.outside.run_here``)."""
     from linecaster.catalog.registry import catalog
 
-    return catalog().scorer(SCORER).content
+    return catalog().scorer(scorer).content
 
 
 def _rate(rows: list[dict], spec: dict) -> float | None:
@@ -84,8 +85,7 @@ def test_results_are_read_back_per_page(tmp_path):
     # a formula sample's img_id is the page's image name and its number: the suite's own rule finds the page
     assert (a["formula_n"], a["formula_edits"], a["formula_length"]) == (2, 2, 12)
     assert a["formula_edit_sum"] == pytest.approx(0.25) and a["formula_edit_page"] == pytest.approx(2 / 12)
-    assert (a["formula_metric"], a["formula_cdm_n"], a["formula_cdm_page"], a["formula_cdm_pages"]) == \
-        ("edit", None, None, None)
+    assert not any(key.startswith("formula_cdm") or key == "formula_metric" for key in a)
     assert (a["table_teds_n"], a["table_teds_sum"], a["table_teds_structure_sum"]) == (2, 0.8, 0.9)
     assert (a["table_teds_page"], a["table_teds_structure_page"], a["table_teds_pages"]) == (0.4, 0.45, 1)
     assert (a["table_n"], a["table_edits"], a["table_length"], a["table_pages"]) == (2, 60, 150, 1)
@@ -98,7 +98,7 @@ def test_results_are_read_back_per_page(tmp_path):
     assert (b["formula_n"], b["formula_edit_page"], b["formula_pages"]) == (None, None, None)
     assert b["match_fallback"] == "page_timeout"
     # c: nothing scored (the per-page file's NaN is no value), and its only table is ignored
-    assert {k: v for k, v in c.items() if v is not None} == {"page_id": "c", "formula_metric": "edit"}
+    assert {k: v for k, v in c.items() if v is not None} == {"page_id": "c"}
 
 
 def test_the_entrys_rates_are_the_suites_averages(tmp_path):
@@ -116,22 +116,48 @@ def test_the_entrys_rates_are_the_suites_averages(tmp_path):
     assert values["table_teds_sample"] == pytest.approx(0.4)
     assert values["table_teds_structure"] == pytest.approx(0.45 / 2)
     assert values["order_edit"] == pytest.approx(0.25) and values["order_edit_whole"] == pytest.approx(2 / 5)
-    assert values["formula_cdm"] is None and values["formula_cdm_sample"] is None    # CDM did not run
+    assert not any("cdm" in name for name in rates)                       # CDM is another scorer's
 
 
-def test_cdm_scores_are_read_where_it_ran(tmp_path):
-    truth = _results(tmp_path / "result")
-    path = tmp_path / "result" / f"{SAVE}_display_formula_result.json"
-    samples = json.loads(path.read_text())
-    for sample, score in zip(samples, (0.5, 1.0)):
-        sample["metric"]["CDM"] = score
-    path.write_text(json.dumps(samples))
-    truth[1]["layout_dets"].append({"category_type": "equation_isolated"})
-    a, b, c = read_results(tmp_path / "result", SAVE, {p: f"{p}.png" for p in ("a", "b", "c")}, truth, cdm=True)
-    assert (a["formula_metric"], a["formula_cdm_n"], a["formula_cdm_sum"]) == ("cdm", 2, 1.5)
-    assert a["formula_cdm_page"] == 0.75
-    assert (b["formula_cdm_n"], b["formula_cdm_page"], b["formula_cdm_pages"]) == (None, 0.0, 1)
-    assert (c["formula_cdm_page"], c["formula_cdm_pages"]) == (None, None)
+def _cdm_results(folder: Path) -> list[dict]:
+    """Result files as the suite writes them for CDM alone, for four pages: ``a`` (three formulas, one scored 0
+    and one CDM failed on), ``b`` (a formula in the ground truth the suite has no sample of), ``c`` (no formula)
+    and ``d`` (one formula)."""
+    files = {
+        "display_formula_result": [{"img_id": img_id, "metric": {"CDM": score}} for img_id, score in
+                                   (("a.png", 0.5), ("a.png_1", 1.0), ("a.png", 0.0), ("d.png", 0.9))],
+        "metric_result": {
+            "display_formula": {"metric_debug": {"CDM": {"exception_cases": [{"img_id": "a.png", "gt_idx": [2]}],
+                                                         "timeout_cases": []}}},
+            "match_debug": {"text_match_fallback_pages": {"page_timeout": ["d.png"]}},
+        },
+    }
+    folder.mkdir(parents=True)
+    for name, content in files.items():
+        (folder / f"{SAVE}_{name}.json").write_text(json.dumps(content), encoding="utf-8")
+    return [{"page_info": {"image_path": f"{p}.png"}, "layout_dets": dets}
+            for p, dets in (("a", [{"category_type": "equation_isolated"}] * 3),
+                            ("b", [{"category_type": "equation_isolated"}, {"category_type": "table"}]),
+                            ("c", [{"category_type": "table"}, {"category_type": "equation_isolated", "ignore": True}]),
+                            ("d", [{"category_type": "equation_isolated"}]))]
+
+
+def test_cdm_results_are_read_back_per_page_and_its_rates_are_the_suites_averages(tmp_path):
+    truth = _cdm_results(tmp_path / "result")
+    rows = read_cdm_results(tmp_path / "result", SAVE, {p: f"{p}.png" for p in "abcd"}, truth)
+    a, b, c, d = rows
+    assert a == {"page_id": "a", "formula_cdm_n": 3, "formula_cdm_sum": 1.5, "formula_cdm_page": 0.5,
+                 "formula_cdm_pages": 1, "formula_cdm_zeros": 1, "formula_cdm_errors": 1, "match_fallback": None}
+    # b: a formula of the ground truth the suite has no sample of counts as a page of 0, as in the suite's page mean
+    assert b == {"page_id": "b", "formula_cdm_n": None, "formula_cdm_sum": None, "formula_cdm_page": 0.0,
+                 "formula_cdm_pages": 1, "formula_cdm_zeros": None, "formula_cdm_errors": None, "match_fallback": None}
+    assert {k: v for k, v in c.items() if v is not None} == {"page_id": "c"}
+    assert (d["formula_cdm_page"], d["formula_cdm_zeros"], d["match_fallback"]) == (0.9, 0, "page_timeout")
+    rates = _entry(CDM_SCORER)["rates"]
+    assert set(rates) == {"omnidocbench_formula_cdm", "omnidocbench_formula_cdm_sample"}
+    assert all(set(spec["numerator"]) | set(spec["denominator"]) <= set(a) for spec in rates.values())
+    assert _rate(rows, rates["omnidocbench_formula_cdm"]) == pytest.approx((0.5 + 0.0 + 0.9) / 3)
+    assert _rate(rows, rates["omnidocbench_formula_cdm_sample"]) == pytest.approx(2.4 / 4)
 
 
 def test_a_missing_result_file_is_an_error(tmp_path):
@@ -153,17 +179,18 @@ def test_the_config_the_command_and_the_environment(tmp_path, monkeypatch):
     assert cfg["metrics"]["table"] == {"metric": ["TEDS", "Edit_dist"], "teds_timeout_sec": 120}
     assert cfg["dataset"]["ground_truth"] == {"data_path": "/x/truth.json"}
     assert cfg["dataset"]["match_method"] == "quick_match"
-    assert odb.config("t", "p", 120, cdm=True)["end2end_eval"]["metrics"]["display_formula"]["metric"] == \
-        ["Edit_dist", "CDM"]
+    # with CDM the suite computes the display formulas' CDM and nothing else
+    assert odb.config("t", "p", 120, cdm=True)["end2end_eval"]["metrics"] == {"display_formula": {"metric": ["CDM"]}}
     assert odb.save_name("/x/predictions") == SAVE
     assert odb.command("/suite", "/work/config.yaml", "3.10", "2026-01-01") == [
         "uv", "run", "--project", "/suite", "--python", "3.10", "--exclude-newer", "2026-01-01",
         "python", "/suite/pdf_validation.py", "--config", "/work/config.yaml"]
-    changing = {"OMNIDOCBENCH_TEDS_TIMEOUT_SEC", "FORMULA_CROSS_NORM", "CDM_COLOR_TOL", "VIRTUAL_ENV"}
-    for name in changing | {"OMNIDOCBENCH_TEDS_WORKERS", "CDM_TEXLIVE_ROOT"}:
+    changing = {"OMNIDOCBENCH_TEDS_TIMEOUT_SEC", "FORMULA_CROSS_NORM", "CDM_COLOR_TOL", "CDM_CJK_FONT", "VIRTUAL_ENV"}
+    kept = {"OMNIDOCBENCH_TEDS_WORKERS", "CDM_TEXLIVE_ROOT", "CDM_SAVE_VIS"}
+    for name in changing | kept:
         monkeypatch.setenv(name, "1")
     env = odb.environment()
-    assert {"OMNIDOCBENCH_TEDS_WORKERS", "CDM_TEXLIVE_ROOT", "PATH"} <= set(env) and not changing & set(env)
+    assert kept | {"PATH"} <= set(env) and not changing & set(env)
 
 
 def test_the_suite_is_pinned_by_a_commit_and_cached(tmp_path, monkeypatch):
@@ -185,8 +212,66 @@ def test_the_scorer_fills_the_page_slot_and_refuses_an_export_without_its_pages(
     (tmp_path / "export" / "truth.json").write_text("[]")
     with pytest.raises(ValueError, match="lacks the ground truth"):
         scorer.score(PageExport(str(tmp_path / "export"), ("p1",), str(tmp_path / "work")))
-    with pytest.raises(ValueError, match="auto, true or false"):
-        OmniDocBenchEnd2End(**{**settings, "cdm": "yes"})
+
+
+def test_cdm_is_one_scorer_and_everything_else_another():
+    plain, cdm = _entry(), _entry(CDM_SCORER)
+    assert (plain["settings"]["cdm"], cdm["settings"]["cdm"]) == (False, True)
+    assert cdm["slot"] == "page" and cdm["implementation"] == plain["implementation"]
+    pin = ("repository", "commit", "python", "exclude_newer", "export")
+    assert {k: plain["settings"][k] for k in pin} == {k: cdm["settings"][k] for k in pin}
+    assert not set(plain["rates"]) & set(cdm["rates"])
+    assert OmniDocBenchEnd2End(**cdm["settings"]).cdm is True and OmniDocBenchEnd2End(**plain["settings"]).cdm is False
+    # the selection is explicit: no value that lets the machine decide, and no default
+    for value in ("auto", "true", None, 1):
+        with pytest.raises(ValueError, match="cdm is true or false"):
+            OmniDocBenchEnd2End(**{**plain["settings"], "cdm": value})
+    with pytest.raises(TypeError, match="cdm"):
+        OmniDocBenchEnd2End(**{k: v for k, v in plain["settings"].items() if k != "cdm"})
+
+
+def _one_page_export(folder: Path) -> PageExport:
+    (folder / "predictions").mkdir(parents=True)
+    (folder / "predictions" / "p1.md").write_text("", encoding="utf-8")
+    (folder / "truth.json").write_text(json.dumps([{"page_info": {"image_path": "p1.png"}, "layout_dets": []}]))
+    return PageExport(str(folder), ("p1",), str(folder.parent / "work"))
+
+
+def test_cdm_without_its_toolchain_fails_and_names_what_is_missing(tmp_path, monkeypatch):
+    (tmp_path / "bin").mkdir()
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))                   # nothing is installed
+    monkeypatch.setenv("LINECASTER_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(odb, "TEX_FOLDERS", ())
+    for name in odb.TEX:
+        monkeypatch.delenv(name, raising=False)
+    assert len(odb.missing_programs()) == 4
+    scorer = OmniDocBenchEnd2End(**_entry(CDM_SCORER)["settings"])
+    with pytest.raises(ToolchainError) as raised:
+        scorer.score(_one_page_export(tmp_path / "export"))
+    message = str(raised.value)
+    assert all(f"{program} is not on PATH" in message for program in odb.CDM_PROGRAMS)
+    assert "computes nothing else" in message
+    assert not (tmp_path / "cache").exists() and not (tmp_path / "work").exists()      # it failed before any work
+
+    # ImageMagick 6 under the name of 7's command is refused too; a named TeX installation is the suite's to check
+    fake = tmp_path / "bin" / "magick"
+    fake.write_text("#!/bin/sh\necho 'Version: ImageMagick 6.9.11-60 Q16'\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("CDM_TEXLIVE_ROOT", str(tmp_path / "texlive"))
+    missing = odb.missing_programs()
+    assert len(missing) == 2 and "magick is not ImageMagick 7 (Version: ImageMagick 6.9.11-60 Q16)" in missing[0]
+    assert "gs is not on PATH" in missing[1]
+
+
+def test_without_cdm_no_toolchain_is_looked_for(tmp_path, monkeypatch):
+    def looked(*args, **kwargs):
+        raise AssertionError("the scorer without CDM looked for CDM's toolchain")
+
+    monkeypatch.setattr(odb, "missing_programs", looked)
+    monkeypatch.setattr(odb, "check_toolchain", looked)
+    monkeypatch.setattr(odb, "checkout", lambda repository, commit: (_ for _ in ()).throw(LookupError("fetch")))
+    with pytest.raises(LookupError, match="fetch"):                     # it goes on to fetch the suite
+        OmniDocBenchEnd2End(**_entry()["settings"]).score(_one_page_export(tmp_path / "export"))
 
 
 # ------------------------------------------------------------------------------------------ the suite itself
@@ -229,6 +314,11 @@ CROPS = [["Crop", "Field", "Yield"], ["Wheat", "Upper meadow", "Good"], ["Barley
          ["Oats", "Hill field", "Fair"]]
 ENERGY, MISREAD_ENERGY = r"E = \frac{1}{2} m v^{2} + m g h", r"E = \frac{1}{2} m v^{2} + m g k"
 MOMENTUM, AREA = r"p = m v + \int_{0}^{t} F d\tau", r"A = \pi r^{2} - \frac{a b}{2}"
+#: a formula and the same written another way, which prints alike: the subscript and the superscript in the other order
+SCRIPTS, SCRIPTS_REWRITTEN = r"y = x_{1}^{2} + \frac{a b}{2}", r"y = x^{2}_{1} + \frac{a b}{2}"
+#: ``AREA`` with ``\over`` for ``\frac``: it prints alike too, but the fraction's bar is another token to the suite's CDM
+AREA_OVER = r"A = \pi r^{2} - {a b \over 2}"
+SPEED = r"v = \frac{s}{t} \text{速度}"
 #: page id -> (the ground truth, the output; ``None``: the run lacks the page)
 PAGES = {
     "book_0001": ([("heading", ["Minutes of the meeting"]), FIRST, ("table", TABLE), SECOND, ("table", CROPS)],
@@ -238,9 +328,11 @@ PAGES = {
                    ("table", CROPS)]),
     "book_0002": ([SECOND, ("formula", ENERGY), THIRD], [SECOND, ("formula", MISREAD_ENERGY), THIRD]),
     "book_0003": ([FIRST, SECOND, THIRD], [SECOND, FIRST, THIRD]),                # read in another order
-    "book_0004": ([THIRD, ("formula", MOMENTUM), FIRST, ("formula", AREA), SECOND],
-                  [THIRD, ("formula", MOMENTUM), FIRST, ("formula", AREA), SECOND]),              # read as it is
-    "book_0005": ([FIRST, ("table", TABLE)], None),
+    "book_0004": ([THIRD, ("formula", MOMENTUM), FIRST, ("formula", SCRIPTS), SECOND],
+                  [THIRD, ("formula", MOMENTUM), FIRST, ("formula", SCRIPTS_REWRITTEN), SECOND]),  # read as it is
+    "book_0005": ([FIRST, ("table", TABLE), ("formula", MOMENTUM)], None),
+    "book_0006": ([FIRST, ("formula", SPEED), SECOND, ("formula", AREA)],         # a formula with CJK text
+                  [FIRST, ("formula", SPEED), SECOND, ("formula", AREA_OVER)]),
 }
 
 
@@ -255,7 +347,7 @@ def _export(folder: Path) -> tuple[str, ...]:
 
     truth = {pid: row(pid, "ground_truth", gt) for pid, (gt, _) in PAGES.items()}
     run = {pid: row(pid, "ocr_new", out) for pid, (_, out) in PAGES.items() if out is not None}
-    assert export(folder, truth, run) == {"pages": 5, "missing": 1, "failed": 0}
+    assert export(folder, truth, run) == {"pages": 6, "missing": 1, "failed": 0}
     listing = [{"page_id": pid, "item_id": "book"} for pid in PAGES]         # as outside.write_export lists them
     (folder / "pages.json").write_text(json.dumps(listing), encoding="utf-8")
     return tuple(PAGES)
@@ -278,10 +370,10 @@ def test_the_suite_scores_an_export_and_the_rates_are_its_own_aggregates(tmp_pat
     work = tmp_path / "outside" / f"{SCORER}.work"
     assert all((r["level"], r["slot"], r["scorer"], r["item_id"]) == ("page", "page", SCORER, "book") for r in rows)
     by_page = {r["page_id"]: r for r in rows}
-    assert tuple(by_page) == pages and all(r["formula_metric"] in ("edit", "cdm") for r in rows)
+    assert tuple(by_page) == pages and not any("cdm" in key or key == "formula_metric" for r in rows for key in r)
     print(json.dumps(rows, indent=1))
 
-    one, two, three, four, five = (by_page[p] for p in pages)
+    one, two, three, four, five, six = (by_page[p] for p in pages)
     # 1: a heading and a paragraph read right, a paragraph with two letters misread; a table with two cells
     # misread and a table read right
     assert one["text_n"] == 3 and one["text_edits"] == 2 and 0 < one["text_edit_page"] < 0.05
@@ -294,10 +386,12 @@ def test_the_suite_scores_an_export_and_the_rates_are_its_own_aggregates(tmp_pat
     # 3 and 4: the same paragraphs, read in another order and in the ground truth's
     assert three["text_edits"] == 0 and three["order_edit_page"] > 0 and three["order_length"] == 3
     assert (four["text_edits"], four["order_edit_page"], four["order_edits"]) == (0, 0, 0)
-    assert (four["formula_n"], four["formula_edits"], four["formula_edit_page"]) == (2, 0, 0)
-    # 5: the run lacks the page: all of its text and its table are missed
+    # 4 also: a formula written another way than the ground truth's is edits to the edit distance
+    assert four["formula_n"] == 2 and four["formula_edits"] > 0 and four["formula_edit_page"] > 0.1
+    # 5: the run lacks the page: all of its text, its table and its formula are missed
     assert five["text_edit_page"] == 1 and five["table_teds_n"] == 1 and five["table_teds_page"] == 0
-    assert five["teds_timeouts"] == 0
+    assert (five["teds_timeouts"], five["formula_n"], five["formula_edit_page"]) == (0, 1, 1)
+    assert six["formula_n"] == 2 and six["formula_edits"] > 0
 
     # the entry's rates are the suite's own aggregates of the same pages
     own = json.loads((work / "result" / f"{SAVE}_metric_result.json").read_text(encoding="utf-8"))
@@ -320,16 +414,10 @@ def test_the_suite_scores_an_export_and_the_rates_are_its_own_aggregates(tmp_pat
     # the fixture tells the suite's two ways of averaging apart: by page and by sample
     assert rate["table_teds"] < rate["table_teds_sample"] and rate["formula_edit"] > rate["formula_edit_sample"]
     assert rate["text_edit"] > rate["text_edit_whole"] > rate["text_edit_sample"]
-    if rows[0]["formula_metric"] == "cdm":
-        formula = own["display_formula"]
-        assert rate["formula_cdm"] == pytest.approx(formula["page"]["CDM"]["ALL"], abs=1e-12)
-        assert rate["formula_cdm_sample"] == pytest.approx(formula["all"]["CDM"]["all"], abs=1e-12)
-    else:
-        assert rate["formula_cdm"] is None and rate["formula_cdm_sample"] is None
-
     # what a run keeps beside the suite's own files: the command, the pin, the resolved environment
     record = json.loads((work / "run.json").read_text(encoding="utf-8"))
     assert record["commit"] == entry["settings"]["commit"] and record["command"][:2] == ["uv", "run"]
+    assert record["cdm"] is False and "toolchain" not in record
     print(json.dumps(record, indent=1))
     assert "apted==1.0.3" in (work / "environment.txt").read_text(encoding="utf-8").lower()
     assert (work / "suite.log").stat().st_size > 0
@@ -344,7 +432,64 @@ def test_a_teds_timeout_is_counted_on_its_page_and_scored_zero(tmp_path):
     work = tmp_path / "omnidocbench.work"
     rows = OmniDocBenchEnd2End(**settings).score(PageExport(str(tmp_path / "omnidocbench"), pages, str(work)))
     by_page = {r["page_id"]: r for r in rows}
-    assert [by_page[p]["teds_timeouts"] for p in pages] == [2, None, None, None, 1]
+    assert [by_page[p]["teds_timeouts"] for p in pages] == [2, None, None, None, 1, None]
     assert by_page["book_0001"]["table_teds_page"] == 0 and by_page["book_0001"]["table_teds_structure_page"] == 0
     assert by_page["book_0001"]["table_edit_page"] > 0                  # the table's edit distance has no timeout
     assert list((work / "logs" / "timeout_inputs").glob("teds_timeout_*.json"))
+
+
+def _cdm_toolchain():
+    """Skips a test of CDM where its programs are not installed, saying which."""
+    missing = odb.missing_programs()
+    if missing:
+        pytest.skip("CDM's toolchain is not installed: " + "; ".join(missing))
+
+
+@suite
+@pytest.mark.network
+@pytest.mark.slow
+def test_the_suite_scores_formulas_by_cdm_and_the_rates_are_its_own_aggregates(tmp_path):
+    import gzip
+
+    from linecaster.evaluation.outside import run_here
+
+    _cdm_toolchain()
+    entry = _entry(CDM_SCORER)
+    pages = _export(tmp_path / "prepared" / entry["settings"]["export"])
+    assert run_here([CDM_SCORER], tmp_path / "prepared", tmp_path / "outside" / "omnidocbench.jsonl.gz") == len(pages)
+    with gzip.open(tmp_path / "outside" / "omnidocbench.jsonl.gz", "rt", encoding="utf-8") as fh:
+        rows = [json.loads(line) for line in fh]
+    work = tmp_path / "outside" / f"{CDM_SCORER}.work"
+    print(json.dumps(rows, indent=1))
+    values = ("formula_cdm_n", "formula_cdm_sum", "formula_cdm_page", "formula_cdm_pages", "formula_cdm_zeros",
+              "formula_cdm_errors", "match_fallback")
+    assert all(set(r) == {"level", "slot", "scorer", "item_id", "page_id", *values} for r in rows)
+    one, two, three, four, five, six = rows
+    assert [r["formula_cdm_n"] for r in rows] == [None, 1, None, 2, 1, 2]
+    assert all(r["formula_cdm_page"] is None and r["formula_cdm_pages"] is None for r in (one, three))
+    # 2: one letter of the formula misread
+    assert 0.8 < two["formula_cdm_page"] < 1 and two["formula_cdm_zeros"] == 0
+    # 4: a formula as the ground truth writes it, and one written another way that prints the same (its edit
+    # distance is above 0, test above): both (near) 1
+    assert four["formula_cdm_sum"] >= 1.98 and four["formula_cdm_page"] >= 0.99
+    # 5: the run lacks the page: its formula has no counterpart
+    assert (five["formula_cdm_page"], five["formula_cdm_zeros"], five["formula_cdm_errors"]) == (0, 1, 0)
+    # 6: a formula with CJK text, set with the CJK package: 1. And one with \over for \frac: every glyph is
+    # matched but the fraction's bar, a token of another name to the suite's CDM
+    assert 1.85 <= six["formula_cdm_sum"] < 2 and six["formula_cdm_zeros"] == 0
+    assert all(r["formula_cdm_errors"] in (0, None) for r in rows)
+
+    own = json.loads((work / "result" / f"{SAVE}_metric_result.json").read_text(encoding="utf-8"))
+    assert set(own) - {"match_debug"} == {"display_formula"}             # the suite computed nothing else
+    rate = {name.removeprefix("omnidocbench_"): _rate(rows, spec) for name, spec in entry["rates"].items()}
+    print(json.dumps(rate, indent=1))
+    formula = own["display_formula"]
+    assert rate["formula_cdm"] == pytest.approx(formula["page"]["CDM"]["ALL"], abs=1e-12)
+    assert rate["formula_cdm_sample"] == pytest.approx(formula["all"]["CDM"]["all"], abs=1e-12)
+    assert rate["formula_cdm"] != pytest.approx(rate["formula_cdm_sample"], abs=1e-3)     # by page, by sample
+
+    record = json.loads((work / "run.json").read_text(encoding="utf-8"))
+    print(json.dumps(record, indent=1))
+    assert record["cdm"] is True and "ImageMagick 7." in record["toolchain"]["magick_version"]
+    assert record["toolchain"]["pdflatex_version"].startswith("pdfTeX")
+    assert (work / "toolchain" / "check.png").stat().st_size > 0
