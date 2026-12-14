@@ -2079,7 +2079,7 @@ one subject each and link to the page that explains it.</p>
 </tr>
 <tr>
 <td><strong>benchmark</strong></td>
-<td>A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the lanes and the metrics.</td>
+<td>A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the lanes and the scorers.</td>
 </tr>
 <tr>
 <td><strong>evaluation</strong></td>
@@ -2099,7 +2099,23 @@ one subject each and link to the page that explains it.</p>
 </tr>
 <tr>
 <td><strong>kind of implementation</strong></td>
-<td>How a scorer's measure is computed: <code>reference</code> (its authors' code, run as it is in its own environment), <code>library</code> (a maintained package that implements the definition) or <code>native</code> (linecaster's own, tested equal to a reference or saying why there is none).</td>
+<td>Where a scorer's number comes from, in the order of preference: <code>reference</code> (the outside code run as it is, in its own environment), <code>library</code> (the part of the outside code that computes the measure, imported), <code>optimization</code> (linecaster's own faster version of one of those, with a test that shows it equal and every difference stated) or <code>definition</code> (a paper's or specification's formula implemented where no code exists).</td>
+</tr>
+<tr>
+<td><strong>recall</strong>, <strong>over-extraction</strong></td>
+<td>Two word scores a public OCR leaderboard reports, computed by its own code (the scorers <code>recall</code> and <code>over-extraction</code>): the share of the ground truth's body words found in the output, and the share of the output's words that are not in the ground truth's full text.</td>
+</tr>
+<tr>
+<td><strong>rate</strong></td>
+<td>A number of a scoring over many pages or elements: a scorer's values summed and divided as its entry says (<code>cer</code>, <code>teds</code>, <code>recall</code>). A rate has a name of its own, and a rate of a text, an element or a table also names the text and the lane (<code>cer_full_diplomatic</code>).</td>
+</tr>
+<tr>
+<td><strong>value</strong> (of a score record)</td>
+<td>One number a scorer gives for one comparison (substitutions, a table's TEDS, the words found). Rates are computed from values and never stored.</td>
+</tr>
+<tr>
+<td><strong>summary</strong> (of a page)</td>
+<td>What a scoring keeps of a page besides its score records: whether the run lacks it or failed on it, its slices and profile, and, where a benchmark asks, the words per content role (<code>role_words</code>) and the role confusion of regions (<code>confusion</code>).</td>
 </tr>
 <tr>
 <td><strong>toolchain</strong></td>
@@ -2299,7 +2315,7 @@ one subject each and link to the page that explains it.</p>
 </tr>
 <tr>
 <td><strong>tokenizer</strong></td>
-<td>How the word metrics cut a text into words (<code>uax29</code>, <code>whitespace</code>, <code>characters</code>). A model's tokenizer is always written "the model's tokenizer".</td>
+<td>How a text is cut into words for a scorer of words or a page's role words (<code>uax29</code>, <code>whitespace</code>, <code>characters</code>). A model's tokenizer is always written "the model's tokenizer".</td>
 </tr>
 </tbody>
 </table>

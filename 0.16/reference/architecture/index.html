@@ -1729,7 +1729,7 @@ built on top of it.</p>
 </tr>
 <tr>
 <td><code>linecaster.evaluation</code></td>
-<td>scoring: lanes, the scorer API (<code>linecaster.evaluation.api</code>: the slots and their comparisons) and the native scorers (<code>linecaster.evaluation.scorers</code>), elements, benchmarks, score records, evidence records, ground-truth tools</td>
+<td>scoring: lanes, the scorer API (<code>linecaster.evaluation.api</code>: the slots and their comparisons) and linecaster's own scorers (<code>linecaster.evaluation.scorers</code>), elements, benchmarks, score records, evidence records, ground-truth tools</td>
 </tr>
 <tr>
 <td><code>linecaster.serving</code></td>
@@ -1869,13 +1869,13 @@ linecaster's catalog. They import from linecaster only <code>linecaster.data</co
 with a range of linecaster releases, and their tests in <code>engines/&lt;engine&gt;/tests/</code> (<a href="../catalog/#engines">catalog</a>).</p>
 <h2 id="scorer-packages">Scorer packages<a class="headerlink" href="#scorer-packages" title="Permanent link">&para;</a></h2>
 <p>A scorer is a catalog entry with a slot (<a href="../evaluation/#scorers">evaluation</a>). linecaster's own scorers are classes
-in <code>linecaster.evaluation.scorers</code> and run in the scoring process. A reference scorer runs its authors' code, and a
+in <code>linecaster.evaluation.scorers</code> and run in the scoring process. A reference scorer runs outside code as it is, and a
 <strong>scorer package</strong> hosts it, as an engine package hosts engines: <code>scorers/&lt;name&gt;/</code>, each its own package
-(<code>linecaster-dinglehopper</code>, <code>linecaster-omnidocbench</code>) with an environment of its own
+(<code>linecaster-dinglehopper</code>, <code>linecaster-omnidocbench</code>, <code>linecaster-wordrecall</code>) with an environment of its own
 (<code>environments/linecaster-&lt;name&gt;.py</code>). A scorer class has a <code>slot</code> and <code>score(comparison)</code>, is built from its
 entry's settings, and is registered under its name in the entry-point group <code>linecaster.scorers</code>
 (<code>"dinglehopper.cer" = "linecaster_dinglehopper:DinglehopperCer"</code>), the name its catalog entry gives as
-<code>implementation.scorer</code>. A scorer package holds the adapter only: the reference code comes at the exact version the
+<code>implementation.scorer</code>. A scorer package holds the adapter only: the outside code comes at the exact version the
 entry names, and the entries are in linecaster's catalog. It imports from linecaster only <code>linecaster.data</code> and the
 scorer API (<code>linecaster.evaluation.api</code>: <code>SLOTS</code>, the comparisons <code>TextPair</code>, <code>ElementGroup</code>, <code>TablePair</code>,
 <code>FormulaPair</code>, <code>Order</code> and <code>PageExport</code>, the <code>Scorer</code> protocol); <code>tests/test_import_rule.py</code> reads the packages with
@@ -1897,8 +1897,11 @@ scripts (<code>tests/test_engines_catalog.py</code>, <code>tests/test_page_engin
 component passes the conformance checks of <code>linecaster.testing</code> (<code>check_engine</code>: the engine protocol; <code>check_component</code>:
 the contract against what the component does to sample pages, <code>to_dict()</code>, pickling, <code>warm_up()</code>, failed pages).</p>
 <p>A scorer package's tests run in an environment that has the package (<code>uv run tests/test_dinglehopper_scorers.py</code>
-installs <code>linecaster-dinglehopper</code> and runs <code>scorers/dinglehopper/tests/</code>), and <code>uv run tests/test_teds_reference.py</code>
-holds the native table scorers against the reference implementation of TEDS, with that code's own dependencies.</p>
+installs <code>linecaster-dinglehopper</code> and runs <code>scorers/dinglehopper/tests/</code>). Two uv scripts hold linecaster's own
+scorers against the outside code their entries name, with that code's own dependencies: <code>uv run
+tests/test_teds_reference.py</code> (the table scorers against the TEDS paper's code) and <code>uv run
+tests/test_scorer_references.py</code> (the scorers that equal a library function). Both are skipped in the core
+environment (<a href="../evaluation/#checking-scorers-linecaster-scorers-check">evaluation</a>).</p>
 <p>An engine package's tests run in an environment that has the engine: <code>uv run tests/test_engines_catalog.py
 engines/&lt;engine&gt;/tests</code>. <code>tests/test_engines_catalog.py</code> holds kraken, PaddleX and Tesseract for the catalog's
 line-recognizer presets.</p>
@@ -1980,7 +1983,7 @@ script can run a template in its own environment with its own defaults
 </tr>
 <tr>
 <td><code>linecaster-&lt;package&gt;.py</code></td>
-<td>a scorer package and the core: <code>dinglehopper</code>, <code>omnidocbench</code></td>
+<td>a scorer package and the core: <code>dinglehopper</code>, <code>omnidocbench</code>, <code>wordrecall</code></td>
 </tr>
 </tbody>
 </table>
@@ -2052,7 +2055,7 @@ in <code>tests/test_scripts.py</code> (<code>TORCH</code>), so it changes only o
 <td>its own, with torchvision 0.26.0: <code>falcon-perception</code> compiles its model with <code>torch.compile</code> on the release it is developed on (its lock), and not on 2.13</td>
 </tr>
 <tr>
-<td><code>environments/linecaster-pipeline.py</code>, <code>linecaster-tesseract.py</code>, <code>linecaster-indra.py</code>, <code>linecaster-services.py</code>, <code>linecaster-dinglehopper.py</code>, <code>linecaster-omnidocbench.py</code>, <code>tests/test_line_recognizers.py</code>, linecaster's own (<code>uv.lock</code>)</td>
+<td><code>environments/linecaster-pipeline.py</code>, <code>linecaster-tesseract.py</code>, <code>linecaster-indra.py</code>, <code>linecaster-services.py</code>, <code>linecaster-dinglehopper.py</code>, <code>linecaster-omnidocbench.py</code>, <code>linecaster-wordrecall.py</code>, <code>tests/test_line_recognizers.py</code>, linecaster's own (<code>uv.lock</code>)</td>
 <td>none</td>
 <td>nothing there needs it</td>
 </tr>

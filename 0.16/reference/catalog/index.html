@@ -2617,15 +2617,19 @@ version output must match; and a <code>probe</code> (files its <code>kpsewhich</
 </tr>
 <tr>
 <td><code>metric</code></td>
-<td>the measure: its <code>name</code>, its <code>definition</code> in a sentence, and <code>sources</code>, the paper or specification that defines it, each as a citation or URL</td>
+<td>the measure: its <code>name</code>, its <code>definition</code> in a sentence, and <code>sources</code>, the paper, specification or code that defines it, each as a citation or URL (at least one; a definition's with the section)</td>
 </tr>
 <tr>
 <td><code>implementation</code></td>
-<td>the code that computes it: <code>kind</code> (<code>reference</code>, <code>library</code> or <code>native</code>), and by kind the fields below</td>
+<td>the code that computes it: <code>kind</code> (<code>reference</code>, <code>library</code>, <code>optimization</code> or <code>definition</code>, in the order of preference), and by kind the fields below</td>
 </tr>
 <tr>
 <td><code>settings</code></td>
 <td>the implementation's settings, given to its class as keyword arguments</td>
+</tr>
+<tr>
+<td><code>requires</code></td>
+<td>the toolchains it needs installed, by id</td>
 </tr>
 <tr>
 <td><code>rates</code></td>
@@ -2650,28 +2654,52 @@ version output must match; and a <code>probe</code> (files its <code>kpsewhich</
 <td><code>package</code> (the scorer package that hosts it), <code>scorer</code> (the package's name for it: its entry point in the group <code>linecaster.scorers</code>) and <code>reference</code> (what is run, at its exact version: a distribution and its version, or a repository at a commit)</td>
 </tr>
 <tr>
-<td><code>kind: library</code>, <code>kind: native</code></td>
-<td><code>class</code> (<code>module:Class</code> in linecaster)</td>
+<td><code>kind: library</code></td>
+<td><code>class</code> (<code>module:Class</code> in linecaster, which wraps the outside function) and <code>reference</code> (the function it imports and the pinned package)</td>
 </tr>
 <tr>
-<td><code>kind: native</code></td>
-<td>also <code>equal_to</code> (the reference a test shows it equal to: a scorer id, or code at a commit) with <code>differs</code> (where it departs from that reference and why); or <code>differs</code> alone, which then says why there is no reference to be equal to</td>
+<td><code>kind: optimization</code></td>
+<td><code>class</code>; <code>equal_to</code> (what it is tested equal to: a scorer id, or outside code at a version); <code>test</code> (the test that shows it, a file of the repository); <code>differs</code> (where it departs from what it equals, and why)</td>
+</tr>
+<tr>
+<td><code>kind: definition</code></td>
+<td><code>class</code>; <code>formula</code> (the formula as its source states it); <code>differs</code> (that no code is known, and what the source leaves open); <code>test</code> (the test of the source's worked examples)</td>
 </tr>
 </tbody>
 </table>
+<p>Scoring is outsourced, and the kinds are the order in which an entry ties its number to an outside reference: the
+outside code run as it is; the part of it that computes the measure, imported; linecaster's own faster version of
+one of the two, shown equal by a test; and only where no code exists, a paper's or a specification's formula
+(<a href="../evaluation/#kinds-of-implementation">evaluation</a>).</p>
 <p>The Markdown file is required: it says what a row holds and what the entry's fields cannot.
-<code>linecaster catalog verify</code> checks that a <code>class</code> can be imported and fills the entry's slot, that an <code>equal_to</code>
-that is an id names a scorer, and that no two scorers share a rate's name. The shipped scorers are listed with their
-slots and kinds in the <a href="../evaluation/#the-shipped-scorers">evaluation reference</a>.</p>
+<code>linecaster catalog verify</code> checks that:</p>
+<ul>
+<li>every toolchain an entry requires is a toolchain of the catalog;</li>
+<li>a <code>class</code> can be imported and fills the entry's slot;</li>
+<li>an <code>equal_to</code> that is an id names a scorer, and the chain of optimizations from it ends at outside code: it
+  comes back to no scorer of the chain and reaches no definition;</li>
+<li>a <code>test</code> is a file of the repository;</li>
+<li>no two scorers share a rate's name. The shipped scorers are listed with their
+slots and kinds in the <a href="../evaluation/#the-shipped-scorers">evaluation reference</a>.</li>
+</ul>
 <p><strong>Adding a scorer:</strong></p>
 <ol>
-<li>Find the published definition and its reference code. A measure without a published definition is no scorer.</li>
-<li>Where the reference code can run per page, host it: a scorer package (<code>scorers/&lt;name&gt;/</code>) with the adapter class,
-   its entry point in <code>linecaster.scorers</code> and its environment (<code>environments/linecaster-&lt;name&gt;.py</code>), and an entry
-   of <code>kind: reference</code> that names the exact version. The reference code is never copied into the repository.</li>
-<li>A native implementation is a class in <code>linecaster.evaluation.scorers</code> with the slot as its <code>slot</code> and a <code>score</code>
-   method (<a href="../evaluation/#slots">slots</a>). Its entry names <code>equal_to</code>, and a test shows the two equal and pins each
-   difference <code>differs</code> names. Where no reference code exists, <code>differs</code> says so and there is no <code>equal_to</code>.</li>
+<li>Find the published definition and the outside code that computes it. A measure without a published definition
+   is no scorer. Then take the first kind that fits, in the order of preference.</li>
+<li><strong><code>reference</code>.</strong> Where the outside code can run and gives values per page, host it: a scorer package
+   (<code>scorers/&lt;name&gt;/</code>) with the adapter class, its entry point in <code>linecaster.scorers</code> and its environment
+   (<code>environments/linecaster-&lt;name&gt;.py</code>), and an entry that names the exact version. The outside code is never
+   copied into the repository.</li>
+<li><strong><code>library</code>.</strong> Where the whole cannot take what linecaster prepares or gives no value per page, import the part
+   that computes the measure: a class in linecaster that wraps the function, and an entry that names the function
+   and the pinned package.</li>
+<li><strong><code>optimization</code>.</strong> linecaster's own faster version, only of code of the first two kinds: a class in
+   <code>linecaster.evaluation.scorers</code> with the slot as its <code>slot</code> and a <code>score</code> method
+   (<a href="../evaluation/#slots">slots</a>). Its entry names what it equals, and the test it names shows the two equal and
+   pins each difference <code>differs</code> states.</li>
+<li><strong><code>definition</code>.</strong> Only where no code exists: the formula of the paper or specification implemented as such a
+   class. The entry cites the section and states the formula, <code>differs</code> says that no code is known and what the
+   source leaves open, and the test uses the source's worked examples where it gives any.</li>
 <li>Write the entry and its Markdown, then <code>linecaster catalog index</code>.
    <code>linecaster.testing.check_scorer</code> and <code>linecaster scorers check</code> test it
    (<a href="../evaluation/#checking-scorers-linecaster-scorers-check">checking scorers</a>).</li>
@@ -2728,8 +2756,10 @@ content (<code>canonical_sha256</code>):</p>
 <li><strong>a normalization's</strong>: its rule; <strong>a strategy's</strong>: its normalizations, each with its hash, and its use;</li>
 <li><strong>a vocabulary's</strong>: everything but its <code>description</code> and <code>provenance</code> (a definition is what a model tagger is
   shown, so a changed definition is a change of behaviour);</li>
-<li><strong>a scorer's</strong>: its slot, its implementation (all but <code>differs</code>), its settings and its rates; not the measure's
-  description or the prose. A score record, an evidence record and a benchmark's hash name each scorer with this
+<li><strong>a scorer's</strong>: what computes the number: its slot, the class that runs in the scoring process or the outside
+  code a scorer package runs (<code>package</code>, <code>scorer</code>, <code>reference</code>), its settings, its rates and each toolchain it
+  requires with that toolchain's hash. How the entry is labelled is no part of it: its <code>kind</code>, <code>equal_to</code>, <code>test</code>,
+  <code>formula</code> and <code>differs</code>, the measure's description and the prose. A score record, an evidence record and a benchmark's hash name each scorer with this
   hash.</li>
 </ul>
 <p><code>linecaster catalog index</code> writes every entry's hash to <code>catalog.index</code> (committed, never edited by hand);

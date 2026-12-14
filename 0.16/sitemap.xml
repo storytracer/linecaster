@@ -724,6 +724,12 @@
         <loc>https://storytracer.github.io/linecaster/0.16/catalog/scorers/order-kendall/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.16/catalog/scorers/over-extraction/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.16/catalog/scorers/recall/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.16/catalog/scorers/teds-structure/</loc>
       </url>
       <url>
