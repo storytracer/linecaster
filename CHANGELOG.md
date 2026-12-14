@@ -6,6 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.16.4 (2026-12-14)
+
+Footnotes can be compared where a page prints them, a worker slot is held by one process, and the first request
+through a proxy keeps its turn. Tried on an aarch64 and an x86_64 machine (NOTES.md).
+
 ### Added
 
 - **The policy `page-layers-footnotes-last`** puts footnotes and their continuations in the notes layer, and a
