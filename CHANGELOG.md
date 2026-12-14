@@ -6,11 +6,14 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.16.1 (2026-12-14)
+
 What linecaster prepares for a scorer no longer depends on how an output writes the same content: display formulas
 in any delimiters, formulas and elements with nothing in the matching lane, tables with empty cells left out, pipe
 tables, tags inside words and character references. Found by a downstream evaluation that scored its own ground
 truth in several written forms; each case is now a test on pages written for it, and a probe of `linecaster
-scorers check`.
+scorers check`. Scores change; nothing in a benchmark file or a command needs changing. Tried on an aarch64
+machine; not tried on an x86_64 machine (NOTES.md).
 
 ### Upgrade notes
 
