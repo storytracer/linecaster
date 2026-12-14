@@ -6,6 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.15.3 (2026-12-14)
+
+The table score is many times faster and gives the same numbers. Nothing to change. Tried on an aarch64 machine;
+not tried on an x86_64 machine (NOTES.md).
+
 ### Changed
 
 - **The table score is faster and gives the same numbers.** TEDS cuts each cell's text into its units once and
