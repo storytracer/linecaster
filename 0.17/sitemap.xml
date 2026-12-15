@@ -274,6 +274,9 @@
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/tessdata-fast/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/tessdata/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/unlimited-ocr-2/</loc>
       </url>
       <url>
@@ -665,6 +668,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/tesseract-best-thai/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/tesseract-eng-page/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/tesseract-fast-eng-page/</loc>

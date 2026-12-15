@@ -1386,7 +1386,7 @@
 <p><em>Engine · recognition · package <code>linecaster-tesseract</code></em></p>
 <p>linecaster engine for the recognition step: Tesseract 5 on the whole page, with its own page segmentation
 (mode 3), default engine mode and binarization, no resolution passed. <code>lang</code> is a tessdata language or script
-(<code>eng</code>, <code>deu+lat</code>, <code>script/Latin</code>), <code>data</code> <code>best</code> or <code>fast</code>. Returns Tesseract's blocks as regions,
+(<code>eng</code>, <code>deu+lat</code>, <code>script/Latin</code>), <code>data</code> <code>standard</code>, <code>best</code> or <code>fast</code>. Returns Tesseract's blocks as regions,
 its lines with their words, boxes and confidences, and its hOCR verbatim as the raw output.
 The language data: <code>weights</code> (a catalog pin; only its files) or <code>data</code>'s newest pin in the catalog.</p>
 <table>
@@ -1434,14 +1434,15 @@ The language data: <code>weights</code> (a catalog pin; only its files) or <code
 </tr>
 <tr>
 <td><code>data</code></td>
-<td><code>Literal['best', 'fast']</code></td>
-<td><code>'fast'</code></td>
-<td>tessdata_fast (integer, what distributions ship) or tessdata_best (float LSTM); with weights, the data set the pin belongs to</td>
+<td><code>Literal['standard', 'best', 'fast']</code></td>
+<td><code>'standard'</code></td>
+<td>the language data: standard (the tessdata repository, which tesserocr's README points to), best (tessdata_best, float LSTM) or fast (tessdata_fast, integer); with weights, the data set the pin belongs to</td>
 </tr>
 </tbody>
 </table>
 <h2 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
 <ul>
+<li><a href="../../presets/recognition/tesseract-eng-page/"><code>tesseract-eng-page</code></a></li>
 <li><a href="../../presets/recognition/tesseract-fast-eng-page/"><code>tesseract-fast-eng-page</code></a></li>
 </ul>
 
