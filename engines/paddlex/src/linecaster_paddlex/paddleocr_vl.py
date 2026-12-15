@@ -106,7 +106,7 @@ class PaddleOCRVLEngine:
 
     engine_id: ClassVar[str] = "paddlex.recognition.paddleocr-vl.v1"
     step = "recognition"
-    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["lines", "text", "markdown"]}
+    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["regions", "lines", "text", "markdown"]}
 
     class Options(BaseModel):
         model_config = ConfigDict(extra="forbid")

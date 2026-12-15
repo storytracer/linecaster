@@ -8,7 +8,7 @@ the tags; the first is `v0.1.0`.
 
 ### Changed outputs
 
-- **Six page presets no longer leave the model's own markup in the text.** The raw output stays verbatim; what
+- **Seven page presets no longer leave the model's own markup in the text.** The raw output stays verbatim; what
   changes is what is read from it:
   - `deepseek-ocr` and `deepseek-ocr-2`: each grounded block (`<|ref|>label<|/ref|><|det|>[[…]]<|/det|>`) is a
     region with the model's label, a content role and its box on the page image; its content is the region's lines,
@@ -24,6 +24,10 @@ the tags; the first is `v0.1.0`.
     and chart regions with their boxes and are not in the text.
   - `paddleocr-vl-1.8-doclayoutv4`: a block PaddleX centres for display is its content, and a picture's `<img>`
     placeholder is a picture region.
+  - `oxr-1.0`: the links the service writes for the crops of its pictures are picture regions, with the box of the
+    block that holds the link, and are not in the text.
+
+  The presets that now add picture regions say so in what they produce (`regions`).
 
   A score of these presets' text no longer counts markup as text. The presets' catalog hashes do not change (the
   hash covers a preset's settings, and these are its engine's reading of the answer); records written before keep

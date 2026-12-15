@@ -38,6 +38,7 @@ serve:
 capabilities:
   unit: page
   produces:
+  - regions
   - markdown
   - html
 provenance:

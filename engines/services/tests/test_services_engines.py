@@ -63,16 +63,24 @@ def test_falcon_swallowed_failure_and_token_cap():
 def _oxr(form):
     name, data = form["file"]
     w, h = Image.open(io.BytesIO(data)).size
-    return {"code": 0, "data": {"result": {"outputs": {"markdown": f"page {w}x{h}\n![](imgs/a.png)",
-                                                       "json": [{"type": "text"}]}},
+    return {"code": 0, "data": {"result": {"outputs": {
+        "markdown": f"page {w}x{h}\n\n![](outputs/page/imgs/0_3.png)\n\n*FIG. 4.*\n\n![](outputs/page/imgs/0_9.png)",
+        "json": {"pages": [{"page_num": 0, "blocks": [
+            {"idx": 0, "type": "Text", "bbox": [0, 0, 800, 20], "content": f"page {w}x{h}", "format": "markdown"},
+            {"idx": 1, "type": "Picture", "bbox": [100.5, 40.0, 700.0, 300.0],
+             "content": "![](outputs/page/imgs/0_3.png)", "format": "markdown"}]}]}}},
                                 "metadata": {"processing_time_ms": 5}}, "warnings": []}
 
 
 def test_oxr_conformance_and_request():
     with fake_service({"GET /docs": lambda b: {}, "POST /v1/parse/sync": _oxr}) as svc:
         out = check_engine(OxrRecognitionEngine, options={"endpoint": svc.url})
-        assert out.text == "page 800x400\n![](imgs/a.png)" and out.oxr__blocks_json == [{"type": "text"}]
-        assert out.outputs[0].content == out.text and out.oxr__warnings == [] and out.oxr__processing_ms == 5
+        # the links to the pictures' crops are picture regions, not text: the box is the block's that holds the link
+        assert out.text == "page 800x400\n\n*FIG. 4.*\n" and "imgs/0_3.png" in out.outputs[0].content
+        assert [(r.id, out.role(r.id), r.box) for r in out.regions] == [
+            ("picture_0", "picture", [100.5, 40.0, 599.5, 260.0]), ("picture_1", "picture", None)]
+        assert len(out.oxr__blocks_json["pages"][0]["blocks"]) == 2
+        assert out.oxr__warnings == [] and out.oxr__processing_ms == 5
         _, path, form = svc.requests[-1]
         assert path == "/v1/parse/sync" and form["api_key"] == "dummy"
         assert form["output_formats"] == ["markdown", "json"]                 # one field per format

@@ -156,14 +156,15 @@ def add_blocks(t: Transcription, annotator: int, output: int, blocks: list[Block
 
 def picture_placeholders(t: Transcription, annotator: int, output: int, pattern: re.Pattern, prefix: str,
                          scale: int | None, labels: dict[str, str] | None = None,
-                         text: str | None = None) -> Transcription:
+                         text: str | None = None, box_of=None) -> Transcription:
     """``t`` with one line per text line of its raw output ``output`` (``l<i>``, no geometry, as
     ``linecaster.engines.chat.text_lines`` numbers them) without the picture placeholders ``pattern`` finds: each
     becomes a region without lines (``picture_<n>``; its role from ``labels`` by the pattern's group ``label``, else
     ``picture``), its box the pattern's groups ``x1``, ``y1``, ``x2``, ``y2`` on a page of ``scale`` x ``scale``
     until ``place`` (``None``: on the page image). A line that held only a placeholder is left out, with one of the
     empty lines around it. ``text``: the text to read in the output's place (the output with other markup taken
-    out, line for line)."""
+    out, line for line). ``box_of``: for a placeholder that does not write its box, a function from the match to
+    ``[x1, y1, x2, y2]`` or None (a region without a box)."""
     a, o = annotator, output
     regions: list[str] = []
     ids: list[str] = []
@@ -173,15 +174,18 @@ def picture_placeholders(t: Transcription, annotator: int, output: int, pattern:
     for i, text in enumerate((t.outputs[o].content if text is None else text).split("\n")):
         found = list(pattern.finditer(text))
         for m in found:
-            box = [float(m.group(k)) for k in ("x1", "y1", "x2", "y2")]
+            box = box_of(m) if box_of is not None else [float(m.group(k)) for k in ("x1", "y1", "x2", "y2")]
             label = (m.groupdict().get("label") or "image")
-            if not (all(0 <= v <= (scale or v) for v in box) and box[0] <= box[2] and box[1] <= box[3]):
+            if box is not None and not (all(0 <= v <= (scale or v) for v in box) and box[0] <= box[2]
+                                        and box[1] <= box[3]):
                 malformed.append(m.group(0))
                 continue
-            x1, y1, x2, y2 = box
             rid = f"picture_{len(regions)}"
-            t.add_region(a, rid, [x1, y1, x2 - x1, y2 - y1], [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], label=label,
-                         role=(labels or {}).get(label, "picture"), output=o)
+            geometry = {}
+            if box is not None:
+                x1, y1, x2, y2 = (float(v) for v in box)
+                geometry = {"box": [x1, y1, x2 - x1, y2 - y1], "polygon": [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]}
+            t.add_region(a, rid, label=label, role=(labels or {}).get(label, "picture"), output=o, **geometry)
             regions.append(rid)
         if found:
             text = re.sub(r"[ \t]{2,}", " ", pattern.sub("", text))
