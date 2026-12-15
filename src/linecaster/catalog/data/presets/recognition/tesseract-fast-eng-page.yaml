@@ -23,4 +23,4 @@ provenance:
   derived_from:
   - archive.org/developers/ocr.html (version 1.2 of 2023-02-23)
   created: 2026-12-15
-support: experimental
+support: legacy

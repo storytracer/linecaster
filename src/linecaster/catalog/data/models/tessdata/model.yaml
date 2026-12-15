@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: tessdata
+version: tessdata
+source:
+  kind: git
+  ref: https://github.com/tesseract-ocr/tessdata
+pins:
+- revision: ced78752cc61322fb554c280d13360b35b8684e4
+  pinned: 2026-12-15
+  files:
+    eng.traineddata: sha256:daa0c97d651c19fba3b25e81317cd697e9908c8208090c94c3905381c23fc047
+  card: upstream/ced78752cc61322fb554c280d13360b35b8684e4/README.md
+  card_sha256: sha256:f751f026aba2cf21be8d68296b42f20c0b6ee29504773e09d140708bc482212d
+  license_file: upstream/ced78752cc61322fb554c280d13360b35b8684e4/LICENSE
+license: Apache-2.0
+languages:
+- eng
+scripts:
+- Latn
+derived_from: []

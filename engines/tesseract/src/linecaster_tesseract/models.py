@@ -1,7 +1,8 @@
 """Tesseract's language data (``.traineddata``) from the tesseract-ocr repositories, pinned to a commit.
 
 ``best`` is tessdata_best (the most accurate LSTM models, float), ``fast`` tessdata_fast (integer,
-faster). A language is a code such as ``eng``, ``deu``, ``lat`` or ``frk`` or a script such as
+faster), ``standard`` the tessdata repository itself (the data tesserocr's README points to: the LSTM models with
+Tesseract's legacy engine's data besides). A language is a code such as ``eng``, ``deu``, ``lat`` or ``frk`` or a script such as
 ``script/Latin``; ``+`` combines several (``eng+lat``). The commits and the sha256 of the pinned files live in
 the catalog (``linecaster/catalog/data/models/tessdata-{best,fast}/model.yaml``): ``data`` resolves to its
 model document's newest pin, a preset passes its pin as ``weights``. Files land in
@@ -20,7 +21,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 #: the catalog's model document for each kind of tessdata
-MODEL_IDS = {"best": "tessdata-best", "fast": "tessdata-fast"}
+MODEL_IDS = {"best": "tessdata-best", "fast": "tessdata-fast", "standard": "tessdata"}
 
 
 @dataclass(frozen=True)

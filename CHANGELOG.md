@@ -6,6 +6,26 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **The preset `tesseract-eng-page`: Tesseract on the whole page as tesserocr runs it by default** (the
+  maintainer's decision for raw Tesseract, in place of a rebuild of a digitization service's setup). tesserocr 2.13.0
+  with its bundled Tesseract 5.5.4, `PyTessBaseAPI`'s defaults (`eng`, page segmentation mode 3, the default engine
+  mode, nothing else set), the image handed over as tesserocr's README does, and the standard tessdata repository's
+  language data, pinned as the new model `tessdata`. The page engine takes `data: standard` and makes it its default.
+
+### Changed outputs
+
+- **`linecaster-tesseract` runs tesserocr 2.13.0 (Tesseract 5.5.4) in place of 2.12.0 (5.5.3).** The line presets
+  (`tesseract-best-*`, `tesseract-fast-*`) read the same text as before on linecaster's test pages (NOTES.md).
+- **`tesseract-fast-eng-page` is `legacy`**, kept for runs that named it: the same setup as `tesseract-eng-page` but
+  with tessdata_fast. The page engine now hands Tesseract the image file as tesserocr's README does (decoded by the
+  wheel's own Leptonica) instead of pixels decoded by linecaster, so its text changes a little.
+
+### Fixed
+
+- `linecaster catalog pin --github` takes a repository whose README has no front matter.
+
 ## 0.17.0 (2026-12-15)
 
 The systems of a panel as their makers ship them: Tesseract and kraken on the whole page with their own

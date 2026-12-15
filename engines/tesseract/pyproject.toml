@@ -7,8 +7,9 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
     "linecaster>=0.17,<0.18",
-    # the wheels bundle Tesseract 5.5.3 and Leptonica on Linux (aarch64 and x86_64); no system packages
-    "tesserocr==2.12.0",
+    # the latest release: the wheels bundle Tesseract 5.5.4 and Leptonica 1.87.0 on Linux (aarch64 and x86_64); no
+    # system packages
+    "tesserocr==2.13.0",
     "numpy",
     "Pillow>=11",
     "regex",

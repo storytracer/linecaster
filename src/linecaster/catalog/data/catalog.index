@@ -79,6 +79,7 @@ presets:
   tesseract-best-japanese-vertical: sha256:be5fbc6153f73606a53dbc36488cf615219c1dd2c969c7085fba1064f0977250
   tesseract-best-latin: sha256:e95302f6f2514d210071ecbbf5c238080b2825bc566893141d268e7a68d55f9c
   tesseract-best-thai: sha256:abff86e3153ae648877eae52a69e480debc0de2dc06e7915ae2b0d1821f0dcdb
+  tesseract-eng-page: sha256:10374d32f9ed95e178fe152bf2f0e66ead133f82e16e575fa4643cc4f27bbf54
   tesseract-fast-eng: sha256:c06ef1dde3bfa8e236fc9f30ef24c0807b23bf3b678a6b9fcd970b1ef1b38c7c
   tesseract-fast-eng-page: sha256:4f2af3b6e2b754121e518e3b11385cbeaf097dbeb059e54e7e7d4a9032248bb9
   tesseract-fast-latin: sha256:99d2bffd0000dac6aea086209a5f03f407a32eee4967073350768548fc42d6a0
