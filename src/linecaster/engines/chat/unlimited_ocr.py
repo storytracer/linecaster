@@ -15,8 +15,12 @@ JSON of the class's dill pickle by reference, so no SGLang import here) with ``s
 **Unlimited-OCR-2 on vLLM** (``unlimited-ocr-2-vllm``): the ``dots`` request, its text part the prompt with the page
 marker and the image token written out (``<PAGE><image>Multi page parsing.``: vLLM refuses a request without one
 ``<PAGE><image>`` per page), and vLLM's page-count guard, registered at boot (``settings.logits_processor``) with
-its parameters per request (``settings.vllm_xargs``). vLLM has no counterpart of the makers' no-repeat n-gram
-guard for this model; its repetition detection applies as for every vLLM preset. The answer is read as SGLang's.
+its parameters per request (``settings.vllm_xargs``). vLLM 0.35 ships no no-repeat n-gram guard (the one of its
+DeepSeek-OCR support went with Model Runner V1), so the adapter brings one of the same rule
+(``linecaster.engines.chat.vllm_no_repeat_ngram``, a custom logits processor of vLLM's interface): ``serve_setup``
+writes it into a folder on the server's ``PYTHONPATH`` as the server starts, ``settings.logits_processors`` names
+it after the page-count guard, and the card's ``ngram_size`` and ``window_size`` go with every request. The answer
+is read as SGLang's.
 
 Unlimited-OCR-2 answers with layout blocks, ``<BLOCK>label[x1, y1, x2, y2]<FORK>content`` after a ``<PAGE>`` marker,
 stored verbatim as the raw output and read into the transcription by linecaster's HTML importer (``read_blocks``):
@@ -132,8 +136,48 @@ class UnlimitedOCR2Adapter(UnlimitedOCRAdapter):
                 "custom_logit_processor": "DeepseekOCRNoRepeatNGramLogitProcessor", "image": dict(PASSTHROUGH)}
 
 
+def no_repeat_setup() -> str:
+    """The shell lines that make the no-repeat n-gram guard importable by the server they start: its source written
+    into a new folder, which is put first on ``PYTHONPATH``."""
+    from pathlib import Path
+
+    from linecaster.engines.chat import vllm_no_repeat_ngram as guard
+
+    source = Path(guard.__file__).read_text(encoding="utf-8")
+    if "LINECASTER_GUARD_EOF" in source:
+        raise RuntimeError("the guard's source holds the here-document's own delimiter")
+    return "\n".join([
+        'GUARD_DIR=$(mktemp -d)',
+        f"cat > \"$GUARD_DIR/{guard.MODULE}.py\" <<'LINECASTER_GUARD_EOF'",
+        source.rstrip("\n"),
+        "LINECASTER_GUARD_EOF",
+        'export PYTHONPATH="$GUARD_DIR${PYTHONPATH:+:$PYTHONPATH}"',
+    ])
+
+
 class UnlimitedOCR2VLLMAdapter(UnlimitedOCRAdapter):
     adapter: ClassVar[str] = "unlimited-ocr-2-vllm"
+
+    @property
+    def logits_processors(self) -> list[str]:
+        return [str(x) for x in self.config["logits_processors"]]
+
+    @property
+    def logits_processor(self) -> str | None:
+        return None                               # several: ``vllm_args`` writes them itself
+
+    def vllm_args(self, gpu_memory_utilization: float | None = None, extra: list[str] | None = None) -> list[str]:
+        """The preset's flags and overrides, then ``--logits_processors`` with every processor, last (the flag takes
+        a list, so nothing may follow it)."""
+        return super().vllm_args(gpu_memory_utilization, extra) + ["--logits_processors", *self.logits_processors]
+
+    def serve_setup(self) -> str:
+        return no_repeat_setup()
+
+    def settings(self) -> dict[str, Any]:
+        s = super().settings()
+        s.pop("logits_processor", None)
+        return {**s, "logits_processors": self.logits_processors}
 
     def parse(self, body: dict, backend: str | None = None) -> Transcription:
         """As ``UnlimitedOCR2Adapter.parse``: the layout blocks read by linecaster's HTML importer."""

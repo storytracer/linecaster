@@ -18,7 +18,11 @@ settings:
     page_token_id: 128827
     eos_token_id: 1
     max_page_tokens: 20000
-  logits_processor: vllm.model_executor.models.unlimited_ocr2:PageCountGuardLogitsProcessor
+    ngram_size: 35
+    window_size: 128
+  logits_processors:
+  - vllm.model_executor.models.unlimited_ocr2:PageCountGuardLogitsProcessor
+  - linecaster_vllm_no_repeat_ngram:NoRepeatNGramLogitsProcessor
 serve:
   server: vllm
   version: 0.35.0
