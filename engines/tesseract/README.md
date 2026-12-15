@@ -1,10 +1,11 @@
 # linecaster-tesseract
 
-linecaster engines for [Tesseract](https://github.com/tesseract-ocr/tesseract)'s LSTM line recognizer through tesserocr. The package holds code only: the presets that configure these engines and the models they load (pinned, with their upstream cards) live in [linecaster's catalog](https://storytracer.github.io/linecaster/latest/catalog/).
+linecaster engines for [Tesseract](https://github.com/tesseract-ocr/tesseract) through tesserocr: its LSTM recognizer on the lines a line step found, and Tesseract on the whole page with its own page segmentation. The package holds code only: the presets that configure these engines and the models they load (pinned, with their upstream cards) live in [linecaster's catalog](https://storytracer.github.io/linecaster/latest/catalog/).
 
 | Engine | Class | Step |
 |---|---|---|
 | [`tesseract.recognition.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/tesseract.recognition.v1/) | `linecaster_tesseract:TesseractRecognitionEngine` | recognition: the text of every line |
+| [`tesseract.recognition.page.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/tesseract.recognition.page.v1/) | `linecaster_tesseract:TesseractPageEngine` | recognition: the whole page, with Tesseract's own page segmentation |
 
 Each engine is registered under its id in the entry-point group `linecaster.engines`. In a pipeline it runs behind `linecaster serve` (`Served`), which a task starts in this package's own environment (`environments/linecaster-tesseract.py`, with its lock); code that installs the package can also load an engine in its own process (`InProcess`). The engine pages list its options and presets.
 

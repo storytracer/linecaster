@@ -16,6 +16,8 @@ import):
 * ``drop_damaged_png_chunks``: an image file's bytes without a PNG's ancillary chunks whose checksum is wrong, which
   Pillow refuses and libpng skips (``linecaster.images.drop_damaged_png_chunks``), for an engine that hands the bytes
   to its package;
+* ``from_hocr``: an hOCR file read into a transcription (``linecaster.formats.from_hocr``), for an engine whose
+  library answers with hOCR;
 * for importers (step ``import``): ``Importer``, the base of the import engines; ``conventions`` (a conventions
   entry of the catalog, resolved: ``ResolvedConventions``); ``HtmlConverter`` (HTML into a transcription under
   conventions); ``SourceMap`` (anchors into a source text by alignment); ``ConventionsDoc`` and
@@ -32,6 +34,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
 from linecaster.data.transcription import Transcription
 
 from linecaster.formats.html import HtmlConverter, HtmlReading
+from linecaster.formats.hocr import from_hocr
 from linecaster.conventions.anchors import SourceMap
 from linecaster.conventions.model import ConventionsDoc
 from linecaster.conventions.resolve import ResolvedConventions, resolve as resolve_conventions
@@ -40,7 +43,7 @@ from linecaster.engines.importers import Importer
 if TYPE_CHECKING:
     from linecaster.catalog.schema import Capabilities, ModelDoc
 
-__all__ = ["Capabilities", "conventions", "drop_damaged_png_chunks", "Engine", "hf_file", "hf_snapshot",
+__all__ = ["from_hocr", "Capabilities", "conventions", "drop_damaged_png_chunks", "Engine", "hf_file", "hf_snapshot",
            "ConventionsDoc", "HtmlConverter", "HtmlReading", "Importer", "model_entry", "ResolvedConventions",
            "resolve_conventions", "SourceMap", "weights_of"]
 
