@@ -25,7 +25,7 @@ def test_conformance_on_the_cpu():
 @pytest.mark.network
 def test_conformance_on_cuda():
     out = check_engine(KrakenRecognitionEngine, options={"weights": weights_of("kraken-ppocrv6-medium")})
-    assert "cuda" in out.annotators[-1].backend and out.annotators[-1].settings["precision"] == "bf16-mixed"
+    assert "cuda" in out.annotators[-1].backend and out.annotators[-1].settings["precision"] == "32-true"
 
 
 def test_sizes_name_their_catalog_models():
@@ -53,3 +53,14 @@ def test_lines_become_kraken_records():
     assert seg.type == "baselines" and [r.id for r in seg.lines] == [ln.id for ln in t.lines]
     boxed = line_record(Line(annotator=0, id="b", box=[10, 10, 2000, 20]), 800, 400)
     assert boxed.type == "bbox" and boxed.bbox == (10, 10, 799, 30)          # clipped to the page
+
+
+def test_a_precision_kraken_would_not_apply_is_refused():
+    """kraken runs its forward pass in 32-bit floats whatever precision is asked for: the option takes only that."""
+    import pydantic
+
+    from linecaster_kraken import KrakenRecognitionEngine
+
+    assert KrakenRecognitionEngine().precision_setting == "32-true"
+    with pytest.raises(pydantic.ValidationError):
+        KrakenRecognitionEngine(precision="bf16-mixed")

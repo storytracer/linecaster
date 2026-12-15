@@ -9,7 +9,7 @@ engine: kraken.recognition.v1
 options:
   model: small
   batch_size: 8
-  precision: auto
+  precision: 32-true
   text_direction: horizontal-lr
 capabilities:
   unit: line

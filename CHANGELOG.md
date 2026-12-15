@@ -6,6 +6,26 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Changed outputs
+
+- **kraken is upstream's release 7.3 from PyPI, no longer a patched 7.1** (the maintainer's decision), and the
+  presets `kraken-ppocrv6-tiny`, `-small` and `-medium` say `precision: 32-true` in place of `auto`. Two things
+  change the recognizer's text, and with it every recipe that uses it:
+  - kraken 7.3 itself: its fix of the PP-OCRv6 recognizer's dependence on the batch size (masked pooling and padding
+    at inference), which kraken's release notes list as a breaking change;
+  - the precision: upstream kraken computes in 32-bit floats at inference whatever precision is asked for, so the
+    presets no longer run in bf16-mixed on CUDA. The option takes only `32-true` now: another value is an error, not
+    a setting without effect.
+
+  On linecaster's test pages about one line in thirteen reads differently, mostly by one character, and
+  recognition on a GPU takes about 1.6 times as long (NOTES.md). kraken's default segmentation model is the one the
+  mirror `small-models-for-glam/kraken-blla-base` holds from 7.2 on.
+
+### Changed
+
+- `linecaster-kraken` depends on `kraken==7.3` and declares no source for it; no package of the repository needs
+  git on a Job any more.
+
 ## 0.16.5 (2026-12-15)
 
 The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine

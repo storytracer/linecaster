@@ -33,8 +33,8 @@ class KrakenModel:
     doi: str        # the Zenodo release the mirror copies: provenance and citation
 
 
-#: kraken's blla segmenter: the BLLA base model (Sept 2026), newer than the one kraken 7.1.1 bundles (our fork
-#: bundles this file too). Not used by an engine here, so not in the catalog; the recognizers are.
+#: kraken's blla segmenter: the BLLA base model (Sept 2026), which kraken bundles as its default from 7.2 on. Not
+#: used by an engine here, so not in the catalog; the recognizers are.
 KRAKEN_MODELS = {
     "blla": KrakenModel("small-models-for-glam/kraken-blla-base", "blla.mlmodel",
                         "3e91a744c37defc10c3714d9f0f4fa54174fe5c0", "10.5281/zenodo.22879549"),

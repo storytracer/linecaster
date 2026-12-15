@@ -18,10 +18,7 @@ uv add "linecaster @ git+https://github.com/storytracer/linecaster@<commit>" \
        "linecaster-kraken @ git+https://github.com/storytracer/linecaster@<commit>#subdirectory=engines/kraken"
 ```
 
-kraken itself comes from our fork (the PP-OCRv6 code with the inference precision fix), which this package declares
-as kraken's source (`[tool.uv.sources]`): `uv lock` applies it to every project or script that installs the package
-from a path or git. `uv pip` and `uv run --with` do not; there, give `kraken @ git+https://github.com/storytracer/kraken@48eecb78`
-too (on HF Jobs, `linecaster.execution.jobs.dependencies` does).
+kraken itself is the release on PyPI that this package names (`kraken==7.3`); no other source is needed.
 
 ## Tests
 

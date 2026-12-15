@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #     "linecaster",
-#     # the engines whose catalog presets the test loads (they bring the kraken fork and the OpenCV stub)
+#     # the engines whose catalog presets the test loads (they bring kraken and the OpenCV stub)
 #     "linecaster-kraken",
 #     "linecaster-paddlex",
 #     "linecaster-tesseract",

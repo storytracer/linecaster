@@ -235,8 +235,8 @@ benchmark names, in that package's environment ([evaluation](evaluation.md#refer
 
 The repository is not a uv workspace (engine pins conflict). A script lists what it needs itself; `s3://` paths
 need no extra (the core installs datatrove's `s3` extra, s3fs). A source is declared by the package that needs it,
-and `uv lock` applies the sources of path dependencies too: the kraken fork by `linecaster-kraken`, and
-`stubs/opencv-contrib-python` (the headless build of the version PaddleX pins; one cv2) by `linecaster-paddlex`.
+and `uv lock` applies the sources of path dependencies too: `stubs/opencv-contrib-python` (the headless build of
+the version PaddleX pins; one cv2) by `linecaster-paddlex`.
 `tests/test_scripts.py` checks sources, locks and wheels for both machines (uv's `required-environments` does not
 work in scripts).
 

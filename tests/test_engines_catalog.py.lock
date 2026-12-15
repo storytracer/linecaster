@@ -1084,8 +1084,8 @@ wheels = [
 
 [[package]]
 name = "kraken"
-version = "7.1.post18+g48eecb7"
-source = { git = "https://github.com/storytracer/kraken?rev=48eecb78#48eecb78a8e043b1c658042fcb7c357f68aa786c" }
+version = "7.3"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "coremltools" },
@@ -1113,6 +1113,10 @@ dependencies = [
     { name = "torch" },
     { name = "torchmetrics" },
     { name = "torchvision" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fd/aa/f237e2f402f1eda9bd6f5cd96670f9206b8bb9fbb366b9fdf1b03b8bc575/kraken-7.3.tar.gz", hash = "sha256:7782c9842c17f1fc1e83e8cb086ade56cfbae173186959d8fbef8c3e9e41cea0", size = 4953180, upload-time = "2026-12-04T11:36:47.939Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/61/44/63c4105f5d5c4f30e7a4195b6400037f45cb2c9f50ff9bbd877e1c58b061/kraken-7.3-py3-none-any.whl", hash = "sha256:04fe13624e225f94ffe61a943de5c9c814f5a298f00a088d53143b7df0548f94", size = 5029906, upload-time = "2026-12-04T11:36:45.448Z" },
 ]
 
 [[package]]
@@ -1249,7 +1253,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "huggingface-hub", specifier = ">=1.0" },
-    { name = "kraken", git = "https://github.com/storytracer/kraken?rev=48eecb78" },
+    { name = "kraken", specifier = "==7.3" },
     { name = "linecaster", specifier = ">=0.16,<0.17" },
     { name = "pillow", specifier = ">=11" },
     { name = "regex" },

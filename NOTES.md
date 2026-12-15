@@ -2,6 +2,40 @@
 
 Measurements, decisions and open questions, newest first.
 
+## kraken 7.3 from upstream, at full precision (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Decided by the maintainer**: upstream kraken 7.3 from PyPI in place of the patched 7.1 (upstream main of
+  October plus two patches of ours: the precision applied at inference, and lines prepared on the CPU ahead of the
+  GPU), whether or not 7.3 holds the patches; and no preset with a setting that does nothing.
+- **7.3 holds neither patch.** Its recognizer and segmenter still run their forward pass outside Fabric's autocast
+  context (`kraken/models/ctc.py`, `kraken/lib/vgsl/spred.py`), so `precision` has no effect at inference and
+  everything computes in 32-bit floats; kraken's command line says the same of its default ("32-bit
+  single-point precision"; batch size 1). The presets therefore say `32-true`, and the engine refuses another
+  value. 7.3's own changes to recognition speed (lines cropped before they are sent to worker processes) are not
+  the line preparation of our patch.
+- **What the release notes of 7.2 and 7.3 hold that matters here**: 7.2 makes the retrained BLLA model the default
+  segmentation model (the file the mirror pins; the catalog's `sha256` equals the file 7.3 bundles), speeds
+  segmentation up and fixes polygons near the image border, and removes the legacy polygon extractor; 7.3 fixes the
+  PP-OCRv6 recognizer's dependence on the batch size (listed as breaking: predictions change, "existing models are
+  not repaired"), uses PyTorch's attention function in the recognizer's neck, fixes a reading-order regression for
+  touching lines and multi-column right-to-left pages, and makes `medium.safetensors` the default model of
+  `kraken ocr`.
+- **Measured on 56 pages, 2,782 lines**, the recognizer alone on the same lines (those of the recipe's layout and
+  line steps, read from page records), `kraken-ppocrv6-medium`, batch size 8:
+  - each setup twice: the same text on every line both times;
+  - the patched 7.1 in bf16-mixed against 7.3 in 32-true: 208 lines differ (0.075), on 42 pages, about 535 of
+    111,932 characters (0.0048);
+  - of that, the precision alone (the patched 7.1, bf16-mixed against 32-true): 56 lines (0.020), about 67
+    characters;
+  - the release alone (7.1 against 7.3, both 32-true): 214 lines (0.077), about 537 characters;
+  - lines without text: 48 before, 67 after. With 7.3, 28 lines read before come back empty, 6 empty ones are read;
+    the 28 are short or tiny lines (a ditto mark of about 36 x 36 pixels in 14 of them);
+  - recognition time, summed over the pages: 57.9 s before, 94.5 s after (92.2 s for the patched 7.1 in 32-true):
+    the loss is the precision's, about 1.6 times.
+- **Not validated**: which reading is closer to a ground truth (no score was run); the other two recognizer sizes;
+  an x86_64 machine's text and speed; the CPU; whether 7.3's batch-size fix makes a line independent of its batch
+  (not tested here, the batch size stayed 8).
+
 ## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
 
 - **Reported from an evaluation**: `from_hocr` read a `table` in an `ocr_table` as a region with lines and no
