@@ -22,8 +22,16 @@ Measurements, decisions and open questions, newest first.
   brings one of that rule. With it (n-gram 35, window 128) the 3 pages finished with `stop`, at 2,837, 2,497 and
   3,970 characters of text (SGLang's: 2,715, 2,115, 4,000), through a vLLM 0.35.0 environment built by uv. The guard
   reads each request's last tokens back from the GPU at every step; its cost in speed was not measured.
-- **Not validated**: the guard on the other 53 pages (whether a page that agreed before still does), on more than one
-  request in flight, on a Job; the same pages through SGLang beside vLLM (text page for page, prompt tokens, speed: SGLang's
+- **vLLM's answers for this model are not the same from run to run**, with or without the guard. The same 8 pages,
+  sent together: two runs in vLLM's image without the guard gave the same raw output on 5 pages; two runs in the
+  uv-built environment with the guard on all 8; the image against the uv-built environment without the guard on
+  none (5 with the same text). The differences are mostly a layout box one to three units apart, on 2 or 3 pages a
+  few characters of text. So whether the guard changes a page that does not loop cannot be told from these runs: with
+  against without it in the same environment gave the same text on 6 of 8 pages, which is within what two runs
+  without it differ by. linecaster's rule that a page's result depends only on the page is not met by this preset
+  as far as these runs show; what the result depends on (the requests in flight together, the build) was not
+  isolated.
+- **Not validated**: the guard on the other 53 pages, on a Job; one request at a time; the same pages through SGLang beside vLLM (text page for page, prompt tokens, speed: SGLang's
   56 pages averaged 821 prompt tokens, on other pages); whether `crop_mode` takes effect as SGLang's
   `images_config` does; the page-count guard on a page that needs it; aarch64; Jobs; more than 8 pages; the
   missing n-gram guard on pages that loop.
