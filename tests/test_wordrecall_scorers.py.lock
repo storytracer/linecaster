@@ -565,7 +565,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.16.5"
+version = "0.17.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -628,7 +628,7 @@ docs = [
 
 [[package]]
 name = "linecaster-wordrecall"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "../scorers/wordrecall" }
 dependencies = [
     { name = "jiwer" },
@@ -639,7 +639,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "jiwer", specifier = "==4.0.0" },
-    { name = "linecaster", specifier = ">=0.16,<0.17" },
+    { name = "linecaster", specifier = ">=0.17,<0.18" },
     { name = "pyarrow" },
 ]
 

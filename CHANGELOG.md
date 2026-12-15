@@ -6,6 +6,13 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.17.0 (2026-12-15)
+
+The systems of a panel as their makers ship them: Tesseract and kraken on the whole page with their own
+segmentation, GLM-OCR's document pipeline through its makers' SDK, and Unlimited-OCR-2 on vLLM. kraken is upstream's
+7.3 from PyPI at full precision, seven page presets read their models' own markup into regions, three presets get a
+no-repeat guard, and SGLang's server code is gone. Tried on an aarch64 and an x86_64 machine (NOTES.md).
+
 ### Upgrade notes
 
 - **SGLang is no longer a server linecaster starts.** A preset's `serve.server` takes `vllm`, `linecaster` or

@@ -835,7 +835,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.16.5"
+version = "0.17.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -903,7 +903,7 @@ docs = [
 
 [[package]]
 name = "linecaster-kraken"
-version = "0.2.8"
+version = "0.3.0"
 source = { editable = "../engines/kraken" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -919,7 +919,7 @@ dependencies = [
 requires-dist = [
     { name = "huggingface-hub", specifier = ">=1.0" },
     { name = "kraken", specifier = "==7.3" },
-    { name = "linecaster", specifier = ">=0.16,<0.17" },
+    { name = "linecaster", specifier = ">=0.17,<0.18" },
     { name = "pillow", specifier = ">=11" },
     { name = "regex" },
     { name = "torch", specifier = "==2.14.0" },
