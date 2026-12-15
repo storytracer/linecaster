@@ -6,6 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.17.3 (2026-12-16)
+
+`falcon-ocr-1.5` fits a 24 GB GPU; its text is unchanged. `dots-mocr`, `oxr-1.0` and `surya-ocr-2.5` fit one as they
+are (NOTES.md).
+
 ### Changed
 
 - **`falcon-ocr-1.5` fits a 24 GB GPU (an L4)**: its KV cache is 256 pages of 128 tokens (5.5 GiB) instead of the

@@ -16,6 +16,9 @@ Measurements, decisions and open questions, newest first.
   at most 8,192 tokens, 64 pages. With 256 pages (5.5 GiB) it runs on the Ada GPU at a peak of 8.2 GB; FlexAttention
   needed no smaller kernel blocks there. Text with 256 and with 1,536 pages: identical on all 56 pages (aarch64);
   256 on the two machines: identical on 10 pages.
+- **`oxr-1.0`**: fits as it is, run inside its image as a Job runs it. 10 pages read, none empty; its vLLM takes a
+  fixed share of 0.7 of the GPU (a KV cache of 103,000 tokens here) and the rest of the service about 6 GB, 19.96 GB
+  at the peak on the 20 GB GPU; a 24 GB GPU leaves more room.
 - **Not validated**: an L4 itself; a Job.
 
 ## Three CPU page presets, MiniCPM with its layout step, and run settings (2026-12-16; aarch64 and x86_64 machines)
