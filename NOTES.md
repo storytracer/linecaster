@@ -28,6 +28,23 @@ Measurements, decisions and open questions, newest first.
   `deepseek-ocr` (the first checkpoint) and `ovisocr2`, which share the adapters, on real outputs; labels the 56
   pages do not hold (the lists of labels are from these pages and the models' cards, others are classified
   `other` and counted); PaddleOCR-VL's blocks are still not read into regions (only the Markdown is cleaned).
+## Unlimited-OCR-2 on vLLM, and its titles with a level (2026-12-15; an x86_64 machine with a 20 GB Ada GPU)
+
+- **Asked**: whether vLLM serves Unlimited-OCR-2, so that the one SGLang preset could go. vLLM has the model from
+  0.34.0 on; the preset `unlimited-ocr-2-vllm` names 0.35.0, set up from vLLM's model code and tests (the card names
+  no vLLM settings).
+- **Tried**: 8 pages with vLLM's 0.35.0 image through `linecaster transcribe`. The server started (FlashAttention
+  chosen by vLLM, about 6.7 GB of GPU memory), and all 8 pages came back with `finish_reason` `stop`, 909 prompt
+  tokens and 495 to 769 completion tokens each, 55 layout blocks in all. vLLM logs "Chat template warmup failed"
+  at start (its warm-up request has no page marker); requests are not affected. `VLLM_USE_V2_MODEL_RUNNER`, which
+  the model's pull request names, is redundant in 0.35.0.
+- **Found on the way**: the model writes a title that names its level as `<BLOCK>title<LEVEL1>[…]`, which the
+  reader did not take: 3 of the 55 blocks on these pages, and 25 of 884 blocks in 56 pages read through SGLang
+  before. Those headings were missing from the text of both; fixed in the shared reader.
+- **Not validated**: the same pages through SGLang beside vLLM (text page for page, prompt tokens, speed: SGLang's
+  56 pages averaged 821 prompt tokens, on other pages); whether `crop_mode` takes effect as SGLang's
+  `images_config` does; the page-count guard on a page that needs it; aarch64; Jobs; more than 8 pages; the
+  missing n-gram guard on pages that loop.
 
 ## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
 

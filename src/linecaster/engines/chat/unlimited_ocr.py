@@ -1,20 +1,27 @@
-"""Adapters ``unlimited-ocr`` (baidu/Unlimited-OCR on vLLM) and ``unlimited-ocr-2`` (baidu/Unlimited-OCR-2 on
-SGLang; presets ``unlimited-ocr``, ``unlimited-ocr-2``).
+"""Adapters ``unlimited-ocr`` (baidu/Unlimited-OCR on vLLM), ``unlimited-ocr-2`` (baidu/Unlimited-OCR-2 on SGLang)
+and ``unlimited-ocr-2-vllm`` (the same model on vLLM); presets of the same names.
 
 **Unlimited-OCR**: the ``dots`` request (image at full resolution, passthrough, then the prompt), the card's
 no-repeat n-gram guard per request (``settings.vllm_xargs``) and its logits processor at boot, last on the
 command line (``settings.logits_processor``).
 
-**Unlimited-OCR-2**: no vLLM support; the preset's ``serve`` block starts Baidu's patched SGLang (its wheel
+**Unlimited-OCR-2 on SGLang**, as its makers serve it: the preset's ``serve`` block starts Baidu's patched SGLang (its wheel
 from the model repo at the pinned revision, installed first, ``server_packages``) without ``--revision``
 (``revision_flag: false``; the serve block checks the default branch against the pin instead). Request: the
 image (passthrough), then the prompt; ``**sampling``; ``images_config``; the card's n-gram guard as an SGLang
 custom logit processor (``settings.custom_logit_processor``: ``DeepseekOCRNoRepeatNGramLogitProcessor.to_str()``,
 JSON of the class's dill pickle by reference, so no SGLang import here) with ``settings.custom_params``.
 
+**Unlimited-OCR-2 on vLLM** (``unlimited-ocr-2-vllm``): the ``dots`` request, its text part the prompt with the page
+marker and the image token written out (``<PAGE><image>Multi page parsing.``: vLLM refuses a request without one
+``<PAGE><image>`` per page), and vLLM's page-count guard, registered at boot (``settings.logits_processor``) with
+its parameters per request (``settings.vllm_xargs``). vLLM has no counterpart of the makers' no-repeat n-gram
+guard for this model; its repetition detection applies as for every vLLM preset. The answer is read as SGLang's.
+
 Unlimited-OCR-2 answers with layout blocks, ``<BLOCK>label[x1, y1, x2, y2]<FORK>content`` after a ``<PAGE>`` marker,
 stored verbatim as the raw output and read into the transcription by linecaster's HTML importer (``read_blocks``):
-each block as an HTML block of its label (``title`` a heading, ``sub_title`` a lower one, a ``table`` whose content is
+each block as an HTML block of its label (``title`` a heading, at the level it names, ``title<LEVEL2>``,
+``sub_title`` a lower one, a ``table`` whose content is
 HTML as written, anything else a paragraph with its lines), the running head and foot and footnotes by their labels
 (``header``, ``footer``, ``footnote`` as DPUB-ARIA roles; ``page_number`` as the head or the foot by where its box
 is), a block without text (an ``image``, a ``seal``) as nothing. The text is the model's, read literally; the boxes
@@ -34,15 +41,16 @@ from linecaster.engines.chat import text_lines
 from linecaster.engines.chat.dots import PASSTHROUGH, DotsAdapter
 
 #: one layout block: its label, its box (0 to 1000), its content up to the next block or page marker
-BLOCK = re.compile(r"<BLOCK>(\w+)\[([^\]]*)\]<FORK>(.*?)(?=<BLOCK>|</?PAGE>|\Z)", re.S)
+#: (a title may name its level, ``title<LEVEL1>``)
+BLOCK = re.compile(r"<BLOCK>(\w+)(?:<LEVEL(\d)>)?\[([^\]]*)\]<FORK>(.*?)(?=<BLOCK>|</?PAGE>|\Z)", re.S)
 #: labels whose role HTML cannot tell, as the DPUB-ARIA roles the HTML importer reads
 ROLES = {"header": "doc-pageheader", "footer": "doc-pagefooter", "footnote": "doc-footnote"}
 #: labels read as headings
 HEADINGS = {"title": "h1", "sub_title": "h2"}
 
 
-def block_html(label: str, box: str, content: str) -> str:
-    """One layout block as an HTML block (empty for a block without text)."""
+def block_html(label: str, level: str | None, box: str, content: str) -> str:
+    """One layout block as an HTML block (empty for a block without text); ``level``: the level a title names."""
     text = content.strip("\n")
     if not text.strip():
         return ""
@@ -55,7 +63,7 @@ def block_html(label: str, box: str, content: str) -> str:
         inner = text
     else:
         lines = "<br/>".join(html.escape(x) for x in text.split("\n"))
-        tag = HEADINGS.get(label, "p")
+        tag = f"h{min(max(int(level), 1), 6)}" if level and label in HEADINGS else HEADINGS.get(label, "p")
         inner = f"<{tag}>{lines}</{tag}>"
     return f"<div{attrs}>{inner}</div>"
 
@@ -122,3 +130,14 @@ class UnlimitedOCR2Adapter(UnlimitedOCRAdapter):
                 "sglang_version": f"{self.server_version} ({self.job_image})", "prompt": self.prompt,
                 "images_config": self.images_config, "custom_params": self.custom_params,
                 "custom_logit_processor": "DeepseekOCRNoRepeatNGramLogitProcessor", "image": dict(PASSTHROUGH)}
+
+
+class UnlimitedOCR2VLLMAdapter(UnlimitedOCRAdapter):
+    adapter: ClassVar[str] = "unlimited-ocr-2-vllm"
+
+    def parse(self, body: dict, backend: str | None = None) -> Transcription:
+        """As ``UnlimitedOCR2Adapter.parse``: the layout blocks read by linecaster's HTML importer."""
+        t = self.begin(body, backend)
+        if not read_blocks(t.outputs[0].content, t, 0):
+            text_lines(t, 0, 0)
+        return t

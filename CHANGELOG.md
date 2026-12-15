@@ -28,12 +28,18 @@ the tags; the first is `v0.1.0`.
   A score of these presets' text no longer counts markup as text. The presets' catalog hashes do not change (the
   hash covers a preset's settings, and these are its engine's reading of the answer); records written before keep
   their raw output, from which the new reading can be made again.
+- **`unlimited-ocr-2`: a title that names its level is read.** The model writes such a heading as
+  `<BLOCK>title<LEVEL1>[…]`, and the reader took only `<BLOCK>title[…]`, so these headings were missing from the
+  text. They are headings now, at the level named. The raw output always held them.
 
 ### Added
 
 - **`linecaster.engines.blocks`**, for an engine whose model answers with labelled blocks or its own markup:
   `add_blocks` (blocks as regions with their lines), `html_lines` (a block of HTML as lines of text) and
   `picture_placeholders`; engine packages get them through `linecaster.engines.api`.
+- **The preset `unlimited-ocr-2-vllm`**: Unlimited-OCR-2 served by vLLM 0.35.0 (vLLM has the model from 0.34.0 on),
+  beside `unlimited-ocr-2`, which serves it with its makers' SGLang build and stays as it is. Experimental: tried
+  on a few pages on one machine (NOTES.md).
 
 ## 0.16.5 (2026-12-15)
 
