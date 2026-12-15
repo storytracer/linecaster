@@ -879,7 +879,7 @@ requires-dist = [
     { name = "linecaster", specifier = ">=0.16,<0.17" },
     { name = "lxml", specifier = ">=5" },
     { name = "rapidfuzz", specifier = ">=3.9" },
-    { name = "wikitextprocessor", git = "https://github.com/tatuylonen/wikitextprocessor?rev=6f96ddf5f3466707f1869fe6618390fd77dfd109" },
+    { name = "wikitextprocessor", url = "https://github.com/tatuylonen/wikitextprocessor/archive/6f96ddf5f3466707f1869fe6618390fd77dfd109.tar.gz" },
 ]
 
 [[package]]
@@ -1992,7 +1992,7 @@ wheels = [
 [[package]]
 name = "wikitextprocessor"
 version = "0.4.96"
-source = { git = "https://github.com/tatuylonen/wikitextprocessor?rev=6f96ddf5f3466707f1869fe6618390fd77dfd109#6f96ddf5f3466707f1869fe6618390fd77dfd109" }
+source = { url = "https://github.com/tatuylonen/wikitextprocessor/archive/6f96ddf5f3466707f1869fe6618390fd77dfd109.tar.gz" }
 dependencies = [
     { name = "dateparser" },
     { name = "lupa" },
@@ -2001,6 +2001,25 @@ dependencies = [
     { name = "psutil" },
     { name = "requests" },
 ]
+sdist = { hash = "sha256:909526c8e958e6d4602907132f75da15af872764c89813eaec6efb61c907cf61" }
+
+[package.metadata]
+requires-dist = [
+    { name = "coverage", extras = ["toml"], marker = "extra == 'dev'" },
+    { name = "dateparser", specifier = ">=1.3.0" },
+    { name = "lupa" },
+    { name = "lxml" },
+    { name = "mediawiki-langcodes", specifier = "==0.2.25" },
+    { name = "mypy", marker = "extra == 'dev'" },
+    { name = "psutil" },
+    { name = "requests" },
+    { name = "ruff", marker = "extra == 'dev'" },
+    { name = "types-dateparser", marker = "extra == 'dev'" },
+    { name = "types-lxml", marker = "extra == 'dev'" },
+    { name = "types-psutil", marker = "extra == 'dev'" },
+    { name = "types-requests", marker = "extra == 'dev'" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "win32-setctime"

@@ -41,6 +41,15 @@ the tags; the first is `v0.1.0`.
   beside `unlimited-ocr-2`, which serves it with its makers' SGLang build and stays as it is. Experimental: tried
   on a few pages on one machine (NOTES.md).
 
+### Fixed
+
+- **A Job in an image without git installs the pipeline's dependencies.** The MediaWiki importer
+  (`linecaster-mediawiki`) names its parser by the repository's archive URL at the pinned commit instead of a
+  `git+https` URL, which a Job in a server's image (uv but no git) could not install. `execution.jobs.dependencies`
+  also spells a script's own git source on GitHub at a full commit as GitHub's source archive of that commit. The
+  kraken fork stays a git source: its build reads its version from git history, and its Jobs run in an image with
+  git.
+
 ## 0.16.5 (2026-12-15)
 
 The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine
