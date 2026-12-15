@@ -2,6 +2,31 @@
 
 Measurements, decisions and open questions, newest first.
 
+## kraken on the whole page, as its recognizer's card runs it (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Asked by the maintainer**: every system as its makers ship it, so raw kraken beside the recipe: kraken's
+  bundled baseline segmenter with `kraken-ppocrv6-medium`, as the recognizer's card runs it. Built as one page
+  engine (`kraken.recognition.page.v1`, preset `kraken-ppocrv6-medium-blla`) on kraken 7.3.
+- **Why a page engine and not a line step**: a first version added kraken's lines in a `lines` step before the
+  recognizer's own preset. linecaster's line assigner then orders the lines row by row, and on 2 of 5 pages that
+  order was not kraken's (the text of every line was the same). A page engine hands kraken's segmentation to
+  kraken's recognizer and keeps kraken's order.
+- **The check**: the card's command line, run with the same kraken on each of 56 pages, against the preset's text
+  (2,938 lines). With batch size 1, the command's default: every page identical line for line. With batch size 8,
+  the recognizer preset's: 53 pages identical; 4 very short lines (a ditto mark, a digit, a letter) are read where
+  the command leaves them empty. The preset therefore says 1. The command line gave the same text on the CPU and
+  on the GPU (5 pages).
+- **Two things of the command line the engine follows**: `kraken ocr` without `--base-dir` passes an unset base
+  direction as the reordering switch, so right-to-left text is written in display order (seen in Hebrew and Arabic
+  fragments on 3 pages); and it writes one line of text per line found, empty ones included (284 of the 2,938).
+- **The segmentation model**: kraken bundles the retrained BLLA base model from 7.2 on, and the catalog pins the
+  same file from its mirror (equal sha256). kraken 7.1 bundled the earlier model, so the card's command read other
+  lines there.
+- **Time**: 56 pages in 2 min 25 s with batch size 1 and 2 min 48 s with 8 (one run each, server start included);
+  most of it is the segmenter.
+- **Not validated**: an x86_64 machine's text against the command line; other recognizer sizes; right-to-left and
+  vertical pages; no score was run.
+
 ## kraken 7.3 from upstream, at full precision (2026-12-15; an aarch64 machine with a GB10 GPU)
 
 - **Decided by the maintainer**: upstream kraken 7.3 from PyPI in place of the patched 7.1 (upstream main of

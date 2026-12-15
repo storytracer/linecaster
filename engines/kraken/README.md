@@ -1,10 +1,11 @@
 # linecaster-kraken
 
-linecaster engines for [kraken](https://github.com/mittagessen/kraken)'s PP-OCRv6 line recognizer on torch. The package holds code only: the presets that configure these engines and the models they load (pinned, with their upstream cards) live in [linecaster's catalog](https://storytracer.github.io/linecaster/latest/catalog/).
+linecaster engines for [kraken](https://github.com/mittagessen/kraken) on torch: its PP-OCRv6 line recognizer on the lines a line step found, and kraken on the whole page with its own baseline segmenter. The package holds code only: the presets that configure these engines and the models they load (pinned, with their upstream cards) live in [linecaster's catalog](https://storytracer.github.io/linecaster/latest/catalog/).
 
 | Engine | Class | Step |
 |---|---|---|
 | [`kraken.recognition.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/kraken.recognition.v1/) | `linecaster_kraken:KrakenRecognitionEngine` | recognition: the text of every line |
+| [`kraken.recognition.page.v1`](https://storytracer.github.io/linecaster/latest/catalog/engines/kraken.recognition.page.v1/) | `linecaster_kraken:KrakenPageEngine` | recognition: the whole page, with kraken's own baseline segmenter |
 
 Each engine is registered under its id in the entry-point group `linecaster.engines`. In a pipeline it runs behind `linecaster serve` (`Served`), which a task starts in this package's own environment (`environments/linecaster-kraken.py`, with its lock); code that installs the package can also load an engine in its own process (`InProcess`). The engine pages list its options and presets.
 

@@ -21,6 +21,7 @@ presets:
   jp2-lossless: sha256:5a3853ba238d269d8a87a8815bba9186a1d20d42720ff0adc0f863a1f4f7d9a0
   jpeg-q90: sha256:00d3e36ecb98af091c552f7d6e8f7eb7afa1d5a0e809f30d72035b24822423b3
   kraken-ppocrv6-medium: sha256:613706239cf6723be0fc66ef3ee1a7679779663af5ced4d6c3464f821389abfb
+  kraken-ppocrv6-medium-blla: sha256:7b2b8de043ae4fbcd915e7d5230b436406fdacd1419d8fa8deefd95a3ac75c9c
   kraken-ppocrv6-small: sha256:db27c29c8ebb3e3b1e811eafb4c271083b3ee8a7def3ce8fd3bb07967999869a
   kraken-ppocrv6-tiny: sha256:315ed38bbbc104d02d6b60f1d6a2c2d84dc11570b610b26f3f598378eb2dd811
   lightonocr-2-1b: sha256:5b1e5699d11a8d63b78b8406489a9f115b47be73475d8ef6d2939b03cf6e7f77

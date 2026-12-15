@@ -34,6 +34,7 @@ from linecaster.core.component import ENGINE_OPERATIONAL  # noqa: E402
 
 ENGINES = {
     "kraken.recognition.v1": "linecaster_kraken:KrakenRecognitionEngine",
+    "kraken.recognition.page.v1": "linecaster_kraken:KrakenPageEngine",
     "paddlex.layout.v1": "linecaster_paddlex:PaddleLayoutEngine",
     "paddlex.lines.v1": "linecaster_paddlex:PaddleLineEngine",
     "paddlex.recognition.v1": "linecaster_paddlex:PaddleRecognitionEngine",
@@ -80,7 +81,7 @@ def test_capabilities_use_the_vocabulary(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     """With the engines installed, verify also checks that every preset's engine is registered."""
-    assert len(ENGINE_PRESETS) == 33
+    assert len(ENGINE_PRESETS) == 34
     assert Catalog().verify() == []
 
 

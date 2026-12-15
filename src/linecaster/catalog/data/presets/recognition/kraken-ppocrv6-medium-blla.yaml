@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: kraken-ppocrv6-medium-blla
+step: recognition
+model:
+  id: kraken-ppocrv6-medium
+  revision: f7fd70f3fd22b615f41bada4674ac2462f938339
+submodels:
+  segmentation:
+    id: kraken-blla
+    revision: 3e91a744c37defc10c3714d9f0f4fa54174fe5c0
+engine: kraken.recognition.page.v1
+options:
+  model: medium
+  batch_size: 1
+  text_direction: horizontal-lr
+capabilities:
+  unit: page
+  produces:
+  - lines
+  - reading_order
+  - text
+  - words
+  - word_confidences
+  - line_confidences
+provenance:
+  derived_from:
+  - small-models-for-glam/kraken-ppocrv6-medium@f7fd70f3fd22b615f41bada4674ac2462f938339:README.md
+  - small-models-for-glam/kraken-blla-base@3e91a744c37defc10c3714d9f0f4fa54174fe5c0:README.md
+  created: 2026-12-15
+support: experimental

@@ -6,6 +6,15 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **kraken on the whole page: the engine `kraken.recognition.page.v1` and the preset
+  `kraken-ppocrv6-medium-blla`.** kraken's own baseline segmenter (its default model, pinned as `kraken-blla`)
+  finds the lines and their order and the PP-OCRv6 medium recognizer reads them, as the recognizer's card runs it
+  (`kraken -i image.png output.txt segment -bl ocr -m medium.safetensors`), with the command line's defaults. No
+  layout, line or table model of another maker takes part. Until now kraken was only a recognizer for the lines
+  another model found.
+
 ### Changed outputs
 
 - **kraken is upstream's release 7.3 from PyPI, no longer a patched 7.1** (the maintainer's decision), and the

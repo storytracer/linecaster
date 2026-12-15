@@ -64,3 +64,63 @@ def test_a_precision_kraken_would_not_apply_is_refused():
     assert KrakenRecognitionEngine().precision_setting == "32-true"
     with pytest.raises(pydantic.ValidationError):
         KrakenRecognitionEngine(precision="bf16-mixed")
+
+
+def _segmentation():
+    from kraken.containers import BaselineLine, Region, Segmentation
+
+    lines = [BaselineLine(id="a", baseline=[(10, 30), (200, 30)], boundary=[(10, 10), (200, 10), (200, 40), (10, 40)],
+                          regions=["r1"]),
+             BaselineLine(id="b", baseline=[(10, 80), (200, 80)], boundary=[(10, 60), (200, 60), (200, 90), (10, 90)])]
+    return Segmentation(type="baselines", imagename="", text_direction="horizontal-lr", script_detection=False,
+                        lines=lines, regions={"text": [Region(id="r1", boundary=[(0, 0), (300, 0), (300, 50), (0, 50)])]})
+
+
+class _Record:
+    def __init__(self, prediction):
+        self.prediction, self.cuts, self.confidences = prediction, [], [0.9] * len(prediction)
+
+
+def test_the_page_engine_keeps_kraken_s_lines_order_and_text():
+    """Without the models: kraken's segmentation and its records become lines in kraken's order, with baselines and
+    polygons, no regions, and the text ``kraken ocr`` writes as the raw output."""
+    from linecaster_kraken import KrakenPageEngine
+
+    engine = KrakenPageEngine()
+    t = engine.transcription(_segmentation(), [_Record("second line first"), _Record("")])
+    assert [(ln.id, ln.reading.text, ln.region) for ln in t.lines] == [("l0", "second line first", None), ("l1", "", None)]
+    assert t.lines[0].baseline == [[10.0, 30.0], [200.0, 30.0]] and t.lines[0].box == [10.0, 10.0, 190.0, 30.0]
+    assert t.lines[0].kraken__region == "text" and t.regions == [] and len(t.orders) == 1
+    assert t.outputs[0].content == "second line first\n" and t.text == "second line first\n"
+    a = t.annotators[0]
+    assert (a.engine, a.name, a.step) == ("kraken.recognition.page.v1", "kraken-ppocrv6-medium", "recognition")
+    assert a.settings["segmentation"] == "kraken-blla" and a.settings["batch_size"] == 1
+    assert a.settings["precision"] == "32-true" and a.settings["bidi_reordering"] is False
+
+
+def test_the_page_engine_takes_only_its_own_models():
+    from linecaster.engines.api import weights_of
+    from linecaster_kraken import KrakenPageEngine
+
+    engine = KrakenPageEngine(weights=weights_of("kraken-ppocrv6-medium"),
+                              submodel_weights={"segmentation": weights_of("kraken-blla")})
+    assert engine.revision and engine.segmentation_revision == weights_of("kraken-blla")["revision"]
+    with pytest.raises(ValueError, match="does not name the pinned weights"):
+        KrakenPageEngine(model="small", weights=weights_of("kraken-ppocrv6-medium"))
+    with pytest.raises(ValueError, match="the segmentation model's pin"):
+        KrakenPageEngine(submodel_weights={"segmentation": weights_of("kraken-ppocrv6-medium")})
+    with pytest.raises(ValueError, match="submodels"):
+        KrakenPageEngine(submodel_weights={"layout": weights_of("kraken-blla")})
+
+
+@pytest.mark.network
+def test_the_page_engine_conforms():
+    from linecaster.engines.api import weights_of
+    from linecaster.testing import check_engine
+    from linecaster_kraken import KrakenPageEngine
+
+    out = check_engine(KrakenPageEngine, options={"weights": weights_of("kraken-ppocrv6-medium"), "batch_size": 1,
+                                                  "submodel_weights": {"segmentation": weights_of("kraken-blla")}})
+    assert out.lines and all(ln.baseline and ln.polygon for ln in out.lines)
+    assert out.outputs[0].content == "\n".join(ln.reading.text for ln in out.lines)
+

@@ -56,7 +56,7 @@ class KrakenRecognizer:
 
     def __init__(self, model_path: str | Path, device: str = "auto", batch_size: int = 8,
                  num_line_workers: int = 0, text_direction: str = "horizontal-lr", precision: str = "32-true",
-                 compile_backbone: bool = False):
+                 compile_backbone: bool = False, bidi_reordering: bool = True):
         import logging
 
         import torch
@@ -78,7 +78,7 @@ class KrakenRecognizer:
         self.config = RecognitionInferenceConfig(batch_size=max(int(batch_size), 1),
                                                  accelerator="cpu" if device == "cpu" else "auto",
                                                  num_line_workers=num_line_workers,
-                                                 precision=precision)
+                                                 precision=precision, bidi_reordering=bidi_reordering)
         # RecognitionTaskModel.predict prepares the model on every call (a new Fabric, module moved again);
         # prepare once here and call the model's predict directly
         self.task.net.prepare_for_inference(self.config)
