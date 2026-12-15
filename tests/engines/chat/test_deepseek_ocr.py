@@ -74,9 +74,79 @@ RAW = ("<|ref|>title<|/ref|><|det|>[[120, 80, 880, 130]]<|/det|>\n# THE BIRDS\n\
        "<|ref|>text<|/ref|><|det|>[[100, 150, 900, 600]]<|/det|>\nof Ceylon.\n")
 
 
-def test_parse_keeps_grounding_verbatim_and_strip_removes_it():
+def test_parse_keeps_the_completion_verbatim_as_its_raw_output_and_strip_removes_the_grounding():
     t = chat_model("deepseek-ocr").parse({"choices": [{"message": {"content": RAW}, "finish_reason": "stop"}], "usage": {}})
-    assert t.outputs[0].content == RAW and t.text == RAW
+    assert t.outputs[0].content == RAW and "<|" not in t.text
     assert strip_grounding(RAW) == "# THE BIRDS\n\nof Ceylon."
     with pytest.raises(ValueError, match="grounding markup"):
         strip_grounding("text <|det|>[[1, 2, 3, 4]]")
+
+
+GROUNDED = """<|ref|>title<|/ref|><|det|>[[184, 139, 856, 269]]<|/det|>
+# THE BIRDS
+OF CEYLON
+
+<|ref|>text<|/ref|><|det|>[[486, 352, 953, 394], [41, 393, 955, 633]]<|/det|>
+A paragraph over two columns.
+
+<|ref|>image<|/ref|><|det|>[[234, 134, 792, 477]]<|/det|>
+
+
+<|ref|>figure_title<|/ref|><|det|>[[342, 488, 680, 503]]<|/det|>
+THE HAWFINCH.
+
+<|ref|>table<|/ref|><|det|>[[144, 456, 852, 691]]<|/det|>
+<table><tr><td>Eggs</td><td>4</td></tr></table>
+
+<|ref|>equation<|/ref|><|det|>[[135, 652, 882, 672]]<|/det|>
+ \\[ u=0 \\] 
+
+<|ref|>plate<|/ref|><|det|>[[0, 0, 999, 999]]<|/det|>
+PLATE IV.
+
+<|ref|>text<|/ref|><|det|>[[1, 2"""
+
+
+def grounded(raw=GROUNDED, finish="stop"):
+    adapter = chat_model("deepseek-ocr-2")
+    t = adapter.parse({"choices": [{"message": {"content": raw}, "finish_reason": finish}], "usage": {}})
+    return adapter, t
+
+
+def test_a_grounded_completion_is_read_into_regions_without_markup_in_the_text():
+    adapter, t = grounded()
+    assert t.outputs[0].content == GROUNDED
+    assert [(r.id, r.label, t.role(r.id)) for r in t.regions] == [
+        ("title_0", "title", "heading"), ("text_1", "text", "paragraph"), ("image_2", "image", "picture"),
+        ("figure_title_3", "figure_title", "caption"), ("table_4", "table", "table"),
+        ("equation_5", "equation", "formula"), ("plate_6", "plate", "other")]
+    assert [ln.reading.text for ln in t.lines] == [
+        "THE BIRDS", "OF CEYLON", "A paragraph over two columns.", "THE HAWFINCH.",
+        "<table><tr><td>Eggs</td><td>4</td></tr></table>", " \\[ u=0 \\] ", "PLATE IV."]
+    assert "<|" not in t.text and "[[" not in t.text
+    assert t.heading_level("title_0") == 1
+    assert [c.text for c in t.table("table_4").cells] == ["Eggs", "4"] and t.formula("equation_5").latex == "u=0"
+    assert not [ln for ln in t.lines if ln.region == "image_2"]
+    # several boxes: one region over all of them, the boxes kept
+    assert t.regions[1].box == [41.0, 352.0, 914.0, 281.0]
+    assert t.regions[1].deepseek__boxes == [[486.0, 352.0, 953.0, 394.0], [41.0, 393.0, 955.0, 633.0]]
+    g = adapter.grounding(t)
+    assert (g["blocks"], g["unknown"], g["malformed"], g["coordinates"]) == (
+        7, ["plate"], ["<|ref|>text<|/ref|><|det|>[[1, 2"], "0-999")
+
+
+def test_the_boxes_are_placed_on_the_page_image_once():
+    adapter, t = grounded()
+    adapter.place(t, 1998, 2997)
+    assert t.regions[0].box == [368.0, 417.0, 1344.0, 390.0] and t.lines[0].box == [368.0, 417.0, 1344.0, 195.0]
+    assert (t.source.image_width, t.source.image_height) == (1998, 2997)
+    adapter.place(t, 1998, 2997)
+    assert t.regions[0].box == [368.0, 417.0, 1344.0, 390.0] and adapter.grounding(t)["coordinates"] == "page"
+
+
+def test_a_completion_without_grounding_is_its_lines_and_says_so():
+    adapter, t = grounded("just text\n\nmore")
+    assert t.regions == [] and [ln.reading.text for ln in t.lines] == ["just text", "", "more"]
+    assert adapter.grounding(t)["missing"] is True
+    _, cut = grounded(GROUNDED, finish="length")
+    assert cut.regions[-1].deepseek__truncated is True

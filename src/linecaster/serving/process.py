@@ -3,7 +3,7 @@ answers, and an end that comes with the task's.
 
 * ``bound_socket()``: a socket bound to a free loopback port, handed to ``linecaster serve`` (``--socket-fd``): the
   port is the server's from the moment it is chosen.
-* ``reserve_port()``: a free loopback port for a server that takes a port number only (vLLM, SGLang), with a lock
+* ``reserve_port()``: a free loopback port for a server that takes a port number only (vLLM), with a lock
   file that keeps other linecaster tasks on the machine off it. A program that is not linecaster can still take the
   port before the server binds it; the server then fails to start and the task says so.
 * ``Launched``: the process, started under ``linecaster.guard``.

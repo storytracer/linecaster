@@ -18,7 +18,10 @@ the layout threshold and box merging, block merging, the request's sampling and 
 below. ``keep_labels`` takes region types off the list PaddleX leaves out of the Markdown (``IGNORED``: page
 numbers, running heads and feet, footnotes, side notes; the VLM reads them either way).
 
-The page's Markdown is the transcription's raw output and its text, verbatim; the blocks PaddleX parsed (label,
+The page's Markdown is the transcription's raw output, verbatim. Its text is that Markdown without the two things
+PaddleX adds for display: a centred block (``<div style="text-align: center;">…</div>``) is its content, and a
+picture's placeholder (an ``<img>`` of a crop PaddleX names after its box) becomes a picture region without lines
+(``linecaster.engines.blocks.picture_placeholders``), its box on the page image. The blocks PaddleX parsed (label,
 box, content, in reading order) are kept as the extension field ``paddleocr_vl__blocks``, and the page deformation
 PP-DocLayoutV4 estimates as ``paddleocr_vl__warp_params`` where PaddleX reports it. From a wrapper around the
 pipeline's client: the requests of the page (``regions``; ``paddleocr_vl__requests``), their prompt and completion
@@ -34,6 +37,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import time
 from typing import ClassVar
 
@@ -47,6 +51,13 @@ from linecaster_paddlex.weights import catalog_weights, check, resolve
 
 #: PaddleX's pipeline configuration -> its layout model and the Hugging Face id of its VLM
 PIPELINES = {"PaddleOCR-VL-1.8": ("PP-DocLayoutV4", "PaddlePaddle/PaddleOCR-VL-1.8")}
+#: the extension prefix of what the placeholders add
+PREFIX = "paddleocr_vl"
+#: a block PaddleX centres for display: its content is the text
+CENTERED = re.compile(r"^<div style=\"text-align: center;\">(?P<content>.*)</div>$")
+#: a picture's placeholder: the crop PaddleX would save, named after its box on the page image
+PLACEHOLDER = re.compile(r"<img\s+src=\"imgs/img_in_\w+?_box_(?P<x1>\d+)_(?P<y1>\d+)_(?P<x2>\d+)_(?P<y2>\d+)\.\w+\""
+                         r"[^<>]*>")
 #: the region types PaddleX leaves out of a page's Markdown unless a preset keeps them (``markdown_ignore_labels``)
 IGNORED = ("number", "footnote", "header", "header_image", "footer", "footer_image", "aside_text")
 
@@ -95,7 +106,7 @@ class PaddleOCRVLEngine:
 
     engine_id: ClassVar[str] = "paddlex.recognition.paddleocr-vl.v1"
     step = "recognition"
-    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["lines", "text", "markdown"]}
+    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["regions", "lines", "text", "markdown"]}
 
     class Options(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -246,10 +257,7 @@ class PaddleOCRVLEngine:
             measurements=measurements))
         out = t.add_output(RawOutput(annotator=a, content=markdown, finish_reason=finish, completion_tokens=tokens,
                                      prompt_tokens=measurements.get("prompt_tokens")))
-        ids = []
-        for i, text in enumerate(markdown.split("\n")):
-            line = t.add_line(a, f"l{i}", output=out)
-            t.read(a, line, text, output=out)
-            ids.append(line.id)
-        t.add_order(a, lines=ids)
-        return t
+        from linecaster.engines.api import picture_placeholders
+
+        text = "\n".join(m.group("content") if (m := CENTERED.match(line)) else line for line in markdown.split("\n"))
+        return picture_placeholders(t, a, out, PLACEHOLDER, PREFIX, None, text=text)

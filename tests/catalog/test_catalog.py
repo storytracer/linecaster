@@ -328,7 +328,10 @@ def test_whole_page_vlms_are_recognition_presets():
     engines = {"surya-ocr-2.5": "surya.recognition.v1", "indra-ocr": "indra.recognition.v1",
                "falcon-ocr": "falcon.recognition.v1", "falcon-ocr-1.5": "falcon-perception.recognition.v1",
                "oxr-1.0": "oxr.recognition.v1",
-               "paddleocr-vl-1.8-doclayoutv4": "paddlex.recognition.paddleocr-vl.v1"}      # page engines
+               "paddleocr-vl-1.8-doclayoutv4": "paddlex.recognition.paddleocr-vl.v1",
+               "tesseract-fast-eng-page": "tesseract.recognition.page.v1",
+               "kraken-ppocrv6-medium-blla": "kraken.recognition.page.v1",
+               "glm-ocr-doclayoutv3": "glmocr.recognition.v1"}                             # page engines
     assert len(pages) >= 23 and all(c.preset(pid).engine == engines.get(pid, "chat.v1") for pid in pages)
     assert all(c.resolve(pid).content["step"] == "recognition" for pid in pages)
 
@@ -379,4 +382,6 @@ def test_a_vllm_preset_without_a_version_runs_on_linecaster_s_vllm():
     assert (s.version, s.image) == (VLLM_VERSION, f"vllm/vllm-openai:v{VLLM_VERSION}")
     assert Serve(server="vllm", version="0.26.0").image == "vllm/vllm-openai:v0.26.0"      # a named release
     assert Serve(server="vllm", version="0.32.1rc1.dev602+g5d35ce393").image is None       # a build: no image
-    assert Serve(server="sglang").version is None                                          # only vLLM has a pin
+    assert Serve(server="vendor").version is None                                          # only vLLM has a pin
+    with pytest.raises(ValueError):
+        Serve(server="sglang")                                                             # no SGLang any more

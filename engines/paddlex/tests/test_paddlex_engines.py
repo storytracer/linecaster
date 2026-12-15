@@ -149,5 +149,12 @@ def test_paddleocr_vl_configuration_and_transcription():
     assert t.text == "# Title\n\ntext" == t.outputs[0].content
     assert (t.paddleocr_vl__requests, t.paddleocr_vl__capped_regions) == (2, 1)
     assert t.outputs[0].finish_reason == "length" and t.annotators[0].measurements["completion_tokens"] == 4126
+    # what PaddleX adds for display is not the page's text: a centred block is its content, a picture's placeholder
+    # a picture region with the box its crop is named after
+    shown = engine.transcription('<div style="text-align: center;">FIG. 4.</div>\n\n<div style="text-align: center;">'
+                                 '<img src="imgs/img_in_image_box_563_1655_990_1959.jpg" alt="Image" width="19%" />'
+                                 '</div>\n\ntext', [])
+    assert shown.text == "FIG. 4.\n\ntext" and "<div" in shown.outputs[0].content
+    assert [(r.id, shown.role(r.id), r.box) for r in shown.regions] == [("picture_0", "picture", [563.0, 1655.0, 427.0, 304.0])]
     untraced = engine.transcription("text", [])                       # a client the engine could not wrap
     assert untraced.outputs[0].finish_reason is None and untraced.annotators[0].measurements == {}

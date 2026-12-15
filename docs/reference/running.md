@@ -20,7 +20,7 @@ Everywhere, a model runs behind a server that its task starts and stops:
 - An engine package's models run behind `linecaster serve`, one server for each package a run's presets need,
   in the package's own environment (`environments/linecaster-<package>.py` and its lock; uv builds it on a
   machine's first use and reuses it afterwards).
-- A vision-language model runs behind vLLM or SGLang, at the release its preset names. Where that server comes
+- A vision-language model runs behind vLLM, at the release its preset names. Where that server comes
   from is `--server-env`:
 
   | `--server-env` | The server |
@@ -61,7 +61,7 @@ linecaster transcribe scans/ out/ --layout pp-doclayoutv3 --lines pp-ocrv6-mediu
 
 A server hosts the engines of one package; presets of several packages need a server each, and `--endpoint-for
 STEP=URL` names a step's own. For a vision-language model, `--recognition-endpoint` points `linecaster transcribe`
-at a running vLLM or SGLang. Servers listen on loopback only.
+at a running vLLM. Servers listen on loopback only.
 
 ### Ray
 
@@ -448,7 +448,10 @@ script (an environment's, or a downstream project's), as `Dependencies`:
   `tag`, `branch` or `rev` and its `subdirectory`, as `git+URL@REF#subdirectory=DIR`; a `path` into the linecaster
   checkout as GitHub's source archive of linecaster at `commit`, any other path an error), then every package
   reachable from them in the script's lock that comes from no index (the sources the packages declare themselves:
-  the kraken fork at its locked commit, the OpenCV stub);
+  the OpenCV stub). A script's own git source on GitHub at a full commit is spelled as GitHub's source archive of
+  that commit (`https://github.com/OWNER/REPO/archive/COMMIT.tar.gz`), which an image without git installs; a
+  package whose build reads its version from git history stays a git source (`jobs.GIT_HISTORY`), and so does a
+  git source a locked package brings;
 - `constraints`: every package reachable from them that the lock takes from an index, at the lock's version
   (`name==version`; a package the lock holds at several versions with its resolution markers), so a Job resolves the
   versions of the lock; none for a script without a lock;

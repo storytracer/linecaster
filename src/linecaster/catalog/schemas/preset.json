@@ -95,7 +95,6 @@
         "server": {
           "enum": [
             "vllm",
-            "sglang",
             "linecaster",
             "vendor"
           ],
@@ -141,20 +140,6 @@
           },
           "title": "Env",
           "type": "object"
-        },
-        "revision_flag": {
-          "default": true,
-          "description": "pass --revision; false: the server loads the default branch, checked file by file against the pin",
-          "title": "Revision Flag",
-          "type": "boolean"
-        },
-        "pin_ignore": {
-          "description": "globs the default-branch check ignores",
-          "items": {
-            "type": "string"
-          },
-          "title": "Pin Ignore",
-          "type": "array"
         },
         "server_packages": {
           "description": "uv pip install argument lists run in the server's Python first; {repo} and {revision} are the model's",

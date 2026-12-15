@@ -1,5 +1,5 @@
 """Components that host models for a task's served components: ``EngineServer`` starts ``linecaster serve``,
-``VLMServer`` starts vLLM or SGLang for the ``Chat`` backend of a ``PageRecognizer`` or ``RegionRecognizer`` when
+``VLMServer`` starts vLLM for the ``Chat`` backend of a ``PageRecognizer`` or ``RegionRecognizer`` when
 the task starts, and stops it when all its pages are through. Each task has its own servers, on ports of its own:
 a server listens on a free loopback port the task reserves (``reserve()``; ``linecaster.execution.servers`` then
 points the task's served components to it), so tasks and runs on one machine never meet on a port. A server runs
@@ -13,7 +13,7 @@ from __future__ import annotations
 from datatrove.pipeline.base import PipelineStep
 from loguru import logger
 
-from linecaster.errors import CatalogError, PipelineConfigError, ServerError
+from linecaster.errors import PipelineConfigError, ServerError
 from linecaster.core.contract import Contracted
 
 #: vLLM's switch for its FlashInfer sampler. linecaster turns it off on every machine: it draws tokens differently
@@ -105,22 +105,16 @@ class EngineServer(Contracted, PipelineStep):
 
 
 class VLMServer(Contracted, PipelineStep):
-    """Starts a chat VLM server (vLLM or SGLang) inside the task for its ``Chat`` backends, through saturate's ``Engine``.
+    """Starts a chat VLM server (vLLM) inside the task for its ``Chat`` backends, through saturate's ``Engine``.
 
-    The command comes from the chat preset's ``serve`` block (server, flags, environment, packages), whose ``server``
-    picks it:
-
-    * ``"vllm"``: ``vllm serve <spec.model> --host HOST --port PORT <spec.vllm_args(...)>`` (behind ``bash -c`` when
-      the preset has a setup script);
-    * ``"sglang"``: ``PYTHON -m sglang.launch_server --model-path <spec.model> --host HOST --port PORT
-      --enable-metrics <spec.sglang_args(...)>`` (metrics on: saturate reads SGLang's queue gauges).
+    The command comes from the chat preset's ``serve`` block (flags, environment, packages): ``vllm serve
+    <spec.model> --host HOST --port PORT <spec.vllm_args(...)>`` (behind ``bash -c`` when the preset has a setup
+    script).
 
     The server starts in ``warm_up()`` and is ready when it answers a trial chat request (saturate's alive-only
     gate); it stops when the task's pages are through. Before it starts, the preset's ``server_packages`` are
-    installed into the server's Python (``uv pip install --python <that Python> ...``), and for a preset with
-    ``revision_flag: false`` (the server cannot be given ``--revision`` and loads the default branch) the component
-    refuses to start unless the default branch's files equal the pinned revision's (``check_default_branch``); the
-    preset's ``server_env`` goes into the server's environment. With OTLP configured, vLLM traces too
+    installed into the server's Python (``uv pip install --python <that Python> ...``); the preset's ``server_env``
+    goes into the server's environment. With OTLP configured, vLLM traces too
     (``tracing_args``). vLLM starts with ``VLLM_USE_FLASHINFER_SAMPLER=0`` on every machine (``flashinfer_env``),
     unless that variable is set already: a preset's tokens are then drawn by the same sampler wherever it runs. A
     server may compile kernels as it starts (FlashInfer's, for some models), one compiler per core unless told
@@ -139,8 +133,8 @@ class VLMServer(Contracted, PipelineStep):
         spec: the chat preset's adapter (``linecaster.engines.chat.chat_model``) or the preset's ref (``id``).
         port: the port the server listens on; default a free one the task reserves.
         host: the address the server binds to; default loopback only.
-        gpu_memory_utilization: the share of GPU memory the server may take (for SGLang ``--mem-fraction-static``);
-            default the preset's flags alone. The deployment's choice.
+        gpu_memory_utilization: the share of GPU memory the server may take; default the preset's flags alone. The
+            deployment's choice.
         extra_args: more server flags, after the preset's.
         vllm: the vLLM command (default ``vllm`` on ``PATH``, e.g. from the job image or a ``uv run --with
             vllm==...`` environment).
@@ -148,8 +142,8 @@ class VLMServer(Contracted, PipelineStep):
         outside_venv: start the server without this interpreter's virtual environment (``VIRTUAL_ENV`` unset, its
             ``bin`` taken off ``PATH``), for a job image whose own Python has the server while the pipeline runs in a
             uv environment on top (HF Jobs); the server's helpers (``ninja``, ``python``) then come from the image.
-        python: the Python that has SGLang (default ``python3``, looked up on the server's ``PATH``, then in the
-            usual image locations).
+        python: the Python the preset's ``server_packages`` are installed into when the server comes from ``PATH``
+            (default ``python3``).
         server_env: where the server comes from: ``"path"`` (the command on ``PATH``, or the image's Python, as
             above), ``"uv"`` (its release, ``spec.server_version``, with the preset's ``server_packages``, in an
             environment uv builds once per machine: ``linecaster.components.servers.provision``; the server then runs
@@ -229,11 +223,7 @@ class VLMServer(Contracted, PipelineStep):
             import shlex
 
             return ["bash", "-c", f"set -euo pipefail\nVLLM={shlex.quote(self.vllm)}\n{setup}\nexec {shlex.join(cmd)}"]
-        if self.server == "sglang":
-            return [python or self.python, "-m", "sglang.launch_server", "--model-path", self.spec.model,
-                    "--host", self.host, "--port", str(self.port or "PORT"), "--enable-metrics",
-                    *self.spec.sglang_args(self.gpu_memory_utilization, self.extra_args)]
-        raise PipelineConfigError(f"unknown server {self.server!r} for {self.spec.model} (vllm or sglang)")
+        raise PipelineConfigError(f"unknown server {self.server!r} for {self.spec.model} (vllm)")
 
     def server_path(self) -> str:
         """``PATH`` for the server: this one, without this interpreter's ``bin`` with ``outside_venv``."""
@@ -243,8 +233,8 @@ class VLMServer(Contracted, PipelineStep):
         path = os.environ.get("PATH", "")
         if not self.outside_venv:
             return path
-        # only this interpreter's own environment: an image may set VIRTUAL_ENV to the environment that has
-        # the server (the SGLang image: /opt/sglang), which must stay on the PATH
+        # only this interpreter's own environment: an image may set VIRTUAL_ENV to an environment of its own,
+        # which must stay on the PATH
         own = os.path.realpath(os.path.join(sys.prefix, "bin"))
         path = os.pathsep.join(p for p in path.split(os.pathsep) if os.path.realpath(p) != own)
         if self._env_dir:                                    # the server's own environment first (ninja, python)
@@ -255,7 +245,7 @@ class VLMServer(Contracted, PipelineStep):
         """vLLM's own tracing when the ``OTEL_*`` variables ask for an OTLP export: ``--otlp-traces-endpoint`` (the
         traces URL) with the protocol linecaster uses (``OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf``, vLLM's
         default is gRPC). vLLM continues a ``traceparent`` it gets in a request's headers, which saturate cannot set
-        per request: its spans are traces of their own. Nothing for SGLang, or without OTLP."""
+        per request: its spans are traces of their own. Nothing without OTLP."""
         from linecaster.tracing import otlp_traces_endpoint
 
         endpoint = otlp_traces_endpoint()
@@ -332,39 +322,8 @@ class VLMServer(Contracted, PipelineStep):
         args, trace_env = self.tracing_args()
         env = {**(getattr(self.spec, "server_env", None) or {}), **trace_env, **self.flashinfer_env(),
                **self.compile_env()}
-        if self.server == "vllm":
-            entrypoint, rest = "vllm", self.command()[1:]
-        else:
-            entrypoint, rest = "python3", self.command("python3")[1:]
+        entrypoint, rest = "vllm", self.command()[1:]
         return container.run_command(self.spec.job_image, entrypoint, [*rest, *args], self.port, env)
-
-    #: where server images usually keep their Python, tried after every python on the server's PATH
-    SERVER_PYTHONS = ("/opt/sglang/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3")
-
-    def server_python(self) -> str:
-        """The first Python that imports the server (SGLang): every ``python`` on the server's ``PATH`` in
-        order, then ``SERVER_PYTHONS``. The import check runs without this interpreter's environment
-        variables (``VIRTUAL_ENV``, ``PYTHONPATH``, ``PYTHONHOME``). The error lists every candidate."""
-        import os
-        import subprocess
-
-        path = self.server_path()
-        found = []
-        for d in path.split(os.pathsep):
-            c = os.path.join(d, self.python)
-            if os.path.isfile(c) and os.access(c, os.X_OK) and c not in found:
-                found.append(c)
-        found += [c for c in self.SERVER_PYTHONS if os.path.isfile(c) and c not in found]
-        env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME")}
-        env["PATH"] = path
-        tried = []
-        for py in found:
-            r = subprocess.run([py, "-c", "import sglang"], capture_output=True, text=True, check=False, env=env)
-            if r.returncode == 0:
-                return py
-            tried.append(f"{py}: {(r.stderr.strip().splitlines() or ['?'])[-1][:200]}")
-        raise ServerError(f"no {self.python} with sglang (outside_venv={self.outside_venv}); PATH={path}; "
-                           f"tried: {tried or 'none found'}")
 
     def in_a_container(self) -> bool:
         """Whether the preset's server can run from its image as it is: the preset names an image and installs
@@ -375,19 +334,13 @@ class VLMServer(Contracted, PipelineStep):
 
     def found_here(self) -> str:
         """Where ``auto`` takes the server from: ``"path"`` when the server on this machine's ``PATH`` (vLLM's
-        ``vllm``, SGLang in an image's Python) has the preset's release; else ``"docker"`` when the machine runs
+        ``vllm``) has the preset's release; else ``"docker"`` when the machine runs
         GPU containers and the preset's server needs nothing but its image; else ``"uv"``."""
         from linecaster.components.servers import container
         from linecaster.components.servers.provision import found_release, release_of
 
         want = getattr(self.spec, "server_version", None)
-        python = None
-        if self.server == "sglang":
-            try:
-                python = self.server_python()
-            except ServerError:
-                python = None
-        here = found_release(self.server, self.server_path(), python)
+        here = found_release(self.server, self.server_path())
         if want and here == release_of(want):
             mode, how = "path", f"the one here ({here})"
         elif self.in_a_container() and container.usable():
@@ -401,15 +354,12 @@ class VLMServer(Contracted, PipelineStep):
         """One ``uv pip install`` per entry of the spec's ``server_packages``, into ``python``."""
         return [[uv, "pip", "install", "-q", "--python", python, *args] for args in self.spec.server_packages()]
 
-    def prepare(self) -> str | None:
-        """Everything before the server starts: the pin check, the server's packages. Returns the server's
-        Python for SGLang (``None`` for vLLM)."""
+    def prepare(self) -> None:
+        """Everything before the server starts: where it comes from, its toolchains, its packages."""
         import os
         import subprocess
 
         spec = self.spec
-        if spec.revision and not getattr(spec, "revision_flag", True):
-            check_default_branch(spec.model, spec.revision, getattr(spec, "pin_ignore", ()))
         if self.server_env == "auto":                       # the server here if it is the preset's release
             self.server_env = self.found_here()
         from linecaster.components.servers.provision import use_toolchains
@@ -428,21 +378,18 @@ class VLMServer(Contracted, PipelineStep):
 
             self.outside_venv = True
 
-            setup = getattr(spec, "serve_setup", lambda: None)() if self.server == "vllm" else None
+            setup = getattr(spec, "serve_setup", lambda: None)()
             folder = server_env(self.server, getattr(spec, "server_version", None), spec.server_packages(),
                                 setup=setup)
             self._env_dir = str(folder)
-            if self.server == "vllm":
-                self.vllm = str(folder / "bin" / "vllm")
-                return None
-            return str(folder / "bin" / "python")
-        python = self.server_python() if self.server == "sglang" else None
-        installs = self.install_commands(python or self.python)
+            self.vllm = str(folder / "bin" / "vllm")
+            return None
+        installs = self.install_commands(self.python)
         if installs:
             env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
             for cmd in installs:
                 subprocess.run(cmd, check=True, env=env)
-        return python
+        return None
 
     def warm_up(self) -> None:
         """Prepare and start the server, and wait until it answers (idempotent; stopped when the task's pages are
@@ -451,7 +398,7 @@ class VLMServer(Contracted, PipelineStep):
             return
         from linecaster.serving.process import Launched, endpoint
 
-        python = self.prepare()
+        self.prepare()
         if self._lock is None:
             self.reserve()
         cleanup = None
@@ -459,7 +406,7 @@ class VLMServer(Contracted, PipelineStep):
             from linecaster.components.servers.container import cleanup_command
 
             cleanup = cleanup_command(self.port)
-        server = Launched(self.launch_command(python), f"{self.server} for {self.spec.model}", cleanup=cleanup)
+        server = Launched(self.launch_command(), f"{self.server} for {self.spec.model}", cleanup=cleanup)
         try:
             server.start()
         except OSError as e:
@@ -491,25 +438,3 @@ def _stop(component) -> None:
     release = getattr(component, "_release", None)
     if release is not None:
         release()
-
-
-def check_default_branch(model: str, revision: str, ignore=()) -> None:
-    """Refuse (``CatalogError``) unless every file on ``model``'s default branch, other than those matching
-    an ``ignore`` glob, has the same git blob as at ``revision`` (and no file is missing on either side):
-    for a server that loads the default branch, the weights, config and tokenizer are then the pinned ones."""
-    from fnmatch import fnmatch
-
-    from huggingface_hub import HfApi
-
-    api = HfApi()
-
-    def blobs(rev: str) -> dict[str, str]:
-        info = api.model_info(model, revision=rev, files_metadata=True)
-        return {f.rfilename: f.blob_id for f in info.siblings or []
-                if not any(fnmatch(f.rfilename, g) for g in ignore)}
-
-    pinned, head = blobs(revision), blobs("main")
-    differ = sorted(k for k in set(pinned) | set(head) if pinned.get(k) != head.get(k))
-    if differ:
-        raise CatalogError(f"{model}: the default branch differs from the pinned {revision} in {differ[:10]}; "
-                           "the server loads the default branch, so re-pin deliberately")

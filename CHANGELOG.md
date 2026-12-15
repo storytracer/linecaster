@@ -6,6 +6,107 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Upgrade notes
+
+- **SGLang is no longer a server linecaster starts.** A preset's `serve.server` takes `vllm`, `linecaster` or
+  `vendor`; `sglang` is refused, and so are the serve fields only SGLang used (`revision_flag`, `pin_ignore`). No
+  preset of the catalog used it any more (`unlimited-ocr-2` runs on vLLM). A preset of your own on SGLang has to move
+  to vLLM, or its server has to run outside linecaster and be named with `--recognition-endpoint`.
+- **The kraken recognizer's `precision` takes only `32-true`** (kraken applies no other precision at inference): a
+  run or a preset of your own that sets `auto`, `bf16-mixed` or another value is refused; drop the setting.
+
+### Changed outputs
+
+- **Seven page presets no longer leave the model's own markup in the text.** The raw output stays verbatim; what
+  changes is what is read from it:
+  - `deepseek-ocr` and `deepseek-ocr-2`: each grounded block (`<|ref|>label<|/ref|><|det|>[[…]]<|/det|>`) is a
+    region with the model's label, a content role and its box on the page image; its content is the region's lines,
+    a table's HTML also its table, an equation also its formula.
+  - `nemotron-3.5-parse`: each block of the stream (`<x_…><y_…>…<x_…><y_…><class_…>`) is a region in the same way;
+    a table's LaTeX `tabular` is also read into its table, and what the model reads off a chart is a description of
+    the chart region, not text.
+  - `surya-ocr-2.5`: each block of the package's result is a region with its box, and its HTML is read as HTML
+    (paragraphs, line breaks and table rows as lines, character references decoded, inline markup as the reading's
+    formatting). What the model wrote about a picture is a description, not text. The preset no longer says it
+    produces `html`.
+  - `ovisocr2`, `ovisocr3` and `qianfan-ocr`: the placeholders the models write for pictures and charts are picture
+    and chart regions with their boxes and are not in the text.
+  - `paddleocr-vl-1.8-doclayoutv4`: a block PaddleX centres for display is its content, and a picture's `<img>`
+    placeholder is a picture region.
+  - `oxr-1.0`: the links the service writes for the crops of its pictures are picture regions, with the box of the
+    block that holds the link, and are not in the text.
+
+  The presets that now add picture regions say so in what they produce (`regions`).
+
+  A score of these presets' text no longer counts markup as text. The presets' catalog hashes do not change (the
+  hash covers a preset's settings, and these are its engine's reading of the answer); records written before keep
+  their raw output, from which the new reading can be made again.
+- **`unlimited-ocr-2` is served by vLLM 0.35.0, no longer by its makers' SGLang build** (the maintainer's
+  decision: every vision-language preset then runs on one kind of server; vLLM has the model from 0.34.0 on). The
+  request is the card's, with vLLM's page-count guard and the card's no-repeat n-gram guard (n-gram 35, window
+  128), which linecaster brings to the server as a custom logits processor
+  (`linecaster.engines.chat.vllm_no_repeat_ngram`), since vLLM 0.35 ships none. On 56 pages read through both
+  servers the text was the same on 37 and a character or a few apart on 16 (NOTES.md); expect small differences
+  from earlier runs. No preset of the catalog uses SGLang any more; the server kind `sglang` itself stays for now.
+- **`ovisocr3` and `qianfan-ocr` get a no-repeat n-gram guard** (vLLM's, n-gram 35, window 128). It is linecaster's
+  addition, not their cards': without it a page of dot leaders was cut off by the repetition detection, with the
+  rest of the page lost. Each preset's card says why and what the values are from.
+- **`unlimited-ocr-2`: a title that names its level is read.** The model writes such a heading as
+  `<BLOCK>title<LEVEL1>[…]`, and the reader took only `<BLOCK>title[…]`, so these headings were missing from the
+  text. They are headings now, at the level named. The raw output always held them.
+- **kraken is upstream's release 7.3 from PyPI, no longer a patched 7.1** (the maintainer's decision), and the
+  presets `kraken-ppocrv6-tiny`, `-small` and `-medium` say `precision: 32-true` in place of `auto`. Two things
+  change the recognizer's text, and with it every recipe that uses it:
+  - kraken 7.3 itself: its fix of the PP-OCRv6 recognizer's dependence on the batch size (masked pooling and padding
+    at inference), which kraken's release notes list as a breaking change;
+  - the precision: upstream kraken computes in 32-bit floats at inference whatever precision is asked for, so the
+    presets no longer run in bf16-mixed on CUDA. The option takes only `32-true` now: another value is an error, not
+    a setting without effect.
+
+  On linecaster's test pages about one line in thirteen reads differently, mostly by one character, and
+  recognition on a GPU takes about 1.6 times as long (NOTES.md). kraken's default segmentation model is the one the
+  mirror `small-models-for-glam/kraken-blla-base` holds from 7.2 on.
+
+### Added
+
+- **GLM-OCR as its makers ship it for documents: the engine `glmocr.recognition.v1` (package
+  `linecaster-glmocr`) and the preset `glm-ocr-doclayoutv3`.** The makers' SDK (`glmocr` 0.1.5) runs its whole
+  pipeline, PP-DocLayoutV3 for the regions and GLM-OCR on each one, with its own configuration, attached to the vLLM
+  server the task starts; the layout model is pinned in the catalog (`pp-doclayoutv3-safetensors`). The SDK leaves
+  running heads and feet, page numbers and footnotes out of a page, as it ships. The preset `glm-ocr`, the model alone
+  on the whole page, stays.
+- **`linecaster.engines.blocks`**, for an engine whose model answers with labelled blocks or its own markup:
+  `add_blocks` (blocks as regions with their lines), `html_lines` (a block of HTML as lines of text) and
+  `picture_placeholders`; engine packages get them through `linecaster.engines.api`.
+- **Tesseract on the whole page: the engine `tesseract.recognition.page.v1` and the preset
+  `tesseract-fast-eng-page`.** Tesseract reads the page image with its own page segmentation (mode 3, default
+  engine mode and binarization, no resolution passed, nothing else set), the way the Internet Archive documents its
+  OCR of scanned books; the preset's card says what of that is documented and what is assumed. Tesseract's hOCR is
+  the raw output, and its blocks, lines and words are read from it. Until now Tesseract was only a recognizer for
+  the lines another model found. `linecaster.engines.api` gains `from_hocr` for engines whose library answers with
+  hOCR.
+- **kraken on the whole page: the engine `kraken.recognition.page.v1` and the preset
+  `kraken-ppocrv6-medium-blla`.** kraken's own baseline segmenter (its default model, pinned as `kraken-blla`)
+  finds the lines and their order and the PP-OCRv6 medium recognizer reads them, as the recognizer's card runs it
+  (`kraken -i image.png output.txt segment -bl ocr -m medium.safetensors`), with the command line's defaults. No
+  layout, line or table model of another maker takes part. Until now kraken was only a recognizer for the lines
+  another model found.
+
+### Changed
+
+- **SGLang's server code is removed**: `VLMServer` starts vLLM only, the uv-built server environments are vLLM's,
+  and `ChatAdapter.sglang_args`, `VLMServer.server_python` and the default-branch check that only SGLang presets
+  needed are gone.
+- `linecaster-kraken` depends on `kraken==7.3` and declares no source for it; no package of the repository needs
+  git on a Job any more.
+
+### Fixed
+
+- **A Job in an image without git installs the pipeline's dependencies.** The MediaWiki importer
+  (`linecaster-mediawiki`) names its parser by the repository's archive URL at the pinned commit instead of a
+  `git+https` URL, which a Job in a server's image (uv but no git) could not install. `execution.jobs.dependencies`
+  also spells a script's own git source on GitHub at a full commit as GitHub's source archive of that commit.
+
 ## 0.16.5 (2026-12-15)
 
 The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine

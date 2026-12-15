@@ -290,7 +290,6 @@ def test_vllm_starts_without_flashinfers_sampler_on_every_machine(monkeypatch, t
     monkeypatch.setenv(FLASHINFER_SAMPLER, "1")                    # set already: left as it is
     assert component.flashinfer_env() == {} and component.launch_command() == component.command()
     monkeypatch.delenv(FLASHINFER_SAMPLER)
-    assert VLMServer(chat_model("unlimited-ocr-2")).flashinfer_env() == {}     # SGLang: not vLLM's variable
 
 
 def test_a_server_compiles_with_as_many_compilers_as_the_memory_allows(monkeypatch):
@@ -304,3 +303,4 @@ def test_a_server_compiles_with_as_many_compilers_as_the_memory_allows(monkeypat
     assert component.compile_env() == {"MAX_JOBS": "4"} and "MAX_JOBS=4" in component.launch_command()
     monkeypatch.setenv("MAX_JOBS", "2")
     assert component.compile_env() == {}
+

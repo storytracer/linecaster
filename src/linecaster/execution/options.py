@@ -63,7 +63,7 @@ def parser(description: str | None) -> argparse.ArgumentParser:
                    help="a running server for the engines (default: each task starts its own, one per engine "
                         "package its presets need)")
     g.add_argument("--server-env", choices=["auto", "docker", "uv", "path"], default="auto",
-                   help="where a model's server (vLLM, SGLang) comes from: auto (the one on PATH when it is the "
+                   help="where a model's server (vLLM) comes from: auto (the one on PATH when it is the "
                         "preset's release, as in a Job that runs in the server's image; else the preset's image "
                         "in a container, where the machine has Docker with the NVIDIA runtime; else built by "
                         "uv), docker (the preset's image), uv (the preset's release, built by uv once per "

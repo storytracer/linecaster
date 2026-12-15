@@ -23,7 +23,6 @@ def machine(tmp_path, monkeypatch):
     answers = {"own": {"init": 0, "version": (13, 0)}, "with": {"init": 0, "version": (13, 2)}}
     monkeypatch.setattr(toolchains, "cuda_driver",
                         lambda library="libcuda.so.1", env=None: answers["own" if env is None else "with"])
-    monkeypatch.setattr(serve, "check_default_branch", lambda *a, **k: None)
     return answers
 
 

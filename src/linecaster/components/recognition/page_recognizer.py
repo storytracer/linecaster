@@ -1,4 +1,4 @@
-"""Page and region recognition: by a VLM behind an OpenAI-compatible chat server (vLLM, SGLang, a hosted endpoint),
+"""Page and region recognition: by a VLM behind an OpenAI-compatible chat server (vLLM, a hosted endpoint),
 or, for ``PageRecognizer``, by a page engine (an engine whose unit is the page) on the ``InProcess`` or ``Served``
 backend.
 

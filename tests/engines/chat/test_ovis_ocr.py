@@ -65,7 +65,8 @@ def test_prompts():
 def test_request_body_is_the_reference(model):
     spec = chat_model(model)
     body = spec.request(image(800, 1200, "JPEG", "RGB"))
-    assert set(body) == {"model", "messages", "temperature", "max_tokens", "chat_template_kwargs"}
+    guard = {"vllm_xargs"} if "vllm_xargs" in spec.settings() else set()       # OvisOCR3's: linecaster's addition
+    assert set(body) == {"model", "messages", "temperature", "max_tokens", "chat_template_kwargs"} | guard
     assert body["model"] == model
     assert (body["temperature"], body["max_tokens"]) == (0.0, 16384)
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
@@ -105,13 +106,31 @@ def test_serve_args_match_the_card(model):
     assert "--trust-remote-code" not in args and "--served-model-name" not in args
 
 
-def test_parse_keeps_bbox_placeholders_verbatim():
+def test_parse_reads_the_picture_placeholders_as_regions():
     raw = '# THE HAWFINCH\n\n<img src="images/bbox_102_300_880_640.jpg" />\n\nnest itself\n'
     body = {"choices": [{"message": {"role": "assistant", "content": raw}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 8200, "completion_tokens": 40}}
     t = chat_model("ovisocr3").parse(body, backend="served x")
-    assert t.text == raw and t.outputs[0].content == raw                     # bbox blocks kept
+    assert t.outputs[0].content == raw and t.text == "# THE HAWFINCH\n\nnest itself\n"
+    # the placeholder is a picture region, on the prompt's 0-1000 grid until it is placed on the page image
+    adapter = chat_model("ovisocr3")
+    assert [(r.id, t.role(r.id), r.box) for r in t.regions] == [("picture_0", "picture", [102.0, 300.0, 778.0, 340.0])]
+    assert adapter.place(t, 2000, 3000).regions[0].box == [204.0, 900.0, 1556.0, 1020.0]
+    assert adapter.grounding(t)["blocks"] == 1
     m = t.annotators[0]
     assert (m.name, m.revision) == ("ATH-MaaS/OvisOCR3", REVISIONS["ATH-MaaS/OvisOCR3"])
     assert m.measurements == {"prompt_tokens": 8200, "completion_tokens": 40, "finish_reason": "stop"}
     assert m.settings["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_ovisocr3_sends_the_no_repeat_guard_and_ovisocr2_does_not():
+    """linecaster's addition to OvisOCR3 (the card gives none): vLLM's no-repeat n-gram guard, registered last on
+    the command line, with its parameters in every request."""
+    guard = "vllm.model_executor.models.deepseek_ocr:NGramPerReqLogitsProcessor"
+    a = chat_model("ovisocr3")
+    body = a.request(image(64, 64, "JPEG", "RGB"))
+    assert body["vllm_xargs"] == {"ngram_size": 35, "window_size": 128}
+    assert a.vllm_args()[-2:] == ["--logits_processors", guard] and a.settings()["logits_processor"] == guard
+    old = chat_model("ovisocr2")
+    assert "--logits_processors" not in old.vllm_args() and "vllm_xargs" not in old.settings()
+

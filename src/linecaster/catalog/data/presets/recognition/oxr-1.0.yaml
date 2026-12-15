@@ -26,6 +26,7 @@ serve:
 capabilities:
   unit: page
   produces:
+  - regions
   - lines
   - text
   - markdown

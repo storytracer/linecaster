@@ -223,7 +223,7 @@ RAY_TASKS_PER_GPU = 4
 
 
 def starts_vlm_server(pipeline: list) -> bool:
-    """Whether each task of the pipeline starts a VLM's server (``VLMServer``: vLLM or SGLang, minutes to
+    """Whether each task of the pipeline starts a VLM's server (``VLMServer``: vLLM, minutes to
     start): such a pipeline runs models, as one with engines, and on Ray gets one task per GPU, not
     ``RAY_TASKS_PER_GPU``, so a GPU starts its server once."""
     return any(type(b).__name__ == "VLMServer" for b in pipeline)

@@ -12,10 +12,11 @@ engine (`oxr.recognition.v1`, package `linecaster-services`) is its client in th
   `output_formats` field each for markdown and json (httpx's encoding of a list). No `feature_config` or
   `element_formats`: the vendor's defaults (page headers and footers dropped, the overlap clean-up
   `full_overlap_dedupe` off).
-- Kept verbatim: the API's Markdown (the raw output, the text), its blocks (JSON) and warnings (the extension
+- Kept verbatim: the API's Markdown (the raw output), its blocks (JSON) and warnings (the extension
   fields `oxr__blocks_json`, `oxr__warnings`). An answer with a
   non-zero `code` is the page's error. The service reports no finish reason or token counts (its per-region cap is
-  8,192 tokens in the vendor's configuration). The Markdown links the figure crops as images; removing the links is
-  left to whoever reads the output.
+  8,192 tokens in the vendor's configuration).
+- The Markdown links the crops of the page's pictures as images. Each link is read into a picture region, with the
+  box of the block that holds it, and is not in the text.
 
 License: the OXR License (Apache-2.0 with additional terms; see the model's page). Not run on HF Jobs.

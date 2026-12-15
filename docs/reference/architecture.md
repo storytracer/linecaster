@@ -101,7 +101,7 @@ number of tasks or the backend.
   `linecaster.page/6`) and vLLM-shaped `/metrics` (the gauges saturate reads). A `Served` client asks a server that
   already answers for its `protocol` when it warms up and refuses one that names another format or none
   (`ServerError`): both sides run the same linecaster version. Built-in engines are not served: they run in the pipeline's process.
-- **VLMs** run behind OpenAI-compatible servers (vLLM, SGLang, hosted endpoints): `PageRecognizer` and
+- **VLMs** run behind OpenAI-compatible servers (vLLM, hosted endpoints): `PageRecognizer` and
   `RegionRecognizer` on the `Chat` backend, on `/v1/chat/completions`, served only. `PageRecognizer` also runs a
   **page engine** (an engine whose unit is the page) on the `Served` backend, hosted by its package's server: a
   vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
@@ -110,11 +110,11 @@ number of tasks or the backend.
   `linecaster.engines.chat.ADAPTERS` (its code: the request, the parsing; `chat_model(<preset>)`).
 - **Servers inside a task**: every task starts its own. The server components `EngineServer` (`linecaster serve`,
   one for each engine package the task's presets need, started with `uv run --script` from the package's
-  environment) and `VLMServer` (vLLM or SGLang) are added by the pipeline templates and by `Pipeline`, never listed
+  environment) and `VLMServer` (vLLM) are added by the pipeline templates and by `Pipeline`, never listed
   by hand. They are the last items of a stage's list: datatrove chains generators, and only the last one lives
   until every page is written. When a task starts, each server reserves a free loopback port
   (`linecaster.execution.servers.point_to_servers`): `linecaster serve` is handed the bound socket, so the port is
-  its own from then on; vLLM and SGLang get a port number that a lock file keeps other linecaster tasks off (in a
+  its own from then on; vLLM gets a port number that a lock file keeps other linecaster tasks off (in a
   container, `linecaster.components.servers.container`, as on the machine: the container uses the host's network
   and is named after its port). The
   task's `Served` and `Chat` backends, built without an endpoint, are then pointed to those ports. A server runs
@@ -129,8 +129,8 @@ number of tasks or the backend.
 
 An engine is a class with a versioned id ([catalog](catalog.md#engines)). Engine packages live in
 `engines/<engine>/`, each its own package: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`, the
-page engines' `linecaster-indra`, `linecaster-surya`, `linecaster-falcon` and `linecaster-services` (the clients of
-Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
+page engines' `linecaster-indra`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-falcon` and
+`linecaster-services` (the clients of Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
 engine class (`<Provider><Step>Engine`) has `engine_id` (the entry point's name in `linecaster.engines`), `step`,
 `capabilities` (unit, produces), an `Options` model (its keyword arguments; a preset's `weights` besides), `load()`
 and `__call__(image, transcription, **params) -> Transcription` (the page image as an RGB array, or the image file's
@@ -235,8 +235,8 @@ benchmark names, in that package's environment ([evaluation](evaluation.md#refer
 
 The repository is not a uv workspace (engine pins conflict). A script lists what it needs itself; `s3://` paths
 need no extra (the core installs datatrove's `s3` extra, s3fs). A source is declared by the package that needs it,
-and `uv lock` applies the sources of path dependencies too: the kraken fork by `linecaster-kraken`, and
-`stubs/opencv-contrib-python` (the headless build of the version PaddleX pins; one cv2) by `linecaster-paddlex`.
+and `uv lock` applies the sources of path dependencies too: `stubs/opencv-contrib-python` (the headless build of
+the version PaddleX pins; one cv2) by `linecaster-paddlex`.
 `tests/test_scripts.py` checks sources, locks and wheels for both machines (uv's `required-environments` does not
 work in scripts).
 
@@ -268,6 +268,7 @@ in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `environments/linecaster-kraken.py`, `tests/test_engines_catalog.py` | 2.14.0 | `linecaster-kraken`'s pin |
 | `environments/linecaster-paddlex.py` | 2.14.0 | its own, with torchvision 0.29.0: PP-FormulaNet runs on PaddleX's transformers engine, which needs both; the builds kraken is pinned to, so formulas read the same as they did next to kraken |
 | `environments/linecaster-surya.py`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
+| `environments/linecaster-glmocr.py`, `tests/test_glmocr_engine_catalog.py` | 2.14.0 | its own, with torchvision 0.29.0: the GLM-OCR SDK's layout model runs on torch; the build its pipeline was checked on |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
 | `environments/linecaster-falcon.py`, `tests/test_falcon_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: `falcon-perception` compiles its model with `torch.compile` on the release it is developed on (its lock), and not on 2.13 |
 | `environments/linecaster-pipeline.py`, `linecaster-tesseract.py`, `linecaster-indra.py`, `linecaster-services.py`, `linecaster-dinglehopper.py`, `linecaster-omnidocbench.py`, `linecaster-wordrecall.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | nothing there needs it |

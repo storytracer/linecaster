@@ -91,7 +91,7 @@ def test_blocks_take_preset_refs():
     assert RegionRecognizer("lightonai/LightOnOCR-2-1B").adapter.preset == "lightonocr-2-1b-regions"
     assert PageRecognizer("lightonai/LightOnOCR-2-1B").adapter.preset == "lightonocr-2-1b"
     serve = VLMServer("unlimited-ocr-2")
-    assert serve.server == "sglang" and serve.spec.served_name == "Unlimited-OCR-2"
+    assert serve.server == "vllm" and serve.spec.served_name == "baidu/Unlimited-OCR-2"
 
 
 def test_served_name_and_draft_come_from_the_preset():

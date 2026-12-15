@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: tesseract-fast-eng-page
+step: recognition
+model:
+  id: tessdata-fast
+  revision: 87416418657359cb625c412a48b6e1d6d41c29bd
+engine: tesseract.recognition.page.v1
+options:
+  lang: eng
+  data: fast
+capabilities:
+  unit: page
+  produces:
+  - regions
+  - reading_order
+  - lines
+  - text
+  - words
+  - word_confidences
+  - line_confidences
+provenance:
+  derived_from:
+  - archive.org/developers/ocr.html (version 1.2 of 2023-02-23)
+  created: 2026-12-15
+support: experimental

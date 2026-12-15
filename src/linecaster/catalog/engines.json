@@ -23,6 +23,20 @@
   "package": "linecaster-services",
   "target": "linecaster_services:FalconRecognitionEngine"
  },
+ "glmocr.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "reading_order",
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-glmocr",
+  "target": "linecaster_glmocr:GlmOcrEngine"
+ },
  "import.mediawiki.v1": {
   "capabilities": {
    "produces": [
@@ -48,6 +62,21 @@
   "package": "linecaster-indra",
   "target": "linecaster_indra:IndraRecognitionEngine"
  },
+ "kraken.recognition.page.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "reading_order",
+    "text",
+    "words",
+    "word_confidences",
+    "line_confidences"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-kraken",
+  "target": "linecaster_kraken:KrakenPageEngine"
+ },
  "kraken.recognition.v1": {
   "capabilities": {
    "produces": [
@@ -64,6 +93,7 @@
  "oxr.recognition.v1": {
   "capabilities": {
    "produces": [
+    "regions",
     "lines",
     "text",
     "markdown"
@@ -108,6 +138,7 @@
  "paddlex.recognition.paddleocr-vl.v1": {
   "capabilities": {
    "produces": [
+    "regions",
     "lines",
     "text",
     "markdown"
@@ -143,14 +174,31 @@
  "surya.recognition.v1": {
   "capabilities": {
    "produces": [
+    "regions",
+    "reading_order",
     "lines",
-    "text",
-    "html"
+    "text"
    ],
    "unit": "page"
   },
   "package": "linecaster-surya",
   "target": "linecaster_surya:SuryaRecognitionEngine"
+ },
+ "tesseract.recognition.page.v1": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "reading_order",
+    "lines",
+    "text",
+    "words",
+    "word_confidences",
+    "line_confidences"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-tesseract",
+  "target": "linecaster_tesseract:TesseractPageEngine"
  },
  "tesseract.recognition.v1": {
   "capabilities": {

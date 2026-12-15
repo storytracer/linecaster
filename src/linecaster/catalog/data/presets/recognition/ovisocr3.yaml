@@ -23,6 +23,10 @@ settings:
   image:
     max_pixels: 8294400
     jpeg_quality: 95
+  vllm_xargs:
+    ngram_size: 35
+    window_size: 128
+  logits_processor: vllm.model_executor.models.deepseek_ocr:NGramPerReqLogitsProcessor
 serve:
   server: vllm
   flags:
@@ -38,6 +42,7 @@ serve:
 capabilities:
   unit: page
   produces:
+  - regions
   - markdown
   - html
 provenance:

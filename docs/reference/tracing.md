@@ -12,7 +12,7 @@ variables say so, to an OTLP endpoint; nothing is sent anywhere else. Terms are 
 |---|---|---|
 | `linecaster.task` | the task, from its first page to its end (failed: status error, `linecaster.error.type`) | `task`, `tasks`, `sample` (the trace sample's share), `stage`, `units.failed_exported` |
 | `linecaster.warm_up` | a component loading its engine or client (`warm_up()`), per component that loads something | `component.name`, `preset`, `engine`, `model`, `backend`, `server` |
-| `linecaster.server.start` | a server component's warm-up: starting `linecaster serve` or vLLM/SGLang until it answers | `server`, `model`, `preset`, `port` |
+| `linecaster.server.start` | a server component's warm-up: starting `linecaster serve` or vLLM until it answers | `server`, `model`, `preset`, `port` |
 | `linecaster.reader.file` | a file a reader is through: a Parquet file, a file of page records, a manifest (wall time, while its pages also passed the later components) | `file`, `pages`, `seconds.own` (the time spent reading) |
 | `linecaster.writer.flush` | a page record writer closing its files (a remote file is uploaded then) | `files` |
 

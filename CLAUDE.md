@@ -118,7 +118,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   (`tests/test_scripts.py`). Downstream projects' scripts then run the same templates, and tests and the docs build
   them without any engine.
 - **Every engine of an engine package runs behind a server; the pipeline's process holds no model.** Each task
-  starts `linecaster serve` once for each engine package its presets need, and vLLM or SGLang for a vision-language
+  starts `linecaster serve` once for each engine package its presets need, and vLLM for a vision-language
   model; built-in engines (the rule-based steps, the single-region layout, importers) run in the pipeline's
   process. OCR libraries pin versions that conflict, so only separate processes let any presets combine, and served
   runs measured faster than in-process ones (NOTES.md).
@@ -144,7 +144,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   environments); `tests/test_scripts.py` checks pins, sources, locks, the package data and wheels for both
   architectures (aarch64 and x86_64). uv's `required-environments` does not work in scripts, so the test does it.
 - **A script lists only what it needs itself, with a comment saying why; a source is declared by the package that
-  needs it** (the kraken fork by linecaster-kraken, the OpenCV stub by linecaster-paddlex;
+  needs it** (the OpenCV stub by linecaster-paddlex;
   `tests/test_scripts.py`). `uv lock` applies the sources of path and git dependencies too; only `uv run --with`
   ignores them, and `jobs.dependencies` takes them from the script's lock. A source then has one place, and a script
   names no package only to carry its source.

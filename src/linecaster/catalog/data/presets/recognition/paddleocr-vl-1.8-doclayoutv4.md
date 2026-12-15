@@ -19,7 +19,10 @@ package `linecaster-paddlex`) calls PaddleX's pipeline and reimplements none of 
   reads them, and they are in the blocks.
 - Off, as in PaddleX's configuration and the recipe: rectifying a page by its estimated deformation
   (`use_layout_deform`), chart and seal recognition (charts and seals stay images).
-- Kept: the page's Markdown (the raw output, the text) and PaddleX's parsed blocks with label, box, content and
+- The text is the Markdown without what PaddleX adds for display: a centred block
+  (`<div style="text-align: center;">`) is its content, and a picture's `<img>` placeholder is a picture region with
+  the box its crop is named after.
+- Kept: the page's Markdown (the raw output) and PaddleX's parsed blocks with label, box, content and
   order (the extension field `paddleocr_vl__blocks`); the requests of the page, their completion tokens and how many
   stopped at the token cap (`paddleocr_vl__requests`, `paddleocr_vl__capped_regions`; finish reason `length` when
   one did).

@@ -37,7 +37,7 @@ ground truth.
 |---|---|---|
 | 📥 | **Harvest** | Fetch page images from IIIF and METS manifests, with rate limits, proxies and resume |
 | 🖼️ | **Convert** | Convert page images to JPEG, JPEG 2000, PNG or WebP, on the GPU where there is one |
-| 🤖 | **Read with a vision-language model** | Models that read a whole page in one go, served by [vLLM] or [SGLang] |
+| 🤖 | **Read with a vision-language model** | Models that read a whole page in one go, served by [vLLM] |
 | 🧩 | **Read step by step** | Layout, lines, text, tables and formulas, each by a model you pick: [PaddleX], [kraken], [Tesseract] |
 | 🧱 | **Structure** | Headings and their levels, paragraphs, and a document per page |
 | 📚 | **Bind** | Join pages into books and issues, with one text per item |
@@ -69,8 +69,8 @@ tested combination under a name.
 
 ## 1. One model reads the page
 
-A vision-language model reads a whole page in one request, so there is one model to pick. It runs behind [vLLM]
-or [SGLang], which needs an NVIDIA GPU and the `vllm` command on the `PATH`:
+A vision-language model reads a whole page in one request, so there is one model to pick. It runs behind [vLLM],
+which needs an NVIDIA GPU and the `vllm` command on the `PATH`:
 
 ```bash
 linecaster transcribe scans/ out/ --recognition lightonocr-2-1b --files out/files --formats md
@@ -303,7 +303,6 @@ purposes. The Apache-2.0 license of the code does not apply to it. The same cred
 [fsspec]: https://filesystem-spec.readthedocs.io/
 [HF Jobs]: https://huggingface.co/docs/huggingface_hub/guides/jobs
 [vLLM]: https://github.com/vllm-project/vllm
-[SGLang]: https://github.com/sgl-project/sglang
 [ALTO]: https://www.loc.gov/standards/alto/
 [PAGE-XML]: https://github.com/PRImA-Research-Lab/PAGE-XML
 [hOCR]: https://kba.github.io/hocr-spec/1.2/

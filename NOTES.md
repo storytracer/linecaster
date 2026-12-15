@@ -2,6 +2,192 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Six page presets left the model's markup in the text (2026-12-15; parsed on an x86_64 machine)
+
+- **Reported from an evaluation**: the text of six page presets held the model's own output format, so a score
+  counted markup as text.
+- **Decided**: the engine reads the model's format; the raw output stays verbatim, so a record written before can be
+  read again. Blocks with a label and a box become regions (`linecaster.engines.blocks`), as LightOnOCR-3's grounding
+  mode already did with code of its own (not moved onto the shared code here: its records and tests are settled).
+- **Measured by parsing the kept raw outputs of 56 pages per preset again** (no model was run). Share of the
+  text's characters that were the model's markup, before, and what the pages hold after:
+  - `deepseek-ocr-2`: 0.106 by a pattern of the delimiters alone (the labels and box numbers between them come on
+    top); after, none; 501 regions, 3 tables, 1 cut-off block listed as malformed.
+  - `nemotron-3.5-parse`: 0.228; after, 8 `<sup>` pairs and 1 `<br>` that are the model's Markdown, not tokens; 644
+    regions, 4 tables from `tabular`; 9 tokens of corners the model left without a block listed as malformed.
+  - `surya-ocr-2.5`: 0.072 (inline tags and character references); after, none; 462 regions, 7 tables, 9
+    descriptions.
+  - `ovisocr3`: 0.004, 10 picture regions. `qianfan-ocr`: 0.003, 8 regions (7 pictures, 1 chart).
+    `paddleocr-vl-1.8-doclayoutv4`: 0.017, 17 picture regions.
+  - `oxr-1.0` (reported later the same day, 56 pages): 12 picture links on 10 pages; after, none in the text, 12
+    picture regions, each with the box of its block.
+  Every region's box lies on its page image, every record validates, and `evaluation.elements` reads every page.
+- **Choices that could be made otherwise**: the text Nemotron reads inside a picture stays the picture region's
+  lines (it is printed text; a rendering policy decides whether it counts), while what Surya writes about a picture
+  and what either model reads off a chart are descriptions. DeepSeek's box grid is read as 0 to 999, as the
+  model's own code divides by 999. A DeepSeek block with several boxes is one region over all of them.
+- **Not validated**: no model was run with the change, on either architecture or on Jobs; scores before and after;
+  `deepseek-ocr` (the first checkpoint) and `ovisocr2`, which share the adapters, on real outputs; labels the 56
+  pages do not hold (the lists of labels are from these pages and the models' cards, others are classified
+  `other` and counted); PaddleOCR-VL's blocks are still not read into regions (only the Markdown is cleaned).
+## Unlimited-OCR-2 moves to vLLM; a no-repeat guard for two more presets (2026-12-15; maintainer's decisions)
+
+- **`unlimited-ocr-2` is the vLLM preset now** (the entry below, with its guard), and its SGLang settings are gone
+  from the catalog. Decided by the maintainer after the comparison on 56 pages below; the reason is one kind of
+  server for every vision-language preset.
+- **SGLang's server code stays in this release**: removing a server kind changes the preset schema and the
+  command line, which is not a patch. It is tested with the old preset as a fixture (`tests/fixtures/sglang`). Its
+  removal waits for the next minor.
+- **`ovisocr3` and `qianfan-ocr` get vLLM's no-repeat n-gram guard** (n-gram 35, window 128), on the maintainer's
+  word, although their cards name none. On 56 pages before, the repetition detection had stopped 1 page of
+  `ovisocr3` and 2 of `qianfan-ocr`, each in a run of dot leaders. The values are those of the DeepSeek-OCR and
+  Unlimited-OCR cards; none were tuned here.
+- **Tried on the four pages any of the three presets had lost** (an x86_64 machine with a 20 GB Ada GPU; vLLM's
+  0.30.0 image for the two, a uv-built 0.35.0 for Unlimited-OCR-2): every page of every preset now ends with
+  `stop`. What the guard recovers differs. `qianfan-ocr`: one index page went from 1,454 to 3,023 characters; the
+  other from 295 to 481, where the model leaves the dots and then ends the page early, so most of it is still
+  missing. `ovisocr3`: its one stopped page went from 1,457 to 1,527 characters, also ended early. The pages
+  that had not looped stayed within 15 characters of their earlier length. `unlimited-ocr-2`: 2,839, 3,221, 2,497
+  and 3,970 characters.
+- **Not validated**: the guard on the other pages of a sample (whether any page is worse with it), on a Job; the
+  cost in speed; a table with many identical cells in a row, which the guard cannot write out in full.
+
+## Unlimited-OCR-2 on vLLM, and its titles with a level (2026-12-15; an x86_64 machine with a 20 GB Ada GPU)
+
+- **Asked**: whether vLLM serves Unlimited-OCR-2, so that the one SGLang preset could go. vLLM has the model from
+  0.34.0 on; the preset `unlimited-ocr-2-vllm` names 0.35.0, set up from vLLM's model code and tests (the card names
+  no vLLM settings).
+- **Tried**: 8 pages with vLLM's 0.35.0 image through `linecaster transcribe`. The server started (FlashAttention
+  chosen by vLLM, about 6.7 GB of GPU memory), and all 8 pages came back with `finish_reason` `stop`, 909 prompt
+  tokens and 495 to 769 completion tokens each, 55 layout blocks in all. vLLM logs "Chat template warmup failed"
+  at start (its warm-up request has no page marker); requests are not affected. `VLLM_USE_V2_MODEL_RUNNER`, which
+  the model's pull request names, is redundant in 0.35.0.
+- **Found on the way**: the model writes a title that names its level as `<BLOCK>title<LEVEL1>[…]`, which the
+  reader did not take: 3 of the 55 blocks on these pages, and 25 of 884 blocks in 56 pages read through SGLang
+  before. Those headings were missing from the text of both; fixed in the shared reader.
+- **The no-repeat guard.** An evaluation ran both presets on 56 pages: the same text on 37, a character or a few
+  apart on 16, and 3 pages (dot leaders, a formula) that vLLM's repetition detection stopped with most of the page
+  lost, where SGLang's no-repeat n-gram guard let the model go on. vLLM 0.35 has a custom logits processor
+  interface and no n-gram guard (the one of its DeepSeek-OCR support went with Model Runner V1), so the preset
+  brings one of that rule. With it (n-gram 35, window 128) the 3 pages finished with `stop`, at 2,837, 2,497 and
+  3,970 characters of text (SGLang's: 2,715, 2,115, 4,000), through a vLLM 0.35.0 environment built by uv. The guard
+  reads each request's last tokens back from the GPU at every step; its cost in speed was not measured.
+- **vLLM's answers for this model are not the same from run to run**, with or without the guard. The same 8 pages,
+  sent together: two runs in vLLM's image without the guard gave the same raw output on 5 pages; two runs in the
+  uv-built environment with the guard on all 8; the image against the uv-built environment without the guard on
+  none (5 with the same text). The differences are mostly a layout box one to three units apart, on 2 or 3 pages a
+  few characters of text. So whether the guard changes a page that does not loop cannot be told from these runs: with
+  against without it in the same environment gave the same text on 6 of 8 pages, which is within what two runs
+  without it differ by. linecaster's rule that a page's result depends only on the page is not met by this preset
+  as far as these runs show; what the result depends on (the requests in flight together, the build) was not
+  isolated.
+- **Not validated**: the guard on the other 53 pages, on a Job; one request at a time; the same pages through SGLang beside vLLM (text page for page, prompt tokens, speed: SGLang's
+  56 pages averaged 821 prompt tokens, on other pages); whether `crop_mode` takes effect as SGLang's
+  `images_config` does; the page-count guard on a page that needs it; aarch64; Jobs; more than 8 pages; the
+  missing n-gram guard on pages that loop.
+## Tesseract on the whole page, rebuilt after a library's documented setup (2026-12-15; aarch64 and x86_64 machines)
+
+- **Asked by the maintainer**: Tesseract "as most people use it", reading the whole page with its own
+  segmentation, rebuilt the way the Internet Archive documents its OCR. Its OCR module is not public, so the
+  preset `tesseract-fast-eng-page` is built from its documentation and from the hOCR it publishes; the card lists
+  what is documented and what is assumed (mode 3, tessdata_fast, the Tesseract release tesserocr bundles: 5.5.3
+  against the Archive's 5.2.0 and 5.3.0).
+- **Checked against the Archive's own hOCR** of five pages of one book it read with Tesseract 5.2.0 and `-l eng`,
+  from its JP2 page images at their own size (1918 x 3074), which is also the size its hOCR pages state:
+  - blocks: the same number on every page (45 in all) and every block's box identical;
+  - lines: the same number on every page (246 in all), 244 with an identical box;
+  - text: 199 of the 246 lines identical; the pages' text is 0.989 to 0.999 similar (a character-level ratio), a
+    page 0 or 1 character longer or shorter;
+  - both hOCRs say `scan_res 70 70`.
+  The x86_64 machine gave the same counts (one page's similarity differs in the fourth decimal).
+  So mode 3 reproduces the Archive's layout on these pages, and the text differs in single characters, which fits
+  three releases between the two Tesseracts.
+- **Other modes**, on three of the pages: mode 1 (with orientation and script detection) gave the same as mode 3;
+  mode 4 (a single column) other blocks on one page (3 of 7 boxes); mode 6 (a single block) one block per page.
+- **tessdata_best instead of tessdata_fast**, same pages: 124 of 246 lines identical and a similarity of 0.963 to
+  0.990, and a block's box differed on three pages. tessdata_fast is the closer one by far, which supports that
+  assumption.
+- **Not validated**: other items, languages and scripts; pages the Archive read with 5.3.0; the Archive's fallbacks (Sauvola binarization after a timeout, its mode
+  for items without a usable language), which are not rebuilt; speed.
+## GLM-OCR's document pipeline, as its makers' SDK runs it (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Asked by the maintainer**: GLM-OCR as its makers ship it, with PP-DocLayoutV3, as its card recommends. Built as
+  an engine that runs the SDK (`glmocr` 0.1.5 from PyPI) in self-hosted mode against the vLLM server the task starts,
+  with nothing of the SDK's configuration changed but where its two models come from.
+- **The layout model**: the SDK loads `PaddlePaddle/PP-DocLayoutV3_safetensors` through transformers, at the
+  repository's newest revision unless told otherwise; the catalog pins it (`pp-doclayoutv3-safetensors`) and the
+  engine passes the pinned folder. The SDK takes such a setting only as a dotted override (`_dotted`); a keyword of
+  the same name is ignored without a word.
+- **The check**: the SDK run by hand (its Python API, the pinned layout model, the same vLLM 0.30.0 server and
+  checkpoint) against the preset through `linecaster transcribe --recognition-endpoint`, on five pages: the Markdown
+  and the regions (labels, boxes, content) identical on all five. A second SDK run by hand, with the server given
+  another share of memory, differed on one index page by two full stops in a run of dot leaders: the model's
+  answers vary a little between server settings, the layout did not.
+- **What the SDK leaves out**, as it ships: running heads and feet, page numbers, footnotes, side notes and
+  references are not read, pictures and charts not read either. A benchmark that scores footnotes will count them
+  missing for this preset.
+- **Not validated**: an x86_64 machine; more than five pages; a Job; its speed against the model alone (the five
+  pages took 4 to 23 s each on a shared GPU).
+
+## kraken on the whole page, as its recognizer's card runs it (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Asked by the maintainer**: every system as its makers ship it, so raw kraken beside the recipe: kraken's
+  bundled baseline segmenter with `kraken-ppocrv6-medium`, as the recognizer's card runs it. Built as one page
+  engine (`kraken.recognition.page.v1`, preset `kraken-ppocrv6-medium-blla`) on kraken 7.3.
+- **Why a page engine and not a line step**: a first version added kraken's lines in a `lines` step before the
+  recognizer's own preset. linecaster's line assigner then orders the lines row by row, and on 2 of 5 pages that
+  order was not kraken's (the text of every line was the same). A page engine hands kraken's segmentation to
+  kraken's recognizer and keeps kraken's order.
+- **The check**: the card's command line, run with the same kraken on each of 56 pages, against the preset's text
+  (2,938 lines). With batch size 1, the command's default: every page identical line for line. With batch size 8,
+  the recognizer preset's: 53 pages identical; 4 very short lines (a ditto mark, a digit, a letter) are read where
+  the command leaves them empty. The preset therefore says 1. The command line gave the same text on the CPU and
+  on the GPU (5 pages).
+- **Two things of the command line the engine follows**: `kraken ocr` without `--base-dir` passes an unset base
+  direction as the reordering switch, so right-to-left text is written in display order (seen in Hebrew and Arabic
+  fragments on 3 pages); and it writes one line of text per line found, empty ones included (284 of the 2,938).
+- **The segmentation model**: kraken bundles the retrained BLLA base model from 7.2 on, and the catalog pins the
+  same file from its mirror (equal sha256). kraken 7.1 bundled the earlier model, so the card's command read other
+  lines there.
+- **Time**: 56 pages in 2 min 25 s with batch size 1 and 2 min 48 s with 8 (one run each, server start included);
+  most of it is the segmenter.
+- **Not validated**: an x86_64 machine's text against the command line; other recognizer sizes; right-to-left and
+  vertical pages; no score was run.
+
+## kraken 7.3 from upstream, at full precision (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Decided by the maintainer**: upstream kraken 7.3 from PyPI in place of the patched 7.1 (upstream main of
+  October plus two patches of ours: the precision applied at inference, and lines prepared on the CPU ahead of the
+  GPU), whether or not 7.3 holds the patches; and no preset with a setting that does nothing.
+- **7.3 holds neither patch.** Its recognizer and segmenter still run their forward pass outside Fabric's autocast
+  context (`kraken/models/ctc.py`, `kraken/lib/vgsl/spred.py`), so `precision` has no effect at inference and
+  everything computes in 32-bit floats; kraken's command line says the same of its default ("32-bit
+  single-point precision"; batch size 1). The presets therefore say `32-true`, and the engine refuses another
+  value. 7.3's own changes to recognition speed (lines cropped before they are sent to worker processes) are not
+  the line preparation of our patch.
+- **What the release notes of 7.2 and 7.3 hold that matters here**: 7.2 makes the retrained BLLA model the default
+  segmentation model (the file the mirror pins; the catalog's `sha256` equals the file 7.3 bundles), speeds
+  segmentation up and fixes polygons near the image border, and removes the legacy polygon extractor; 7.3 fixes the
+  PP-OCRv6 recognizer's dependence on the batch size (listed as breaking: predictions change, "existing models are
+  not repaired"), uses PyTorch's attention function in the recognizer's neck, fixes a reading-order regression for
+  touching lines and multi-column right-to-left pages, and makes `medium.safetensors` the default model of
+  `kraken ocr`.
+- **Measured on 56 pages, 2,782 lines**, the recognizer alone on the same lines (those of the recipe's layout and
+  line steps, read from page records), `kraken-ppocrv6-medium`, batch size 8:
+  - each setup twice: the same text on every line both times;
+  - the patched 7.1 in bf16-mixed against 7.3 in 32-true: 208 lines differ (0.075), on 42 pages, about 535 of
+    111,932 characters (0.0048);
+  - of that, the precision alone (the patched 7.1, bf16-mixed against 32-true): 56 lines (0.020), about 67
+    characters;
+  - the release alone (7.1 against 7.3, both 32-true): 214 lines (0.077), about 537 characters;
+  - lines without text: 48 before, 67 after. With 7.3, 28 lines read before come back empty, 6 empty ones are read;
+    the 28 are short or tiny lines (a ditto mark of about 36 x 36 pixels in 14 of them);
+  - recognition time, summed over the pages: 57.9 s before, 94.5 s after (92.2 s for the patched 7.1 in 32-true):
+    the loss is the precision's, about 1.6 times.
+- **Not validated**: which reading is closer to a ground truth (no score was run); the other two recognizer sizes;
+  an x86_64 machine's text and speed; the CPU; whether 7.3's batch-size fix makes a line independent of its batch
+  (not tested here, the batch size stayed 8).
+
 ## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
 
 - **Reported from an evaluation**: `from_hocr` read a `table` in an `ocr_table` as a region with lines and no

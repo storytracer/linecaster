@@ -2,7 +2,7 @@ r"""Page images to text, by the models you pick from the catalog's presets (`lin
 --recognition names decides the pipeline:
 
 * **a vision-language model** (a chat preset, or a model's Hugging Face id) reads the whole page, or with a --layout
-  preset each region the layout finds. Each task starts vLLM or SGLang for the model (``VLMServer``) unless
+  preset each region the layout finds. Each task starts vLLM for the model (``VLMServer``) unless
   --recognition-endpoint names a running server.
 * **a line recognizer** reads line by line: pick --layout (a layout model, or `single-region` for the page as one
   region) and --lines with it, optionally --tables and --formulas.
@@ -60,8 +60,7 @@ it; more tasks share one service with --recognition-endpoint. On HF Jobs the Job
 ``serve.image`` unless --image is given; it needs uv (the vLLM and OXR images have it, the Falcon-OCR image does
 not).
 
-**Vision-language models.** The server is the preset's release (vLLM: linecaster's ``VLLM_VERSION`` unless the preset names another; SGLang:
-its ``serve.version``, with the preset's ``server_packages``): the one on ``PATH`` or in the image when it is that
+**Vision-language models.** The server is vLLM at the preset's release (linecaster's ``VLLM_VERSION`` unless the preset names another): the one on ``PATH`` or in the image when it is that
 release (``--server-env auto``, the default: vLLM's image at linecaster's pin serves every preset on it), else in an
 environment uv builds once per machine (``--server-env uv`` always; ``path`` takes the one there, whatever it is).
 
@@ -70,10 +69,8 @@ id (that model's page preset, with --layout its region preset where it has one).
 in the Job's image: the one the preset was validated with (its ``serve.image``) unless --image is given. It
 has ``uv``, Python 3.12 and ``vllm`` on PATH, so the pipeline runs in the uv environment the executor builds
 (linecaster alone for page presets; with --layout also linecaster-paddlex for the layout model), and
-``VLMServer`` starts the image's own server. SGLang presets and region reading start it outside that
-environment (``outside_venv``), so neither the image's Python nor its CUDA libraries see the pipeline's
-packages. vLLM takes --gpu-memory-utilization of the GPU (0.8, linecaster's default; SGLang: the preset's own
-share); with --layout the layout server loads into the rest after vLLM's memory profiling. Each task's server
+``VLMServer`` starts the image's own server. Region reading starts it outside that environment (``outside_venv``), so neither the image's Python nor its CUDA libraries see the pipeline's
+packages. vLLM takes --gpu-memory-utilization of the GPU (0.8, linecaster's default); with --layout the layout server loads into the rest after vLLM's memory profiling. Each task's server
 listens on a free port of its own; two runs on one machine need a GPU each (``CUDA_VISIBLE_DEVICES``). vLLM starts
 with ``VLLM_USE_FLASHINFER_SAMPLER=0`` on every machine (``VLMServer``).
 
@@ -85,8 +82,8 @@ change its ``pipeline_sha256``.
 vLLM's repetition detection is on by default for presets served by vLLM 0.17.0 or later (patterns of 8 to 100 tokens
 repeated 16 times): a completion that loops ends early with ``finish_reason`` ``repetition`` (stat
 ``finish_repetition``) and is not repaired, instead of running to ``max_tokens`` and through the repair passes.
---no-repetition-detection (``--set recognition.repetition_detection=false``) turns it off. Presets on another server
-(SGLang, an older vLLM) run without it, and asking for it there is refused: those servers would ignore it.
+--no-repetition-detection (``--set recognition.repetition_detection=false``) turns it off. Presets on an older vLLM run
+without it, and asking for it there is refused: those servers would ignore it.
 
 The repair pass (``--set recognition.repair_max_tokens=N``, N larger than the preset's ``max_tokens``; page presets
 only): a page whose completion stopped at ``max_tokens`` is sent again right away, the same image, prompt and
@@ -352,7 +349,6 @@ def by_a_vlm(a, script: str):
         reads = "regions" if spec.unit == "region" else "whole pages"
         raise PipelineConfigError(f"transcribe: {a.recognition} reads {reads}"
                                   + ("; pick --layout for it" if not regions else "; pick a region preset with --layout"))
-    sglang = spec.server == "sglang"
     steps = [run.reader(a)]
     servers = []
     if regions:
@@ -363,10 +359,10 @@ def by_a_vlm(a, script: str):
     if not a.recognition_endpoint:
         draft = getattr(spec, "draft_model", None)
         extra = [] if a.no_speculative or not draft else spec.speculative_args(draft, spec.draft_revision)
-        gmu = a.gpu_memory_utilization if a.gpu_memory_utilization is not None or sglang else 0.8
+        gmu = a.gpu_memory_utilization if a.gpu_memory_utilization is not None else 0.8
         # last: boots first, so vLLM's memory profiling is done before a layout server loads
         servers.append(VLMServer(spec, gpu_memory_utilization=gmu, extra_args=extra,
-                                 outside_venv=sglang or regions, server_env=run.server_env(a)))
+                                 outside_venv=regions, server_env=run.server_env(a)))
     return steps + after_recognition(a, over) + servers, {"image": spec.job_image, "engines": regions}
 
 

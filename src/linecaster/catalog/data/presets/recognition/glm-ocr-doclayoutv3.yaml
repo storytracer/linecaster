@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: glm-ocr-doclayoutv3
+step: recognition
+model:
+  id: glm-ocr
+  revision: ca5d8b3e287e52589e37c28385d9655ee4372f9d
+submodels:
+  PP-DocLayoutV3:
+    id: pp-doclayoutv3-safetensors
+    revision: e4f489dc536556fc1be02b973ba06756e0d4a2ac
+engine: glmocr.recognition.v1
+options:
+  device: auto
+serve:
+  server: vllm
+  flags:
+  - --max-model-len
+  - '32768'
+  - --no-enable-prefix-caching
+  - --mm-processor-cache-gb
+  - '0'
+  - --limit-mm-per-prompt
+  - '{"image": 1}'
+capabilities:
+  unit: page
+  produces:
+  - regions
+  - reading_order
+  - lines
+  - text
+  - markdown
+provenance:
+  derived_from:
+  - zai-org/GLM-OCR@ca5d8b3e287e52589e37c28385d9655ee4372f9d:README.md
+  - pypi:glmocr==0.1.5:glmocr/config.yaml
+  created: 2026-12-15
+support: experimental

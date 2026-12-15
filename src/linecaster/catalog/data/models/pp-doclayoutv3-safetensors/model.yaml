@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: pp-doclayoutv3-safetensors
+version: PP-DocLayoutV3
+source:
+  kind: hf
+  ref: PaddlePaddle/PP-DocLayoutV3_safetensors
+pins:
+- revision: e4f489dc536556fc1be02b973ba06756e0d4a2ac
+  pinned: 2026-12-15
+  files:
+    model.safetensors: sha256:5ea422c6cc5fe759a47e1357c35639b58173508e025a3131cbe4b6ac59e2b85e
+  card: upstream/e4f489dc536556fc1be02b973ba06756e0d4a2ac/README.md
+  card_sha256: sha256:77adba6b875c9019f90d79215e802f88c866ba937fc73100e8f410391e0b4e52
+license: Apache-2.0
+languages:
+- eng
+- zho
+- mul
+scripts: []
+derived_from: []

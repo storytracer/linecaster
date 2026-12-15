@@ -17,6 +17,10 @@ block).
   constraints from the model repo at the pinned revision, the lock's own `nemotron-parse` line dropped; the
   install fails if vLLM moved off 0.26.0). The plugin's one-token MTP speculative decoding stays on, as the card
   serves it. The image is `vllm/vllm-openai:v0.26.0` by its amd64 digest.
-- The completion (coordinate tokens, `<class_*>` tokens and Markdown text) is stored verbatim;
-  `linecaster.engines.chat.nemotron_parse35.to_markdown` renders it as the vendor's `render_markdown` from the model
-  repo does.
+- The completion (coordinate tokens, `<class_*>` tokens and Markdown text) is stored verbatim as the raw output.
+  Each block is read into a region with the model's class as its label, a content role and its box, placed on the
+  page image; the block's content is the region's lines, and the text holds no tokens. A table comes as a LaTeX
+  `tabular`, which is also read into the region's table. The text the model reads inside a picture is the picture
+  region's lines; what it reads off a chart is a description of the chart region, not text.
+  `linecaster.engines.chat.nemotron_parse35.to_markdown` renders a completion as the vendor's `render_markdown` from
+  the model repo does.

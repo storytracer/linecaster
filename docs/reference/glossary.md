@@ -26,7 +26,7 @@ one subject each and link to the page that explains it.
 | **stage** | One datatrove pipeline run as part of a longer computation. Stages run one after another and hand over through files. A pipeline is cut into stages where the unit changes from page to item. |
 | **executor**, **job**, **task**, **worker**, **shard** | datatrove's terms. The executor runs a pipeline as tasks. A job is one launch (one HF Job, one Slurm job). A task is one unit of work. Workers are tasks running at the same time. A shard is the part of the input one task reads. |
 | **backend** | Where a component's engine runs: in the pipeline's process (`InProcess`), behind `linecaster serve` (`Served`), or behind an OpenAI-compatible server (`Chat`). |
-| **server** | A process that hosts models: `linecaster serve`, vLLM or SGLang, or a vendor's own image. The server components `EngineServer`, `VLMServer` and `VendorServer` start one inside a task; they go last in a pipeline. |
+| **server** | A process that hosts models: `linecaster serve`, vLLM, or a vendor's own image. The server components `EngineServer`, `VLMServer` and `VendorServer` start one inside a task; they go last in a pipeline. |
 | **run** | One execution of a pipeline over one input, into one run folder. |
 | **run folder** | The output folder of a run: `pages/` (the page records), `rejects/`, `logs/`, `traces/` and `run.yaml`. |
 | **run record** | `run.yaml` in the run folder: the pipeline as it ran, with every component's parameters, the recipe, the command line and the software versions. |

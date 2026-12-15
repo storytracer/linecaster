@@ -84,16 +84,24 @@ def test_every_script_has_a_lock(script):
     assert script.with_name(script.name + ".lock").exists(), f"uv lock --script {script.relative_to(ROOT)}"
 
 
-def test_kraken_source_agrees():
-    """The kraken fork is declared once, by linecaster-kraken; a script that names it too names the same."""
-    krakens = {(s["git"], s["rev"]) for s in [
-        tomllib.loads((ROOT / "engines/kraken/pyproject.toml").read_text())["tool"]["uv"]["sources"]["kraken"],
-        *(script_metadata(p).get("tool", {}).get("uv", {}).get("sources", {}).get("kraken") for p in SCRIPTS)] if s}
-    assert len(krakens) == 1, krakens
+def test_kraken_is_the_release_on_pypi():
+    """kraken comes from PyPI at the release linecaster-kraken names: no package and no script gives it another
+    source, and every lock that holds it holds that release."""
+    project = tomllib.loads((ROOT / "engines/kraken/pyproject.toml").read_text())
+    named = [d for d in project["project"]["dependencies"] if _name(d) == "kraken"]
+    assert len(named) == 1 and named[0].startswith("kraken==")
+    release = named[0].split("==", 1)[1]
+    assert "kraken" not in project.get("tool", {}).get("uv", {}).get("sources", {})
+    for p in SCRIPTS:
+        assert "kraken" not in script_metadata(p).get("tool", {}).get("uv", {}).get("sources", {}), p.name
+        lock = tomllib.loads(p.with_name(p.name + ".lock").read_text())
+        for package in lock.get("package", []):
+            if package["name"] == "kraken":
+                assert package["version"] == release and "registry" in package["source"], p.name
 
 
 def test_scripts_list_no_source_their_packages_bring():
-    """A script lists only what it needs itself: the kraken fork and the OpenCV stub come with the packages that
+    """A script lists only what it needs itself: kraken and the OpenCV stub come with the packages that
     need them (linecaster, linecaster-kraken, linecaster-paddlex declare their sources, which uv lock applies)."""
     for p in SCRIPTS:
         names = {_name(d) for d in script_metadata(p).get("dependencies", [])}
@@ -122,6 +130,9 @@ TORCH = {
     "environments/linecaster-surya.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tests/test_page_engines_catalog.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tools/cuda_probe.py": ("2.14.0", "it probes the CUDA build of linecaster-kraken's torch on a Jobs host"),
+    "environments/linecaster-glmocr.py": ("2.14.0", "its own: the GLM-OCR SDK's layout model runs on torch; the build "
+                                          "the pipeline was checked on"),
+    "tests/test_glmocr_engine_catalog.py": ("2.14.0", "the builds of environments/linecaster-glmocr.py"),
     "environments/linecaster-falcon.py": ("2.11.0", "its own: falcon-perception compiles its model on the torch it is "
                                                     "developed on (its lock), and not on 2.13"),
     "tests/test_falcon_engine_catalog.py": ("2.11.0", "the builds of environments/linecaster-falcon.py"),
