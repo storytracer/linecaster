@@ -387,7 +387,8 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
 
     The page's box gives ``source.image_width``/``image_height`` (coordinates stay as written); linecaster's
     ``linecaster-step-<n>`` metas and data attributes, where present, restore the steps and what hOCR cannot hold.
-    A file without ``ocr_page`` reads as an empty transcription.
+    A file without ``ocr_page`` reads as an empty transcription. A word in a file other software wrote is its span's
+    text without the whitespace around it, and a span of whitespace only is no word.
 
     The steps the file names become the transcription's annotators (a foreign file: the software ``ocr-system``
     names, as a recognition step); without any, the file is its one annotator (kind ``file``). Regions are
@@ -416,7 +417,8 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
     pg = pages[page]
     pprops = parse_title(pg.get("title"))
     page_holds = writing_at(pg)
-    state = {"line": 0, "region": 0, "orphan_row": 0, "gen": 0, "page": page_holds, "holds": {}}
+    state = {"line": 0, "region": 0, "orphan_row": 0, "gen": 0, "page": page_holds, "holds": {},
+             "own": _system(root).startswith(P.SOFTWARE)}
     found = _Found()
     _walk(pg, found, state, None)
     pbox = _bbox(pprops)
@@ -456,6 +458,11 @@ class _Found:
     def __init__(self):
         self.regions: list[X.FileRegion] = []
         self.lines: list[X.FileLine] = []
+
+
+def _system(root) -> str:
+    """The software ``ocr-system`` names (the first such ``meta``)."""
+    return next(((m.get("content") or "").strip() for m in root.iter("meta") if m.get("name") == "ocr-system"), "")
 
 
 def _steps(root) -> list[Annotator]:
@@ -540,11 +547,17 @@ def _line(el, t: _Found, state, region: X.FileRegion | None) -> None:
     fl = X.FileLine(lid, None, 0, 0, None)
     holds = X.narrower(fl, writing_at(el), state["holds"][region.id] if region is not None else state["page"])
     words: list[X.FileWord] = []
-    for k, we in enumerate(d for d in el.iter() if isinstance(d.tag, str) and "ocrx_word" in _classes(d)):
+    for we in (d for d in el.iter() if isinstance(d.tag, str) and "ocrx_word" in _classes(d)):
+        word = "".join(we.itertext())
+        if not state["own"]:           # other writers put whitespace in a word's span: the space that follows it
+            word = word.strip()
+            if not word:
+                continue
+        k = len(words)
         wp = parse_title(we.get("title"))
         wext = _ext(we)
         conf = wp.get("x_wconf")
-        w = X.FileWord(we.get("id") or f"{lid}_w{k}", "".join(we.itertext()), _bbox(wp),
+        w = X.FileWord(we.get("id") or f"{lid}_w{k}", word, _bbox(wp),
                        float(conf) / 100 if conf and _nums(conf) else None, wext.get("alternatives", []),
                        bool(wext.get("hyphen")))
         X.narrower(w, writing_at(we), holds)

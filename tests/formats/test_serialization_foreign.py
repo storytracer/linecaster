@@ -366,3 +366,25 @@ def test_tag_soup_hocr_given_as_text_is_read_as_the_utf8_it_is():
     data = ('<html><body><div class="ocr_page" title="bbox 0 0 100 100"><span class="ocr_line" '
             'title="bbox 0 0 100 20">café שלום<br></span></div></body></html>')
     assert [ln.reading.text for ln in from_hocr(data).lines] == ["café שלום"]
+
+
+#: a writer that ends each word's span with the space that follows it, and has a span of whitespace only
+HOCR_SPACES_IN_WORDS = """<html><head><meta name="ocr-system" content="a converter" /></head><body>
+<div class="ocr_page" title="bbox 0 0 800 600"><span class="ocr_line" id="l1" title="bbox 10 10 500 40">
+<span class="ocrx_word" title="bbox 10 10 100 40">TOWN </span>
+<span class="ocrx_word" title="bbox 110 10 120 40"> </span>
+<span class="ocrx_word" title="bbox 130 10 300 40">COUNCIL, </span>
+<span class="ocrx_word" title="bbox 310 10 500 40">JAN  1</span>
+</span></div></body></html>"""
+
+
+def test_a_foreign_hocr_word_is_its_span_s_text_without_the_white_space_around_it():
+    line = from_hocr(HOCR_SPACES_IN_WORDS).lines[0]
+    assert line.reading.text == "TOWN COUNCIL, JAN  1"            # whitespace within a word is the word's
+    assert [w.text for w in line.reading.words] == ["TOWN", "COUNCIL,", "JAN  1"]
+    assert line.word_id(2) == "l1_w2"
+
+
+def test_a_word_linecaster_wrote_is_read_as_written():
+    own = HOCR_SPACES_IN_WORDS.replace("a converter", "linecaster 0.16.4")
+    assert [w.text for w in from_hocr(own).lines[0].reading.words] == ["TOWN ", " ", "COUNCIL, ", "JAN  1"]
