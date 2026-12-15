@@ -2014,7 +2014,12 @@ lines stacked <code>top-to-bottom</code>).</p>
 <p>Reading foreign hOCR: XHTML or tag-soup HTML (lxml.html fallback); regions are the top-level
 float/area classes, lines are <code>ocr_line</code>, <code>ocr_textfloat</code>, <code>ocr_caption</code> and <code>ocr_header</code>/
 <code>ocr_footer</code> spans inside a region (Tesseract's line classes); word text includes nested
-<code>&lt;strong&gt;</code>/<code>&lt;em&gt;</code>; <code>image "..."</code> may contain <code>;</code>. A language, script and direction hold as in HTML, from the element or
+<code>&lt;strong&gt;</code>/<code>&lt;em&gt;</code>, without the whitespace around it (some writers end a word's span with the space that
+follows it), and a span of whitespace only is no word; <code>image "..."</code> may contain <code>;</code>. A <code>table</code> with rows and cells
+in an <code>ocr_table</code> (the element itself, or the first inside it) is read as the region's <code>Table</code>: its <code>td</code> and <code>th</code>
+cells placed on the grid with their <code>rowspan</code> and <code>colspan</code>, a <code>th</code> a column header, each cell's text the text of
+the lines inside it and its box theirs. The lines stay the region's lines, and the writer writes them, not the
+table. A language, script and direction hold as in HTML, from the element or
 the nearest element it lies in that states one (<code>hocr.writing_at</code>): <code>lang</code> (<code>xml:lang</code>), <code>dir</code> (<code>ltr</code>, <code>rtl</code>;
 <code>auto</code> states none) and CSS's <code>writing-mode</code> in <code>style</code> (<code>vertical-rl</code>, <code>vertical-lr</code>; <code>horizontal-tb</code> without a
 <code>dir</code> reads as horizontal-lr). The page's are those of its <code>ocr_page</code>; a paragraph's (Tesseract writes <code>lang</code> on

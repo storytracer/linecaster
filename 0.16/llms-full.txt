@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.16.4`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.16.5`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -3590,7 +3590,12 @@ lines stacked `top-to-bottom`).
 Reading foreign hOCR: XHTML or tag-soup HTML (lxml.html fallback); regions are the top-level
 float/area classes, lines are `ocr_line`, `ocr_textfloat`, `ocr_caption` and `ocr_header`/
 `ocr_footer` spans inside a region (Tesseract's line classes); word text includes nested
-`<strong>`/`<em>`; `image "..."` may contain `;`. A language, script and direction hold as in HTML, from the element or
+`<strong>`/`<em>`, without the whitespace around it (some writers end a word's span with the space that
+follows it), and a span of whitespace only is no word; `image "..."` may contain `;`. A `table` with rows and cells
+in an `ocr_table` (the element itself, or the first inside it) is read as the region's `Table`: its `td` and `th`
+cells placed on the grid with their `rowspan` and `colspan`, a `th` a column header, each cell's text the text of
+the lines inside it and its box theirs. The lines stay the region's lines, and the writer writes them, not the
+table. A language, script and direction hold as in HTML, from the element or
 the nearest element it lies in that states one (`hocr.writing_at`): `lang` (`xml:lang`), `dir` (`ltr`, `rtl`;
 `auto` states none) and CSS's `writing-mode` in `style` (`vertical-rl`, `vertical-lr`; `horizontal-tb` without a
 `dir` reads as horizontal-lr). The page's are those of its `ocr_page`; a paragraph's (Tesseract writes `lang` on
