@@ -62,6 +62,18 @@
   "package": "linecaster-indra",
   "target": "linecaster_indra:IndraRecognitionEngine"
  },
+ "indra.recognition.v2": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-indra2",
+  "target": "linecaster_indra2:IndraRecognitionEngine"
+ },
  "kraken.recognition.page.v1": {
   "capabilities": {
    "produces": [
@@ -89,6 +101,18 @@
   },
   "package": "linecaster-kraken",
   "target": "linecaster_kraken:KrakenRecognitionEngine"
+ },
+ "liteparse.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-liteparse",
+  "target": "linecaster_liteparse:LiteParseEngine"
  },
  "oxr.recognition.v1": {
   "capabilities": {

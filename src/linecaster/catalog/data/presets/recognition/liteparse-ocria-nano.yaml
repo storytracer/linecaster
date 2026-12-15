@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: liteparse-ocria-nano
+step: recognition
+model:
+  id: ocria-nano
+  revision: acdb19905831e1ab757e9c52d2c41acdf93ad9e7
+engine: liteparse.recognition.v1
+options:
+  keep_headers_footers: false
+  num_workers: 1
+capabilities:
+  unit: page
+  produces:
+  - lines
+  - text
+  - markdown
+provenance:
+  derived_from:
+  - pypi.org/project/liteparse/2.24.0:liteparse/parser.py
+  - llamaindex/OCRia-nano@acdb19905831e1ab757e9c52d2c41acdf93ad9e7:README.md
+  created: 2026-12-16
+support: experimental

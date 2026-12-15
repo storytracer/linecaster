@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: indra-tiny
+step: recognition
+model:
+  id: indra-tiny
+  revision: 3ad0f39b22b21028792139f257a80986b51ea51b
+engine: indra.recognition.v2
+options:
+  variant: tiny
+  mode: auto
+  furniture: false
+  math: false
+  dpi: 200.0
+  threads: 1
+capabilities:
+  unit: page
+  produces:
+  - lines
+  - text
+  - markdown
+provenance:
+  derived_from:
+  - pypi.org/project/indra-ocr/1.3.1:indra_ocr/__init__.py
+  - datalab-to/indra-tiny@3ad0f39b22b21028792139f257a80986b51ea51b:README.md
+  created: 2026-12-16
+support: experimental

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../schemas/recipe.json
+schema: linecaster.recipe
+id: minicpm-ocr-1.0-doclayoutv3
+pipeline: transcribe.v1
+presets:
+  layout: pp-doclayoutv3
+  recognition: minicpm-ocr-1.0
+provenance:
+  derived_from:
+  - pypi:minicpm-ocr==1.0.1:minicpmvocr/configs/minicpmvocr.yaml
+  created: 2026-12-16
+support: experimental

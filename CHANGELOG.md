@@ -6,6 +6,28 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **Three page presets on the CPU, each as its makers' package runs it:**
+  - `indra-ocr-1.2` and `indra-tiny`: `indra-ocr` 1.3.1 (its latest release) with its two model sets, Indra OCR 1.2
+    (`datalab-to/indra-ocr` at `v1.2.0`) and Indra Tiny (`datalab-to/indra-tiny` at `v1`), through the new engine
+    `indra.recognition.v2` in the new package `linecaster-indra2`. The preset `indra-ocr` stays on `indra-ocr` 1.1.2
+    in `linecaster-indra`, unchanged.
+  - `liteparse-ocria-nano`: LiteParse 2.24.0 with its OCRia-nano models 1.5.1 (the release LiteParse is built for),
+    rendering the page as Markdown, through the new engine `liteparse.recognition.v1` in the new package
+    `linecaster-liteparse`.
+  - The models `indra-tiny` and `ocria-nano`, and a pin of `indra-ocr` at `v1.2.0`, are in the catalog.
+- **The recipe `minicpm-ocr-1.0-doclayoutv3`**: MiniCPM-OCR 1.0 with the layout step its makers' SDK runs before it
+  (PP-DocLayoutV3, the preset `pp-doclayoutv3`), the region preset `minicpm-ocr-1.0` unchanged. Its serving
+  settings fit a 24 GB GPU (an L4) as they are.
+
+### Fixed
+
+- **A page engine's vLLM server starts with `VLLM_USE_FLASHINFER_SAMPLER=0`**, as a chat preset's always has
+  (`VendorServer`, the presets `surya-ocr-2.5`, `paddleocr-vl-1.8-doclayoutv4` and `glm-ocr-doclayoutv3`). Without
+  it vLLM's warm-up compiles FlashInfer's sampler, which needs a CUDA compiler that a Job's image may not have, and
+  the server did not start. A value set already wins. Greedy decoding is not affected.
+
 ## 0.17.1 (2026-12-15)
 
 Raw Tesseract as tesserocr runs it by default, on tesserocr 2.13.0, and Nemotron 3.5 Parse on Ada GPUs. Tried on an

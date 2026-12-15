@@ -2,6 +2,35 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Three CPU page presets, MiniCPM with its layout step, and run settings (2026-12-16; aarch64 and x86_64 machines)
+
+- **Asked by the maintainer**: a panel of the newest specialist and classical models, with every run setting in
+  linecaster rather than on the command lines that launch the runs.
+- **Indra OCR 1.2 and Indra Tiny**: `indra-ocr` 1.3.1 is the latest release; its default model set is
+  `datalab-to/indra-ocr` at `v1.2.0`, and it reads the tiny one from `datalab-to/indra-tiny` at `v1` (Apache-2.0),
+  where 1.3.0 read a `tiny-v1` tag of the main repository. The repository also has `v3.1` tags that no released
+  package uses. The new pins resolve the tags through the Hub's model API (the commit a run downloads); the refs
+  listing reports other ids for the same tags. `linecaster-indra` keeps 1.1.2 for the preset `indra-ocr`; only its
+  conformance test now names that preset's pin, since the model's newest pin is v1.2.0.
+- **LiteParse with OCRia-nano**: LiteParse 2.24.0 checks every file of the model package against its own checksums
+  and accepts OCRia-nano 1.5.1 only (1.5.2 refused); installing the package makes it fetch the ONNX Runtime the
+  package names (1.31.1), into its model folder in the home directory. Its default output is JSON; the preset asks
+  for its Markdown.
+- **The check**: each package run by hand as its makers document it (`indra_ocr.load(variant=...).convert(file)`,
+  `LiteParse(ocr_backend="ocria-nano", output_format="markdown").parse(file)`) against the preset through
+  `linecaster transcribe`, on five pages: identical text on all five, for all three presets.
+- **MiniCPM-OCR's layout step**: the SDK's `layout` settings (PP-DocLayoutV3, threshold 0.3, NMS) are the preset
+  `pp-doclayoutv3`'s, so the pairing is a recipe. On a 20 GB Ada GPU, at linecaster's default share of memory, the
+  region preset's own flags load the model in 3.2 GiB and keep 8 GiB of KV cache (six full-context requests at
+  once): an L4 needs no other serving settings.
+- **Decoding WebP pages**: with nvImageCodec installed, `--image-decode auto` and `cpu` give identical pixels on all
+  56 test pages, by the same decoder (Pillow with libwebp): linecaster's GPU decoder takes JPEG, JPEG 2000 and TIFF
+  only.
+- **The sampler variable**: a dry run on Jobs showed that every chat preset's server command had
+  `VLLM_USE_FLASHINFER_SAMPLER=0` and the page engines' vLLM servers did not; these are the rows whose Jobs failed in
+  an image without a CUDA compiler.
+- **Not validated**: a Job of any of these (no Job was run); an L4 itself.
+
 ## Raw Tesseract as tesserocr runs it by default (2026-12-15; an aarch64 machine)
 
 - **Decided by the maintainer**: raw Tesseract is tesserocr's default setup at its latest release, no longer a

@@ -128,3 +128,18 @@ def test_an_engine_can_take_the_image_file_s_bytes():
     data = sample_png(fmt="WEBP")
     assert page_image(SimpleNamespace(image_input="bytes"), data) is data
     assert page_image(FakePageEngine(), data).shape == (400, 800, 3)
+
+
+def test_a_vendor_server_starts_vllm_without_flashinfer_s_sampler(monkeypatch):
+    """As VLMServer does: vLLM's warm-up would compile FlashInfer's sampler, which needs a CUDA compiler that a
+    server's image may not have. A value set already wins; a vendor's own service gets nothing."""
+    from linecaster.components.servers.service import VendorServer
+
+    monkeypatch.delenv("VLLM_USE_FLASHINFER_SAMPLER", raising=False)
+    s = VendorServer("surya-ocr-2.5")
+    assert s.environment()["VLLM_USE_FLASHINFER_SAMPLER"] == "0"
+    assert s.launch_command()[:2] == ["env", "VLLM_USE_FLASHINFER_SAMPLER=0"]
+    monkeypatch.setenv("VLLM_USE_FLASHINFER_SAMPLER", "1")
+    assert VendorServer("surya-ocr-2.5").environment()["VLLM_USE_FLASHINFER_SAMPLER"] == "1"
+    assert "VLLM_USE_FLASHINFER_SAMPLER" not in VendorServer("oxr-1.0").environment() or \
+        VendorServer("oxr-1.0").environment()["VLLM_USE_FLASHINFER_SAMPLER"] == "1"

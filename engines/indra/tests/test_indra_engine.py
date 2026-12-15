@@ -11,9 +11,10 @@ from linecaster_indra import IndraRecognitionEngine
 
 @pytest.mark.network
 def test_conformance():
-    out = check_engine(IndraRecognitionEngine, options={"weights": weights_of("indra-ocr")})
+    pin = weights_of("indra-ocr", "bd02167fdf2005a19962cc15188f8496a2c87d3b")       # v1.1.0, the preset indra-ocr's
+    out = check_engine(IndraRecognitionEngine, options={"weights": pin})
     assert "species" in out.text and out.outputs[0].content == out.text and out.annotators[0].revision == \
-        weights_of("indra-ocr")["revision"]
+        pin["revision"]
 
 
 class _Converter:

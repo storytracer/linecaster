@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: indra-ocr-1.2
+step: recognition
+model:
+  id: indra-ocr
+  revision: a04fa100e778192aa54d040a983983c6d3ee4ce5
+engine: indra.recognition.v2
+options:
+  variant: default
+  mode: auto
+  furniture: false
+  math: true
+  dpi: 200.0
+  threads: 1
+capabilities:
+  unit: page
+  produces:
+  - lines
+  - text
+  - markdown
+provenance:
+  derived_from:
+  - pypi.org/project/indra-ocr/1.3.1:indra_ocr/__init__.py
+  - datalab-to/indra-ocr@a04fa100e778192aa54d040a983983c6d3ee4ce5:README.md
+  created: 2026-12-16
+support: experimental

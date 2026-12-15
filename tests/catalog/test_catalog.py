@@ -332,7 +332,9 @@ def test_whole_page_vlms_are_recognition_presets():
                "tesseract-fast-eng-page": "tesseract.recognition.page.v1",
                "tesseract-eng-page": "tesseract.recognition.page.v1",
                "kraken-ppocrv6-medium-blla": "kraken.recognition.page.v1",
-               "glm-ocr-doclayoutv3": "glmocr.recognition.v1"}                             # page engines
+               "glm-ocr-doclayoutv3": "glmocr.recognition.v1",
+               "indra-ocr-1.2": "indra.recognition.v2", "indra-tiny": "indra.recognition.v2",
+               "liteparse-ocria-nano": "liteparse.recognition.v1"}                         # page engines
     assert len(pages) >= 23 and all(c.preset(pid).engine == engines.get(pid, "chat.v1") for pid in pages)
     assert all(c.resolve(pid).content["step"] == "recognition" for pid in pages)
 

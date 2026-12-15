@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: indra-tiny
+version: Indra Tiny
+source:
+  kind: hf
+  ref: datalab-to/indra-tiny
+pins:
+- revision: 3ad0f39b22b21028792139f257a80986b51ea51b
+  tag: v1
+  pinned: 2026-12-15
+  files:
+    det.onnx: sha256:3b7af3238a3fdc7edb042a169b977bcc9fa24675ba89d580e0603c4ba4132c82
+    order.onnx: sha256:bed19d0e6d1fdc4b536d920765efdcd68362c9a81033c1e793b39720d88b064c
+    orient.onnx: sha256:1d3b50d64ac37774475db48511ae2c0e8819e0728df3af43bde4dd5138773592
+    rec.onnx: sha256:b8606c991c411b4f7c95dbe0b87d4de952bcb1fe418190ddfbc53a5080d17019
+    tsr_rel.onnx: sha256:587225948bd8dd39be9cdb41d932084dd35a33f16258cba2cc2609059899a0a1
+    tsr_split.onnx: sha256:644528ba4c613967dad4ad2b3d7c71e59b7a193b7f785b23858d14bff9425371
+  card: upstream/3ad0f39b22b21028792139f257a80986b51ea51b/README.md
+  card_sha256: sha256:91133a1ce639206edb89a191be5df410f1e70f7c7d261f52f03a75c880253fd0
+  license_file: upstream/3ad0f39b22b21028792139f257a80986b51ea51b/LICENSE
+license: Apache-2.0
+languages:
+- mul
+scripts:
+- Latn
+derived_from: []

@@ -35,7 +35,8 @@ class VendorServer(Contracted, PipelineStep):
       model pin is downloaded there first (every pinned file checked); then ``command``, the image's entrypoint,
       starts the service, ready once every ``health`` URL has answered 200, in order.
 
-    The service runs in its own process group with the preset's ``env``, without the pipeline's environment
+    The service runs in its own process group with the preset's ``env`` (vLLM also with
+    ``VLLM_USE_FLASHINFER_SAMPLER=0``, unless it is set: ``flashinfer_env``), without the pipeline's environment
     (``PIPELINE_ENV``, and this interpreter's ``bin`` off ``PATH``), so the image's own Pythons and servers run as
     the image has them. A service that exits or is not ready within ``boot_timeout`` fails the task
     (``ServerError``). Its kind is ``server`` and its unit ``any``: it touches no part. It goes **last** in the
@@ -135,11 +136,25 @@ class VendorServer(Contracted, PipelineStep):
             if libs:
                 env["LD_LIBRARY_PATH"] = libs
         env.update(self.serve.get("env") or {})
+        env.update(self.flashinfer_env(env))
         return env
 
+    def flashinfer_env(self, env: dict[str, str]) -> dict[str, str]:
+        """``{"VLLM_USE_FLASHINFER_SAMPLER": "0"}`` for vLLM, on every machine, unless the variable is set already (in
+        ``env``, the service's environment with the preset's ``env``), as ``VLMServer`` starts vLLM: its warm-up would
+        otherwise compile FlashInfer's sampler, which needs a CUDA compiler that a server's image may not have.
+        Nothing for a vendor's service."""
+        from linecaster.components.servers.serve import FLASHINFER_SAMPLER
+
+        if self.server != "vllm" or FLASHINFER_SAMPLER in env:
+            return {}
+        return {FLASHINFER_SAMPLER: "0"}
+
     def launch_command(self, python: str | None = None) -> list[str]:
-        """``command()`` as ``--dry-run`` shows it (vLLM's model folder as a placeholder)."""
-        return self.command()
+        """``command()`` as ``--dry-run`` shows it (vLLM's model folder as a placeholder), behind ``env`` with the
+        variables linecaster sets for the service (``flashinfer_env``)."""
+        extra = self.flashinfer_env({**os.environ, **(self.serve.get("env") or {})})
+        return ["env", *(f"{k}={v}" for k, v in extra.items()), *self.command()] if extra else self.command()
 
     def prepare(self) -> str | None:
         """Fetch the weights the service reads: vLLM's model folder (returned), or a vendor's ``weights_dir``."""
