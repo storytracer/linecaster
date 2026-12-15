@@ -6,14 +6,6 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
-### Added
-
-- **The preset `tesseract-eng-page`: Tesseract on the whole page as tesserocr runs it by default** (the
-  maintainer's decision for raw Tesseract, in place of a rebuild of a digitization service's setup). tesserocr 2.13.0
-  with its bundled Tesseract 5.5.4, `PyTessBaseAPI`'s defaults (`eng`, page segmentation mode 3, the default engine
-  mode, nothing else set), the image handed over as tesserocr's README does, and the standard tessdata repository's
-  language data, pinned as the new model `tessdata`. The page engine takes `data: standard` and makes it its default.
-
 ### Changed outputs
 
 - **`linecaster-tesseract` runs tesserocr 2.13.0 (Tesseract 5.5.4) in place of 2.12.0 (5.5.3).** The line presets
@@ -21,6 +13,19 @@ the tags; the first is `v0.1.0`.
 - **`tesseract-fast-eng-page` is `legacy`**, kept for runs that named it: the same setup as `tesseract-eng-page` but
   with tessdata_fast. The page engine now hands Tesseract the image file as tesserocr's README does (decoded by the
   wheel's own Leptonica) instead of pixels decoded by linecaster, so its text changes a little.
+- **`nemotron-3.5-parse` runs on vLLM's default attention backend, no longer on FlashAttention 3**, so it runs on Ada
+  GPUs (L4) as well as Hopper. The maintainer's rule: what shapes the text comes from the model's makers (prompt,
+  decoding, image size, the plugin and its MTP, all unchanged); the attention kernel is a serving choice. On
+  linecaster's test pages the text differs from the Hopper setup by about as much as two runs on one GPU differ
+  (NOTES.md).
+
+### Added
+
+- **The preset `tesseract-eng-page`: Tesseract on the whole page as tesserocr runs it by default** (the
+  maintainer's decision for raw Tesseract, in place of a rebuild of a digitization service's setup). tesserocr 2.13.0
+  with its bundled Tesseract 5.5.4, `PyTessBaseAPI`'s defaults (`eng`, page segmentation mode 3, the default engine
+  mode, nothing else set), the image handed over as tesserocr's README does, and the standard tessdata repository's
+  language data, pinned as the new model `tessdata`. The page engine takes `data: standard` and makes it its default.
 
 ### Fixed
 

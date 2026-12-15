@@ -1,26 +1,32 @@
-Nemotron 3.5 Parse as its model card serves it (`docs/serving.md`, "Generation contract" and the H100 `vllm serve`
-block).
+Nemotron 3.5 Parse, its text settings from its model card (`docs/serving.md`, "Generation contract", and the card's
+`vllm serve` block).
+
+**What shapes the text, as the card gives it:**
 
 - The control-token prompt `</s><s><predict_bbox><predict_classes><output_markdown><predict_text_in_pic>` as a
-  text part FIRST, then the page image (the vendor client).
+  text part FIRST, then the page image (the vendor client's order).
 - RGB at the original size, PNG (the server-side processor fits it to 2048 x 1664; a client-side resize would
   resample twice).
-- Sampling: temperature 0.0, top_k 1, repetition_penalty 1.1, max_tokens 8744, `skip_special_tokens` false (the
+- Decoding: temperature 0.0, top_k 1, repetition_penalty 1.1, max_tokens 8744, `skip_special_tokens` false (the
   reply's coordinate and class tokens are kept).
-- Serve flags, the card's H100 block: `--max-model-len 16384 --trust-remote-code --dtype bfloat16
-  --distributed-executor-backend uni --max-num-seqs 192 --max-num-batched-tokens 16384`, no prefix caching,
-  one image per prompt, `--attention-config '{"flash_attn_version": 3}'`. FlashAttention 3 is a Hopper
-  kernel: an Ada or Ampere GPU (L4, A10G) cannot run these flags as they are.
-- The architecture (RadioMBartPrefixForCausalLM) is not in vLLM 0.26.0's registry. NVIDIA serves it through a
-  vLLM general plugin (`nemotron-parse` 3.5.0.post7) shipped in the model repo; the adapter's `serve_setup`
-  installs it into the vLLM image's own Python before `vllm serve` (the package source and NVIDIA's inference
-  constraints from the model repo at the pinned revision, the lock's own `nemotron-parse` line dropped; the
-  install fails if vLLM moved off 0.26.0). The plugin's one-token MTP speculative decoding stays on, as the card
-  serves it. The image is `vllm/vllm-openai:v0.26.0` by its amd64 digest.
-- The completion (coordinate tokens, `<class_*>` tokens and Markdown text) is stored verbatim as the raw output.
-  Each block is read into a region with the model's class as its label, a content role and its box, placed on the
-  page image; the block's content is the region's lines, and the text holds no tokens. A table comes as a LaTeX
-  `tabular`, which is also read into the region's table. The text the model reads inside a picture is the picture
-  region's lines; what it reads off a chart is a description of the chart region, not text.
-  `linecaster.engines.chat.nemotron_parse35.to_markdown` renders a completion as the vendor's `render_markdown` from
-  the model repo does.
+- The architecture (RadioMBartPrefixForCausalLM) is served through NVIDIA's vLLM general plugin shipped in the model
+  repo; the adapter's `serve_setup` installs it into the server's Python before `vllm serve` (the package source
+  and NVIDIA's inference constraints from the model repo at the pinned revision, the constraints' own
+  `nemotron-parse` line dropped; the install stops if the server is not the preset's vLLM release). The plugin's
+  one-token MTP speculative decoding stays on, as the card serves it.
+- `--max-model-len 16384`, `--trust-remote-code`, `--dtype bfloat16`, one image per prompt.
+
+**How it is served, linecaster's choice:** linecaster's vLLM release; `--distributed-executor-backend uni`,
+`--max-num-seqs 192`, `--max-num-batched-tokens 16384` and no prefix caching from the card's block; and **vLLM's
+default attention backend**, not the card's `--attention-config '{"flash_attn_version": 3}'`. FlashAttention 3 is a
+Hopper kernel, and the card's block names it for the H100 it was measured on; without it the preset runs on Ada GPUs
+(L4) as well. The plugin's patch of FlashAttention 3's scheduler then has nothing to act on. The comparison with the
+card's Hopper setup is in NOTES.md.
+
+**What the transcription holds:** the completion (coordinate tokens, `<class_*>` tokens and Markdown text) is
+stored verbatim as the raw output. Each block is read into a region with the model's class as its label, a content
+role and its box, placed on the page image; the block's content is the region's lines, and the text holds no tokens.
+A table comes as a LaTeX `tabular`, which is also read into the region's table. The text the model reads inside a
+picture is the picture region's lines; what it reads off a chart is a description of the chart region, not text.
+`linecaster.engines.chat.nemotron_parse35.to_markdown` renders a completion as the vendor's `render_markdown` from
+the model repo does.
