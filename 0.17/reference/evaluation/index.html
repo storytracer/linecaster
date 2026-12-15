@@ -1,0 +1,3677 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modular OCR pipelines you can run anywhere">
+      
+      
+      
+        <link rel="canonical" href="https://storytracer.github.io/linecaster/0.17/reference/evaluation/">
+      
+      
+      
+        <link rel="prev" href="../catalog/">
+      
+      
+        <link rel="next" href="../glossary/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.1">
+    
+    
+      
+        <title>Evaluation - Linecaster</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.ebb7f775.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/layout.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Linecaster" class="md-header__button md-logo" aria-label="Linecaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Linecaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Evaluation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/storytracer/linecaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    storytracer/linecaster
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Linecaster" class="md-nav__button md-logo" aria-label="Linecaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    Linecaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/storytracer/linecaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    storytracer/linecaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/vlm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a vision-language model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Combine models step by step
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A pipeline in Python
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/score/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Score a run
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Components and pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models, engines and presets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/page-records/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Page records
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Text and normalization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../components/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catalog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Serialization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catalog files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#ground-truth-benchmarks-and-evaluations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ground truth, benchmarks and evaluations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ground-truth" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ground truth
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rendering-both-sides" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rendering both sides
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lanes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lanes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lanes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conventions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scorers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scorers
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scorers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#slots" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Slots
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#kinds-of-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Kinds of implementation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-shipped-scorers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The shipped scorers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#values-and-rates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Values and rates
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scoring-recipes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scoring recipes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reference-scorers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reference scorers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#summaries-of-a-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Summaries of a page
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flags-of-a-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Flags of a page
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#elements" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Elements
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#strata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Strata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-page-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The page profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#score-records-linecasterscore2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Score records (<code>linecaster.score/2</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aggregation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Aggregation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scoring-many-pages-linecaster-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scoring many pages (<code>linecaster score</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#benchmarks-linecasterbenchmark3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Benchmarks (<code>linecaster.benchmark/3</code>)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Benchmarks (linecaster.benchmark&#x2f;3)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#older-benchmark-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Older benchmark formats
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evidence-linecasterevidence3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Evidence (<code>linecaster.evidence/3</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Export to OmniDocBench (<code>linecaster ground-truth export omnidocbench</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checking-a-ground-truth-linecaster-ground-truth-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checking a ground truth (<code>linecaster ground-truth check</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#benchmark-definitions-from-the-data-linecaster-benchmark-init" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Benchmark definitions from the data (<code>linecaster benchmark init</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checking-scorers-linecaster-scorers-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checking scorers (<code>linecaster scorers check</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#samples-strata-and-splits-linecasterdatasample" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Samples: strata and splits (<code>linecaster.data.sample</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#publishing-a-ground-truth-linecaster-ground-truth-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Publishing a ground truth (<code>linecaster ground-truth publish</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run records
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Operations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running at scale
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fetching over HTTP
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Broker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Contributing
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conventions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility and releases
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#ground-truth-benchmarks-and-evaluations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ground truth, benchmarks and evaluations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ground-truth" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ground truth
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rendering-both-sides" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Rendering both sides
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lanes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lanes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lanes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conventions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scorers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scorers
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scorers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#slots" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Slots
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#kinds-of-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Kinds of implementation
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-shipped-scorers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The shipped scorers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#values-and-rates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Values and rates
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scoring-recipes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scoring recipes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reference-scorers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reference scorers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#summaries-of-a-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Summaries of a page
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flags-of-a-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Flags of a page
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#elements" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Elements
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#strata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Strata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-page-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The page profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#score-records-linecasterscore2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Score records (<code>linecaster.score/2</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aggregation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Aggregation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scoring-many-pages-linecaster-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scoring many pages (<code>linecaster score</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#benchmarks-linecasterbenchmark3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Benchmarks (<code>linecaster.benchmark/3</code>)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Benchmarks (linecaster.benchmark&#x2f;3)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#older-benchmark-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Older benchmark formats
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evidence-linecasterevidence3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Evidence (<code>linecaster.evidence/3</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Export to OmniDocBench (<code>linecaster ground-truth export omnidocbench</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checking-a-ground-truth-linecaster-ground-truth-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checking a ground truth (<code>linecaster ground-truth check</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#benchmark-definitions-from-the-data-linecaster-benchmark-init" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Benchmark definitions from the data (<code>linecaster benchmark init</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checking-scorers-linecaster-scorers-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checking scorers (<code>linecaster scorers check</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#samples-strata-and-splits-linecasterdatasample" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Samples: strata and splits (<code>linecaster.data.sample</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#publishing-a-ground-truth-linecaster-ground-truth-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Publishing a ground truth (<code>linecaster ground-truth publish</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run records
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="evaluation">Evaluation<a class="headerlink" href="#evaluation" title="Permanent link">&para;</a></h1>
+<p>linecaster scores transcriptions against ground truths and writes the result as evidence. It ships scorers (catalog
+entries, each a published measure with an implementation), the lanes (comparison strategies of the catalog), the
+score pipeline and the formats (<code>linecaster.benchmark/3</code>, <code>linecaster.score/2</code>, <code>linecaster.evidence/3</code>). It ships no
+benchmark and no evidence: those live with the evaluation that made them
+(<a href="../catalog/#measurements-live-elsewhere">catalog</a>).</p>
+<p>linecaster prescribes no metric. A benchmark names its scorers or a scoring recipe, and no scorer is a default.
+Scoring is outsourced: every number is tied to an outside reference as closely as it can be
+(<a href="#kinds-of-implementation">kinds of implementation</a>). linecaster decides what is compared (the rendering policy,
+the output strategy, the lanes, the matching of elements) and how results are combined (corpus rates, intervals,
+strata); a scorer decides the number. Any two evidence records
+with the same benchmark, policy, output strategy, lanes and scorers (each by hash), word rules and element matching
+are comparable, whatever model, pipeline or machine produced the runs they measure.</p>
+<div class="highlight"><pre><span></span><code>ground truth ──import──► transcription (source.kind ground_truth) ─┐
+                                                                   ├─ render (one policy, one output strategy) ─ elements ─ lanes ─ scorers ─► score records ─ aggregate ─► evidence
+run's page records ─────► transcription (ocr_new) ─────────────────┘
+                                                                   └─ export ─► an external benchmark's files ─► its own evaluation
+</code></pre></div>
+<h2 id="ground-truth-benchmarks-and-evaluations">Ground truth, benchmarks and evaluations<a class="headerlink" href="#ground-truth-benchmarks-and-evaluations" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Is</th>
+<th>Where it lives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a source</td>
+<td>transcriptions made or checked by people, in their own format (PAGE-XML, TEI, wikitext, a benchmark's JSON)</td>
+<td>the source</td>
+</tr>
+<tr>
+<td>conventions</td>
+<td>what a public source's markup means, declaratively (<code>linecaster.conventions</code>)</td>
+<td>linecaster's catalog</td>
+</tr>
+<tr>
+<td>page records</td>
+<td>the neutral exchange format: a ground truth imported into linecaster's data model, or a run's output</td>
+<td>the dataset (<code>linecaster ground-truth publish</code>), the run</td>
+</tr>
+<tr>
+<td>rendering policy, output strategy, lanes</td>
+<td>how both sides are rendered, written and compared</td>
+<td>linecaster's catalog</td>
+</tr>
+<tr>
+<td>scorers</td>
+<td>published measures, each with its definition, an implementation and settings (<a href="#scorers">scorers</a>)</td>
+<td>linecaster's catalog; the adapters of reference scorers in scorer packages</td>
+</tr>
+<tr>
+<td>scoring</td>
+<td>what is compared, the score records, strata, aggregation</td>
+<td>linecaster (<code>linecaster.evaluation</code>)</td>
+</tr>
+<tr>
+<td>a benchmark</td>
+<td>a definition: a ground truth, its page set, the policy, lanes, scorers (<code>linecaster.benchmark/3</code>; <code>linecaster benchmark init</code>)</td>
+<td>the evaluation</td>
+</tr>
+<tr>
+<td>an evaluation</td>
+<td>the runs scored under a benchmark, their score records and evidence</td>
+<td>the evaluation's own repository</td>
+</tr>
+<tr>
+<td>an external benchmark</td>
+<td>another project's ground-truth format, evaluation code and dataset (OmniDocBench)</td>
+<td>that project; linecaster imports its ground truth and exports to it</td>
+</tr>
+</tbody>
+</table>
+<p>linecaster holds the tools and the formats; ground truths, benchmarks and evidence are data and live elsewhere. An
+external benchmark's code is never copied into linecaster and never runs in the scoring process. Its ground truth is
+read by an importer, so linecaster's scorers can score models on its pages. A ground truth and a run are written as
+its files by an exporter, so its own evaluation scores them unchanged: run by hand, or as a reference scorer in an
+environment of its own (<a href="#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench">export</a>).</p>
+<p>Scoring is <code>linecaster.evaluation</code> (import-light, like <code>linecaster.data</code>); its alignment needs the extra
+<code>linecaster[rapidfuzz]</code>.</p>
+<h2 id="ground-truth">Ground truth<a class="headerlink" href="#ground-truth" title="Permanent link">&para;</a></h2>
+<p>A ground truth is a transcription like any other, stored in the page record under its name (<code>ground_truth</code>, or
+the dataset's), with <code>source.kind = "ground_truth"</code>, <code>source.dataset</code> (<code>repo@revision</code>), <code>source.record</code> (the row
+or file it came from) and <code>source.sha256</code>. Its annotator is of kind <code>human</code> (people transcribed or checked it; their
+review in <code>settings.review</code>: <code>transcribed</code>, <code>proofread</code>, <code>validated</code>, or the source's own word) or <code>file</code> (a
+delivered file whose making is unknown). It holds what its source has and no more: roles, boxes, reading order,
+notes, continuations, corrections, illegible spans, each as the <a href="../data-model/">data model</a> defines them, and,
+in <code>source.normalized</code>, the normalizations its transcription already embodies (from its conventions' <code>transcription</code>:
+a source that writes ſ as s embodies <code>long-s</code>).</p>
+<p>Ground truth is read by <strong>importers</strong>, the engines of the <code>import</code> step, which <code>TranscriptionImporter</code> runs and
+<code>linecaster import</code> runs over a source's documents into page records: ALTO, PAGE-XML, hOCR, plain
+text, HTML and DoclingDocuments (the <code>docling</code> extra) in linecaster (<code>import.*.v1</code>, presets <code>alto-import</code>, ...), and formats that need
+more in engine packages (MediaWiki wikitext: <code>linecaster-mediawiki</code>). A source with conventions of its own (a wiki's
+templates and classes, a project's markup) is read with its <strong>conventions</strong>, a catalog entry its importer applies:
+each rule a match in the format's standard and a decision in the data model's vocabulary (what is text, what is a
+role, a note, an edit, what is removed and why). The importer records the conventions' chain and hash, the coverage
+(what no rule handled) and, for a source text, where every line comes from (<code>Zone.anchor</code>). No source needs code of
+an evaluation's own.</p>
+<p><strong>What a ground truth supports</strong> is recorded in its benchmark (below): which roles it marks, whether it has boxes,
+a reading order of components, notes, continuations across pages. A benchmark that names a scorer or a summary that needs what the ground truth
+lacks is refused.</p>
+<h2 id="rendering-both-sides">Rendering both sides<a class="headerlink" href="#rendering-both-sides" title="Permanent link">&para;</a></h2>
+<p>Ground truth and output are rendered under the same <a href="../data-model/#rendering">rendering policy</a>, named in the
+benchmark. Two texts per page are scored:</p>
+<table>
+<thead>
+<tr>
+<th>Text</th>
+<th>Layers</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>full</code></td>
+<td>body, furniture, notes</td>
+<td>everything printed on the page, in reading order</td>
+</tr>
+<tr>
+<td><code>body</code></td>
+<td>body, notes</td>
+<td>the page without its furniture (running heads, page numbers, catchwords, signature marks)</td>
+</tr>
+</tbody>
+</table>
+<p>Each is the page's literal text as laid out (its lines' readings in reading order, tables as Markdown or HTML, a
+formula region as <code>$LaTeX$</code> in place of its lines, as a ground truth writes a formula),
+then the benchmark's <strong>output strategy</strong>'s rules on characters (<code>output</code>, default <code>literal</code>: nothing changed): what
+a model writes about a figure (descriptions) is in neither, unless the policy puts it in the body
+(<code>page-layers-described</code>: after its region, one per line). What a policy puts in the notes layer follows the
+body's last line, in its own order, in the texts and among the elements: <code>page-layers-footnotes-last</code> puts
+footnotes there, so that a ground truth that lists a footnote beside the passage that refers to it and an output
+that has it at the foot of the page agree on where it stands. A ground truth's <code>corrected</code> edits are not applied: the
+output is compared with what is printed. Its <code>illegible</code> spans become U+FFFD, one per character.</p>
+<h2 id="lanes">Lanes<a class="headerlink" href="#lanes" title="Permanent link">&para;</a></h2>
+<p>A <strong>lane</strong> is a comparison strategy (a catalog <code>strategy</code> with <code>use: comparison</code>, <a href="../catalog/#strategy-strategiesidyaml">catalog</a>):
+normalizations both sides go through before they are counted, named by id and recorded with its hash. A benchmark
+that names no lanes and no scoring recipe is scored in <code>diplomatic</code> (<code>DEFAULT_LANE</code>): the comparison with the fewest assumptions, NFC and
+whitespace only (so that two encodings of the same text, and a text written in printed lines against one written in
+paragraphs, are equal), case, punctuation, ſ, ligatures, diacritics and markup kept; every other lane adds decisions.</p>
+<table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>Normalizations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>diplomatic</code> (default)</td>
+<td>NFC; whitespace runs to one space, trimmed. Case, punctuation, ſ, ligatures and diacritics kept</td>
+</tr>
+<tr>
+<td><code>reading</code></td>
+<td>formulas as the characters they print (<code>latex-text</code>: <code>$\frac{1}{2}$</code> as <code>1⁄2</code>, which NFKC makes of <code>½</code> too; <code>$\alpha$</code> as <code>α</code>; sub- and superscripts as their characters); markup removed (the HTML tags that mark text inside a word or a line, such as <code>sub</code>, <code>sup</code>, <code>b</code>, <code>i</code> and <code>span</code>, without a trace, so that <code>185&lt;sup&gt;mm&lt;/sup&gt;</code> is the word <code>185mm</code>; as a space: special tokens, box arrays, the other HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the characters <code>` * \| ~ { } $ \</code>); HTML character references that end in a semicolon as their characters (<code>&amp;amp;</code> as <code>&amp;</code>); NFKC; invisible format characters removed; quotes and dashes unified; casefolded; whitespace collapsed. No hyphen at a line end is joined: that is a strategy's choice, never a lane's</td>
+</tr>
+<tr>
+<td><code>typographic</code></td>
+<td><code>reading</code>, with international typography folded as Omni Parse Bench's comparison fold does: superscript digits after a digit set apart before NFKC (<code>1,240¹</code> as <code>1,240 1</code>); after markup is removed, checkboxes as <code>☒</code> and <code>☐</code> (<code>[x]</code>, <code>✔</code>, <code>[ ]</code>, <code>□</code>), footnote markers <code>[1]</code> and <code>[^a]</code> as their label after a space, a bullet glyph starting a line and leaders (runs of three or more dots, dashes, underscores, <code>=</code> or <code>*</code>) as a space; after quotes and dashes, <code>typography</code> (low quotes, guillemets, primes, the minus sign, special spaces, arrows, the fraction slash, <code>…</code>, a middle dot between digits as <code>.</code>) and <code>cjk-punctuation</code> (<code>。、「」【】（）</code>… as ASCII); casefolded; whitespace collapsed. No hyphen at a line end is joined (<code>line-end-hyphens</code> is opt-in by name, <code>typographic+line-end-hyphens</code>), and language-specific letters stay (<code>typographic+romanian-comma-below</code>)</td>
+</tr>
+<tr>
+<td><code>alnum</code></td>
+<td>formulas as the characters they print (<code>latex-text</code>); markup removed; NFKC (ſ to s, ligatures split, superscript digits to digits); invisible format characters removed; casefolded and NFKC again; only letters, combining marks and digits of any script kept, each run of anything else one space</td>
+</tr>
+<tr>
+<td><code>alnum-nonmark</code></td>
+<td>NFC; casefolded; only letters and digits kept (0.9's <code>alnum@1</code>)</td>
+</tr>
+<tr>
+<td><code>ascii-alnum</code></td>
+<td>HTML tags removed; lowercased; only the ASCII letters and digits kept (accented letters, ſ and ligatures separate words)</td>
+</tr>
+</tbody>
+</table>
+<p>A lane from before 0.10 (<code>alnum@2</code>, <code>diplomatic@1</code>, ...) is read as today's (<code>alnum</code>, <code>alnum-nonmark</code> for <code>alnum@1</code>;
+<code>reading@1</code> without its hyphen join) with a warning. NFKC appears only in a lane, never in an output text: a lane
+makes two texts comparable, it is not a reading text.</p>
+<h3 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h3>
+<p>A ground truth that declares the normalizations its transcription embodies (<code>source.normalized</code>) is checked against
+each lane: a declared normalization that neither the lane nor the output strategy's rules on characters apply,
+themselves or through one that <code>subsumes</code> it (<code>nfkc</code> subsumes <code>nfc</code>, <code>long-s</code>, <code>ligatures</code>), is a difference the
+comparison counts that is the ground truth's convention, not the output's error. Each score record of a text names those
+(<code>conventions</code>), and the run warns once per lane (<code>ConventionsWarning</code>, and on the console of <code>linecaster score</code>).
+A ground truth whose conventions entry declares <code>r-rotunda</code> and <code>divided-words</code>, scored in <code>alnum</code>, is an example:
+the source rejoins words divided at a line end, and the output as read does not.</p>
+<p><strong>U+FFFD in the ground truth</strong> marks one illegible character. The rule for it is linecaster's: its own scorers of
+characters (<code>cer</code>, <code>cer-codepoint</code> and the scorers of elements and formulas) let it match any one character of the
+output and exclude it from both the errors and the reference length, and each entry states this as a difference from
+the outside code it equals. A reference scorer counts it as its own code does.</p>
+<h2 id="scorers">Scorers<a class="headerlink" href="#scorers" title="Permanent link">&para;</a></h2>
+<p>A <strong>scorer</strong> is a catalog entry (<a href="../catalog/#scorer-scorersidyaml">catalog</a>): one published measure, computed by one
+implementation with fixed settings, in one slot. A different setting is a different scorer: <code>cer</code> counts grapheme
+clusters, <code>cer-codepoint</code> code points. No scorer is a default: a benchmark names its scorers (<code>scorers</code>) or a scoring
+recipe (<code>scoring</code>).</p>
+<div class="highlight"><pre><span></span><code>linecaster scorers list                  # the scorers by slot, and the scoring recipes
+linecaster scorers show --scorer cer     # one entry with its hash
+</code></pre></div>
+<h3 id="slots">Slots<a class="headerlink" href="#slots" title="Permanent link">&para;</a></h3>
+<p>A scorer fills one <strong>slot</strong>: it compares what linecaster prepares for that slot (<code>linecaster.evaluation.api</code>) and
+returns the comparison's values, a mapping of names to numbers and flags. The values go into a score record as they
+are.</p>
+<table>
+<thead>
+<tr>
+<th>Slot</th>
+<th>Comparison</th>
+<th>What linecaster prepares</th>
+<th>One row per</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code></td>
+<td><code>TextPair</code></td>
+<td>the page's text of both sides (<a href="#rendering-both-sides">rendering</a>), written by the output strategy and normalized by the lane: two strings</td>
+<td>page, text and lane</td>
+</tr>
+<tr>
+<td><code>element</code></td>
+<td><code>ElementGroup</code></td>
+<td>a <a href="#elements">match group</a>: the ground truth's elements of the group and the output's elements joined, each as the lane writes it</td>
+<td>ground-truth element, text and lane; and output element that matches none</td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td><code>TablePair</code></td>
+<td>a ground-truth table and the output table paired with it in its match group (none where the output has no table there), with the function that writes a cell's text as the lane compares it</td>
+<td>ground-truth table, text and lane</td>
+</tr>
+<tr>
+<td><code>formula</code></td>
+<td><code>FormulaPair</code></td>
+<td>the cleaned LaTeX, without spaces, of a ground-truth formula and of the output formula paired with it in its match group</td>
+<td>ground-truth formula of the first text</td>
+</tr>
+<tr>
+<td><code>order</code></td>
+<td><code>Order</code></td>
+<td>the output's positions of the matched ground-truth elements, in the ground truth's order</td>
+<td>page</td>
+</tr>
+<tr>
+<td><code>page</code></td>
+<td><code>PageExport</code></td>
+<td>a folder with the ground truth and the run of every page of the benchmark, as the export the scorer names: a suite's own format, or the page's texts before any lane (<a href="#reference-scorers">exports</a>)</td>
+<td>page</td>
+</tr>
+</tbody>
+</table>
+<p>The elements of a page are cut and matched only where a benchmark names a scorer of the <code>element</code>, <code>table</code>,
+<code>formula</code> or <code>order</code> slot. A scorer of the <code>order</code> slot needs a ground truth that orders its blocks
+(<code>supports.reading_order</code>).</p>
+<h3 id="kinds-of-implementation">Kinds of implementation<a class="headerlink" href="#kinds-of-implementation" title="Permanent link">&para;</a></h3>
+<p>Scoring is outsourced. linecaster ties every number to an outside reference as closely as it can, and an entry says
+how closely (<code>implementation.kind</code>). The four kinds are an order of preference:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Is</th>
+<th>Runs</th>
+<th>The entry names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. <code>reference</code></td>
+<td>the outside code run as it is: its authors' or a maintained tool's, at a pinned version</td>
+<td>in the environment of the scorer package that hosts it (<a href="#reference-scorers">reference scorers</a>)</td>
+<td>the package, the package's scorer and what is run</td>
+</tr>
+<tr>
+<td>2. <code>library</code></td>
+<td>the part of the outside code that computes the measure, imported, where the whole cannot take what linecaster prepares or gives no value per page</td>
+<td>in the scoring process</td>
+<td>the function and the pinned package</td>
+</tr>
+<tr>
+<td>3. <code>optimization</code></td>
+<td>linecaster's own faster version of one of the first two</td>
+<td>in the scoring process</td>
+<td>what it equals (<code>equal_to</code>: a scorer, or outside code at a version), the test that shows it (<code>test</code>) and every difference (<code>differs</code>)</td>
+</tr>
+<tr>
+<td>4. <code>definition</code></td>
+<td>the formula of a paper or a specification implemented, where no code exists</td>
+<td>in the scoring process</td>
+<td>the formula (<code>formula</code>), that no code is known and what the source leaves open (<code>differs</code>), and the test of the source's worked examples (<code>test</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>An optimization may equal another optimization, as long as the chain ends at outside code: <code>element-cer</code> equals
+<code>cer</code>, which equals <code>dinglehopper-cer</code>. The shipped scorers are of the kinds <code>reference</code>, <code>optimization</code> and
+<code>definition</code>. linecaster's own scorers (<code>linecaster.evaluation.scorers</code>) are the classes of the last two kinds.</p>
+<p>What cannot be outsourced stays linecaster's, and every record states it: what is compared (the text, the lane, the
+matching of elements, how tables and formulas are read), how results are combined (pooling, intervals), and the rule
+for an illegible character of the ground truth (<a href="#conventions">U+FFFD</a>). A scorer's hash covers what computes the
+number and not how the entry is labelled (<a href="../catalog/#release-versioning-the-index">catalog</a>).</p>
+<h3 id="the-shipped-scorers">The shipped scorers<a class="headerlink" href="#the-shipped-scorers" title="Permanent link">&para;</a></h3>
+<p>Each scorer has a page with its definition, its sources, its implementation, its settings and its rates.</p>
+<table>
+<thead>
+<tr>
+<th>Scorer</th>
+<th>Slot</th>
+<th>Measure</th>
+<th>Kind</th>
+<th>Rates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../catalog/scorers/cer/"><code>cer</code></a></td>
+<td><code>text</code></td>
+<td>character error rate, in grapheme clusters (OCR-D's evaluation specification)</td>
+<td>optimization of <code>dinglehopper-cer</code></td>
+<td><code>cer</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/cer-codepoint/"><code>cer-codepoint</code></a></td>
+<td><code>text</code></td>
+<td>character error rate, in code points</td>
+<td>optimization of jiwer's character alignment</td>
+<td><code>cer_codepoint</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/bag-of-words/"><code>bag-of-words</code></a></td>
+<td><code>text</code></td>
+<td>bag-of-words error (OCR-D's evaluation specification)</td>
+<td>definition</td>
+<td><code>bag_of_words</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/dinglehopper-cer/"><code>dinglehopper-cer</code></a></td>
+<td><code>text</code></td>
+<td>character error rate, as dinglehopper computes it</td>
+<td>reference (<code>linecaster-dinglehopper</code>)</td>
+<td><code>dinglehopper_cer</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/dinglehopper-wer/"><code>dinglehopper-wer</code></a></td>
+<td><code>text</code></td>
+<td>word error rate, as dinglehopper computes it</td>
+<td>reference (<code>linecaster-dinglehopper</code>)</td>
+<td><code>dinglehopper_wer</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/element-cer/"><code>element-cer</code></a></td>
+<td><code>element</code></td>
+<td>character error rate of matched elements</td>
+<td>optimization of <code>cer</code></td>
+<td><code>element_cer</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/ned/"><code>ned</code></a></td>
+<td><code>element</code></td>
+<td>normalized edit distance of matched elements (OmniDocBench)</td>
+<td>optimization of the edit distance the OmniDocBench suite calls, on linecaster's match groups</td>
+<td><code>element_ned</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/teds/"><code>teds</code></a></td>
+<td><code>table</code></td>
+<td>tree-edit-distance-based similarity, TEDS (Zhong et al., 2020)</td>
+<td>optimization of the TEDS paper's code (PubTabNet)</td>
+<td><code>teds</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/teds-structure/"><code>teds-structure</code></a></td>
+<td><code>table</code></td>
+<td>TEDS of the structure alone</td>
+<td>optimization of the TEDS paper's code (PubTabNet)</td>
+<td><code>teds_s</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/formula-cer/"><code>formula-cer</code></a></td>
+<td><code>formula</code></td>
+<td>character error rate of formulas' LaTeX</td>
+<td>optimization of <code>cer</code></td>
+<td><code>formula_cer</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/formula-ned/"><code>formula-ned</code></a></td>
+<td><code>formula</code></td>
+<td>normalized edit distance of formulas' LaTeX (OmniDocBench)</td>
+<td>optimization of the edit distance the OmniDocBench suite calls, on linecaster's pairing of formulas</td>
+<td><code>formula_ned</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/order-edit/"><code>order-edit</code></a></td>
+<td><code>order</code></td>
+<td>reading-order edit distance (OmniDocBench)</td>
+<td>optimization of the edit distance the OmniDocBench suite calls, on linecaster's match groups</td>
+<td><code>order_edit</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/order-kendall/"><code>order-kendall</code></a></td>
+<td><code>order</code></td>
+<td>Kendall tau distance of the reading order</td>
+<td>definition</td>
+<td><code>order_kendall</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/omnidocbench/"><code>omnidocbench</code></a></td>
+<td><code>page</code></td>
+<td>OmniDocBench's end-to-end evaluation</td>
+<td>reference (<code>linecaster-omnidocbench</code>)</td>
+<td><code>omnidocbench_*</code>: the suite's scores of text, tables, reading order and, by edit distance, formulas, by its three averages</td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/omnidocbench-cdm/"><code>omnidocbench-cdm</code></a></td>
+<td><code>page</code></td>
+<td>OmniDocBench's formula score by character detection matching (CDM)</td>
+<td>reference (<code>linecaster-omnidocbench</code>)</td>
+<td><code>omnidocbench_formula_cdm</code>, <code>omnidocbench_formula_cdm_sample</code>: the suite's CDM of display formulas, by page and by formula</td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/recall/"><code>recall</code></a></td>
+<td><code>page</code></td>
+<td>word recall: the share of the words of the ground truth's body text that are in the output, by a public OCR leaderboard's scoring code</td>
+<td>reference (<code>linecaster-wordrecall</code>)</td>
+<td><code>recall</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/scorers/over-extraction/"><code>over-extraction</code></a></td>
+<td><code>page</code></td>
+<td>over-extraction: the share of the output's words that are not in the ground truth's full text, by the same code</td>
+<td>reference (<code>linecaster-wordrecall</code>)</td>
+<td><code>over_extraction</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ned</code>, <code>formula-ned</code> and <code>order-edit</code> equal the suite's function on what linecaster matched. The suite's own number,
+on its own matching and normalization, is the scorer <code>omnidocbench</code>'s.</p>
+<p>Two scorers of one slot may be one computation with different rates (<code>element-cer</code> and <code>ned</code>, <code>formula-cer</code> and
+<code>formula-ned</code>): a page computes it once.</p>
+<h3 id="values-and-rates">Values and rates<a class="headerlink" href="#values-and-rates" title="Permanent link">&para;</a></h3>
+<p>A scorer's entry says how its values become rates (<code>rates</code>). A <strong>rate</strong> is the sum of its <code>numerator</code> values over
+the sum of its <code>denominator</code> values, both taken over the rows; a denominator of 1 is the mean of the rows. The
+entry also says which way is better. <code>cer</code> is <code>(s + d + i) / n</code>: the substitutions, deletions and insertions of the
+alignment of output against ground truth, over the reference's length (<code>n = s + d + h</code>, <code>h</code> the hits). Rates are not
+stored: they are derived from the values, so a corpus rate is exact (<a href="#aggregation">aggregation</a>).</p>
+<p>Rate names are unique among all scorers, so a rate's name says which scorer computed it. A result names its rates
+like this:</p>
+<table>
+<thead>
+<tr>
+<th>Slot of the scorer</th>
+<th>Name</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code>, <code>element</code>, <code>table</code></td>
+<td><code>&lt;rate&gt;_&lt;text&gt;_&lt;lane&gt;</code></td>
+<td><code>cer_full_diplomatic</code>, <code>element_ned_body_reading</code>, <code>teds_full_diplomatic</code></td>
+</tr>
+<tr>
+<td><code>formula</code>, <code>order</code>, <code>page</code></td>
+<td>the rate's name</td>
+<td><code>formula_cer</code>, <code>order_edit</code>, <code>omnidocbench_text_edit</code>, <code>recall</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>linecaster.evaluation.aggregate.spec(scorer, rate)</code> gives a rate's numerator and denominator from the catalog, and
+<code>rates(records, spec(scorer, rate))</code> computes it over one scorer's rows.</p>
+<p><strong>Words.</strong> Three scores compare words as multisets, whatever their order. They differ in what they compare:</p>
+<table>
+<thead>
+<tr>
+<th>Scorer</th>
+<th>Compares</th>
+<th>Normalized by</th>
+<th>Words cut by</th>
+<th>Says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bag-of-words</code></td>
+<td>one text of the ground truth with the same text of the output, for each text and lane</td>
+<td>the lane</td>
+<td>Unicode's word boundaries (UAX #29)</td>
+<td>how far the two bags of words differ, in both directions at once</td>
+</tr>
+<tr>
+<td><code>recall</code></td>
+<td>the ground truth's <code>body</code> text with the output's <code>full</code> text</td>
+<td>the outside code's own normalization; no lane applies</td>
+<td>whitespace, after that normalization</td>
+<td>how much of the body the output has</td>
+</tr>
+<tr>
+<td><code>over-extraction</code></td>
+<td>the output's <code>full</code> text with the ground truth's <code>full</code> text</td>
+<td>the same</td>
+<td>the same</td>
+<td>how much of the output is in no text of the page</td>
+</tr>
+</tbody>
+</table>
+<p><code>bag-of-words</code> cuts the lane's text by UAX #29 (its setting <code>words: uax29</code>, <code>linecaster.evaluation.tokens</code>) and
+keeps the segments that hold a letter, mark or digit. Chinese ideographs, Hiragana and Thai are one word per
+character (Unicode leaves those scripts to a dictionary), Katakana runs are whole, and the other scripts follow
+their own boundaries. A word with an illegible character (U+FFFD) is left out on both sides. Its rows hold the words
+of the ground truth (<code>words_true</code>), of the output (<code>words_output</code>), those in both as multisets (<code>words_both</code>) and
+those in one only (<code>words_differing</code>).</p>
+<p><code>recall</code> and <code>over-extraction</code> are computed by a public OCR leaderboard's scoring code at a pinned commit, which
+their entries name. linecaster hands over the page's texts as rendered and written by the output strategy, before
+any lane, and the code does the rest. <code>recall</code> leaves a body word with a U+FFFD out; for <code>over-extraction</code> such a
+word of the ground truth takes one output word of the same length that agrees with it in every other character. The
+two rates are that measure on linecaster's texts. They are not the leaderboard's published numbers, which it
+computes after post-processing each model's output.</p>
+<p><code>dinglehopper-wer</code> is no bag: it aligns the two sequences of words, cut as dinglehopper cuts them, so another
+reading order costs.</p>
+<h3 id="scoring-recipes">Scoring recipes<a class="headerlink" href="#scoring-recipes" title="Permanent link">&para;</a></h3>
+<p>A <strong>scoring recipe</strong> is a recipe of the pipeline <code>score.v1</code> (<a href="../catalog/#recipe-recipesidyaml">catalog</a>): it names
+scorers, and in its options the texts and lanes of a scoring. A benchmark that names one (<code>scoring: &lt;id&gt;</code>) takes its
+scorers, and its texts and lanes where the benchmark's file names none.</p>
+<table>
+<thead>
+<tr>
+<th>Scoring recipe</th>
+<th>Scorers</th>
+<th>Texts</th>
+<th>Lanes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../catalog/recipes/cer-wer-bow-teds-order/"><code>cer-wer-bow-teds-order</code></a></td>
+<td><code>cer</code>, <code>dinglehopper-wer</code>, <code>bag-of-words</code>, <code>teds</code>, <code>teds-structure</code>, <code>order-edit</code></td>
+<td><code>full</code>, <code>body</code></td>
+<td><code>diplomatic</code>, <code>reading</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/recipes/omnidocbench-suite/"><code>omnidocbench-suite</code></a></td>
+<td><code>omnidocbench</code></td>
+<td><code>full</code></td>
+<td><code>diplomatic</code></td>
+</tr>
+<tr>
+<td><a href="../../catalog/recipes/omnidocbench-suite-cdm/"><code>omnidocbench-suite-cdm</code></a></td>
+<td><code>omnidocbench</code>, <code>omnidocbench-cdm</code></td>
+<td><code>full</code></td>
+<td><code>diplomatic</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>cer-wer-bow-teds-order</code> needs a ground truth that orders its blocks, for <code>order-edit</code>. The suite of the two
+OmniDocBench recipes normalizes by its own rules and uses neither the texts nor the lanes.</p>
+<h3 id="reference-scorers">Reference scorers<a class="headerlink" href="#reference-scorers" title="Permanent link">&para;</a></h3>
+<p>A reference scorer runs as its authors wrote it, never in the scoring process. A <strong>scorer package</strong> hosts it
+(<code>scorers/&lt;name&gt;/</code>: <code>linecaster-dinglehopper</code>, <code>linecaster-omnidocbench</code>, <code>linecaster-wordrecall</code>): the package holds
+the adapter only,
+registers each scorer in the entry-point group <code>linecaster.scorers</code>, and has an environment of its own
+(<code>environments/linecaster-&lt;name&gt;.py</code> with its lock;
+<a href="../architecture/#the-command-line-and-the-environments">architecture</a>). A reference scorer fills the <code>text</code> or the
+<code>page</code> slot.</p>
+<p>A scoring prepares what the reference scorers compare once, in its scores folder (<code>OUT</code>: <code>--out</code> of <code>linecaster
+score</code>, by default <code>RUN/scores</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OUT/prepared/text.parquet</code></td>
+<td>the <code>text</code> slot's pairs: one row per page, text and lane with <code>page_id</code>, <code>item_id</code>, <code>text</code>, <code>lane</code>, <code>reference</code>, <code>output</code> (the two strings after the output strategy and the lane) and <code>conventions</code></td>
+</tr>
+<tr>
+<td><code>OUT/prepared/&lt;export&gt;/</code></td>
+<td>the <code>page</code> slot's export, named by the scorer's setting <code>export</code> (below), and <code>pages.json</code> (the page and item ids in it)</td>
+</tr>
+<tr>
+<td><code>OUT/outside/&lt;name&gt;.jsonl.gz</code></td>
+<td>the rows the scorers of the package <code>linecaster-&lt;name&gt;</code> wrote</td>
+</tr>
+<tr>
+<td><code>OUT/outside/&lt;scorer&gt;.work/</code></td>
+<td>the work folder of a scorer of the <code>page</code> slot: what the suite ran with and wrote</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>page</code> slot has two exports (<code>linecaster.evaluation.outside.EXPORTS</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Export</th>
+<th>Holds</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>omnidocbench</code></td>
+<td>the ground truth and the run in a suite's own format: <code>truth.json</code> and <code>predictions/&lt;page id&gt;.md</code> (<a href="#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench">export</a>)</td>
+<td><code>omnidocbench</code>, <code>omnidocbench-cdm</code></td>
+</tr>
+<tr>
+<td><code>texts</code></td>
+<td><code>texts.parquet</code>: per page <code>page_id</code>, the ground truth's <code>full</code> and <code>body</code> texts and the run's full text as <code>output</code> (empty for a page the run lacks or failed), as rendered and written by the output strategy, before any lane (<code>export_texts</code>)</td>
+<td><code>recall</code>, <code>over-extraction</code>: a scorer that normalizes by itself and compares the output with several texts of the ground truth at once</td>
+</tr>
+</tbody>
+</table>
+<p>The scoring then starts <code>linecaster scorers run --scorer ID ... --prepared OUT/prepared --out
+OUT/outside/&lt;name&gt;.jsonl.gz</code> once for each scorer package, in that package's environment. It reads the rows back and
+completes them as score records, like the rows of linecaster's own scorers. Every reference scorer returns rows per page: a suite
+that only prints totals is not hosted.</p>
+<ul>
+<li><strong>A local scores folder.</strong> Reference scorers need a scores folder on the local file system; one on object
+  storage is refused. <code>linecaster.evaluation.run.score_run</code> without <code>out</code> keeps the prepared comparisons in a
+  temporary folder.</li>
+<li><strong>Over many tasks.</strong> The tasks of <code>linecaster score</code> score with linecaster's own scorers and keep each page's prepared
+  pairs. The reference scorers run once, when every task is done
+  (<a href="#scoring-many-pages-linecaster-score">scoring many pages</a>).</li>
+<li><strong>OmniDocBench.</strong> The scorer <code>omnidocbench</code> writes the export <code>linecaster ground-truth export omnidocbench</code>
+  writes and runs the suite on it at the commit its entry pins
+  (<a href="#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench">export</a>). It scores formulas by edit
+  distance and needs nothing but uv.</li>
+<li><strong>Formulas by CDM.</strong> The scorer <code>omnidocbench-cdm</code> runs the same suite for its formula score by character
+  detection matching alone: each formula of both sides is rendered and the characters compared where they stand,
+  so two ways of writing one formula in LaTeX can score alike. Rendering needs pdfLaTeX, ImageMagick 7 and
+  Ghostscript: the scorer requires the toolchain
+  <a href="../../catalog/toolchains/texlive-imagemagick-ghostscript/"><code>texlive-imagemagick-ghostscript</code></a> and uses its
+  programs alone, never the machine's. Install it once on each machine, without root, with
+  <code>linecaster toolchains install texlive-imagemagick-ghostscript</code>. A scoring that names the scorer stops before
+  anything is computed where the toolchain is not installed, and names that command: it never scores by edit
+  distance instead. A benchmark names the scorer, or the scoring recipe <code>omnidocbench-suite-cdm</code>, where the
+  formula score has to be the one the suite's leaderboard reports.</li>
+</ul>
+<h3 id="summaries-of-a-page">Summaries of a page<a class="headerlink" href="#summaries-of-a-page" title="Permanent link">&para;</a></h3>
+<p>A benchmark may ask for two summaries of a page besides its scorers' rows (<code>summaries</code>). They are not scorers.</p>
+<table>
+<thead>
+<tr>
+<th>Summary</th>
+<th>Needs</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>role_words</code></td>
+<td>roles the ground truth marks (<code>supports.roles</code>; no boxes needed)</td>
+<td>per page and content role, the words the ground truth puts in the role (<code>true</code>), those the output puts there (<code>output</code>) and their multiset intersection (<code>both</code>). Precision and recall per role follow (<code>role_precision_&lt;role&gt;</code>, <code>role_recall_&lt;role&gt;</code> in the evidence)</td>
+</tr>
+<tr>
+<td><code>confusion</code></td>
+<td>boxes on both sides (<code>supports.boxes</code>)</td>
+<td>regions matched one to one by IoU (greedy, highest first, IoU ≥ 0.5), and a confusion table of their roles (<code>role_true</code>, <code>role_output</code>, <code>count</code>), with the unmatched on either side as <code>none</code></td>
+</tr>
+</tbody>
+</table>
+<p>Role words are each line's words written as the scored texts are: its illegible spans as U+FFFD, then the output
+strategy, then the first lane and the tokenizer <code>uax29</code> (the same word boundaries as <code>bag-of-words</code>). A word with an
+illegible character is left out.</p>
+<h3 id="flags-of-a-page">Flags of a page<a class="headerlink" href="#flags-of-a-page" title="Permanent link">&para;</a></h3>
+<p>Every score record says whether the output is missing (<code>missing</code>), its error (<code>error</code>) and the <code>finish_reason</code> of
+its last annotator that recorded one, so that missing, failed and truncated pages are read next to the scores.</p>
+<h2 id="elements">Elements<a class="headerlink" href="#elements" title="Permanent link">&para;</a></h2>
+<p>The scorers of the <code>text</code> slot compare one string per page, so an output that reads every paragraph right but puts
+them in another order, or cuts a paragraph in two, is charged as if it misread. The scorers of the <code>element</code>,
+<code>table</code>, <code>formula</code> and <code>order</code> slots compare content where it is, as OmniDocBench does: each side is cut into
+elements, the ground truth's elements are matched to the output's, and each match is compared on its own; the
+reading order is scored apart. A page is cut and matched once, whatever number of such scorers a benchmark names.</p>
+<p><strong>Elements</strong> (<code>linecaster.evaluation.elements</code>), in each side's reading order: a region's run of lines (its text, as
+the texts render it: illegible spans as U+FFFD), a table (by <code>table_kind</code>: data tables are tables, the rest text,
+unless the benchmark's <code>elements.tables</code> is <code>all</code>), a formula (a formula region, or a line that is a display
+formula), a description where the policy scores it (<code>page-layers-described</code>). An output without regions (a model's
+Markdown) is cut into its lines, with the components that span lines
+recognized: an HTML table, a pipe table, a display formula, a <code>#</code> heading. Each element records its role,
+kind, layer, and the writing system and classifications that hold for it.</p>
+<p>What is written in several ways is read as one thing, the same on both sides:</p>
+<ul>
+<li><strong>A display formula</strong> is one in any of its delimiters: <code>$$…$$</code> or <code>\[…\]</code>, on one line or over several, and <code>$…$</code>
+  or <code>\(…\)</code> filling a line (the opening <code>$</code> followed and the closing one preceded by something other than a
+  space, so that two prices on a line are no formula). Its equation number is no part of it: a number after the
+  closing delimiter, one on a line of its own at the formula's end, or a <code>\tag</code>.</li>
+<li><strong>A formula goes through the lanes as LaTeX</strong> between delimiters, on one line: a lane that reads formulas reads it
+  as the characters it prints, so a formula of Greek letters and signs has text to be matched by.</li>
+<li><strong>A pipe table's cells</strong> are divided by the bars no backslash escapes; <code>\|</code> is a bar in its cell, and character
+  references are decoded as an HTML table's are.</li>
+<li><strong>A table's grid is filled</strong>: a position no cell covers is an empty cell, so a table that writes its empty cells
+  and one that leaves them out are the same table (<a href="#scorers">scorers</a>: <code>teds</code>).</li>
+</ul>
+<p><strong>Matching</strong> (<code>linecaster.evaluation.matching</code>): both sides' contents written by the output strategy and the matching
+lane (<code>elements.lane</code>, default <code>alnum</code>: letters, marks and digits of any script, so markup, punctuation and
+formula notation do not keep a match apart), as grapheme clusters, so it works the same in
+every script. An element's candidates are the elements of the other side sharing the most n-grams of clusters; its
+home is the candidate it lies in or holds the most (containment: one minus the edit distance of the shorter aligned
+against the best stretch of the longer, over its length; at least <code>elements.containment</code>, default 0.5), ties broken
+by similarity, then by position. Short elements (<code>elements.short</code>, default 4 clusters) need that similarity instead.
+The homes' connected components are the <strong>match groups</strong>: <code>one</code>, <code>split</code> (one ground-truth element, several output
+elements), <code>merge</code>, <code>many</code>, <code>missed</code> (no partner), <code>extra</code>; past <code>elements.max_cells</code> aligned clusters a page is one
+group (<code>page</code>). The matching is deterministic.</p>
+<p><strong>What each slot's scorers are given</strong> (<code>linecaster.evaluation.metrics.score_elements</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Slot</th>
+<th>Comparison</th>
+<th>Rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>element</code></td>
+<td>for each text and lane, a group's sides as wholes: the ground truth's elements of the text's layers as segments, and the output's elements joined with spaces in their order, each as the lane writes it</td>
+<td>one per ground-truth element (<code>side: truth</code>) and one per output element in a group without ground-truth elements of that text (<code>side: output</code>)</td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td>for each text and lane, each ground-truth table against the output table paired with it: within a group, each ground-truth table takes the most similar output table still free, by the matching lane</td>
+<td>one per ground-truth table; <code>as_table</code> says whether an output table was paired with it</td>
+</tr>
+<tr>
+<td><code>formula</code></td>
+<td>each ground-truth formula of the first text against the output formula paired with it in its group, as for tables: the LaTeX of both cleaned (<code>linecaster.normalization.formulas.clean</code>) and without spaces. No lane is applied</td>
+<td>one per ground-truth formula, without a lane</td>
+</tr>
+<tr>
+<td><code>order</code></td>
+<td>the page: for each matched ground-truth element that the ground truth orders, the position of its group's first output element (furniture an order leaves out is not ordered)</td>
+<td>one per page (<code>level: page</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What the shipped scorers make of it.</strong> <a href="../../catalog/scorers/element-cer/"><code>element-cer</code></a> and
+<a href="../../catalog/scorers/ned/"><code>ned</code></a> attribute a group's edits to the ground-truth elements they fall in
+(<code>edit_counts_by</code>, summing to the group's counts): the element rates forgive the order between groups. They are no
+bound on the page rates: a wrong match costs, and tables are compared by their cells' text where the page texts write
+them as HTML or Markdown. An element with nothing in the matching lane (a row of asterisks, a rule of dashes)
+cannot be matched there: such elements are matched among themselves by their text as written, before any of them
+counts as missed or extra. A missed element counts all deletions, an extra element all insertions: extra text is
+never free. <a href="../../catalog/scorers/teds/"><code>teds</code></a> and <a href="../../catalog/scorers/teds-structure/"><code>teds-structure</code></a> build
+each table's tree from its cells (<code>linecaster.evaluation.teds</code>) and score a ground-truth table without an output
+table 0. <a href="../../catalog/scorers/order-kendall/"><code>order-kendall</code></a> and <a href="../../catalog/scorers/order-edit/"><code>order-edit</code></a>
+compare the positions with the ground truth's order (<code>linecaster.evaluation.order</code>).</p>
+<p>Element rows are the rows of the <code>element</code>, <code>table</code> and <code>formula</code> slots (<code>elements.parquet</code>,
+<a href="#score-records-linecasterscore2">score records</a>). Besides its scorer's values each holds <code>level</code> (<code>element</code>),
+<code>side</code> (<code>truth</code> or <code>output</code>), <code>element</code>, <code>index</code>, <code>kind</code>, <code>role</code>, <code>layer</code>, <code>group</code>, <code>match</code> (its group's kind),
+<code>table_kind</code>, <code>as_table</code> and <code>attributes</code>. A page's summary holds the number of its groups by kind, of each side's
+elements, of the output's tables and of those paired with a ground-truth table (<code>elements</code>).</p>
+<h2 id="strata">Strata<a class="headerlink" href="#strata" title="Permanent link">&para;</a></h2>
+<p>Rates by strata are a run's rates on part of what was compared (<code>linecaster.evaluation.strata</code>). The rates of the
+scorers of the <code>element</code> and <code>table</code> slots are always given by <code>role</code> and <code>kind</code>; a benchmark's <code>strata</code> adds
+dimensions:</p>
+<ul>
+<li>of an element: <code>role</code>, <code>kind</code>, <code>layer</code>, <code>match</code> (its group's kind), <code>table_kind</code>, and any scheme it records:
+  <code>language</code>, <code>script</code>, <code>direction</code> (the writing system that holds for it), its region's classifications (a tag such
+  as <code>degraded</code>);</li>
+<li>of a page (<code>pages:&lt;dimension&gt;</code> in the result): <code>slice</code>, any scheme the page records, <code>profile.&lt;dimension&gt;</code> (a
+  dimension of the <a href="#the-page-profile">page profile</a>) and <code>stratum</code> (the page's stratum under the
+  <a href="#samples-strata-and-splits-linecasterdatasample">strata rules</a> of the benchmark's sample rule), for the rates
+  of the scorers of the <code>text</code> slot.</li>
+</ul>
+<p>Rates by strata are computed on the rows of the first text and lane, and are named by the rate alone
+(<code>element_cer</code>, <code>cer</code>).</p>
+<p>Only recorded values count: what records none is in the stratum <code>unrecorded</code>, never given an inferred value. The
+page profile is computed from the ground truth and says so by its name; a page whose profile has no value in a
+dimension is <code>unrecorded</code> there too.</p>
+<h2 id="the-page-profile">The page profile<a class="headerlink" href="#the-page-profile" title="Permanent link">&para;</a></h2>
+<p>The page profile is what one page's ground truth says of the page, by dimension, in terms that mean the same in any
+language, script and source (<code>linecaster.evaluation.profile</code>: <code>page_profile(gt, language=None)</code>, the definitions in
+<code>PROFILE</code>). It is computed when asked and never stored in a page record.</p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Value</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>blank</code></td>
+<td>true or false</td>
+<td>no line with text, no picture or chart region and no formula</td>
+</tr>
+<tr>
+<td><code>picture_only</code></td>
+<td>true or false</td>
+<td>a picture or chart region (a picture, chart, map, music or advertisement), and no text but captions, credits, text inside the pictures and the page's furniture (running heads and feet, page numbers)</td>
+</tr>
+<tr>
+<td><code>data_tables</code></td>
+<td>a count</td>
+<td>the tables printed as tables (<a href="#elements">table kinds</a>: <code>data</code>)</td>
+</tr>
+<tr>
+<td><code>formulas</code></td>
+<td>a count</td>
+<td>the formulas: formula regions and formula spans of lines</td>
+</tr>
+<tr>
+<td><code>footnotes</code></td>
+<td>a count</td>
+<td>the regions with a note's role (<code>footnote</code>, <code>footnote_continued</code>, <code>endnote</code>) and the <code>note_of</code> links</td>
+</tr>
+<tr>
+<td><code>digit_share</code></td>
+<td>0 to 1</td>
+<td>the decimal digits (Unicode <code>Nd</code>, of any script) among the characters of the page's text that are not spaces</td>
+</tr>
+<tr>
+<td><code>other_script_characters</code></td>
+<td>a count</td>
+<td>the letters in a script other than those the page's language is written in, whatever language a passage records</td>
+</tr>
+<tr>
+<td><code>long_tail_characters</code></td>
+<td>a count, or none</td>
+<td>the letters of their passage's language's own scripts that are not written with its exemplar characters</td>
+</tr>
+</tbody>
+</table>
+<p>The text is the page's read lines as the default rendering policy shows them: lines and regions it puts nowhere
+(removed, suppressed, duplicate; separators and noise) are left out, furniture is not.</p>
+<p>The last two dimensions compare the text with what Unicode's CLDR says of a language (<code>linecaster.text.cldr</code>, an
+extract of one CLDR release shipped as package data; <code>tools/cldr_extract.py</code> writes it), each with the language its
+question is about:</p>
+<ul>
+<li><strong><code>other_script_characters</code> asks whether the page mixes scripts</strong>, so every letter is compared with the scripts
+  of the page's language: the one recorded for the page, else the <code>language</code> given to <code>page_profile</code>. A language
+  recorded for a passage does not exempt its letters: a Greek quotation on an English page counts whether the
+  source marks it as Greek or not, so that a ground truth with careful language tags shows its mixed pages too.</li>
+<li><strong>A language's scripts</strong> are those of the script its tag names (<code>sr-Latn</code>: Latin; <code>en-Latf</code>: Latin), else those
+  CLDR lists as usual for the language (<code>ja</code>: Han, Hiragana and Katakana). Without a language CLDR lists, the
+  letters outside the dominant script of the page's text count.</li>
+<li><strong><code>long_tail_characters</code> asks whether a letter is unusual in its own language</strong>, so each passage is compared with
+  the language recorded for it: on a span of the line, the line, its region or the page (<code>Transcription.written</code>),
+  else the <code>language</code> given. A quotation marked as Greek on an English page is judged as Greek here, and only its
+  letters in that language's scripts are.</li>
+<li><strong>A language's exemplar characters</strong> are CLDR's main and auxiliary sets together (the auxiliary set holds the letters of
+  borrowed words and names: <code>é</code> in English). A tag falls back to what it starts with (<code>en-Latf</code> to <code>en</code>); a tag
+  without a script takes the sets of every script its language has a locale in (<code>zh</code>: simplified and traditional).
+  Letters are compared as grapheme clusters, NFC, lowercased; a letter with marks counts as written with the set
+  when each of its code points is in it. A passage whose language has no exemplar characters in CLDR (Latin, Ancient
+  Greek and many other historical languages) is not judged, and a page none of whose letters could be judged has no
+  value.</li>
+</ul>
+<p>As a page value (<a href="#strata">strata</a>, <code>--stratify</code>), a dimension is <code>profile.&lt;dimension&gt;</code>: <code>yes</code> or <code>no</code> for the two
+that hold or not and for a count above zero or not, and for <code>digit_share</code> the tenth it lies in, by its lower bound
+(<code>0.2</code>: from 0.2 to under 0.3). A page's summary in a scored run holds its profile (<code>profile</code>) beside its slices.</p>
+<div class="highlight"><pre><span></span><code>linecaster ground-truth profile TRUTH [--transcription ground_truth] [--language TAG] [--out FILE.parquet]
+</code></pre></div>
+<p>prints, per dimension, the pages it holds for (for <code>digit_share</code>: those at 0.2 or more, and the mean) and the total
+count, and with <code>--out</code> writes a row per page (<code>page_id</code>, <code>item_id</code> and the dimensions; the file's metadata names
+the linecaster, the CLDR release, the language given and the definitions).</p>
+<p>It also says which language each page was profiled with, since that decides the last two dimensions: <code>language</code> and
+<code>language_source</code> (<code>page_language(gt, language)</code>): <code>recorded</code> on the page, else <code>given</code> (<code>--language</code>), else <code>none</code>;
+and <code>passage_languages</code>, the languages recorded on parts of the page, which <code>long_tail_characters</code> judges their
+passages by. The totals of both are printed under the table. No language is identified from the text: a language
+is recorded by the source or by a step that says so, or it is given.</p>
+<h2 id="score-records-linecasterscore2">Score records (<code>linecaster.score/2</code>)<a class="headerlink" href="#score-records-linecasterscore2" title="Permanent link">&para;</a></h2>
+<p>A score record is one scorer's values for one comparison: a page's text in one lane, an element, a table, a formula,
+a page's reading order, a page of a suite. A scoring writes one row per scorer and comparison.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td><code>linecaster.score/2</code></td>
+</tr>
+<tr>
+<td><code>page_id</code>, <code>item_id</code></td>
+<td>the page</td>
+</tr>
+<tr>
+<td><code>level</code></td>
+<td><code>page</code> or <code>element</code></td>
+</tr>
+<tr>
+<td><code>slot</code>, <code>scorer</code>, <code>scorer_sha256</code></td>
+<td>the scorer's slot, its catalog id and its hash</td>
+</tr>
+<tr>
+<td><code>text</code>, <code>lane</code></td>
+<td>the text and lane compared; none for the rows of the <code>order</code> and <code>page</code> slots, no lane for a formula</td>
+</tr>
+<tr>
+<td>the scorer's values</td>
+<td>as the scorer returned them: <code>s</code>, <code>d</code>, <code>i</code>, <code>h</code>, <code>n</code> for <code>cer</code>; <code>words_true</code>, <code>words_output</code>, <code>words_both</code>, <code>words_differing</code> for <code>bag-of-words</code>; <code>teds</code> for <code>teds</code>; each scorer's page lists its own</td>
+</tr>
+<tr>
+<td><code>conventions</code></td>
+<td>rows of the <code>text</code> slot: the <a href="#conventions">conventions check</a></td>
+</tr>
+<tr>
+<td><code>missing</code>, <code>error</code>, <code>finish_reason</code></td>
+<td>the <a href="#flags-of-a-page">page's flags</a></td>
+</tr>
+<tr>
+<td><code>run_id</code>, <code>benchmark</code>, <code>benchmark_sha256</code>, <code>policy</code>, <code>output</code></td>
+<td>what ties the row to its sources: the run, the benchmark with its hash, the rendering policy, the output strategy</td>
+</tr>
+<tr>
+<td><code>linecaster</code></td>
+<td>the linecaster release that scored</td>
+</tr>
+</tbody>
+</table>
+<p>Element rows hold the <a href="#elements">element's fields</a> too. Rates are not stored: they are derived from the values, so
+corpus rates are exact.</p>
+<p>The rows are written as two Parquet files in the scores folder (<code>OUT</code>), each file's metadata naming the linecaster
+that wrote it:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OUT/scores.parquet</code></td>
+<td>the rows of level <code>page</code>: the <code>text</code>, <code>order</code> and <code>page</code> slots</td>
+</tr>
+<tr>
+<td><code>OUT/elements.parquet</code></td>
+<td>the rows of level <code>element</code>: the <code>element</code>, <code>table</code> and <code>formula</code> slots</td>
+</tr>
+</tbody>
+</table>
+<p>The rows of different scorers are one table: a row holds every field of the table, empty where its scorer has no
+such value. A reader filters by <code>scorer</code>.</p>
+<p>Score records of <code>linecaster.score/1</code> are read upgraded, as rows of linecaster's own scorers that hold the same values
+(<code>linecaster.evaluation.run.upgrade_scores</code>): a page row as rows of <code>cer</code> (<code>cer-codepoint</code> where its <code>unit</code> is
+<code>codepoint</code>) and <code>bag-of-words</code>; an element row as rows of <code>element-cer</code> and <code>ned</code>, a table's also of <code>teds</code> and
+<code>teds-structure</code>, a formula's also of <code>formula-cer</code> and <code>formula-ned</code>. A <code>score/1</code> row holds no counts of the reading
+order, so <code>order-edit</code> and <code>order-kendall</code> need the pages scored again.</p>
+<h2 id="aggregation">Aggregation<a class="headerlink" href="#aggregation" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Corpus rates</strong> pool a scorer's values over its rows and divide once (micro average), as the scorer's entry says
+  (<a href="#values-and-rates">values and rates</a>): <code>cer = Σ(s + d + i) / Σn</code>. A rate with a denominator of 1 is the mean of
+  the rows (<code>teds</code>). A value a row lacks adds nothing.</li>
+<li><strong>Intervals</strong>: a percentile bootstrap over items (pages of one item are drawn together), with the seed, the number
+  of resamples and the level the benchmark gives; the evidence names all three.</li>
+<li><strong>Strata</strong>: rates by role and kind of element, and by the dimensions the benchmark names (<a href="#strata">strata</a>).</li>
+<li><strong>Slices</strong>: the rates of the scorers of the <code>text</code> slot on the pages whose ground truth has data tables
+  (<code>tables</code>), formulas (<code>formulas</code>) or neither (<code>plain</code>; <code>linecaster.evaluation.slices</code>).</li>
+<li><strong>Eligibility</strong>: a run is scored only on exactly the benchmark's page set; a page the run failed counts as an empty
+  output, and the evidence says how many there were. A run that lacks pages of the set is not eligible: they are
+  scored as empty outputs and everything is written, and <code>linecaster score</code> then ends with the exit code 1, so that
+  a script does not take the result for a complete one.</li>
+</ul>
+<h2 id="scoring-many-pages-linecaster-score">Scoring many pages (<code>linecaster score</code>)<a class="headerlink" href="#scoring-many-pages-linecaster-score" title="Permanent link">&para;</a></h2>
+<p><code>linecaster score RUN TRUTH --benchmark FILE</code> scores a run in one process. With <code>--on</code>, <code>--tasks</code> or <code>--workers</code> it
+runs the pipeline <code>score.v1</code>, which scores the same way over many tasks, here (<code>--workers</code>) or on a Ray cluster
+(<code>--on ray</code>), like every other pipeline:</p>
+<div class="highlight"><pre><span></span><code>linecaster score RUN TRUTH --benchmark benchmark.yaml --tasks 32
+</code></pre></div>
+<p>Each task scores a share of the run's page records with those of the benchmark's scorers that are linecaster's own
+(<code>PageScorer</code>: its pages'
+ground truth read in one pass, only their lines decoded) and writes their score records and page summaries
+(<code>ScoreWriter</code>: <code>OUT/records</code>, <code>OUT/pages</code>). When every task is done, the driver puts them together
+(<code>linecaster.evaluation.run.aggregate</code>): the pages the run lacks are scored as empty outputs, the
+<a href="#reference-scorers">reference scorers</a> run in their packages' environments, then the rates, intervals and
+conventions check as above, into <code>OUT/scores.parquet</code>, <code>OUT/elements.parquet</code> and <code>OUT/evidence.yaml</code>. The score
+records are the ones one process writes, page for page. With more tasks than page-record files, the tasks share each
+file (every k-th record each), so any number of tasks has work.</p>
+<p><code>OUT</code> is the scores folder: <code>--out</code>, by default <code>RUN/scores</code>. A benchmark with reference scorers needs it on the
+local file system, and a scorer of the <code>page</code> slot reads the run's page records again for its export.</p>
+<h2 id="benchmarks-linecasterbenchmark3">Benchmarks (<code>linecaster.benchmark/3</code>)<a class="headerlink" href="#benchmarks-linecasterbenchmark3" title="Permanent link">&para;</a></h2>
+<p>A benchmark definition is a YAML file in the evaluation's repository:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td><code>linecaster.benchmark/3</code> (<code>/1</code> and <code>/2</code> are read, upgraded: <a href="#older-benchmark-formats">older formats</a>)</td>
+</tr>
+<tr>
+<td><code>id</code>, <code>edition</code>, <code>description</code></td>
+<td>its name and edition (the evaluation's own versioning), and what it is for</td>
+</tr>
+<tr>
+<td><code>dataset</code></td>
+<td>the ground truth: <code>repo@revision</code>, the transcription's name, the importer</td>
+</tr>
+<tr>
+<td><code>pages</code></td>
+<td>the page set: a list of page ids, or a sample rule (<code>linecaster.data.sample</code>: seed, items, pages per item, pages, and <code>stratify</code>, <code>per_stratum</code>, <code>splits</code>, <code>split</code>, <code>strata</code>) applied to the ground truth when no ids are listed, and its <code>sha256</code> (of the sorted page ids, one per line). Where the rule reads the page profile: <code>profile_language</code> (the language that holds where a page records none; part of the hash) and, with strata rules, <code>stratum_counts</code> (per stratum <code>name</code>, <code>listed</code>, <code>selected</code>) and <code>no_stratum</code> (descriptions of the page set, not part of the hash)</td>
+</tr>
+<tr>
+<td><code>supports</code></td>
+<td>what the ground truth has: <code>roles</code> (a list), <code>boxes</code>, <code>reading_order</code>, <code>notes</code>, <code>continuations</code></td>
+</tr>
+<tr>
+<td><code>policy</code></td>
+<td>the rendering policy both sides are rendered with</td>
+</tr>
+<tr>
+<td><code>scoring</code></td>
+<td>a <a href="#scoring-recipes">scoring recipe</a>, by id: its scorers, and its texts and lanes where the file names none</td>
+</tr>
+<tr>
+<td><code>scorers</code></td>
+<td>the <a href="#scorers">scorers</a>, by id, in place of <code>scoring</code></td>
+</tr>
+<tr>
+<td><code>summaries</code></td>
+<td>the <a href="#summaries-of-a-page">summaries of a page</a> besides the scorers' rows: <code>role_words</code>, <code>confusion</code>; none by default</td>
+</tr>
+<tr>
+<td><code>texts</code>, <code>lanes</code></td>
+<td>which texts and lanes are scored (default both texts, the lane <code>diplomatic</code>)</td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td>the output strategy both texts are written with (<code>literal</code> by default)</td>
+</tr>
+<tr>
+<td><code>elements</code></td>
+<td>how elements are cut and matched: <code>lane</code>, <code>tables</code> (<code>data</code> or <code>all</code>), <code>containment</code>, <code>short</code>, <code>ngram</code>, <code>candidates</code>, <code>stop</code>, <code>max_cells</code> (<a href="#elements">elements</a>); part of the hash when a scorer of the <code>element</code>, <code>table</code>, <code>formula</code> or <code>order</code> slot is named</td>
+</tr>
+<tr>
+<td><code>bootstrap</code></td>
+<td><code>seed</code>, <code>resamples</code>, <code>level</code></td>
+</tr>
+<tr>
+<td><code>strata</code></td>
+<td>dimensions to report rates by (<a href="#strata">strata</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>A benchmark names <code>scoring</code> or <code>scorers</code>, one of the two: a file with neither or with both is refused, and the
+error lists the scoring recipes and the scorers. A scorer of the <code>order</code> slot is refused where <code>supports.reading_order</code>
+is false, <code>role_words</code> without <code>supports.roles</code>, <code>confusion</code> without <code>supports.boxes</code>.</p>
+<p><strong>The hash</strong> (<code>Benchmark.sha256</code>) covers the benchmark's functional content: everything but <code>description</code> and the
+page set's counts, with the hash of each scorer, each lane and the output strategy. A release that changes what one
+of them does changes the benchmark's hash, so two evidence records with the same benchmark hash were scored the
+same way.</p>
+<h3 id="older-benchmark-formats">Older benchmark formats<a class="headerlink" href="#older-benchmark-formats" title="Permanent link">&para;</a></h3>
+<p><code>linecaster.evaluation.benchmark.read_benchmark</code> reads <code>linecaster.benchmark/1</code> and <code>/2</code> as <code>benchmark/3</code>. A <code>/1</code>
+file is read with its lanes by today's names and the unit <code>codepoint</code>. The fields <code>metrics</code>, <code>unit</code> and <code>words</code> of
+both become scorers and summaries (<code>upgrade_benchmark_2</code>, <code>METRIC_SCORERS</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Metric of the older format</th>
+<th>Read as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cer</code></td>
+<td>the scorer <code>cer</code>; <code>cer-codepoint</code> where <code>unit</code> is <code>codepoint</code></td>
+</tr>
+<tr>
+<td><code>token_recall</code>, <code>over_extraction</code></td>
+<td>the scorer <code>bag-of-words</code></td>
+</tr>
+<tr>
+<td><code>elements</code></td>
+<td>the scorers <code>element-cer</code>, <code>ned</code></td>
+</tr>
+<tr>
+<td><code>tables</code></td>
+<td>the scorers <code>teds</code>, <code>teds-structure</code></td>
+</tr>
+<tr>
+<td><code>formulas</code></td>
+<td>the scorers <code>formula-cer</code>, <code>formula-ned</code></td>
+</tr>
+<tr>
+<td><code>reading_order</code></td>
+<td>the scorers <code>order-kendall</code>, <code>order-edit</code></td>
+</tr>
+<tr>
+<td><code>role_words</code>, <code>confusion</code></td>
+<td>the summaries of the same names</td>
+</tr>
+</tbody>
+</table>
+<p>A file that names no <code>metrics</code> is read with <code>cer</code>, <code>token_recall</code>, <code>over_extraction</code>, <code>elements</code>, <code>tables</code>,
+<code>formulas</code>, and <code>reading_order</code> where the ground truth supports it. The reader warns (<code>BenchmarkWarning</code>) where the
+result differs from what the file asked for:</p>
+<ul>
+<li><code>bag-of-words</code> reports the rate <code>bag_of_words</code>; the word counts behind <code>token_recall</code> and <code>over_extraction</code> are in
+  its rows (<code>words_both / words_true</code>, <code>(words_output - words_both) / words_output</code>);</li>
+<li>the scorers of tables report no share of tables found; a table's row says whether it was output as a table
+  (<code>as_table</code>);</li>
+<li>with <code>unit: codepoint</code>, only <code>cer-codepoint</code> counts code points; the scorers of elements, tables and formulas count
+  grapheme clusters;</li>
+<li>with a tokenizer other than <code>uax29</code>, <code>bag-of-words</code> cuts words by UAX #29.</li>
+</ul>
+<h2 id="evidence-linecasterevidence3">Evidence (<code>linecaster.evidence/3</code>)<a class="headerlink" href="#evidence-linecasterevidence3" title="Permanent link">&para;</a></h2>
+<p>One measurement per file, kept by the evaluation:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td><code>linecaster.evidence/3</code></td>
+</tr>
+<tr>
+<td><code>preset</code> or <code>recipe</code></td>
+<td>what was measured, by id (the run record has its hash)</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td><code>own-run</code>, <code>card-claim</code>, <code>vendor-benchmark</code></td>
+</tr>
+<tr>
+<td><code>run</code></td>
+<td><code>uri</code> (the run folder), <code>run_id</code>, <code>pipeline_sha256</code>, <code>record_sha256</code> (of <code>run.yaml</code>)</td>
+</tr>
+<tr>
+<td><code>benchmark</code></td>
+<td><code>id@edition</code> and its <code>sha256</code></td>
+</tr>
+<tr>
+<td><code>scoring</code></td>
+<td><code>policy</code>, <code>output</code>, each of <code>lanes</code> and each of <code>scorers</code> by id and <code>sha256</code>; <code>unit</code> (<code>codepoint</code> where <code>cer-codepoint</code> is among the scorers, else <code>grapheme</code>); <code>words</code> (the tokenizer and the version of the word rules: 1 dropped combining marks and format characters, 2 keeps them; absent: whitespace, 1); <code>elements</code> (where a scorer of the <code>element</code>, <code>table</code>, <code>formula</code> or <code>order</code> slot is named: the version of the rules that cut and match elements, <code>linecaster.evaluation.ELEMENTS_VERSION</code>, and the matching lane by id and <code>sha256</code>); <code>scorer</code> (the linecaster that scored, version and commit)</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>name → <code>{value, lo, hi, n}</code>: every rate of every scorer under its <a href="#values-and-rates">name</a> (<code>cer_full_diplomatic</code>, <code>teds_body_reading</code>, <code>order_edit</code>), and with the summary <code>role_words</code> <code>role_precision_&lt;role&gt;</code> and <code>role_recall_&lt;role&gt;</code></td>
+</tr>
+<tr>
+<td><code>slices</code></td>
+<td>slice → <code>{definition, pages, metrics}</code>: the rates of the scorers of the <code>text</code> slot on the pages whose ground truth has data tables (<code>tables</code>, <code>linecaster.evaluation.tables</code>), formulas (<code>formulas</code>), or neither (<code>plain</code>); <code>linecaster.evaluation.slices</code></td>
+</tr>
+<tr>
+<td><code>strata</code></td>
+<td>dimension → value → <code>{pages, elements, metrics}</code> (<a href="#strata">strata</a>)</td>
+</tr>
+<tr>
+<td><code>hardware</code></td>
+<td><code>gpu</code> (model and count), <code>driver</code>, <code>cuda</code>, <code>cpu</code>, from the run record</td>
+</tr>
+<tr>
+<td><code>software</code></td>
+<td>the server's version (vLLM, ...), the engine packages' versions</td>
+</tr>
+<tr>
+<td><code>date</code>, <code>notes</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><code>linecaster.evidence/1</code> and <code>/2</code> records stay readable, upgraded when read (their lanes by today's names, <code>unit:
+codepoint</code>, marked not comparable with evidence/3 where a hash is missing); <code>linecaster evidence check</code> validates a
+file of any version, and <code>linecaster evidence compare</code> puts evidence records side by side, only those scored the same
+way (benchmark, policy, output strategy, lanes and scorers by hash, unit, word rules, element matching). A record
+that names no scorers is comparable only with records that name none.</p>
+<h2 id="export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench">Export to OmniDocBench (<code>linecaster ground-truth export omnidocbench</code>)<a class="headerlink" href="#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench" title="Permanent link">&para;</a></h2>
+<p>linecaster copies no external benchmark's code: it writes a ground truth and a run in the benchmark's formats, and the
+benchmark's own evaluation scores them. For OmniDocBench (opendatalab/OmniDocBench, its end-to-end evaluation) there
+are two routes on the same export:</p>
+<ul>
+<li><strong>As a scorer.</strong> A benchmark that names the scorer <a href="../../catalog/scorers/omnidocbench/"><code>omnidocbench</code></a>, or the
+  scoring recipe <a href="../../catalog/recipes/omnidocbench-suite/"><code>omnidocbench-suite</code></a> (with formulas by CDM:
+  <a href="../../catalog/scorers/omnidocbench-cdm/"><code>omnidocbench-cdm</code></a>,
+  <a href="../../catalog/recipes/omnidocbench-suite-cdm/"><code>omnidocbench-suite-cdm</code></a>), has <code>linecaster score</code> write the
+  export to <code>OUT/prepared/omnidocbench/</code>, run the suite at the commit the entry pins in the environment of the
+  scorer package <code>linecaster-omnidocbench</code>, and read its scores back as one row per page
+  (<a href="#reference-scorers">reference scorers</a>). The suite's rates are named <code>omnidocbench_*</code>.</li>
+<li>
+<p><strong>By hand.</strong> The command below writes the export, and the suite's owners' own command scores it, where and how
+  they run it:</p>
+<p>linecaster ground-truth export omnidocbench OUT --ground-truth TRUTH/pages --pages RUN/pages [--ids IDS] [--tables data] [--strategy nfc]</p>
+</li>
+</ul>
+<p><code>OUT</code> holds <code>truth.json</code> (OmniDocBench's ground-truth JSON), <code>predictions/&lt;page id&gt;.md</code> (a page the run lacks or failed
+on: an empty prediction), <code>export.yaml</code> (what was exported and with what) and a <code>README.md</code> naming OmniDocBench's own
+command; OmniDocBench runs in an environment of its own (Python before 3.12). The scorer's export takes the
+benchmark's <code>elements.tables</code> as <code>--tables</code> and its output strategy, where it is not <code>literal</code>, as <code>--strategy</code>.</p>
+<p><strong>The formats</strong> (<code>linecaster.evaluation.omnidocbench</code>): the ground truth's regions in reading order become its
+elements, their roles its categories (paragraphs <code>text_component</code>, headings <code>title</code>, running heads and feet <code>header</code>
+and <code>footer</code>, page numbers <code>page_number</code>, footnotes <code>page_footnote</code>, captions <code>figure_caption</code>, tables <code>table</code> with
+their HTML, formula regions <code>equation_isolated</code>); a line a formula fills (an equation number may follow) is its own
+<code>equation_isolated</code>, an inline formula stays in its text as <code>$…$</code>. No boxes are written: OmniDocBench scores by
+text and order. A run's page is Markdown: components in reading order, a heading <code>#</code> at its level, tables as HTML,
+formula regions <code>$$…$$</code>; a transcription without regions (a VLM's completion) as the model wrote it. Pages carry
+the attributes <code>tables</code> (data tables) and <code>formulas</code> (<code>yes</code>/<code>no</code>, the <a href="#aggregation">slices</a>) and every scheme the
+ground truth records on the page itself (a classification of the page: a tagger's <code>degraded</code>, the page's
+<code>language</code>), the scheme as the attribute and the page's value for it. OmniDocBench groups its page results by them,
+and its <code>filter</code> selects pages by one (<code>filter: {degraded: "no"}</code> in its config's <code>ground_truth</code>).</p>
+<p><strong>Which tables are tables</strong> (<code>--tables</code>, default <code>data</code>; <code>linecaster.evaluation.tables</code>), on both sides alike: a table is
+<code>data</code> (printed as a table: at least two rows and two columns of filled cells, text or numbers alike), <code>contents</code> (a
+table of contents or an index laid out as a table: entries with page, chapter or section references, the references
+rising or the entries in alphabetical order) or <code>layout</code> (one row, one column or one cell, one column in practice, a
+brace grouping lines). Only data tables are written as tables; the others are their text. <code>--tables all</code> writes every
+table as a table. <code>--strategy</code> applies an output strategy to every text of both sides (<code>nfc</code> puts both in one form).</p>
+<p><strong>What OmniDocBench measures</strong> (at 7ddb8df): its text score keeps only letters, digits and CJK ideographs (<code>\w</code>), so
+combining marks (Devanagari vowel signs, Arabic vowel marks, Hebrew points, Thai vowels), punctuation and spaces are
+not compared, and nothing is put in NFC; predicted text that matches no ground-truth element and predicted tables that
+match no ground-truth table are not counted; captions and footnotes are matched but not scored; its "overall" needs
+its formula metric CDM (TeX Live) and pages with tables and formulas. Its reading-order distance is not 0 for a page
+against itself where its matching splits or merges components. Its results are another view than those of the
+scorers that compare what linecaster prepares: the suite matches and normalizes by its own rules and uses no lane.
+For scripts with combining marks, a scorer that counts grapheme clusters in a lane that keeps the marks is the
+measure.</p>
+<h2 id="checking-a-ground-truth-linecaster-ground-truth-check">Checking a ground truth (<code>linecaster ground-truth check</code>)<a class="headerlink" href="#checking-a-ground-truth-linecaster-ground-truth-check" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>linecaster ground-truth check TRUTH [--transcription ground_truth] [--ids FILE] [--json OUT]
+</code></pre></div>
+<p>reads a ground truth's page records (a folder, local or fsspec; JSON Lines, gzipped or not, or Parquet) and reports,
+per page and in total (<code>linecaster.evaluation.truth</code>: <code>check_page</code>, <code>check</code>, <code>render</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Reported</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lines</code>, <code>lines_with_text</code>, <code>empty_lines</code></td>
+<td>the lines, those whose reading has text, those without (no reading, or an empty one)</td>
+</tr>
+<tr>
+<td><code>regions</code>, <code>regions_with_box</code>, <code>boxes_outside</code></td>
+<td>the regions, those with a box, and the zones whose box lies outside the image (by more than half a pixel; the source's image size, else the page image's; none without a size)</td>
+</tr>
+<tr>
+<td><code>reading_order</code>, <code>unranked_regions</code>, <code>unranked_lines</code></td>
+<td><code>none</code>, <code>partial</code> or <code>complete</code>: every region and line ranked (by an order of regions, a region's lines with it; by an order of lines, each line)</td>
+</tr>
+<tr>
+<td><code>conventions</code>, <code>unmapped</code></td>
+<td>the conventions its importer applied, with their hash, and what no rule of them handled (the importer's <code>unmapped</code> measurement)</td>
+</tr>
+<tr>
+<td><code>characters</code>, <code>illegible_characters</code></td>
+<td>the readings' characters (code points) and those with <code>status</code> <code>illegible</code> (a span, a word or a line); in total their share</td>
+</tr>
+<tr>
+<td><code>language</code>, <code>script</code>, <code>direction</code>; <code>languages</code>, <code>scripts</code>, <code>directions</code></td>
+<td>the value recorded on the page (<code>Transcription.language("")</code>, ...), and every value recorded anywhere on it; in total the pages without one</td>
+</tr>
+<tr>
+<td><code>roles</code>, <code>statuses</code></td>
+<td>the regions' content roles and the statuses, with counts</td>
+</tr>
+<tr>
+<td><code>tables</code>, <code>table_kinds</code>, <code>formulas</code></td>
+<td>tables with cells by kind (<code>linecaster.evaluation.tables</code>: <code>data</code>, <code>contents</code>, <code>layout</code>); formulas of regions and inline (of a span)</td>
+</tr>
+<tr>
+<td><code>notes</code>, <code>continuations</code></td>
+<td>note regions (footnotes, endnotes) and <code>note_of</code> links; <code>continues</code> links</td>
+</tr>
+<tr>
+<td><code>normalized</code></td>
+<td>the normalizations the source declares it embodies</td>
+</tr>
+</tbody>
+</table>
+<p>In total also the pages whose texts are the same (whitespace aside: <code>duplicates</code>) and what the ground truth supports
+(below). The text report names at most ten pages of each problem; <code>--json</code> writes everything
+(<code>linecaster.truth-check/1</code>). A check changes nothing: what it finds is fixed in the source or its import.</p>
+<h2 id="benchmark-definitions-from-the-data-linecaster-benchmark-init">Benchmark definitions from the data (<code>linecaster benchmark init</code>)<a class="headerlink" href="#benchmark-definitions-from-the-data-linecaster-benchmark-init" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>linecaster benchmark init TRUTH OUT.yaml (--scoring RECIPE | --scorer ID ...) [--id ID]
+    [--transcription ground_truth] [--dataset REPO@REVISION] [--importer IMPORTER] [--sample N] [--sample-items M] [--sample-per-item K] [--seed S]
+    [--stratify SCHEME] [--per-stratum K] [--split NAME:FRACTION ...] [--in-split NAME]
+    [--strata FILE.yaml] [--profile-language TAG]
+</code></pre></div>
+<p>writes a <code>linecaster.benchmark/3</code> definition, validated, of the ground truth's pages (<code>linecaster.evaluation.truth.benchmark</code>):</p>
+<ul>
+<li><code>scoring</code>: the scoring recipe <code>--scoring</code> names; or <code>scorers</code>: the scorers <code>--scorer</code> names (repeatable). One of
+  the two is needed: there are no default scorers, and the command refuses without, listing the scoring recipes and
+  the scorers (<code>linecaster scorers list</code> shows them too). It also refuses a scorer the ground truth does not
+  support, such as a scorer of the <code>order</code> slot on a ground truth that orders no blocks;</li>
+<li><code>pages</code>: the page ids, sorted, with their <code>sha256</code>; every page, or the sample's (a sample rule, below), and then the
+  rule too (<code>pages.rule</code>);</li>
+<li><code>supports</code> from the data, as <code>truth check</code> finds it: <code>roles</code> every content role a region has, <code>boxes</code> where every
+  region has a box, <code>reading_order</code> where every page is ordered (partly or completely), <code>notes</code> where a note region or
+  link is, <code>continuations</code> where a <code>continues</code> link is;</li>
+<li><code>dataset</code>: <code>--dataset</code>, else the one the sources name (all pages one); <code>importer</code>: <code>--importer</code>, else the import
+  annotator's preset or engine, else the source's format;</li>
+<li><code>lanes</code>: <code>diplomatic</code> and <code>reading</code> with <code>--scorer</code>; with <code>--scoring</code> the recipe's texts and lanes hold and the
+  file names none. With <code>--stratify</code>, its scheme as the benchmark's <code>strata</code>; the other fields their defaults;</li>
+<li>with <code>--strata</code> (a YAML file: a list of strata rules, or a mapping with the list under <code>strata</code>): the rules in
+  <code>pages.rule</code>, each stratum's pages in the ground truth and in the page set (<code>pages.stratum_counts</code>), the pages in
+  no stratum (<code>pages.no_stratum</code>), <code>--profile-language</code> as <code>pages.profile_language</code>, and <code>stratum</code> as the
+  benchmark's <code>strata</code>. <code>--strata</code> takes the place of <code>--stratify</code>, <code>--per-stratum</code> and <code>--sample</code>.</li>
+</ul>
+<p>Comment lines above it say where it was made from, the summaries the data supports (<code>role_words</code> with roles,
+<code>confusion</code> with boxes), that scorers of the <code>order</code> slot cannot be named where the ground truth orders no blocks,
+and, for each script recorded (a <code>script</code>, else the script subtag of a <code>language</code>: <code>zh-Hans</code>), what the lanes and
+the scorers do with it: a script written without spaces is cut into words by Unicode's word boundaries; a script
+whose letters take combining marks is counted by grapheme cluster by <code>cer</code> and by code point, each mark apart, by
+<code>cer-codepoint</code>; a right-to-left script is compared in the order stored. The definition is the evaluation's to edit
+and keep.</p>
+<h2 id="checking-scorers-linecaster-scorers-check">Checking scorers (<code>linecaster scorers check</code>)<a class="headerlink" href="#checking-scorers-linecaster-scorers-check" title="Permanent link">&para;</a></h2>
+<p>Two checks say whether a scorer can be relied on. Neither replaces the test an entry names (<code>implementation.test</code>),
+which shows an optimization equal to the outside code or a definition right on its source's worked examples.</p>
+<p><strong>The scorer API</strong> (<code>linecaster.testing.check_scorer(scorer_id, scorer=None)</code>): the scorer of a catalog entry
+scores a small sample comparison of its slot (<code>sample_comparison</code>). The check fails unless the class fills the
+entry's slot, two calls on one comparison give the same result, the values are a mapping of names to numbers, flags
+or strings (a scorer of the <code>element</code> slot: one mapping per segment), every value a rate of the entry names is a
+number in every row, and no rate's denominator is zero on the sample. It returns what the scorer scored. Without
+<code>scorer</code> it builds the entry's class, which runs in the scoring process; a scorer package's test passes its own class built with the
+entry's settings.</p>
+<p><strong>The behavior on a ground truth:</strong></p>
+<div class="highlight"><pre><span></span><code>linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 0] [--json OUT]
+</code></pre></div>
+<p>scores at most <code>--pages</code> pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
+under its texts, lanes, policy and matching (<code>linecaster.testing.scorers.behavior</code>). The run is made from the ground
+truth itself:</p>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>Is</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>identical</code></td>
+<td>the ground truth's records as the output</td>
+<td>every rate at its best value: 0 where lower is better, 1 where higher is</td>
+</tr>
+<tr>
+<td><code>digits</code></td>
+<td>a share of the digits changed, in lines and table cells</td>
+<td>nothing: the report says how far each rate moved</td>
+</tr>
+<tr>
+<td><code>rewritten</code></td>
+<td>every table's cells stored in another order with other spacing: the same table written another way</td>
+<td>every rate as for <code>identical</code></td>
+</tr>
+<tr>
+<td><code>page_left_out</code></td>
+<td>the first page missing from the run</td>
+<td>a rate worsens, or the run is not eligible</td>
+</tr>
+<tr>
+<td><code>dots</code></td>
+<td>a paragraph of 2,000 dots appended to each page</td>
+<td>nothing: the report names the rates that see it, so that one knows in which lanes a run of filler shows</td>
+</tr>
+<tr>
+<td><code>as_text</code></td>
+<td>the ground truth written as text (Markdown: a heading as <code>#</code>, a table as HTML, a display formula in <code>$$</code>; no regions), as a model that returns text writes a page</td>
+<td>the rates of tables, formulas and the reading order at their best value; those of texts and elements are reported (a text's lines are elements of their own there, and markup counts in a lane that keeps it)</td>
+</tr>
+<tr>
+<td><code>table_compact</code>, <code>table_pretty</code>, <code>table_header</code>, <code>table_pipe</code></td>
+<td>that text with every table as compact HTML, as HTML with a tag a line, with its first row in <code>thead</code> as <code>th</code>, and as a pipe table</td>
+<td>the tables' rates the same in all four</td>
+</tr>
+<tr>
+<td><code>formula_dollars</code>, <code>formula_brackets</code>, <code>formula_dollar</code>, <code>formula_parentheses</code></td>
+<td>that text with every display formula in <code>$$…$$</code>, <code>\[…\]</code>, <code>$…$</code> and <code>\(…\)</code></td>
+<td>the rates of formulas and elements the same in all four</td>
+</tr>
+</tbody>
+</table>
+<p>The command prints each rate on these outputs and the expectations that did not hold, and <code>--json</code> writes the
+report (<code>linecaster.scorer-check/1</code>: the scorers with their hashes, the pages, the seed, the rates of each output).
+Nothing is judged beyond those expectations: the report is the evaluation's to keep.</p>
+<p><strong>Equality with the outside code</strong> is tested where that code can run. Each entry names its test
+(<code>implementation.test</code>), and each test also pins every difference the entry states (<code>implementation.differs</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Runs</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scorers/dinglehopper/tests/</code></td>
+<td>in the scorer package's environment: <code>uv run tests/test_dinglehopper_scorers.py</code></td>
+<td><code>cer</code> equal to <code>dinglehopper-cer</code></td>
+</tr>
+<tr>
+<td><code>tests/test_scorer_references.py</code></td>
+<td>a uv script with the outside libraries (jiwer, the OmniDocBench suite's Levenshtein function, SciPy): <code>uv run tests/test_scorer_references.py</code>; skipped in the core environment</td>
+<td><code>cer-codepoint</code> equal to jiwer's character alignment; <code>ned</code>, <code>formula-ned</code> and <code>order-edit</code> equal to the edit distance the suite calls; <code>order-kendall</code> equal to half of one minus a statistics library's tau where the output ties nothing</td>
+</tr>
+<tr>
+<td><code>tests/test_teds_reference.py</code></td>
+<td>a uv script with the reference's own dependencies: <code>uv run tests/test_teds_reference.py</code></td>
+<td><code>teds</code> and <code>teds-structure</code> equal to the TEDS paper's code (PubTabNet's <code>src/metric.py</code>, downloaded at test time and checked by its hash, never copied into the repository)</td>
+</tr>
+<tr>
+<td><code>tests/evaluation/test_scorers.py</code></td>
+<td>in the core environment, with the other tests</td>
+<td><code>element-cer</code> and <code>formula-cer</code> equal to <code>cer</code>; <code>bag-of-words</code> on the worked example of its specification</td>
+</tr>
+</tbody>
+</table>
+<h2 id="samples-strata-and-splits-linecasterdatasample">Samples: strata and splits (<code>linecaster.data.sample</code>)<a class="headerlink" href="#samples-strata-and-splits-linecasterdatasample" title="Permanent link">&para;</a></h2>
+<p>The sample rule (<code>linecaster.sample/1</code>) takes three optional parts; a rule without them selects, and is written and
+hashed, as before:</p>
+<ul>
+<li><strong>splits</strong>: named fractions of the items (<code>--split test:0.2 --split train:0.8</code>, <code>SampleRule(splits=..., split=...)</code>).
+  An item is in the split where <code>H(f"split\t{seed}\t{item_id}") / 2**64</code> falls among the fractions' running sums, in
+  their order: every page of an item in one split, the same split whatever else is listed, another split for another
+  seed (<code>split_of</code>). A sample takes one split (<code>split</code>; <code>--in-split</code>, else the first named) and the rule's limits
+  within it.</li>
+<li><strong>strata</strong>: a page value (<code>stratify</code>) the caller supplies per page (<code>select(..., strata=...)</code>: a mapping of page ids
+  or a function of the item and page id; <code>linecaster.evaluation.truth.page_values</code>: a scheme recorded on the page,
+  <code>metadata.&lt;key&gt;</code>, <code>source.&lt;field&gt;</code>), each value's pages a stratum sampled apart by the rule: <code>per_stratum</code> pages
+  of each, or <code>pages</code> shared in proportion to the strata's pages (largest remainders, ties by the value), or the
+  rule's <code>items</code> and <code>per_item</code> in each. The strata's pages together come in the order of the rule's hashes; a page
+  without a value is in the stratum <code>""</code>. A stratified sample reads the whole listing.</li>
+<li>
+<p><strong>strata rules</strong> (<code>strata</code>, in place of <code>stratify</code>, <code>per_stratum</code> and <code>pages</code>): an ordered list of
+  <code>{name, where, take}</code> over each page's profile, which the caller supplies (<code>select(..., profiles=...)</code>: a mapping
+  of page ids or a function of the item and page id; the <a href="#the-page-profile">page profile</a>).</p>
+<p>strata:                                  # the first rule a page meets is its stratum
+    - {name: blank,      where: {blank: true},                       take: all}
+    - {name: formula,    where: {formulas: {min: 1}},                take: all}
+    - {name: data-table, where: {data_tables: {min: 1}},             take: all}
+    - {name: scripts,    where: {other_script_characters: {min: 5}}, take: all}
+    - {name: numeric,    where: {digit_share: {min: 0.2}},           take: 500}
+    - {name: other,      where: {},                                  take: 4000}</p>
+</li>
+</ul>
+<p>A condition is <code>true</code> or <code>false</code>, or <code>{min, max}</code> (from <code>min</code>, inclusive, to under <code>max</code>; either may be left out);
+  every condition of a rule must hold, <code>where: {}</code> holds for every page, and a dimension without a value meets no
+  condition. There is no expression language. A page that meets no rule is in no stratum and is not sampled. Each
+  stratum is sampled apart by the rule's hashes with <code>take</code> as its number of pages (<code>all</code>: every page), <code>items</code>
+  and <code>per_item</code> applying inside each stratum, so a stratum's sample with a smaller <code>take</code> is the first pages of
+  one with a larger and leaves the other strata's pages where they are. The strata's pages together come in the
+  order of the rule's hashes. <code>stratum_of(rule, profile)</code> names a page's stratum.</p>
+<p>All are recorded in the rule (<code>stratify</code>, <code>per_stratum</code>, <code>splits</code>, <code>split</code>, <code>strata</code>), and a sample's record
+(<code>Sample.record()</code>) names the split hash (<code>split_hash</code>) where splits were used and, with strata rules, each
+stratum's pages in the listing and in the sample (<code>stratum_counts</code>: <code>name</code>, <code>listed</code>, <code>selected</code>) and the listing's
+pages in no stratum (<code>no_stratum</code>). A stratum's sampling weight is <code>listed / selected</code>.</p>
+<h2 id="publishing-a-ground-truth-linecaster-ground-truth-publish">Publishing a ground truth (<code>linecaster ground-truth publish</code>)<a class="headerlink" href="#publishing-a-ground-truth-linecaster-ground-truth-publish" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>linecaster ground-truth publish TRUTH OUT [--transcription ground_truth] [--images FOLDER | --no-images]
+    [--split NAME:FRACTION ...] [--seed S] [--license LICENSE] [--name NAME] [--shard-pages 1000]
+</code></pre></div>
+<p>writes a ground truth's page records as a dataset the Hugging Face Hub reads (<code>linecaster.evaluation.publish</code>):
+<code>OUT/data/&lt;split&gt;-&lt;n&gt;-of-&lt;m&gt;.parquet</code>, one row per page, and a dataset card, <code>OUT/README.md</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code>, <code>item_id</code></td>
+<td>the page's ids</td>
+</tr>
+<tr>
+<td><code>image</code></td>
+<td>the page image (the Hub's <code>Image</code> feature: <code>bytes</code>, <code>path</code>): from <code>--images</code> (the file of the image's name, else of the page id), else read from the record's <code>image.uri</code>; none where it is not found</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>the transcription's literal text, as laid out (<code>Transcription.text</code>)</td>
+</tr>
+<tr>
+<td><code>language</code>, <code>script</code></td>
+<td>the values recorded on the page</td>
+</tr>
+<tr>
+<td><code>page</code></td>
+<td>the page record as JSON (<code>linecaster.page/N</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>The card's front matter has the license the records record (an extension field or metadata key <code>&lt;ns&gt;__license</code>;
+several: <code>other</code>), else <code>--license</code>, else <code>other</code>; the languages recorded (their primary subtags); the task category
+<code>image-to-text</code>; the size category; and the splits as data files (by item, as above; default every page in
+<code>train</code>). Its body lists the sources (<code>source.dataset</code> with page counts), the conventions with their hashes, the
+languages, scripts and directions recorded with page counts, what the ground truth supports, the normalizations it
+embodies (<code>source.normalized</code>), the counts, the splits, the columns, and the linecaster that wrote it.</p>
+<h2 id="run-records">Run records<a class="headerlink" href="#run-records" title="Permanent link">&para;</a></h2>
+<p>A run record (<code>OUT/run.yaml</code>) carries what evidence names: <code>run_id</code> (stamped on every annotator the run adds),
+<code>pipeline_sha256</code>, the recipe and every catalog entry the run used with its settings and hash (<code>catalog</code>: presets,
+policy, conventions, the strategies its texts were written by), <code>hardware</code> (GPU model and count, driver, CUDA, CPU)
+and the software versions.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.sections","navigation.indexes","navigation.top","content.code.copy","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.3cb411a8.min.js"></script>
+      
+    
+  </body>
+</html>
