@@ -6,6 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.16.5 (2026-12-15)
+
+The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine
+(NOTES.md).
+
 ### Fixed
 
 - **`from_hocr` reads a table.** A `table` with rows and cells in an `ocr_table`, the lines inside the cells (as a
