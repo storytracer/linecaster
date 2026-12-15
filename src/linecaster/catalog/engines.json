@@ -23,6 +23,20 @@
   "package": "linecaster-services",
   "target": "linecaster_services:FalconRecognitionEngine"
  },
+ "glmocr.recognition.v1": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "reading_order",
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-glmocr",
+  "target": "linecaster_glmocr:GlmOcrEngine"
+ },
  "import.mediawiki.v1": {
   "capabilities": {
    "produces": [

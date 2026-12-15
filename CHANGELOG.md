@@ -60,6 +60,12 @@ the tags; the first is `v0.1.0`.
 
 ### Added
 
+- **GLM-OCR as its makers ship it for documents: the engine `glmocr.recognition.v1` (package
+  `linecaster-glmocr`) and the preset `glm-ocr-doclayoutv3`.** The makers' SDK (`glmocr` 0.1.5) runs its whole
+  pipeline, PP-DocLayoutV3 for the regions and GLM-OCR on each one, with its own configuration, attached to the vLLM
+  server the task starts; the layout model is pinned in the catalog (`pp-doclayoutv3-safetensors`). The SDK leaves
+  running heads and feet, page numbers and footnotes out of a page, as it ships. The preset `glm-ocr`, the model alone
+  on the whole page, stays.
 - **`linecaster.engines.blocks`**, for an engine whose model answers with labelled blocks or its own markup:
   `add_blocks` (blocks as regions with their lines), `html_lines` (a block of HTML as lines of text) and
   `picture_placeholders`; engine packages get them through `linecaster.engines.api`.

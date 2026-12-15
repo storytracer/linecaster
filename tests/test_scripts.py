@@ -130,6 +130,9 @@ TORCH = {
     "environments/linecaster-surya.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tests/test_page_engines_catalog.py": ("2.14.0", "surya-ocr's (>=2.7,<3), not pinned; the version it was locked at"),
     "tools/cuda_probe.py": ("2.14.0", "it probes the CUDA build of linecaster-kraken's torch on a Jobs host"),
+    "environments/linecaster-glmocr.py": ("2.14.0", "its own: the GLM-OCR SDK's layout model runs on torch; the build "
+                                          "the pipeline was checked on"),
+    "tests/test_glmocr_engine_catalog.py": ("2.14.0", "the builds of environments/linecaster-glmocr.py"),
     "environments/linecaster-falcon.py": ("2.11.0", "its own: falcon-perception compiles its model on the torch it is "
                                                     "developed on (its lock), and not on 2.13"),
     "tests/test_falcon_engine_catalog.py": ("2.11.0", "the builds of environments/linecaster-falcon.py"),

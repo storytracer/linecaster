@@ -109,6 +109,26 @@ Measurements, decisions and open questions, newest first.
   assumption.
 - **Not validated**: other items, languages and scripts; pages the Archive read with 5.3.0; the Archive's fallbacks (Sauvola binarization after a timeout, its mode
   for items without a usable language), which are not rebuilt; speed.
+## GLM-OCR's document pipeline, as its makers' SDK runs it (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Asked by the maintainer**: GLM-OCR as its makers ship it, with PP-DocLayoutV3, as its card recommends. Built as
+  an engine that runs the SDK (`glmocr` 0.1.5 from PyPI) in self-hosted mode against the vLLM server the task starts,
+  with nothing of the SDK's configuration changed but where its two models come from.
+- **The layout model**: the SDK loads `PaddlePaddle/PP-DocLayoutV3_safetensors` through transformers, at the
+  repository's newest revision unless told otherwise; the catalog pins it (`pp-doclayoutv3-safetensors`) and the
+  engine passes the pinned folder. The SDK takes such a setting only as a dotted override (`_dotted`); a keyword of
+  the same name is ignored without a word.
+- **The check**: the SDK run by hand (its Python API, the pinned layout model, the same vLLM 0.30.0 server and
+  checkpoint) against the preset through `linecaster transcribe --recognition-endpoint`, on five pages: the Markdown
+  and the regions (labels, boxes, content) identical on all five. A second SDK run by hand, with the server given
+  another share of memory, differed on one index page by two full stops in a run of dot leaders: the model's
+  answers vary a little between server settings, the layout did not.
+- **What the SDK leaves out**, as it ships: running heads and feet, page numbers, footnotes, side notes and
+  references are not read, pictures and charts not read either. A benchmark that scores footnotes will count them
+  missing for this preset.
+- **Not validated**: an x86_64 machine; more than five pages; a Job; its speed against the model alone (the five
+  pages took 4 to 23 s each on a shared GPU).
+
 ## kraken on the whole page, as its recognizer's card runs it (2026-12-15; an aarch64 machine with a GB10 GPU)
 
 - **Asked by the maintainer**: every system as its makers ship it, so raw kraken beside the recipe: kraken's

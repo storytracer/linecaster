@@ -129,8 +129,8 @@ number of tasks or the backend.
 
 An engine is a class with a versioned id ([catalog](catalog.md#engines)). Engine packages live in
 `engines/<engine>/`, each its own package: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`, the
-page engines' `linecaster-indra`, `linecaster-surya`, `linecaster-falcon` and `linecaster-services` (the clients of
-Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
+page engines' `linecaster-indra`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-falcon` and
+`linecaster-services` (the clients of Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
 engine class (`<Provider><Step>Engine`) has `engine_id` (the entry point's name in `linecaster.engines`), `step`,
 `capabilities` (unit, produces), an `Options` model (its keyword arguments; a preset's `weights` besides), `load()`
 and `__call__(image, transcription, **params) -> Transcription` (the page image as an RGB array, or the image file's
@@ -268,6 +268,7 @@ in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `environments/linecaster-kraken.py`, `tests/test_engines_catalog.py` | 2.14.0 | `linecaster-kraken`'s pin |
 | `environments/linecaster-paddlex.py` | 2.14.0 | its own, with torchvision 0.29.0: PP-FormulaNet runs on PaddleX's transformers engine, which needs both; the builds kraken is pinned to, so formulas read the same as they did next to kraken |
 | `environments/linecaster-surya.py`, `tests/test_page_engines_catalog.py` | 2.14.0 | surya-ocr's (`>=2.7,<3`), not pinned: the version it was locked at |
+| `environments/linecaster-glmocr.py`, `tests/test_glmocr_engine_catalog.py` | 2.14.0 | its own, with torchvision 0.29.0: the GLM-OCR SDK's layout model runs on torch; the build its pipeline was checked on |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
 | `environments/linecaster-falcon.py`, `tests/test_falcon_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: `falcon-perception` compiles its model with `torch.compile` on the release it is developed on (its lock), and not on 2.13 |
 | `environments/linecaster-pipeline.py`, `linecaster-tesseract.py`, `linecaster-indra.py`, `linecaster-services.py`, `linecaster-dinglehopper.py`, `linecaster-omnidocbench.py`, `linecaster-wordrecall.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | nothing there needs it |
