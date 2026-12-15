@@ -2,6 +2,33 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Six page presets left the model's markup in the text (2026-12-15; parsed on an x86_64 machine)
+
+- **Reported from an evaluation**: the text of six page presets held the model's own output format, so a score
+  counted markup as text.
+- **Decided**: the engine reads the model's format; the raw output stays verbatim, so a record written before can be
+  read again. Blocks with a label and a box become regions (`linecaster.engines.blocks`), as LightOnOCR-3's grounding
+  mode already did with code of its own (not moved onto the shared code here: its records and tests are settled).
+- **Measured by parsing the kept raw outputs of 56 pages per preset again** (no model was run). Share of the
+  text's characters that were the model's markup, before, and what the pages hold after:
+  - `deepseek-ocr-2`: 0.106 by a pattern of the delimiters alone (the labels and box numbers between them come on
+    top); after, none; 501 regions, 3 tables, 1 cut-off block listed as malformed.
+  - `nemotron-3.5-parse`: 0.228; after, 8 `<sup>` pairs and 1 `<br>` that are the model's Markdown, not tokens; 644
+    regions, 4 tables from `tabular`; 9 tokens of corners the model left without a block listed as malformed.
+  - `surya-ocr-2.5`: 0.072 (inline tags and character references); after, none; 462 regions, 7 tables, 9
+    descriptions.
+  - `ovisocr3`: 0.004, 10 picture regions. `qianfan-ocr`: 0.003, 8 regions (7 pictures, 1 chart).
+    `paddleocr-vl-1.8-doclayoutv4`: 0.017, 17 picture regions.
+  Every region's box lies on its page image, every record validates, and `evaluation.elements` reads every page.
+- **Choices that could be made otherwise**: the text Nemotron reads inside a picture stays the picture region's
+  lines (it is printed text; a rendering policy decides whether it counts), while what Surya writes about a picture
+  and what either model reads off a chart are descriptions. DeepSeek's box grid is read as 0 to 999, as the
+  model's own code divides by 999. A DeepSeek block with several boxes is one region over all of them.
+- **Not validated**: no model was run with the change, on either architecture or on Jobs; scores before and after;
+  `deepseek-ocr` (the first checkpoint) and `ovisocr2`, which share the adapters, on real outputs; labels the 56
+  pages do not hold (the lists of labels are from these pages and the models' cards, others are classified
+  `other` and counted); PaddleOCR-VL's blocks are still not read into regions (only the Markdown is cleaned).
+
 ## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
 
 - **Reported from an evaluation**: `from_hocr` read a `table` in an `ocr_table` as a region with lines and no

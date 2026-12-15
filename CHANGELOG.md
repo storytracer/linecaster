@@ -6,6 +6,35 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Changed outputs
+
+- **Six page presets no longer leave the model's own markup in the text.** The raw output stays verbatim; what
+  changes is what is read from it:
+  - `deepseek-ocr` and `deepseek-ocr-2`: each grounded block (`<|ref|>label<|/ref|><|det|>[[…]]<|/det|>`) is a
+    region with the model's label, a content role and its box on the page image; its content is the region's lines,
+    a table's HTML also its table, an equation also its formula.
+  - `nemotron-3.5-parse`: each block of the stream (`<x_…><y_…>…<x_…><y_…><class_…>`) is a region in the same way;
+    a table's LaTeX `tabular` is also read into its table, and what the model reads off a chart is a description of
+    the chart region, not text.
+  - `surya-ocr-2.5`: each block of the package's result is a region with its box, and its HTML is read as HTML
+    (paragraphs, line breaks and table rows as lines, character references decoded, inline markup as the reading's
+    formatting). What the model wrote about a picture is a description, not text. The preset no longer says it
+    produces `html`.
+  - `ovisocr2`, `ovisocr3` and `qianfan-ocr`: the placeholders the models write for pictures and charts are picture
+    and chart regions with their boxes and are not in the text.
+  - `paddleocr-vl-1.8-doclayoutv4`: a block PaddleX centres for display is its content, and a picture's `<img>`
+    placeholder is a picture region.
+
+  A score of these presets' text no longer counts markup as text. The presets' catalog hashes do not change (the
+  hash covers a preset's settings, and these are its engine's reading of the answer); records written before keep
+  their raw output, from which the new reading can be made again.
+
+### Added
+
+- **`linecaster.engines.blocks`**, for an engine whose model answers with labelled blocks or its own markup:
+  `add_blocks` (blocks as regions with their lines), `html_lines` (a block of HTML as lines of text) and
+  `picture_placeholders`; engine packages get them through `linecaster.engines.api`.
+
 ## 0.16.5 (2026-12-15)
 
 The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine

@@ -18,19 +18,37 @@ def test_the_preset_serves_with_the_package_s_flags():
     assert "version" not in preset["serve"] and "image" not in preset["serve"]        # linecaster's vLLM
 
 
-def _block(html, error=False, label="Text"):
-    return {"label": label, "raw_label": label, "reading_order": 0, "html": html, "skipped": False, "error": error,
-            "confidence": None, "bbox": [0.0, 0.0, 1.0, 1.0]}
+def _block(html, error=False, label="Text", raw_label=None, bbox=(0.0, 0.0, 1.0, 1.0)):
+    return {"label": label, "raw_label": raw_label or label, "reading_order": 0, "html": html, "skipped": False,
+            "error": error, "confidence": 0.9, "bbox": list(bbox)}
 
 
-def test_the_transcription_keeps_the_blocks_verbatim():
+def test_the_blocks_are_regions_and_their_html_is_read_as_html():
     engine = SuryaRecognitionEngine()
-    blocks = [_block("<h1>Title</h1>", label="SectionHeader"), _block("", label="Figure"), _block("<p>a</p>")]
+    blocks = [_block("<h1>Title</h1>", label="SectionHeader", raw_label="Section-Header", bbox=(10, 20, 110, 40)),
+              _block("", label="Figure"),
+              _block("<p>a <i>b</i> &amp; c<br/>d</p>"),
+              _block("<table><tr><td>x</td><td>1</td></tr></table>", label="Table"),
+              _block('<math display="block">u=0</math>', label="Equation", raw_label="Equation-Block"),
+              _block('<p class="img-desc">A bird.</p>', label="Picture", raw_label="Image"),
+              _block("<p>z</p>", label="Stamp")]
     full = [{"prompt_type": "full", "raw": "<raw>", "finish_reason": "stop", "tokens": 30, "error": False}]
     t = engine.transcription(blocks, full, [])
     blocks_output, fullpage = t.outputs
     assert blocks_output.content == blocks and blocks_output.format == "json" and blocks_output.kept
-    assert json.loads(json.dumps(blocks_output.content)) == blocks and t.text == "<h1>Title</h1>\n<p>a</p>"
+    assert json.loads(json.dumps(blocks_output.content)) == blocks
+    assert [(r.id, r.label, t.role(r.id)) for r in t.regions] == [
+        ("section_header_0", "Section-Header", "heading"), ("figure_1", "Figure", "picture"),
+        ("text_2", "Text", "paragraph"), ("table_3", "Table", "table"), ("equation_block_4", "Equation-Block", "formula"),
+        ("image_5", "Image", "picture"), ("stamp_6", "Stamp", "other")]
+    assert [ln.reading.text for ln in t.lines] == ["Title", "a b & c", "d", "x 1", "$$u=0$$", "z"]
+    assert t.regions[0].box == [10.0, 20.0, 100.0, 20.0] and t.regions[0].confidence == 0.9
+    assert t.heading_level("section_header_0") == 1
+    assert [(f.charspan, f.italic) for f in t.lines[1].reading.formatting] == [([2, 3], True)]
+    assert [c.text for c in t.table("table_3").cells] == ["x", "1"] and t.formula("equation_block_4").latex == "u=0"
+    # what the model wrote about a picture is a description, not the page's text
+    assert [(d.target, d.text, d.format) for d in t.descriptions] == [("image_5", '<p class="img-desc">A bird.</p>', "html")]
+    assert t.surya__grounding["unknown"] == ["Stamp"] and t.surya__grounding["coordinates"] == "page"
     assert all(ln.reading.output == 0 for ln in t.lines)
     assert t.annotators[0].measurements == {"completion_tokens": 30, "finish_reason": "stop"}
     assert t.surya__fallback is False and (fullpage.content, fullpage.kept, fullpage.completion_tokens) == (

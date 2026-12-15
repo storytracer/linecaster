@@ -36,6 +36,9 @@ serve:
 capabilities:
   unit: page
   produces:
+  - regions
+  - reading_order
+  - text
   - markdown
 provenance:
   derived_from:

@@ -11,6 +11,7 @@ OvisOCR3 card; every other value identical.
 - Sampling: temperature 0.0, max_tokens 16384, thinking off per request.
 - Serve flags: `--max-model-len 32768`, no prefix caching, no multimodal processor cache, one image per prompt,
   `--mm-processor-kwargs` with the processor's pixel bounds; no `--trust-remote-code`.
-- The completion is stored verbatim, `<img src="images/bbox_...">` placeholders and all. The card's
+- The completion is stored verbatim as the raw output. The picture placeholders the prompt asks for
+  (`<img src="images/bbox_...">`) are read into picture regions with their boxes and are not in the text. The card's
   `clean_truncated_repeats` trimmer is not applied (linecaster's choice: the output stays as the model wrote it).
   `--gpu-memory-utilization` is the deployment's choice.
