@@ -19,6 +19,8 @@ Measurements, decisions and open questions, newest first.
     descriptions.
   - `ovisocr3`: 0.004, 10 picture regions. `qianfan-ocr`: 0.003, 8 regions (7 pictures, 1 chart).
     `paddleocr-vl-1.8-doclayoutv4`: 0.017, 17 picture regions.
+  - `oxr-1.0` (reported later the same day, 56 pages): 12 picture links on 10 pages; after, none in the text, 12
+    picture regions, each with the box of its block.
   Every region's box lies on its page image, every record validates, and `evaluation.elements` reads every page.
 - **Choices that could be made otherwise**: the text Nemotron reads inside a picture stays the picture region's
   lines (it is printed text; a rendering policy decides whether it counts), while what Surya writes about a picture

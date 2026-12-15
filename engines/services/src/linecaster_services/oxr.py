@@ -7,12 +7,16 @@ resizes as it needs), as the file of a multipart ``POST /v1/parse/sync`` with ``
 ``output_formats`` field per format (markdown and json, as the vendor's README asks; httpx's encoding of a list).
 No ``feature_config`` or ``element_formats`` are sent, so the vendor's defaults apply (page headers and footers
 dropped). The API answers 200 with a non-zero ``code`` when the pipeline fails: that is the page's error. The
-answer's Markdown is the page's text, verbatim (the transcription's raw output); its blocks (JSON: type, box,
-content, format), warnings and processing time are kept next to it (the extension fields ``oxr__blocks_json``,
-``oxr__warnings``, ``oxr__processing_ms``). The service reports no finish reason and no token counts.
+answer's Markdown is the transcription's raw output, verbatim; its blocks (JSON: type, box, content, format),
+warnings and processing time are kept next to it (the extension fields ``oxr__blocks_json``, ``oxr__warnings``,
+``oxr__processing_ms``). The page's text is the Markdown without the links the service writes for the crops of its
+pictures (``![](outputs/page/imgs/0_13.png)``): each is a picture region without lines
+(``linecaster.engines.api.picture_placeholders``), its box that of the block whose content is the link, on the page
+image; a link no block holds is a region without a box. The service reports no finish reason and no token counts.
 """
 from __future__ import annotations
 
+import re
 from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,7 +24,27 @@ from pydantic import BaseModel, ConfigDict, Field
 from linecaster.data import Annotator, Transcription
 
 from linecaster_services import http
-from linecaster_services.page import png, rgb, text_transcription
+from linecaster_services.page import png, rgb, text_source
+
+
+#: the extension prefix of what the picture links add
+PREFIX = "oxr"
+#: the link the service writes for a picture's crop
+PICTURE_LINK = re.compile(r"!\[[^\]\n]*\]\((?:[^)\s]*/)?imgs/[^)\s]*\)")
+
+
+def picture_boxes(blocks_json) -> dict[str, list[float]]:
+    """The picture links of the answer's blocks, each with its block's box (``[x1, y1, x2, y2]`` on the page image):
+    the first block whose content holds the link."""
+    found: dict[str, list[float]] = {}
+    pages = (blocks_json or {}).get("pages") if isinstance(blocks_json, dict) else None
+    for page in pages or []:
+        for block in page.get("blocks") or []:
+            box, content = block.get("bbox"), block.get("content")
+            if isinstance(content, str) and isinstance(box, list) and len(box) == 4:
+                for link in PICTURE_LINK.findall(content):
+                    found.setdefault(link, [float(v) for v in box])
+    return found
 
 
 class OxrRecognitionEngine:
@@ -30,7 +54,7 @@ class OxrRecognitionEngine:
 
     engine_id: ClassVar[str] = "oxr.recognition.v1"
     step = "recognition"
-    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["lines", "text", "markdown"]}
+    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["regions", "lines", "text", "markdown"]}
     route: ClassVar[str] = "/v1/parse/sync"
 
     class Options(BaseModel):
@@ -77,9 +101,16 @@ class OxrRecognitionEngine:
         a = Annotator(kind="model", step=self.step, name=self.name, engine=self.engine_id, revision=self.revision,
                       backend=f"OXR all-in-one service ({o.endpoint})",
                       settings={"route": self.route, "output_formats": list(o.output_formats)})
-        return text_transcription(raw, a, None, given, oxr__blocks_json=outputs.get("json"),
-                                  oxr__warnings=body.get("warnings") or [],
-                                  oxr__processing_ms=(data.get("metadata") or {}).get("processing_time_ms"))
+        from linecaster.data import RawOutput
+        from linecaster.engines.api import picture_placeholders
+
+        t = Transcription(source=text_source(given), oxr__blocks_json=outputs.get("json"),
+                          oxr__warnings=body.get("warnings") or [],
+                          oxr__processing_ms=(data.get("metadata") or {}).get("processing_time_ms"))
+        by = t.add_annotator(a)
+        out = t.add_output(RawOutput(annotator=by, content=raw))
+        boxes = picture_boxes(outputs.get("json"))
+        return picture_placeholders(t, by, out, PICTURE_LINK, PREFIX, None, box_of=lambda m: boxes.get(m.group(0)))
 
     def __call__(self, image, transcription: Transcription, **params) -> Transcription:
         o = self.options
