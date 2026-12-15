@@ -1175,7 +1175,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.17.0"
+version = "0.17.1"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -1302,7 +1302,7 @@ requires-dist = [
 
 [[package]]
 name = "linecaster-tesseract"
-version = "0.2.9"
+version = "0.2.10"
 source = { editable = "../engines/tesseract" }
 dependencies = [
     { name = "linecaster" },

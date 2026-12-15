@@ -1,6 +1,6 @@
 [project]
 name = "linecaster-tesseract"
-version = "0.2.9"
+version = "0.2.10"
 description = "Tesseract engines for linecaster: its LSTM line recognizer and the whole page with its own segmentation, through tesserocr"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"

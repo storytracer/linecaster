@@ -6,6 +6,11 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.17.1 (2026-12-15)
+
+Raw Tesseract as tesserocr runs it by default, on tesserocr 2.13.0, and Nemotron 3.5 Parse on Ada GPUs. Tried on an
+aarch64 and an x86_64 machine (NOTES.md).
+
 ### Changed outputs
 
 - **`linecaster-tesseract` runs tesserocr 2.13.0 (Tesseract 5.5.4) in place of 2.12.0 (5.5.3).** The line presets
