@@ -227,6 +227,7 @@ def test_unlimited_ocr2_s_layout_blocks_are_read_by_the_html_importer():
     raw = ("<PAGE><BLOCK>header[390, 36, 616, 51]<FORK>SPIRAL TWINERS.\n"
            "<BLOCK>page_number[906, 34, 943, 51]<FORK>11\n"
            "<BLOCK>title[112, 138, 865, 172]<FORK>MOVEMENTS & HABITS\n"
+           "<BLOCK>title<LEVEL2>[112, 180, 865, 200]<FORK>CHAPTER I.\n"
            "<BLOCK>text[48, 66, 947, 574]<FORK>When a revolving shoot\nstrikes a stick.\n"
            "<BLOCK>image[100, 600, 900, 800]<FORK>\n"
            "<BLOCK>footnote[48, 900, 947, 930]<FORK>1 A note.\n"
@@ -235,7 +236,8 @@ def test_unlimited_ocr2_s_layout_blocks_are_read_by_the_html_importer():
     assert t.outputs[0].content == raw
     full, body = text(t, "full"), text(t, "body")
     assert "<BLOCK>" not in full and "<FORK>" not in full and "&amp;" not in full
-    assert full.startswith("SPIRAL TWINERS.\n11\nMOVEMENTS & HABITS\nWhen a revolving shoot\nstrikes a stick.")
+    assert full.startswith("SPIRAL TWINERS.\n11\nMOVEMENTS & HABITS\nCHAPTER I.\nWhen a revolving shoot\nstrikes a stick.")
+    assert sorted(t.heading_level(r.id) for r in t.regions if t.role(r.id) == "heading") == [1, 2]
     assert "SPIRAL TWINERS." not in body and "11" not in body.split("\n") and "12" not in body.split("\n")
     assert "When a revolving shoot" in body
     assert {t.role(r.id) for r in t.regions} >= {"header", "footer", "paragraph", "heading"}

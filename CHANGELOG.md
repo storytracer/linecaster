@@ -6,6 +6,12 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Changed outputs
+
+- **`unlimited-ocr-2`: a title that names its level is read.** The model writes such a heading as
+  `<BLOCK>title<LEVEL1>[…]`, and the reader took only `<BLOCK>title[…]`, so these headings were missing from the
+  text. They are headings now, at the level named. The raw output always held them.
+
 ## 0.16.5 (2026-12-15)
 
 The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine
