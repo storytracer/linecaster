@@ -9,8 +9,10 @@ the tags; the first is `v0.1.0`.
 ### Added
 
 - **The preset `unlimited-ocr-2-vllm`**: Unlimited-OCR-2 served by vLLM 0.35.0 (vLLM has the model from 0.34.0 on),
-  beside `unlimited-ocr-2`, which serves it with its makers' SGLang build and stays as it is. Experimental: tried
-  on a few pages on one machine (NOTES.md).
+  beside `unlimited-ocr-2`, which serves it with its makers' SGLang build and stays as it is. It brings the card's
+  no-repeat n-gram guard to the server as a custom logits processor
+  (`linecaster.engines.chat.vllm_no_repeat_ngram`), since vLLM 0.35 ships none. Experimental: tried on a few pages
+  on one machine (NOTES.md).
 
 ### Changed outputs
 

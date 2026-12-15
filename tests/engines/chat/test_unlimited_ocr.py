@@ -259,11 +259,48 @@ def test_unlimited_ocr2_on_vllm_sends_the_page_marker_and_the_page_guard():
     image_part, text_part = b["messages"][0]["content"]
     assert image_part["type"] == "image_url" and text_part == {"type": "text", "text": "<PAGE><image>Multi page parsing."}
     assert (b["temperature"], b["max_tokens"], b["skip_special_tokens"]) == (0.0, 8000, False)
-    assert b["vllm_xargs"] == {"page_token_id": 128827, "eos_token_id": 1, "max_page_tokens": 20000}
+    assert b["vllm_xargs"] == {"page_token_id": 128827, "eos_token_id": 1, "max_page_tokens": 20000,
+                               "ngram_size": 35, "window_size": 128}             # the SGLang preset's parameters
     assert "images_config" not in b and "custom_logit_processor" not in b
     args = a.vllm_args()
-    assert args[-2:] == ["--logits_processors", "vllm.model_executor.models.unlimited_ocr2:PageCountGuardLogitsProcessor"]
+    assert args[-3:] == ["--logits_processors",
+                         "vllm.model_executor.models.unlimited_ocr2:PageCountGuardLogitsProcessor",
+                         "linecaster_vllm_no_repeat_ngram:NoRepeatNGramLogitsProcessor"]
     assert args[args.index("--mm-processor-kwargs") + 1] == '{"crop_mode": true}' and "--no-enable-prefix-caching" in args
     raw = "<PAGE><BLOCK>title<LEVEL1>[1, 2, 3, 4]<FORK>A TITLE\n<BLOCK>text[1, 5, 3, 9]<FORK>Some text.\n"
     t = a.parse({"choices": [{"message": {"content": raw}, "finish_reason": "stop"}], "usage": {}})
     assert t.text == "A TITLE\nSome text." and t.outputs[0].content == raw
+
+
+def test_the_no_repeat_guard_bans_what_would_complete_an_n_gram_in_the_window():
+    """The rule of the guard the vLLM preset brings to its server: a token is banned when it would complete an
+    n-gram that already stands in the last window of the output."""
+    from linecaster.engines.chat.vllm_no_repeat_ngram import banned
+
+    assert banned([1, 2, 3, 1, 2], 3, 100) == {3}
+    assert banned([1, 2, 3, 1, 2], 3, 4) == set()                 # the earlier 1 2 3 begins before the window
+    assert banned([1, 2, 3, 1, 2], 3, 5) == {3}
+    assert banned([7] * 34, 35, 128) == set() and banned([7] * 35, 35, 128) == {7}     # a run ends at 35 tokens
+    assert banned([1, 2, 1, 3, 1], 2, 100) == {2, 3} and banned([5, 5], 1, 100) == {5}
+    assert banned([1, 2], 3, 100) == set()
+
+
+def test_the_guard_reaches_the_server_through_the_setup_script(tmp_path):
+    """The preset's setup script writes the guard where the server's Python finds it, under the name the preset's
+    flag gives; the server command runs it before ``vllm serve``."""
+    import subprocess
+    import sys
+
+    from linecaster.components.servers.serve import VLMServer
+    from linecaster.engines.chat import chat_model
+
+    a = chat_model("unlimited-ocr-2-vllm")
+    probe = ("import linecaster_vllm_no_repeat_ngram as m; "
+             "print(m.NoRepeatNGramLogitsProcessor.__name__, m.banned([1, 2, 1], 2, 9))")
+    done = subprocess.run(["bash", "-c", f"set -euo pipefail\n{a.serve_setup()}\nexec {sys.executable} -c '{probe}'"],
+                          capture_output=True, text=True, check=True, env={"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp_path)})
+    assert done.stdout.strip() == "NoRepeatNGramLogitsProcessor {2}"
+    command = VLMServer(a).command()
+    assert command[:2] == ["bash", "-c"] and "LINECASTER_GUARD_EOF" in command[2] and "exec vllm serve" in command[2]
+    assert a.settings()["logits_processors"][-1] == "linecaster_vllm_no_repeat_ngram:NoRepeatNGramLogitsProcessor"
+    assert chat_model("unlimited-ocr-2").custom_logit_processor               # SGLang's stays as it is

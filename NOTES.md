@@ -15,7 +15,15 @@ Measurements, decisions and open questions, newest first.
 - **Found on the way**: the model writes a title that names its level as `<BLOCK>title<LEVEL1>[…]`, which the
   reader did not take: 3 of the 55 blocks on these pages, and 25 of 884 blocks in 56 pages read through SGLang
   before. Those headings were missing from the text of both; fixed in the shared reader.
-- **Not validated**: the same pages through SGLang beside vLLM (text page for page, prompt tokens, speed: SGLang's
+- **The no-repeat guard.** An evaluation ran both presets on 56 pages: the same text on 37, a character or a few
+  apart on 16, and 3 pages (dot leaders, a formula) that vLLM's repetition detection stopped with most of the page
+  lost, where SGLang's no-repeat n-gram guard let the model go on. vLLM 0.35 has a custom logits processor
+  interface and no n-gram guard (the one of its DeepSeek-OCR support went with Model Runner V1), so the preset
+  brings one of that rule. With it (n-gram 35, window 128) the 3 pages finished with `stop`, at 2,837, 2,497 and
+  3,970 characters of text (SGLang's: 2,715, 2,115, 4,000), through a vLLM 0.35.0 environment built by uv. The guard
+  reads each request's last tokens back from the GPU at every step; its cost in speed was not measured.
+- **Not validated**: the guard on the other 53 pages (whether a page that agreed before still does), on more than one
+  request in flight, on a Job; the same pages through SGLang beside vLLM (text page for page, prompt tokens, speed: SGLang's
   56 pages averaged 821 prompt tokens, on other pages); whether `crop_mode` takes effect as SGLang's
   `images_config` does; the page-count guard on a page that needs it; aarch64; Jobs; more than 8 pages; the
   missing n-gram guard on pages that loop.
