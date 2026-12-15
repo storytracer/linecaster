@@ -243,3 +243,27 @@ def test_unlimited_ocr2_s_layout_blocks_are_read_by_the_html_importer():
     assert {t.role(r.id) for r in t.regions} >= {"header", "footer", "paragraph", "heading"}
     cut = a.parse({"choices": [{"message": {"content": "plain\nlines"}, "finish_reason": "length"}], "usage": {}})
     assert cut.text == "plain\nlines"
+
+
+def test_unlimited_ocr2_on_vllm_sends_the_page_marker_and_the_page_guard():
+    """The vLLM preset of the same model: the prompt with its page marker and image token written out (vLLM refuses
+    a request without them), vLLM's page-count guard with its parameters, the preset's vLLM release, and the same
+    reading of the answer as the SGLang preset's."""
+    from linecaster.engines.chat import chat_model, preset_ref
+
+    a = chat_model("unlimited-ocr-2-vllm")
+    assert (a.server, a.vllm_version, a.model) == ("vllm", "0.35.0", "baidu/Unlimited-OCR-2")
+    assert a.revision == chat_model("unlimited-ocr-2").revision
+    assert preset_ref("baidu/Unlimited-OCR-2") == "unlimited-ocr-2"          # the model's id still means SGLang's
+    b = a.request(image(64, 64, "JPEG"))
+    image_part, text_part = b["messages"][0]["content"]
+    assert image_part["type"] == "image_url" and text_part == {"type": "text", "text": "<PAGE><image>Multi page parsing."}
+    assert (b["temperature"], b["max_tokens"], b["skip_special_tokens"]) == (0.0, 8000, False)
+    assert b["vllm_xargs"] == {"page_token_id": 128827, "eos_token_id": 1, "max_page_tokens": 20000}
+    assert "images_config" not in b and "custom_logit_processor" not in b
+    args = a.vllm_args()
+    assert args[-2:] == ["--logits_processors", "vllm.model_executor.models.unlimited_ocr2:PageCountGuardLogitsProcessor"]
+    assert args[args.index("--mm-processor-kwargs") + 1] == '{"crop_mode": true}' and "--no-enable-prefix-caching" in args
+    raw = "<PAGE><BLOCK>title<LEVEL1>[1, 2, 3, 4]<FORK>A TITLE\n<BLOCK>text[1, 5, 3, 9]<FORK>Some text.\n"
+    t = a.parse({"choices": [{"message": {"content": raw}, "finish_reason": "stop"}], "usage": {}})
+    assert t.text == "A TITLE\nSome text." and t.outputs[0].content == raw

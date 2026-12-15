@@ -545,6 +545,7 @@ ADAPTERS = {
     "smoldocling": "smoldocling:SmolDoclingAdapter",
     "unlimited-ocr": "unlimited_ocr:UnlimitedOCRAdapter",
     "unlimited-ocr-2": "unlimited_ocr:UnlimitedOCR2Adapter",
+    "unlimited-ocr-2-vllm": "unlimited_ocr:UnlimitedOCR2VLLMAdapter",
 }
 
 

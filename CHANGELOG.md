@@ -6,6 +6,12 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Added
+
+- **The preset `unlimited-ocr-2-vllm`**: Unlimited-OCR-2 served by vLLM 0.35.0 (vLLM has the model from 0.34.0 on),
+  beside `unlimited-ocr-2`, which serves it with its makers' SGLang build and stays as it is. Experimental: tried
+  on a few pages on one machine (NOTES.md).
+
 ### Changed outputs
 
 - **`unlimited-ocr-2`: a title that names its level is read.** The model writes such a heading as
