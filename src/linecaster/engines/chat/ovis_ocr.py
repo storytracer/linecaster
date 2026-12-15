@@ -8,17 +8,29 @@ checkpoint and the prompt of each card).
   ``settings.image.jpeg_quality`` (every image, also when it fits): ``encode_jpeg``, shared with Qwen3.5;
 * ``settings.chat_template_kwargs`` with every request (thinking off).
 
-The completion is stored verbatim, ``<img src="images/bbox_...">`` placeholders and all; dropping
-those blocks is left to the consumer.
+The completion is stored verbatim as the raw output. Its text is the Markdown without the picture placeholders
+the prompt asks for (``<img src="images/bbox_{left}_{top}_{right}_{bottom}.jpg" />``, the box scaled to 0-1000):
+each becomes a picture region without lines (``linecaster.engines.blocks.picture_placeholders``), which ``place``
+puts on the page image.
 """
 from __future__ import annotations
 
 import base64
 import io
 import math
+import re
 from typing import Any, ClassVar
 
+from linecaster.data.transcription import Transcription
+from linecaster.engines import blocks as B
 from linecaster.engines.chat import ChatAdapter, data_url
+
+#: the extension prefix of what ``parse`` adds
+PREFIX = "ovis"
+#: the grid of a placeholder's box
+SCALE = 1000
+#: a picture placeholder, as the prompt asks for it
+PLACEHOLDER = re.compile(r"<img\s+src=[\"']images/bbox_(?P<x1>\d+)_(?P<y1>\d+)_(?P<x2>\d+)_(?P<y2>\d+)\.jpg[\"']\s*/?>")
 
 
 def encode_jpeg(image: bytes, max_pixels: int, quality: int) -> tuple[str, tuple[int, int]]:
@@ -61,6 +73,17 @@ class OvisOCRAdapter(ChatAdapter):
             **self.sampling,
             "chat_template_kwargs": self.chat_template_kwargs,
         }
+
+    def parse(self, body: dict, backend: str | None = None) -> Transcription:
+        """The completion's lines without its picture placeholders, which become picture regions (boxes on the
+        0-1000 grid until ``place``)."""
+        return B.picture_placeholders(self.begin(body, backend), 0, 0, PLACEHOLDER, PREFIX, SCALE)
+
+    def grounding(self, t: Transcription) -> dict | None:
+        return getattr(t, f"{PREFIX}__grounding", None)
+
+    def place(self, t: Transcription, width: int, height: int) -> Transcription:
+        return B.place(t, PREFIX, width, height)
 
     def settings(self) -> dict[str, Any]:
         return {**super().settings(), "prompt": self.prompt, "chat_template_kwargs": self.chat_template_kwargs,

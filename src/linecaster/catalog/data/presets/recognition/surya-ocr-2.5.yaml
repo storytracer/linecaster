@@ -29,9 +29,10 @@ serve:
 capabilities:
   unit: page
   produces:
+  - regions
+  - reading_order
   - lines
   - text
-  - html
 provenance:
   derived_from:
   - pypi.org/project/surya-ocr/0.23.0:surya/inference/backends/vllm.py

@@ -15,8 +15,13 @@ sets them in the environment before it imports it; one engine per process.
 
 The page's result (the blocks in reading order: label, the model's raw label, reading order, HTML ("" for figures,
 which the package does not read), skipped and error flags, confidence, box) is kept verbatim as JSON, the
-transcription's first raw output (``outputs[0]``, the one its lines were read from); the text is the blocks' HTML in
-reading order, one block per line group. From a wrapper around the package's ``generate``: the full-page completion
+transcription's first raw output (``outputs[0]``, the one its regions and lines were read from). Each block is a
+region (``linecaster.engines.blocks``): its box the package's, on the page image; its label the model's raw label,
+its role by ``LABELS`` (a label not listed: ``other``, counted); its HTML read as HTML (``html_lines``): a paragraph,
+a line break and a table row begin a line, character references are decoded, inline markup becomes the reading's
+formatting, a heading's level is its ``h1`` to ``h6``, a ``Table`` block's HTML is also the region's ``Table`` and
+an ``Equation`` block's LaTeX its ``Formula``. What the model wrote about a picture, figure, diagram or chart (a
+description, the text it saw, a chart's data) is a ``Description`` of the region, which has no lines. From a wrapper around the package's ``generate``: the full-page completion
 before parsing, with its finish reason and tokens (a second raw output, not kept), and the full-page rounds, whether
 the page fell back to block mode, the requests and how many block requests were capped (the extension fields
 ``surya__fullpage_rounds``, ``surya__fallback``, ``surya__requests``, ``surya__capped_blocks``). ``finish_reason`` is
@@ -37,6 +42,35 @@ from linecaster.data import Annotator, RawOutput, Source, Transcription
 
 #: the package's model name, which the server must serve the pin under
 MODEL = "datalab-to/surya-ocr-2.5"
+#: the extension prefix of what the blocks add
+PREFIX = "surya"
+#: the package's block labels -> content roles (``linecaster.data.policy.ROLES``); other labels: ``other``
+LABELS = {"Text": "paragraph", "TextInlineMath": "paragraph", "Handwriting": "paragraph", "Title": "title",
+          "SectionHeader": "heading", "ListGroup": "list_item", "ListItem": "list_item", "PageHeader": "header",
+          "PageFooter": "footer", "Footnote": "footnote", "Caption": "caption", "Table": "table",
+          "TableOfContents": "toc_entry", "Equation": "formula", "Picture": "picture", "Figure": "picture",
+          "Diagram": "picture", "Chart": "chart", "Code": "code", "Form": "form", "Bibliography": "reference"}
+#: the roles whose HTML is what the model wrote about the block, never the page's text
+DESCRIBED = ("picture", "chart")
+
+
+def block_of(b: dict):
+    """A block of the package's result as a ``linecaster.engines.blocks.Block`` (module docstring)."""
+    from linecaster.engines.api import Block, html_lines
+
+    role, html = LABELS.get(b["label"]), b["html"] or ""
+    x1, y1, x2, y2 = (float(v) for v in b["bbox"])
+    out = Block(b.get("raw_label") or b["label"], role, [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)],
+                fields={"confidence": b.get("confidence")})
+    if role in DESCRIBED:
+        out.description = ("data" if role == "chart" else "description", html, "html")
+        return out
+    out.lines, out.formatting, out.level = html_lines(html)
+    if role == "table" and "<table" in html:
+        out.table = html
+    elif role == "formula" and out.lines:
+        out.formula = " ".join(line.strip("$").strip() for line in out.lines)
+    return out
 
 
 def package_flags(gpu_type: str) -> list[str]:
@@ -63,12 +97,12 @@ def blocks_of(page) -> list[dict]:
 class SuryaRecognitionEngine:
     """linecaster engine for the recognition step: Surya OCR 2.5 on the whole page through the ``surya-ocr`` package
     (full-page mode with its block-mode fallback), attached to a vLLM server that serves the pinned checkpoint
-    (``VendorServer`` starts it). Returns the page's HTML blocks as a text-only transcription, the package's result
+    (``VendorServer`` starts it). Returns the page's blocks as regions with their lines, the package's result
     verbatim as JSON its raw output."""
 
     engine_id: ClassVar[str] = "surya.recognition.v1"
     step = "recognition"
-    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["lines", "text", "html"]}
+    capabilities: ClassVar[dict] = {"unit": "page", "produces": ["regions", "reading_order", "lines", "text"]}
 
     class Options(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -156,7 +190,6 @@ class SuryaRecognitionEngine:
         first = full[0] if full else {}
         capped = any(b["error"] and b["html"] for b in blocks)
         finish = "length" if capped else "stop"
-        text = "\n".join(b["html"] for b in blocks if b["html"])
         tokens = sum(int(c.get("tokens") or 0) for c in [*full, *other])
         o = self.options
         source = given.source.model_copy(deep=True) if given is not None else Source()
@@ -175,12 +208,9 @@ class SuryaRecognitionEngine:
         if full:                                       # the full-page completion before the package parsed it
             t.add_output(RawOutput(annotator=a, content=first.get("raw") or "", kept=False,
                                    finish_reason=first.get("finish_reason"), completion_tokens=first.get("tokens")))
-        ids = []
-        for i, line_text in enumerate(text.split("\n")):
-            line = t.add_line(a, f"l{i}", output=out)
-            t.read(a, line, line_text, output=out)
-            ids.append(line.id)
-        t.add_order(a, lines=ids)
+        from linecaster.engines.api import add_blocks
+
+        add_blocks(t, a, out, [block_of(b) for b in blocks], PREFIX)
         return t
 
 

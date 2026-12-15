@@ -19,5 +19,7 @@ DeepSeek-OCR and DeepSeek-OCR-2 presets differ only in the checkpoint).
   Triton refuses ("Cannot access global variable LOG2E"), and the server does not start (2026-11-19; unchanged
   in 0.33.0). The recipe this preset follows names 0.29.0 for the same reason. Back to linecaster's version
   once a vLLM release loads the encoder.
-- The completion is stored verbatim, grounding markup included; `linecaster.engines.chat.deepseek_ocr.strip_grounding`
-  removes it for whoever wants the text alone. `--gpu-memory-utilization` is the deployment's choice.
+- The completion is stored verbatim as the raw output, grounding markup included. Each block it marks is read into
+  a region with the model's label, a content role and its box, placed on the page image; the block's content is the
+  region's lines, a table's HTML also its table, an equation also its formula. A picture block has no lines. The
+  text holds no markup. `--gpu-memory-utilization` is the deployment's choice.

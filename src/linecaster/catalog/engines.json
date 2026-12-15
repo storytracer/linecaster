@@ -143,9 +143,10 @@
  "surya.recognition.v1": {
   "capabilities": {
    "produces": [
+    "regions",
+    "reading_order",
     "lines",
-    "text",
-    "html"
+    "text"
    ],
    "unit": "page"
   },

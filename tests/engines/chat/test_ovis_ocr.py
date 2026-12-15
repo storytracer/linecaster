@@ -105,12 +105,17 @@ def test_serve_args_match_the_card(model):
     assert "--trust-remote-code" not in args and "--served-model-name" not in args
 
 
-def test_parse_keeps_bbox_placeholders_verbatim():
+def test_parse_reads_the_picture_placeholders_as_regions():
     raw = '# THE HAWFINCH\n\n<img src="images/bbox_102_300_880_640.jpg" />\n\nnest itself\n'
     body = {"choices": [{"message": {"role": "assistant", "content": raw}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 8200, "completion_tokens": 40}}
     t = chat_model("ovisocr3").parse(body, backend="served x")
-    assert t.text == raw and t.outputs[0].content == raw                     # bbox blocks kept
+    assert t.outputs[0].content == raw and t.text == "# THE HAWFINCH\n\nnest itself\n"
+    # the placeholder is a picture region, on the prompt's 0-1000 grid until it is placed on the page image
+    adapter = chat_model("ovisocr3")
+    assert [(r.id, t.role(r.id), r.box) for r in t.regions] == [("picture_0", "picture", [102.0, 300.0, 778.0, 340.0])]
+    assert adapter.place(t, 2000, 3000).regions[0].box == [204.0, 900.0, 1556.0, 1020.0]
+    assert adapter.grounding(t)["blocks"] == 1
     m = t.annotators[0]
     assert (m.name, m.revision) == ("ATH-MaaS/OvisOCR3", REVISIONS["ATH-MaaS/OvisOCR3"])
     assert m.measurements == {"prompt_tokens": 8200, "completion_tokens": 40, "finish_reason": "stop"}
