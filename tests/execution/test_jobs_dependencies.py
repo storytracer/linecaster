@@ -287,53 +287,66 @@ def test_a_commit_is_resolved_to_the_full_sha_the_checkout_knows():
     assert resolve_commit("0" * 40) == "0" * 40                  # unknown here: as given, GitHub resolves it
 
 
-def test_a_git_source_on_github_at_a_full_commit_is_its_source_archive(tmp_path):
-    """Some images have uv but no git: a git source at a full commit on GitHub is spelled as GitHub's archive of
-    that commit, with its subdirectory. A source elsewhere, one at a short commit, a tag or a branch, and a package
-    whose build reads its version from git history stay git sources."""
+def test_a_script_s_git_source_on_github_at_a_full_commit_is_its_source_archive(tmp_path):
+    """Some images have uv but no git: a script's git source at a full commit on GitHub is spelled as GitHub's
+    archive of that commit, with its subdirectory. A source elsewhere, one at a tag, and a package whose build reads
+    its version from git history stay git sources; so does every git source of the lock, which the package that
+    requires it may name by its git URL itself (two URLs for one package do not resolve)."""
     sha = "6f96ddf5f3466707f1869fe6618390fd77dfd109"
     lock = f"""
 [[package]]
 name = "linecaster"
 version = "0.3.2"
 source = {{ git = "{REPO}?tag=v0.3.2#0123456789abcdef" }}
-dependencies = [{{ name = "parser" }}, {{ name = "nested" }}, {{ name = "elsewhere" }}, {{ name = "kraken" }}]
+dependencies = [{{ name = "parser" }}]
 
 [[package]]
 name = "parser"
 version = "0.4"
 source = {{ git = "https://github.com/example/parser?rev={sha}#{sha}" }}
-
-[[package]]
-name = "nested"
-version = "1.0"
-source = {{ git = "https://github.com/example/mono.git?subdirectory=packages%2Fnested&rev=abc#{sha}" }}
-
-[[package]]
-name = "elsewhere"
-version = "1.0"
-source = {{ git = "https://git.example.org/tool?rev=abc#{sha}" }}
-
-[[package]]
-name = "kraken"
-version = "7.1"
-source = {{ git = "https://github.com/example/kraken?rev=abc#{sha}" }}
 """
-    s = script(tmp_path, ["linecaster", "direct", "tagged"], {
+    s = script(tmp_path, ["linecaster", "direct", "nested", "tagged", "elsewhere", "kraken"], {
         "linecaster": f'{{ git = "{REPO}", tag = "v0.3.2" }}',
-        "direct": f'{{ git = "https://github.com/example/direct", rev = "{sha}", subdirectory = "py" }}',
+        "direct": f'{{ git = "https://github.com/example/direct", rev = "{sha}" }}',
+        "nested": f'{{ git = "https://github.com/example/mono.git", rev = "{sha}", subdirectory = "py/nested" }}',
         "tagged": '{ git = "https://github.com/example/tagged", tag = "v1" }',
+        "elsewhere": f'{{ git = "https://git.example.org/tool", rev = "{sha}" }}',
+        "kraken": f'{{ git = "https://github.com/example/kraken", rev = "{sha}" }}',
     }, lock=lock)
-    found = jobs.dependencies("abc123", s).requirements
-    assert found[:3] == [
+    assert jobs.dependencies("abc123", s).requirements == [
         f"linecaster @ git+{REPO}@v0.3.2",
-        f"direct @ https://github.com/example/direct/archive/{sha}.tar.gz#subdirectory=py",
+        f"direct @ https://github.com/example/direct/archive/{sha}.tar.gz",
+        f"nested @ https://github.com/example/mono/archive/{sha}.tar.gz#subdirectory=py/nested",
         "tagged @ git+https://github.com/example/tagged@v1",
-    ]
-    assert sorted(found[3:]) == sorted([
-        f"parser @ https://github.com/example/parser/archive/{sha}.tar.gz",
-        f"nested @ https://github.com/example/mono/archive/{sha}.tar.gz#subdirectory=packages/nested",
         f"elsewhere @ git+https://git.example.org/tool@{sha}",
         f"kraken @ git+https://github.com/example/kraken@{sha}",
-    ])
+        f"parser @ git+https://github.com/example/parser@{sha}",
+    ]
 
+
+def test_a_job_s_requirements_name_each_package_by_one_url():
+    """A package the requirements name by a URL is named by the same URL wherever an engine package of the
+    repository requires it: uv refuses two URLs for one package. And no environment but kraken's needs git."""
+    import re
+    import tomllib
+    from pathlib import Path
+
+    root = Path(jobs.__file__).resolve().parents[3]
+    declared: dict[str, set[str]] = {}
+    for f in sorted(root.glob("engines/*/pyproject.toml")):
+        for dep in tomllib.loads(f.read_text())["project"].get("dependencies", []):
+            if (m := re.match(r"^\s*([A-Za-z0-9._-]+)\s*(?:\[[^\]]*\])?\s*@\s*(\S+)", dep)):
+                declared.setdefault(m[1].lower().replace("_", "-"), set()).add(m[2])
+    assert declared                                           # the MediaWiki importer's parser
+    scripts = sorted(root.glob("environments/linecaster-*.py"))
+    assert scripts
+    for s in scripts:
+        needs_git = []
+        for req in jobs.dependencies("0" * 40, s).requirements:
+            name, _, url = (x.strip() for x in req.partition("@"))
+            name = re.sub(r"\[.*", "", name).lower().replace("_", "-")
+            if url and name in declared:
+                assert declared[name] == {url}, (s.name, name)
+            if url.startswith("git+"):
+                needs_git.append(name)
+        assert needs_git == (["kraken"] if s.name == "linecaster-kraken.py" else []), s.name

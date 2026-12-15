@@ -158,9 +158,9 @@ _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 
 def _archive(name: str, url: str, ref: str | None, subdirectory: str | None) -> str | None:
-    """GitHub's source archive of a git source at a full commit (``.../archive/<commit>.tar.gz#subdirectory=DIR``),
-    which a Job without a git executable installs; None for a source that is not on GitHub or not at a full commit,
-    and for a package of ``GIT_HISTORY``."""
+    """GitHub's source archive of a script's git source at a full commit
+    (``.../archive/<commit>.tar.gz#subdirectory=DIR``), which a Job without a git executable installs; None for a
+    source that is not on GitHub or not at a full commit, and for a package of ``GIT_HISTORY``."""
     m = _GITHUB.match(url)
     if m is None or not ref or not _COMMIT.match(ref) or _name(name) in GIT_HISTORY:
         return None
@@ -198,15 +198,15 @@ def _source_url(name: str, src: dict, base: Path, commit: str | None, where: str
 
 def _locked_url(name: str, src: dict, base: Path, commit: str | None, where: str) -> str | None:
     """The PEP 508 URL of a package's ``source`` in a uv lock, None for an index's (``registry``) or a virtual one: a
-    git source at the commit it was locked at, as GitHub's source archive where it has one (``_archive``)."""
+    git source at the commit it was locked at. It stays a git source: the package that requires it may name the git
+    URL itself, and one package required by two different URLs does not resolve."""
     if "url" in src:
         return src["url"] + (f"#subdirectory={src['subdirectory']}" if src.get("subdirectory") else "")
     if "git" in src:
         u = urlsplit(src["git"])
         query = dict(kv.split("=", 1) for kv in u.query.split("&") if "=" in kv)
         sub = query.get("subdirectory", "").replace("%2F", "/") or None
-        url, ref = urlunsplit(u._replace(query="", fragment="")), u.fragment or None
-        return _archive(name, url, ref, sub) or _git(url, ref, sub)
+        return _git(urlunsplit(u._replace(query="", fragment="")), u.fragment or None, sub)
     for kind in ("editable", "directory", "path"):
         if kind in src:
             return _local(name, base / src[kind], commit, where)
@@ -306,9 +306,11 @@ def dependencies(commit: str | None, script: str | Path | None = None, engines: 
     * Requirements, the sources of the packages it installs (the kraken fork in linecaster-kraken, the OpenCV
       stub in linecaster-paddlex), from the script's lock (``<script>.lock``): every
       package reachable from the script's dependencies that does not come from an index, a git one at the commit it
-      was locked at. A git source on GitHub at a full commit is spelled as GitHub's source archive of that commit,
-      like linecaster's own packages, so an image without git installs it; a package whose build reads its version
-      from git history (``GIT_HISTORY``: the kraken fork) stays a git source.
+      was locked at. Such a git source needs git on the Job, so linecaster's own packages declare none but the
+      kraken fork (whose build reads its version from git history): the MediaWiki importer names its parser by the
+      repository's archive URL.
+    * A git source of the script's own at a full commit on GitHub is spelled as GitHub's source archive of that
+      commit (``_archive``), which an image without git installs; not a package of ``GIT_HISTORY``.
     * Constraints: every package reachable from the script's dependencies that the lock takes from an index, at the
       lock's version (``name==version``), so the Job resolves what the lock holds; none without a lock.
     * Overrides: the script's ``[tool.uv] override-dependencies`` (a lock that needs one to resolve: a package whose

@@ -9,8 +9,9 @@ dependencies = [
     "linecaster>=0.16,<0.17",
     # the wikitext engine: templates, parser functions and Lua modules expanded from the wiki's own pages, and the
     # wikitext parser (MIT; Lua through lupa). Pinned to a commit: the PyPI release of the same version is older code
-    # (it still needs pkg_resources)
-    "wikitextprocessor @ git+https://github.com/tatuylonen/wikitextprocessor@6f96ddf5f3466707f1869fe6618390fd77dfd109",
+    # (it still needs pkg_resources). The repository's archive at the commit, not git: a Job in an image without a
+    # git executable installs it, and a requirement spelled two ways for one package does not resolve
+    "wikitextprocessor @ https://github.com/tatuylonen/wikitextprocessor/archive/6f96ddf5f3466707f1869fe6618390fd77dfd109.tar.gz",
     "lxml>=5",
     # anchors into the source text (linecaster.conventions.anchors)
     "rapidfuzz>=3.9",
