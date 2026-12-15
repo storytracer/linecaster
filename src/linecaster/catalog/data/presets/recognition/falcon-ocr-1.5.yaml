@@ -14,7 +14,7 @@ options:
   compile: true
   cudagraph: true
   flex_attn_safe: false
-  n_pages: 1536
+  n_pages: 256
   max_in_flight: 1
 capabilities:
   unit: page

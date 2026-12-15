@@ -2,6 +2,22 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Four presets on a 24 GB GPU (2026-12-16; an aarch64 machine with a GB10 GPU, an x86_64 machine with a 20 GB Ada GPU)
+
+- **Asked by the maintainer**: can `dots-mocr`, `oxr-1.0`, `surya-ocr-2.5` and `falcon-ocr-1.5` run on an L4
+  (24 GB) instead of an A100? Each was run as released on the 20 GB Ada GPU, with nothing else on it.
+- **`dots-mocr`**: fits as it is. 56 pages read; at linecaster's default share of memory (0.8) the server keeps a
+  KV cache of 212,000 tokens, six requests of the full context at once.
+- **`surya-ocr-2.5`**: fits as it is, with the flags of the package's A100 setting (`gpu_type` `a100-80`). 10 pages
+  read, none empty; at its share of 0.85 the KV cache holds 1.05 million tokens. The package's own L4 setting
+  (32 sequences, 8,192 batched tokens instead of 104 and 16,384) is not needed.
+- **`falcon-ocr-1.5`**: as released, it stops at start-up: the library allocates its whole KV cache at once, 1,536
+  pages of 128 tokens, 22 MiB a page (22 layers, 16 heads of 64, keys and values, float32), 33 GiB. A page of OCR is
+  at most 8,192 tokens, 64 pages. With 256 pages (5.5 GiB) it runs on the Ada GPU at a peak of 8.2 GB; FlexAttention
+  needed no smaller kernel blocks there. Text with 256 and with 1,536 pages: identical on all 56 pages (aarch64);
+  256 on the two machines: identical on 10 pages.
+- **Not validated**: an L4 itself; a Job.
+
 ## Three CPU page presets, MiniCPM with its layout step, and run settings (2026-12-16; aarch64 and x86_64 machines)
 
 - **Asked by the maintainer**: a panel of the newest specialist and classical models, with every run setting in

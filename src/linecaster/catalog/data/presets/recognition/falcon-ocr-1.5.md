@@ -12,8 +12,11 @@ runs on aarch64 and x86_64 alike. `falcon-ocr` is the earlier weights on the lay
   image, direct route) gives for the same pages, so this is the service's setting as far as its output shows.
 - At most 8,192 output tokens a page (the library's default, and the service's cap); a page that used them all is
   recorded as cut off (finish reason `length`). Greedy decoding.
-- The library's defaults otherwise: float32 weights, `torch.compile`, CUDA graphs for the decode loop, a KV cache
-  of 1,536 pages of 128 tokens.
+- The library's defaults otherwise: float32 weights, `torch.compile`, CUDA graphs for the decode loop.
+- **Serving, linecaster's choice:** a KV cache of 256 pages of 128 tokens (5.5 GiB), not the library's 1,536
+  (33 GiB, allocated at start-up, more than a 24 GB GPU has). A page needs at most 64 (the model's 8,192 tokens), so
+  256 holds four pages at full length; the text is the same as with 1,536 (NOTES.md). With `max_in_flight` above 4,
+  raise it (`--set recognition.n_pages=...`).
 - One page at a time (`max_in_flight` 1): a page's text then depends only on the page. The library's engine can
   batch the pages in flight (`--set recognition.max_in_flight=16`), which reads a long run several times faster;
   a few pages in a hundred then differ in single characters from the one-at-a-time reading (NOTES.md).
@@ -21,5 +24,5 @@ runs on aarch64 and x86_64 alike. `falcon-ocr` is the earlier weights on the lay
   FlexAttention's kernel needs smaller blocks: `--set recognition.flex_attn_safe=true`.
 - The environment pins torch 2.11.0, the release the library is developed on; it does not compile on 2.13.
 
-Apache-2.0 (the weights and the library; the library's NOTICE asks for its citation). Experimental. Read on a GPU of
-an aarch64 machine only (NOTES.md); not run on HF Jobs.
+Apache-2.0 (the weights and the library; the library's NOTICE asks for its citation). Experimental. Read on the
+GPUs of an aarch64 and an x86_64 machine (Blackwell and Ada; NOTES.md); not run on HF Jobs.

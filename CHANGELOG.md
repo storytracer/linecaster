@@ -6,6 +6,12 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Changed
+
+- **`falcon-ocr-1.5` fits a 24 GB GPU (an L4)**: its KV cache is 256 pages of 128 tokens (5.5 GiB) instead of the
+  library's 1,536 (33 GiB, which it allocated at start-up and which ran out of memory on an L4). A page needs at
+  most 64. The text is unchanged: identical on 56 pages with both sizes. Its entry's hash changes.
+
 ## 0.17.2 (2026-12-16)
 
 Three page presets on the CPU (Indra OCR 1.2, Indra Tiny, LiteParse with OCRia-nano), MiniCPM-OCR with its makers'
