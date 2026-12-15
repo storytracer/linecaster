@@ -6,7 +6,9 @@ checkpoint and the prompt of each card).
 * the image RGB-converted, downscaled with LANCZOS to at most ``settings.image.max_pixels`` (sides
   ``int(w * s)``, ``int(h * s)`` with ``s = sqrt(max / (w * h))``), never upscaled, then JPEG at
   ``settings.image.jpeg_quality`` (every image, also when it fits): ``encode_jpeg``, shared with Qwen3.5;
-* ``settings.chat_template_kwargs`` with every request (thinking off).
+* ``settings.chat_template_kwargs`` with every request (thinking off);
+* a no-repeat n-gram guard where the preset names one (``NoRepeatGuard``: ``ovisocr3``, linecaster's addition, not
+  the card's).
 
 The completion is stored verbatim as the raw output. Its text is the Markdown without the picture placeholders
 the prompt asks for (``<img src="images/bbox_{left}_{top}_{right}_{bottom}.jpg" />``, the box scaled to 0-1000):
@@ -23,7 +25,7 @@ from typing import Any, ClassVar
 
 from linecaster.data.transcription import Transcription
 from linecaster.engines import blocks as B
-from linecaster.engines.chat import ChatAdapter, data_url
+from linecaster.engines.chat import ChatAdapter, NoRepeatGuard, data_url
 
 #: the extension prefix of what ``parse`` adds
 PREFIX = "ovis"
@@ -50,7 +52,7 @@ def encode_jpeg(image: bytes, max_pixels: int, quality: int) -> tuple[str, tuple
     return base64.b64encode(buf.getvalue()).decode(), img.size
 
 
-class OvisOCRAdapter(ChatAdapter):
+class OvisOCRAdapter(NoRepeatGuard, ChatAdapter):
     adapter: ClassVar[str] = "ovis-ocr"
 
     @property
@@ -72,6 +74,7 @@ class OvisOCRAdapter(ChatAdapter):
             "messages": [{"role": "user", "content": [data_url("image/jpeg", b64), {"type": "text", "text": self.prompt}]}],
             **self.sampling,
             "chat_template_kwargs": self.chat_template_kwargs,
+            **self.guard_fields(),
         }
 
     def parse(self, body: dict, backend: str | None = None) -> Transcription:
@@ -88,4 +91,4 @@ class OvisOCRAdapter(ChatAdapter):
     def settings(self) -> dict[str, Any]:
         return {**super().settings(), "prompt": self.prompt, "chat_template_kwargs": self.chat_template_kwargs,
                 "image": {"format": "jpeg", "quality": self.jpeg_quality, "max_pixels": self.max_pixels,
-                          "resize": "down only, LANCZOS"}}
+                          "resize": "down only, LANCZOS"}, **self.guard_settings()}

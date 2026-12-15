@@ -32,7 +32,8 @@ def test_request_sends_the_bytes_as_received(fmt, mode, mime):
     assert b["model"] == MODEL
     assert (b["temperature"], b["top_p"], b["max_tokens"]) == (0.0, 1.0, 8192)
     assert b["chat_template_kwargs"] == {"enable_thinking": False}
-    assert set(b) == {"model", "messages", "temperature", "top_p", "max_tokens", "chat_template_kwargs"}
+    assert set(b) == {"model", "messages", "temperature", "top_p", "max_tokens", "chat_template_kwargs",
+                      "vllm_xargs"}                                       # the no-repeat guard: linecaster's addition
 
 
 def test_unknown_image_bytes_raise():
@@ -73,3 +74,21 @@ def test_picture_and_chart_placeholders_become_regions():
     assert adapter.place(t, 2000, 1000).regions[0].box == [20.0, 36.0, 1782.0, 883.0]
     plain = adapter.parse({"choices": [{"message": {"content": "a\n\nb"}, "finish_reason": "stop"}], "usage": {}})
     assert plain.text == "a\n\nb" and plain.regions == [] and plain.source.image_width is None
+
+
+def test_the_no_repeat_guard_goes_with_every_request():
+    """linecaster's addition (the card gives none): vLLM's no-repeat n-gram guard, registered last on the command
+    line, with its parameters in every request."""
+    import io
+
+    from PIL import Image
+
+    from linecaster.engines.chat import chat_model
+
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32)).save(buf, format="PNG")
+    a = chat_model("qianfan-ocr")
+    assert a.request(buf.getvalue())["vllm_xargs"] == {"ngram_size": 35, "window_size": 128}
+    assert a.vllm_args()[-2:] == ["--logits_processors",
+                                  "vllm.model_executor.models.deepseek_ocr:NGramPerReqLogitsProcessor"]
+

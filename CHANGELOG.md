@@ -32,6 +32,16 @@ the tags; the first is `v0.1.0`.
   A score of these presets' text no longer counts markup as text. The presets' catalog hashes do not change (the
   hash covers a preset's settings, and these are its engine's reading of the answer); records written before keep
   their raw output, from which the new reading can be made again.
+- **`unlimited-ocr-2` is served by vLLM 0.35.0, no longer by its makers' SGLang build** (the maintainer's
+  decision: every vision-language preset then runs on one kind of server; vLLM has the model from 0.34.0 on). The
+  request is the card's, with vLLM's page-count guard and the card's no-repeat n-gram guard (n-gram 35, window
+  128), which linecaster brings to the server as a custom logits processor
+  (`linecaster.engines.chat.vllm_no_repeat_ngram`), since vLLM 0.35 ships none. On 56 pages read through both
+  servers the text was the same on 37 and a character or a few apart on 16 (NOTES.md); expect small differences
+  from earlier runs. No preset of the catalog uses SGLang any more; the server kind `sglang` itself stays for now.
+- **`ovisocr3` and `qianfan-ocr` get a no-repeat n-gram guard** (vLLM's, n-gram 35, window 128). It is linecaster's
+  addition, not their cards': without it a page of dot leaders was cut off by the repetition detection, with the
+  rest of the page lost. Each preset's card says why and what the values are from.
 - **`unlimited-ocr-2`: a title that names its level is read.** The model writes such a heading as
   `<BLOCK>title<LEVEL1>[…]`, and the reader took only `<BLOCK>title[…]`, so these headings were missing from the
   text. They are headings now, at the level named. The raw output always held them.
@@ -41,12 +51,6 @@ the tags; the first is `v0.1.0`.
 - **`linecaster.engines.blocks`**, for an engine whose model answers with labelled blocks or its own markup:
   `add_blocks` (blocks as regions with their lines), `html_lines` (a block of HTML as lines of text) and
   `picture_placeholders`; engine packages get them through `linecaster.engines.api`.
-- **The preset `unlimited-ocr-2-vllm`**: Unlimited-OCR-2 served by vLLM 0.35.0 (vLLM has the model from 0.34.0 on),
-  beside `unlimited-ocr-2`, which serves it with its makers' SGLang build and stays as it is. It brings the card's
-  no-repeat n-gram guard to the server as a custom logits processor
-  (`linecaster.engines.chat.vllm_no_repeat_ngram`), since vLLM 0.35 ships none. Experimental: tried on a few pages
-  on one machine (NOTES.md).
-
 ### Fixed
 
 - **A Job in an image without git installs the pipeline's dependencies.** The MediaWiki importer

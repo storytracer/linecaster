@@ -30,6 +30,28 @@ Measurements, decisions and open questions, newest first.
   `deepseek-ocr` (the first checkpoint) and `ovisocr2`, which share the adapters, on real outputs; labels the 56
   pages do not hold (the lists of labels are from these pages and the models' cards, others are classified
   `other` and counted); PaddleOCR-VL's blocks are still not read into regions (only the Markdown is cleaned).
+## Unlimited-OCR-2 moves to vLLM; a no-repeat guard for two more presets (2026-12-15; maintainer's decisions)
+
+- **`unlimited-ocr-2` is the vLLM preset now** (the entry below, with its guard), and its SGLang settings are gone
+  from the catalog. Decided by the maintainer after the comparison on 56 pages below; the reason is one kind of
+  server for every vision-language preset.
+- **SGLang's server code stays in this release**: removing a server kind changes the preset schema and the
+  command line, which is not a patch. It is tested with the old preset as a fixture (`tests/fixtures/sglang`). Its
+  removal waits for the next minor.
+- **`ovisocr3` and `qianfan-ocr` get vLLM's no-repeat n-gram guard** (n-gram 35, window 128), on the maintainer's
+  word, although their cards name none. On 56 pages before, the repetition detection had stopped 1 page of
+  `ovisocr3` and 2 of `qianfan-ocr`, each in a run of dot leaders. The values are those of the DeepSeek-OCR and
+  Unlimited-OCR cards; none were tuned here.
+- **Tried on the four pages any of the three presets had lost** (an x86_64 machine with a 20 GB Ada GPU; vLLM's
+  0.30.0 image for the two, a uv-built 0.35.0 for Unlimited-OCR-2): every page of every preset now ends with
+  `stop`. What the guard recovers differs. `qianfan-ocr`: one index page went from 1,454 to 3,023 characters; the
+  other from 295 to 481, where the model leaves the dots and then ends the page early, so most of it is still
+  missing. `ovisocr3`: its one stopped page went from 1,457 to 1,527 characters, also ended early. The pages
+  that had not looped stayed within 15 characters of their earlier length. `unlimited-ocr-2`: 2,839, 3,221, 2,497
+  and 3,970 characters.
+- **Not validated**: the guard on the other pages of a sample (whether any page is worse with it), on a Job; the
+  cost in speed; a table with many identical cells in a row, which the guard cannot write out in full.
+
 ## Unlimited-OCR-2 on vLLM, and its titles with a level (2026-12-15; an x86_64 machine with a 20 GB Ada GPU)
 
 - **Asked**: whether vLLM serves Unlimited-OCR-2, so that the one SGLang preset could go. vLLM has the model from

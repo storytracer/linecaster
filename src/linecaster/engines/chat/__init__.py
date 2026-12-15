@@ -464,6 +464,34 @@ class ChatAdapter:
         return f"<{type(self).__name__} {self.preset} ({self.model}@{(self.revision or '')[:8]})>"
 
 
+class NoRepeatGuard:
+    """For an adapter whose preset may name a no-repeat n-gram guard, as the OCR models' cards do for vLLM: a logits
+    processor registered as the server starts (``settings.logits_processor``, ``--logits_processors``, last on the
+    command line: the flag takes a list, so nothing may follow it) and its parameters with every request
+    (``settings.vllm_xargs``: ``ngram_size``, ``window_size``, ``whitelist_token_ids``). A preset without them
+    sends and registers nothing. The adapter puts ``guard_fields()`` into its request and its settings."""
+
+    @property
+    def vllm_xargs(self) -> dict[str, Any] | None:
+        x = self.config.get("vllm_xargs")
+        return None if x is None else {k: (list(v) if isinstance(v, list) else v) for k, v in x.items()}
+
+    @property
+    def logits_processor(self) -> str | None:
+        return self.config.get("logits_processor")
+
+    def guard_fields(self) -> dict[str, Any]:
+        return {} if self.vllm_xargs is None else {"vllm_xargs": self.vllm_xargs}
+
+    def guard_settings(self) -> dict[str, Any]:
+        return {} if self.vllm_xargs is None else {"vllm_xargs": self.vllm_xargs,
+                                                   "logits_processor": self.logits_processor}
+
+    def vllm_args(self, gpu_memory_utilization: float | None = None, extra: list[str] | None = None) -> list[str]:
+        args = super().vllm_args(gpu_memory_utilization, extra)
+        return args + ["--logits_processors", self.logits_processor] if self.logits_processor else args
+
+
 def text_lines(t: Transcription, annotator: int, output: int) -> Transcription:
     """``t`` with one line per text line of its raw output ``output`` (``l<i>``, no geometry), each read as it is by
     ``annotator`` and in that order."""
@@ -545,7 +573,7 @@ ADAPTERS = {
     "smoldocling": "smoldocling:SmolDoclingAdapter",
     "unlimited-ocr": "unlimited_ocr:UnlimitedOCRAdapter",
     "unlimited-ocr-2": "unlimited_ocr:UnlimitedOCR2Adapter",
-    "unlimited-ocr-2-vllm": "unlimited_ocr:UnlimitedOCR2VLLMAdapter",
+    "unlimited-ocr-2-sglang": "unlimited_ocr:UnlimitedOCR2SGLangAdapter",
 }
 
 
@@ -617,5 +645,5 @@ def chat_model(ref: str, served_name: str | None = None, catalog=None, prefer: s
     return adapter(options["adapter"])(preset, served_name=served_name).apply_overrides(overrides)
 
 
-__all__ = ["ADAPTERS", "ChatAdapter", "ChatPreset", "ENGINE", "REPAIR_DEFAULTS", "adapter", "adapters", "chat_model", "chat_presets",
+__all__ = ["ADAPTERS", "ChatAdapter", "ChatPreset", "NoRepeatGuard", "ENGINE", "REPAIR_DEFAULTS", "adapter", "adapters", "chat_model", "chat_presets",
            "png_longest", "preset_ref", "text_lines", "text_transcription"]

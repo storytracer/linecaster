@@ -17,7 +17,7 @@ PRESETS = sorted(chat_presets())
 
 
 def test_there_are_the_chat_presets():
-    assert len(PRESETS) == 25
+    assert len(PRESETS) == 24
     assert {"dots-ocr", "lightonocr-2-1b", "lightonocr-2-1b-regions", "minicpm-ocr-1.0", "unlimited-ocr-2",
             "lightonocr-3-0.8b", "lightonocr-3-4b", "lightonocr-3-0.8b-plain", "lightonocr-3-4b-plain",
             "granite-docling-v2-2b"} <= set(PRESETS)
@@ -43,7 +43,7 @@ def test_every_preset_builds_its_adapter(pid):
 
 def test_every_adapter_is_used():
     used = {catalog().preset(pid).options["adapter"] for pid in PRESETS}
-    assert used == set(ADAPTERS)
+    assert used == set(ADAPTERS) - {"unlimited-ocr-2-sglang"}       # SGLang's: no preset, kept for its server code
 
 
 @pytest.mark.parametrize("hub_id, page, regions", [
@@ -91,7 +91,7 @@ def test_blocks_take_preset_refs():
     assert RegionRecognizer("lightonai/LightOnOCR-2-1B").adapter.preset == "lightonocr-2-1b-regions"
     assert PageRecognizer("lightonai/LightOnOCR-2-1B").adapter.preset == "lightonocr-2-1b"
     serve = VLMServer("unlimited-ocr-2")
-    assert serve.server == "sglang" and serve.spec.served_name == "Unlimited-OCR-2"
+    assert serve.server == "vllm" and serve.spec.served_name == "baidu/Unlimited-OCR-2"
 
 
 def test_served_name_and_draft_come_from_the_preset():

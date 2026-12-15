@@ -4,7 +4,8 @@
 * the image bytes sent as they are, no resize and no conversion, with the media type sniffed from the
   magic bytes (JPEG, PNG, TIFF, WebP; anything else is an error): the processor
   tiles and RGB-converts itself;
-* ``settings.chat_template_kwargs`` with every request (Layout-as-Thought off).
+* ``settings.chat_template_kwargs`` with every request (Layout-as-Thought off);
+* a no-repeat n-gram guard where the preset names one (``NoRepeatGuard``: linecaster's addition, not the card's).
 
 The completion is stored verbatim as the raw output. Its text is the Markdown without the placeholders the model
 writes for pictures and charts (``![image](<box>[[<COORD_x1>, <COORD_y1>, <COORD_x2>, <COORD_y2>]]</box>)``, the box
@@ -19,7 +20,7 @@ from typing import Any, ClassVar
 
 from linecaster.data.transcription import Transcription
 from linecaster.engines import blocks as B
-from linecaster.engines.chat import ChatAdapter
+from linecaster.engines.chat import ChatAdapter, NoRepeatGuard
 
 #: the extension prefix of what ``parse`` adds
 PREFIX = "qianfan"
@@ -50,7 +51,7 @@ def sniff_mime(raw: bytes) -> str:
     raise ValueError(f"unrecognized image magic bytes: {raw[:8]!r}")
 
 
-class QianfanOCRAdapter(ChatAdapter):
+class QianfanOCRAdapter(NoRepeatGuard, ChatAdapter):
     adapter: ClassVar[str] = "qianfan-ocr"
 
     @property
@@ -70,6 +71,7 @@ class QianfanOCRAdapter(ChatAdapter):
             ]}],
             **self.sampling,
             "chat_template_kwargs": self.chat_template_kwargs,
+            **self.guard_fields(),
         }
 
     def parse(self, body: dict, backend: str | None = None) -> Transcription:
@@ -85,4 +87,4 @@ class QianfanOCRAdapter(ChatAdapter):
 
     def settings(self) -> dict[str, Any]:
         return {**super().settings(), "prompt": self.prompt, "chat_template_kwargs": self.chat_template_kwargs,
-                "image": {"resize": None, "bytes": "as received, media type sniffed"}}
+                "image": {"resize": None, "bytes": "as received, media type sniffed"}, **self.guard_settings()}

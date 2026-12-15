@@ -16,6 +16,10 @@ settings:
   prompt: Parse this document to Markdown.
   chat_template_kwargs:
     enable_thinking: false
+  vllm_xargs:
+    ngram_size: 35
+    window_size: 128
+  logits_processor: vllm.model_executor.models.deepseek_ocr:NGramPerReqLogitsProcessor
 serve:
   server: vllm
   flags:

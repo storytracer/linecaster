@@ -1,26 +1,26 @@
-"""Adapters ``unlimited-ocr`` (baidu/Unlimited-OCR on vLLM), ``unlimited-ocr-2`` (baidu/Unlimited-OCR-2 on SGLang)
-and ``unlimited-ocr-2-vllm`` (the same model on vLLM); presets of the same names.
+"""Adapters ``unlimited-ocr`` (baidu/Unlimited-OCR) and ``unlimited-ocr-2`` (baidu/Unlimited-OCR-2), both on vLLM
+(presets of the same names), and ``unlimited-ocr-2-sglang``, the request of the makers' SGLang build, which no preset
+of the catalog uses (it is what the SGLang server code is tested with).
 
 **Unlimited-OCR**: the ``dots`` request (image at full resolution, passthrough, then the prompt), the card's
 no-repeat n-gram guard per request (``settings.vllm_xargs``) and its logits processor at boot, last on the
 command line (``settings.logits_processor``).
 
-**Unlimited-OCR-2 on SGLang**, as its makers serve it: the preset's ``serve`` block starts Baidu's patched SGLang (its wheel
-from the model repo at the pinned revision, installed first, ``server_packages``) without ``--revision``
-(``revision_flag: false``; the serve block checks the default branch against the pin instead). Request: the
-image (passthrough), then the prompt; ``**sampling``; ``images_config``; the card's n-gram guard as an SGLang
-custom logit processor (``settings.custom_logit_processor``: ``DeepseekOCRNoRepeatNGramLogitProcessor.to_str()``,
-JSON of the class's dill pickle by reference, so no SGLang import here) with ``settings.custom_params``.
+**Unlimited-OCR-2** (``unlimited-ocr-2``): the ``dots`` request, its text part the prompt with the page marker and
+the image token written out (``<PAGE><image>Multi page parsing.``: vLLM refuses a request without one
+``<PAGE><image>`` per page), and vLLM's page-count guard, registered at boot with its parameters per request
+(``settings.vllm_xargs``). vLLM 0.35 ships no no-repeat n-gram guard (the one of its DeepSeek-OCR support went with
+Model Runner V1), so the adapter brings one of the same rule (``linecaster.engines.chat.vllm_no_repeat_ngram``, a
+custom logits processor of vLLM's interface): ``serve_setup`` writes it into a folder on the server's ``PYTHONPATH``
+as the server starts, ``settings.logits_processors`` names it after the page-count guard, and the card's
+``ngram_size`` and ``window_size`` go with every request.
 
-**Unlimited-OCR-2 on vLLM** (``unlimited-ocr-2-vllm``): the ``dots`` request, its text part the prompt with the page
-marker and the image token written out (``<PAGE><image>Multi page parsing.``: vLLM refuses a request without one
-``<PAGE><image>`` per page), and vLLM's page-count guard, registered at boot (``settings.logits_processor``) with
-its parameters per request (``settings.vllm_xargs``). vLLM 0.35 ships no no-repeat n-gram guard (the one of its
-DeepSeek-OCR support went with Model Runner V1), so the adapter brings one of the same rule
-(``linecaster.engines.chat.vllm_no_repeat_ngram``, a custom logits processor of vLLM's interface): ``serve_setup``
-writes it into a folder on the server's ``PYTHONPATH`` as the server starts, ``settings.logits_processors`` names
-it after the page-count guard, and the card's ``ngram_size`` and ``window_size`` go with every request. The answer
-is read as SGLang's.
+**Unlimited-OCR-2 on SGLang** (``unlimited-ocr-2-sglang``): a ``serve`` block that starts Baidu's patched SGLang (its
+wheel from the model repo at the pinned revision, installed first, ``server_packages``) without ``--revision``
+(``revision_flag: false``; the serve block checks the default branch against the pin instead). Request: the image
+(passthrough), then the prompt; ``**sampling``; ``images_config``; the card's n-gram guard as an SGLang custom logit
+processor (``settings.custom_logit_processor``: ``DeepseekOCRNoRepeatNGramLogitProcessor.to_str()``, JSON of the
+class's dill pickle by reference, so no SGLang import here) with ``settings.custom_params``.
 
 Unlimited-OCR-2 answers with layout blocks, ``<BLOCK>label[x1, y1, x2, y2]<FORK>content`` after a ``<PAGE>`` marker,
 stored verbatim as the raw output and read into the transcription by linecaster's HTML importer (``read_blocks``):
@@ -101,8 +101,8 @@ class UnlimitedOCRAdapter(DotsAdapter):
                 "logits_processor": self.logits_processor}
 
 
-class UnlimitedOCR2Adapter(UnlimitedOCRAdapter):
-    adapter: ClassVar[str] = "unlimited-ocr-2"
+class UnlimitedOCR2SGLangAdapter(UnlimitedOCRAdapter):
+    adapter: ClassVar[str] = "unlimited-ocr-2-sglang"
 
     @property
     def images_config(self) -> dict[str, Any]:
@@ -155,8 +155,8 @@ def no_repeat_setup() -> str:
     ])
 
 
-class UnlimitedOCR2VLLMAdapter(UnlimitedOCRAdapter):
-    adapter: ClassVar[str] = "unlimited-ocr-2-vllm"
+class UnlimitedOCR2Adapter(UnlimitedOCRAdapter):
+    adapter: ClassVar[str] = "unlimited-ocr-2"
 
     @property
     def logits_processors(self) -> list[str]:
@@ -180,7 +180,8 @@ class UnlimitedOCR2VLLMAdapter(UnlimitedOCRAdapter):
         return {**s, "logits_processors": self.logits_processors}
 
     def parse(self, body: dict, backend: str | None = None) -> Transcription:
-        """As ``UnlimitedOCR2Adapter.parse``: the layout blocks read by linecaster's HTML importer."""
+        """The completion's layout blocks read by linecaster's HTML importer (``read_blocks``); a completion without
+        any one line per text line."""
         t = self.begin(body, backend)
         if not read_blocks(t.outputs[0].content, t, 0):
             text_lines(t, 0, 0)

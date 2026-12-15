@@ -61,7 +61,7 @@ def recognize(server, **overrides):
 
 def test_on_by_default_where_the_server_takes_it_and_the_field_goes_with_every_request():
     """Every preset served by vLLM 0.17.0 or later sends the defaults with its first request and every repair; a preset
-    on SGLang sends nothing; ``false`` turns it off, ``true`` is the default and no override."""
+    on SGLang (none in the catalog: a fixture) sends nothing; ``false`` turns it off, ``true`` is the default and no override."""
     from linecaster.engines.chat import chat_presets
     from linecaster.catalog.registry import catalog
 
@@ -77,7 +77,7 @@ def test_on_by_default_where_the_server_takes_it_and_the_field_goes_with_every_r
     assert off.request(image(STOPS)).keys() == body.keys() - {"repetition_detection"}
     assert off.overrides == {"repetition_detection": None} and "repetition_detection" not in off.settings()["sampling"]
     assert chat_model(PRESET).apply_overrides({"repetition_detection": True}).overrides == {}
-    assert "repetition_detection" not in chat_model("unlimited-ocr-2").sampling
+    assert "repetition_detection" not in sglang_model().sampling
 
 
 def test_fields_over_the_defaults_and_bad_values_refused():
@@ -97,7 +97,7 @@ def test_refused_where_the_server_would_ignore_the_field():
     """vLLM before 0.17.0 and SGLang (like any server that does not know a field) would ignore it: refused, also when a
     preset sets it."""
     with pytest.raises(PipelineConfigError, match=r"needs vLLM 0\.17\.0 or later; the preset's server is sglang"):
-        chat_model("unlimited-ocr-2").apply_overrides({"repetition_detection": True})
+        sglang_model().apply_overrides({"repetition_detection": True})
     a = chat_model(PRESET)
     old = type(a)(replace(_preset(a), serve={**_preset(a).serve, "version": "0.16.0"}))
     with pytest.raises(PipelineConfigError, match="vllm 0.16.0"):
@@ -169,3 +169,14 @@ def test_transcribe_vlm_turns_it_off_with_a_flag_and_takes_fields(tmp_path: Path
     assert sets("--set", "recognition.repetition_detection.min_count=12") == {"repetition_detection.min_count": 12}
     assert sets("--set", "recognition.repetition_detection=true", "--no-repetition-detection") == {
         "repetition_detection": True}                                      # --set wins
+
+
+def sglang_model():
+    """The SGLang preset Unlimited-OCR-2 had up to 0.16.5 (a fixture, ``tests/fixtures/sglang``): no preset of the
+    catalog is served by SGLang, and its server code is tested with this one."""
+    from pathlib import Path
+
+    from linecaster.catalog.registry import CORE, Catalog
+
+    return chat_model("unlimited-ocr-2-sglang",
+                      catalog=Catalog([CORE, Path(__file__).resolve().parents[2] / "fixtures" / "sglang"]))
