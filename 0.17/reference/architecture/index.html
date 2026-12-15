@@ -1851,8 +1851,8 @@ number of tasks or the backend.</p>
 <h2 id="engines">Engines<a class="headerlink" href="#engines" title="Permanent link">&para;</a></h2>
 <p>An engine is a class with a versioned id (<a href="../catalog/#engines">catalog</a>). Engine packages live in
 <code>engines/&lt;engine&gt;/</code>, each its own package: <code>linecaster-kraken</code>, <code>linecaster-paddlex</code>, <code>linecaster-tesseract</code>, the
-page engines' <code>linecaster-indra</code>, <code>linecaster-surya</code>, <code>linecaster-glmocr</code>, <code>linecaster-falcon</code> and
-<code>linecaster-services</code> (the clients of Falcon-OCR's and OXR's services), and the importer <code>linecaster-mediawiki</code> (MediaWiki wikitext through wikitextprocessor). An
+page engines' <code>linecaster-indra</code>, <code>linecaster-indra2</code> (indra-ocr 1.3 and its model variants),
+<code>linecaster-liteparse</code>, <code>linecaster-surya</code>, <code>linecaster-glmocr</code>, <code>linecaster-falcon</code> and <code>linecaster-services</code> (the clients of Falcon-OCR's and OXR's services), and the importer <code>linecaster-mediawiki</code> (MediaWiki wikitext through wikitextprocessor). An
 engine class (<code>&lt;Provider&gt;&lt;Step&gt;Engine</code>) has <code>engine_id</code> (the entry point's name in <code>linecaster.engines</code>), <code>step</code>,
 <code>capabilities</code> (unit, produces), an <code>Options</code> model (its keyword arguments; a preset's <code>weights</code> besides), <code>load()</code>
 and <code>__call__(image, transcription, **params) -&gt; Transcription</code> (the page image as an RGB array, or the image file's
@@ -2060,7 +2060,7 @@ in <code>tests/test_scripts.py</code> (<code>TORCH</code>), so it changes only o
 <td>its own, with torchvision 0.26.0: <code>falcon-perception</code> compiles its model with <code>torch.compile</code> on the release it is developed on (its lock), and not on 2.13</td>
 </tr>
 <tr>
-<td><code>environments/linecaster-pipeline.py</code>, <code>linecaster-tesseract.py</code>, <code>linecaster-indra.py</code>, <code>linecaster-services.py</code>, <code>linecaster-dinglehopper.py</code>, <code>linecaster-omnidocbench.py</code>, <code>linecaster-wordrecall.py</code>, <code>tests/test_line_recognizers.py</code>, linecaster's own (<code>uv.lock</code>)</td>
+<td><code>environments/linecaster-pipeline.py</code>, <code>linecaster-tesseract.py</code>, <code>linecaster-indra.py</code>, <code>linecaster-indra2.py</code>, <code>linecaster-liteparse.py</code>, <code>linecaster-services.py</code>, <code>linecaster-dinglehopper.py</code>, <code>linecaster-omnidocbench.py</code>, <code>linecaster-wordrecall.py</code>, <code>tests/test_line_recognizers.py</code>, linecaster's own (<code>uv.lock</code>)</td>
 <td>none</td>
 <td>nothing there needs it</td>
 </tr>

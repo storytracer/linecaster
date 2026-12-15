@@ -76,6 +76,9 @@
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/engines/indra.recognition.v1/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/engines/indra.recognition.v2/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/engines/kraken.recognition.page.v1/</loc>
       </url>
       <url>
@@ -83,6 +86,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/engines/layout.single-region.v1/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/engines/liteparse.recognition.v1/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/engines/oxr.recognition.v1/</loc>
@@ -157,6 +163,9 @@
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/indra-ocr/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/indra-tiny/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/kraken-blla/</loc>
       </url>
       <url>
@@ -188,6 +197,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/ocr-decision-0.8b/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/ocria-nano/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/models/olmocr-2-7b-1025-fp8/</loc>
@@ -547,7 +559,13 @@
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/granite-docling-v2-2b/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/indra-ocr-1.2/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/indra-ocr/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/indra-tiny/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/kraken-ppocrv6-medium-blla/</loc>
@@ -578,6 +596,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/lightonocr-3-4b/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/liteparse-ocria-nano/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/presets/recognition/minicpm-ocr-1.0/</loc>
@@ -707,6 +728,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/recipes/kraken-ppocrv6-medium-doclayoutv4/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.17/catalog/recipes/minicpm-ocr-1.0-doclayoutv3/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.17/catalog/recipes/omnidocbench-suite-cdm/</loc>

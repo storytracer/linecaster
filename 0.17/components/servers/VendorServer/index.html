@@ -1502,7 +1502,8 @@
   model pin is downloaded there first (every pinned file checked); then <code>command</code>, the image's entrypoint,
   starts the service, ready once every <code>health</code> URL has answered 200, in order.</li>
 </ul>
-<p>The service runs in its own process group with the preset's <code>env</code>, without the pipeline's environment
+<p>The service runs in its own process group with the preset's <code>env</code> (vLLM also with
+<code>VLLM_USE_FLASHINFER_SAMPLER=0</code>, unless it is set: <code>flashinfer_env</code>), without the pipeline's environment
 (<code>PIPELINE_ENV</code>, and this interpreter's <code>bin</code> off <code>PATH</code>), so the image's own Pythons and servers run as
 the image has them. A service that exits or is not ready within <code>boot_timeout</code> fails the task
 (<code>ServerError</code>). Its kind is <code>server</code> and its unit <code>any</code>: it touches no part. It goes <strong>last</strong> in the
