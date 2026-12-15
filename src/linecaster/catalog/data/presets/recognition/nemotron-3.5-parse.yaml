@@ -44,8 +44,6 @@ serve:
   - --no-enable-prefix-caching
   - --limit-mm-per-prompt
   - '{"image": 1}'
-  - --attention-config
-  - '{"flash_attn_version": 3}'
 capabilities:
   unit: page
   produces:

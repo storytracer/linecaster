@@ -2,6 +2,24 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Nemotron 3.5 Parse without FlashAttention 3 (2026-12-15; an x86_64 machine with a 20 GB Ada GPU)
+
+- **Decided by the maintainer**: the preset moves to an L4; under the rule that serving is linecaster's, the card's
+  `--attention-config '{"flash_attn_version": 3}'` (a Hopper kernel) goes, everything that shapes the text stays.
+- **What else tied it to Hopper**: nothing. The model repo's plugin patches FlashAttention 3's ahead-of-time
+  scheduler (a workaround for a mis-sized schedule in vLLM), which acts only where that backend runs, and turns on
+  one-token MTP independently of the attention backend. On the Ada GPU the server started with vLLM 0.30.0 and
+  FlashAttention (2), and logged "one-token MTP enabled by default".
+- **56 pages against the earlier smoke on an H200 with FlashAttention 3** (same preset otherwise, the same
+  completions' raw outputs compared): 10 completions identical; without the box and class tokens, 39 texts
+  identical, the other 17 at a median similarity of 0.9986 (lowest 0.9727), mostly a space or a character
+  (`x` read as `⨉`); block classes in the same order on 51 pages; every page ended with `stop`.
+- **Run to run on the Ada GPU**, the same preset twice: 20 completions identical, 43 texts identical. The change of
+  kernel and GPU moves the text about as much as running again does.
+- **Speed**: the 56 pages in about 33 s from first to last answer on the Ada GPU, 43 s in the H200 Job (which also
+  read its pages from a bucket); per-request times are not comparable (many requests in flight).
+- **Not validated**: an L4 itself (the Ada GPU here has 20 GB), a Job, more pages.
+
 ## Six page presets left the model's markup in the text (2026-12-15; parsed on an x86_64 machine)
 
 - **Reported from an evaluation**: the text of six page presets held the model's own output format, so a score

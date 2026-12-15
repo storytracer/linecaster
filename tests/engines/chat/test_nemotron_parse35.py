@@ -38,14 +38,16 @@ def test_request_is_prompt_then_full_size_png_with_card_sampling():
                       "skip_special_tokens"}
 
 
-def test_serve_args_match_the_card():
+def test_serve_args_match_the_card_but_for_the_attention_kernel():
+    """The card's flags, without its FlashAttention 3 attention config: the kernel is a serving choice, vLLM's
+    default runs on Ada GPUs too."""
     args = chat_model("nemotron-3.5-parse").vllm_args(0.8)
     assert args[:2] == ["--revision", REV]
     expect = ["--max-model-len", "16384", "--trust-remote-code", "--dtype", "bfloat16",
               "--distributed-executor-backend", "uni", "--max-num-seqs", "192", "--max-num-batched-tokens",
-              "16384", "--no-enable-prefix-caching", "--limit-mm-per-prompt", '{"image": 1}',
-              "--attention-config", '{"flash_attn_version": 3}']
+              "16384", "--no-enable-prefix-caching", "--limit-mm-per-prompt", '{"image": 1}']
     assert args[2:2 + len(expect)] == expect and args[-2:] == ["--gpu-memory-utilization", "0.8"]
+    assert "--attention-config" not in args
     # context: worst-case image tokens + output + prompt fit
     assert (2048 // 16) * ((1664 // 16) // 4) + 1 + 8744 + 64 <= 16384
 

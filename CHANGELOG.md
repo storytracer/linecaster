@@ -6,6 +6,14 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Changed outputs
+
+- **`nemotron-3.5-parse` runs on vLLM's default attention backend, no longer on FlashAttention 3**, so it runs on Ada
+  GPUs (L4) as well as Hopper. The maintainer's rule: what shapes the text comes from the model's makers (prompt,
+  decoding, image size, the plugin and its MTP, all unchanged); the attention kernel is a serving choice. On
+  linecaster's test pages the text differs from the Hopper setup by about as much as two runs on one GPU differ
+  (NOTES.md).
+
 ## 0.17.0 (2026-12-15)
 
 The systems of a panel as their makers ship them: Tesseract and kraken on the whole page with their own
