@@ -101,7 +101,7 @@ number of tasks or the backend.
   `linecaster.page/6`) and vLLM-shaped `/metrics` (the gauges saturate reads). A `Served` client asks a server that
   already answers for its `protocol` when it warms up and refuses one that names another format or none
   (`ServerError`): both sides run the same linecaster version. Built-in engines are not served: they run in the pipeline's process.
-- **VLMs** run behind OpenAI-compatible servers (vLLM, SGLang, hosted endpoints): `PageRecognizer` and
+- **VLMs** run behind OpenAI-compatible servers (vLLM, hosted endpoints): `PageRecognizer` and
   `RegionRecognizer` on the `Chat` backend, on `/v1/chat/completions`, served only. `PageRecognizer` also runs a
   **page engine** (an engine whose unit is the page) on the `Served` backend, hosted by its package's server: a
   vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
@@ -110,11 +110,11 @@ number of tasks or the backend.
   `linecaster.engines.chat.ADAPTERS` (its code: the request, the parsing; `chat_model(<preset>)`).
 - **Servers inside a task**: every task starts its own. The server components `EngineServer` (`linecaster serve`,
   one for each engine package the task's presets need, started with `uv run --script` from the package's
-  environment) and `VLMServer` (vLLM or SGLang) are added by the pipeline templates and by `Pipeline`, never listed
+  environment) and `VLMServer` (vLLM) are added by the pipeline templates and by `Pipeline`, never listed
   by hand. They are the last items of a stage's list: datatrove chains generators, and only the last one lives
   until every page is written. When a task starts, each server reserves a free loopback port
   (`linecaster.execution.servers.point_to_servers`): `linecaster serve` is handed the bound socket, so the port is
-  its own from then on; vLLM and SGLang get a port number that a lock file keeps other linecaster tasks off (in a
+  its own from then on; vLLM gets a port number that a lock file keeps other linecaster tasks off (in a
   container, `linecaster.components.servers.container`, as on the machine: the container uses the host's network
   and is named after its port). The
   task's `Served` and `Chat` backends, built without an endpoint, are then pointed to those ports. A server runs

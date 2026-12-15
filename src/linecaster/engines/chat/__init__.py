@@ -1,9 +1,9 @@
-"""Chat-VLM adapters: page and region recognition by VLMs behind an OpenAI-compatible chat endpoint (vLLM,
-SGLang, ...), configured by catalog presets (``docs/reference/catalog.md``).
+"""Chat-VLM adapters: page and region recognition by VLMs behind an OpenAI-compatible chat endpoint (vLLM, a
+hosted endpoint), configured by catalog presets (``docs/reference/catalog.md``).
 
 Everything about a model that is data lives in its preset (``linecaster/catalog/data/presets/<step>/<id>.yaml``,
 ``engine: chat.v1``): the model pin, the served name, sampling, prompts, page size, region padding, the
-server (vLLM or SGLang), its version, flags, environment and packages, the HF Jobs image it was validated
+server (vLLM), its version, flags, environment and packages, the HF Jobs image it was validated
 with. What stays code is the **adapter** the preset names (``options.adapter``): how a page image
 becomes a ``/chat/completions`` request, how the completion becomes a ``Transcription`` (its annotator, the
 completion as its raw output, and what was parsed from it: text-only lines for most), which regions are read and
@@ -32,8 +32,6 @@ from linecaster.errors import CatalogError, PipelineConfigError, ServerError
 
 #: the engine of chat presets
 ENGINE = "chat.v1"
-#: files ``check_default_branch`` ignores by default
-PIN_IGNORE = ("README.md", ".gitattributes")
 #: the repair pass's settings where a preset's ``settings.repair`` does not give them: off, and temperature 0.1 (the
 #: repair temperature of the reference procedure, uv-scripts/ocr ``lighton-ocr3-saturate.py`` at e2b0aa5,
 #: ``SERVING["repair_temperature"]``)
@@ -97,12 +95,10 @@ class ChatAdapter:
       hosts it under (``options.served_name``, default the Hub id);
     * ``sampling``, ``prompt``, ``page_longest`` (the page size the model expects, longest side in px; also
       the scale ``RegionRecognizer`` cuts regions at), ``region_pad`` and the adapter's own ``settings``;
-    * ``server`` (``vllm`` or ``sglang``), ``server_version``, ``job_image``, ``serve_args`` (the server's
-      flags after the model, not port/host) and ``server_env`` from the ``serve`` block;
-    * ``revision_flag`` (pass ``--revision``; ``False`` for a server that must load the default branch, which
-      the serve block then checks file by file against the pin, ``pin_ignore`` aside) and
-      ``server_packages`` (installed into the server's Python first) from the serve block or, until the
-      serve schema has them, ``options``.
+    * ``server`` (``vllm``), ``server_version``, ``job_image``, ``serve_args`` (the server's flags after the model,
+      not port/host) and ``server_env`` from the ``serve`` block;
+    * ``server_packages`` (installed into the server's Python first) from the serve block or, until the serve
+      schema has them, ``options``.
 
     A run may set the options of ``Options`` over the preset's settings (``chat_model(..., overrides=...)``,
     ``--set recognition.<option>=<value>``): ``max_tokens``, ``temperature`` and ``top_p`` replace the preset's
@@ -117,8 +113,8 @@ class ChatAdapter:
     counted (stat ``finish_repetition``) and never repaired. **On by default** wherever the preset's server takes it
     (vLLM 0.17.0 and later, by the preset's ``serve.version``: ``takes_repetition_detection``), with linecaster's
     defaults, unless the preset's settings or the run set it: ``false`` turns it off, ``true`` gives the defaults,
-    ``repetition_detection.<field>=<value>`` sets one field over the preset's (or the defaults). An older vLLM, SGLang
-    or another server would ignore the field silently: there it is off by default, and asking for it is refused
+    ``repetition_detection.<field>=<value>`` sets one field over the preset's (or the defaults). An older vLLM or
+    another server would ignore the field silently: there it is off by default, and asking for it is refused
     (``PipelineConfigError``). The setting in effect is in the step's settings and, while on, in the adapter's record
     (``to_dict()``) and so in ``pipeline_sha256``.
 
@@ -188,8 +184,6 @@ class ChatAdapter:
         def server_option(key, default):
             return serve[key] if key in serve else self.options.get(key, default)
 
-        self.revision_flag: bool = bool(server_option("revision_flag", True))
-        self.pin_ignore: tuple[str, ...] = tuple(server_option("pin_ignore", PIN_IGNORE))
         self._server_packages = [list(a) for a in server_option("server_packages", [])]
         self.served_name = served_name or self.options.get("served_name") or self.model
         self.repair: dict[str, Any] = {**REPAIR_DEFAULTS, **(self.config.get("repair") or {})}
@@ -296,9 +290,8 @@ class ChatAdapter:
         return None
 
     def served_context(self) -> int | None:
-        """The context the preset's server flags give the model (``--max-model-len``, vLLM; ``--context-length``,
-        SGLang), or ``None``."""
-        for flag in ("--max-model-len", "--context-length"):
+        """The context the preset's server flags give the model (vLLM's ``--max-model-len``), or ``None``."""
+        for flag in ("--max-model-len",):
             value = self.flag(flag)
             if value is not None:
                 try:
@@ -385,17 +378,11 @@ class ChatAdapter:
     def vllm_args(self, gpu_memory_utilization: float | None = None, extra: list[str] | None = None) -> list[str]:
         """``vllm serve`` arguments after the model id: the revision, the preset's flags, and overrides."""
         if self.server != "vllm":
-            name = {"sglang": "SGLang"}.get(self.server, self.server)
-            raise PipelineConfigError(f"{self.model} has no vLLM support; it runs on {name} ({self.server}_args)")
+            raise PipelineConfigError(f"{self.model}: its preset's server is {self.server!r}, not vllm")
         return self._server_args("--gpu-memory-utilization", gpu_memory_utilization, extra)
 
-    def sglang_args(self, mem_fraction_static: float | None = None, extra: list[str] | None = None) -> list[str]:
-        """``sglang.launch_server`` arguments after ``--model-path <model>``: the revision, the preset's flags,
-        and overrides (``--mem-fraction-static`` is SGLang's share of GPU memory)."""
-        return self._server_args("--mem-fraction-static", mem_fraction_static, extra)
-
     def _server_args(self, memory_flag: str, memory: float | None, extra: list[str] | None) -> list[str]:
-        args = ["--revision", self.revision] if self.revision and self.revision_flag else []
+        args = ["--revision", self.revision] if self.revision else []
         if self.served_name != self.model:
             args += ["--served-model-name", self.served_name]
         args += list(self.serve_args)
@@ -573,7 +560,6 @@ ADAPTERS = {
     "smoldocling": "smoldocling:SmolDoclingAdapter",
     "unlimited-ocr": "unlimited_ocr:UnlimitedOCRAdapter",
     "unlimited-ocr-2": "unlimited_ocr:UnlimitedOCR2Adapter",
-    "unlimited-ocr-2-sglang": "unlimited_ocr:UnlimitedOCR2SGLangAdapter",
 }
 
 

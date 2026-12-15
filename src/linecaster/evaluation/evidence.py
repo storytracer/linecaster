@@ -61,7 +61,7 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
             metrics[f"role_{key}_{role}"] = {"value": r[key], "n": result["pages_scored"]}
     matching = benchmark.elements.lane if benchmark.element_metrics else None
     software = {k: v for k, v in (record.get("software") or {}).get("packages", {}).items()
-                if k in ("vllm", "sglang", "linecaster-kraken", "linecaster-paddlex", "torch")}
+                if k in ("vllm", "linecaster-kraken", "linecaster-paddlex", "torch")}
     return Evidence3.model_validate({
         "schema": "linecaster.evidence/3", "preset": entry_id(preset) if preset else None,
         "recipe": recipe.get("ref") if recipe else None, "sha256": subject_sha, "context": context,

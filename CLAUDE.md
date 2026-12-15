@@ -118,7 +118,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   (`tests/test_scripts.py`). Downstream projects' scripts then run the same templates, and tests and the docs build
   them without any engine.
 - **Every engine of an engine package runs behind a server; the pipeline's process holds no model.** Each task
-  starts `linecaster serve` once for each engine package its presets need, and vLLM or SGLang for a vision-language
+  starts `linecaster serve` once for each engine package its presets need, and vLLM for a vision-language
   model; built-in engines (the rule-based steps, the single-region layout, importers) run in the pipeline's
   process. OCR libraries pin versions that conflict, so only separate processes let any presets combine, and served
   runs measured faster than in-process ones (NOTES.md).

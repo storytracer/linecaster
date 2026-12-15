@@ -1,4 +1,4 @@
-"""``Chat``: a chat preset's VLM behind an OpenAI-compatible server (vLLM, SGLang, a hosted endpoint), reached
+"""``Chat``: a chat preset's VLM behind an OpenAI-compatible server (vLLM, a hosted endpoint), reached
 through saturate on ``/chat/completions``."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from linecaster.backends.served import check_secrets, request_headers
 class Chat:
     """Runs a chat preset's VLM (engine ``chat.v1``) behind an OpenAI-compatible server, reached through saturate.
 
-    The server is vLLM, SGLang or a hosted endpoint, on ``/chat/completions``. The preset's adapter
+    The server is vLLM or a hosted endpoint, on ``/chat/completions``. The preset's adapter
     (``linecaster.engines.chat``) builds each request and parses each completion; saturate keeps a window of requests
     in flight, adapted to the server's queue gauges and 429s. Secrets are read in the task, when the block's client
     opens (``warm_up()`` reads them first); a key given as text is refused (``PipelineConfigError``).

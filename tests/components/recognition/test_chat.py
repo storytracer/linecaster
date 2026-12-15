@@ -290,7 +290,6 @@ def test_vllm_starts_without_flashinfers_sampler_on_every_machine(monkeypatch, t
     monkeypatch.setenv(FLASHINFER_SAMPLER, "1")                    # set already: left as it is
     assert component.flashinfer_env() == {} and component.launch_command() == component.command()
     monkeypatch.delenv(FLASHINFER_SAMPLER)
-    assert VLMServer(sglang_model()).flashinfer_env() == {}                   # SGLang: not vLLM's variable
 
 
 def test_a_server_compiles_with_as_many_compilers_as_the_memory_allows(monkeypatch):
@@ -305,13 +304,3 @@ def test_a_server_compiles_with_as_many_compilers_as_the_memory_allows(monkeypat
     monkeypatch.setenv("MAX_JOBS", "2")
     assert component.compile_env() == {}
 
-
-def sglang_model():
-    """The SGLang preset Unlimited-OCR-2 had up to 0.16.5 (a fixture, ``tests/fixtures/sglang``): no preset of the
-    catalog is served by SGLang, and its server code is tested with this one."""
-    from pathlib import Path
-
-    from linecaster.catalog.registry import CORE, Catalog
-
-    return chat_model("unlimited-ocr-2-sglang",
-                      catalog=Catalog([CORE, Path(__file__).resolve().parents[2] / "fixtures" / "sglang"]))

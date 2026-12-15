@@ -1,6 +1,5 @@
 """Adapters ``unlimited-ocr`` (baidu/Unlimited-OCR) and ``unlimited-ocr-2`` (baidu/Unlimited-OCR-2), both on vLLM
-(presets of the same names), and ``unlimited-ocr-2-sglang``, the request of the makers' SGLang build, which no preset
-of the catalog uses (it is what the SGLang server code is tested with).
+(presets of the same names).
 
 **Unlimited-OCR**: the ``dots`` request (image at full resolution, passthrough, then the prompt), the card's
 no-repeat n-gram guard per request (``settings.vllm_xargs``) and its logits processor at boot, last on the
@@ -14,13 +13,6 @@ Model Runner V1), so the adapter brings one of the same rule (``linecaster.engin
 custom logits processor of vLLM's interface): ``serve_setup`` writes it into a folder on the server's ``PYTHONPATH``
 as the server starts, ``settings.logits_processors`` names it after the page-count guard, and the card's
 ``ngram_size`` and ``window_size`` go with every request.
-
-**Unlimited-OCR-2 on SGLang** (``unlimited-ocr-2-sglang``): a ``serve`` block that starts Baidu's patched SGLang (its
-wheel from the model repo at the pinned revision, installed first, ``server_packages``) without ``--revision``
-(``revision_flag: false``; the serve block checks the default branch against the pin instead). Request: the image
-(passthrough), then the prompt; ``**sampling``; ``images_config``; the card's n-gram guard as an SGLang custom logit
-processor (``settings.custom_logit_processor``: ``DeepseekOCRNoRepeatNGramLogitProcessor.to_str()``, JSON of the
-class's dill pickle by reference, so no SGLang import here) with ``settings.custom_params``.
 
 Unlimited-OCR-2 answers with layout blocks, ``<BLOCK>label[x1, y1, x2, y2]<FORK>content`` after a ``<PAGE>`` marker,
 stored verbatim as the raw output and read into the transcription by linecaster's HTML importer (``read_blocks``):
@@ -42,7 +34,7 @@ from typing import Any, ClassVar
 from linecaster.data import Transcription
 from linecaster.errors import ServerError
 from linecaster.engines.chat import text_lines
-from linecaster.engines.chat.dots import PASSTHROUGH, DotsAdapter
+from linecaster.engines.chat.dots import DotsAdapter
 
 #: one layout block: its label, its box (0 to 1000), its content up to the next block or page marker
 #: (a title may name its level, ``title<LEVEL1>``)
@@ -99,41 +91,6 @@ class UnlimitedOCRAdapter(DotsAdapter):
     def settings(self) -> dict[str, Any]:
         return {**super().settings(), "vllm_xargs": dict(self.config["vllm_xargs"]),
                 "logits_processor": self.logits_processor}
-
-
-class UnlimitedOCR2SGLangAdapter(UnlimitedOCRAdapter):
-    adapter: ClassVar[str] = "unlimited-ocr-2-sglang"
-
-    @property
-    def images_config(self) -> dict[str, Any]:
-        return dict(self.config["images_config"])
-
-    @property
-    def custom_params(self) -> dict[str, Any]:
-        return dict(self.config["custom_params"])
-
-    @property
-    def custom_logit_processor(self) -> str:
-        return self.config["custom_logit_processor"]
-
-    def request_extra(self) -> dict[str, Any]:
-        return {"images_config": self.images_config, "custom_logit_processor": self.custom_logit_processor,
-                "custom_params": self.custom_params}
-
-    def parse(self, body: dict, backend: str | None = None) -> Transcription:
-        """The completion's layout blocks read by linecaster's HTML importer (``read_blocks``); a completion without
-        any one line per text line, as the other adapters read theirs."""
-        t = self.begin(body, backend)
-        if not read_blocks(t.outputs[0].content, t, 0):
-            text_lines(t, 0, 0)
-        return t
-
-    def settings(self) -> dict[str, Any]:
-        return {"sampling": dict(self.sampling), "serve_args": list(self.serve_args), "server": self.server,
-                "server_env": dict(self.server_env), "server_packages": self.server_packages(),
-                "sglang_version": f"{self.server_version} ({self.job_image})", "prompt": self.prompt,
-                "images_config": self.images_config, "custom_params": self.custom_params,
-                "custom_logit_processor": "DeepseekOCRNoRepeatNGramLogitProcessor", "image": dict(PASSTHROUGH)}
 
 
 def no_repeat_setup() -> str:

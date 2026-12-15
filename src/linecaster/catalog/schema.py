@@ -159,16 +159,13 @@ class Serve(_Doc):
     (vLLM for an engine package that attaches to it, a vendor's own image entrypoint). vLLM's version defaults to
     linecaster's (``VLLM_VERSION``), its image to that release's ``vllm/vllm-openai`` image."""
 
-    server: Literal["vllm", "sglang", "linecaster", "vendor"]
+    server: Literal["vllm", "linecaster", "vendor"]
     version: str | None = Field(None, description=f"the server's release; vLLM: linecaster's ({VLLM_VERSION}) "
                                                   "unless the preset names another")
     image: str | None = Field(None, description="container image, for HF Jobs; vLLM: the release's "
                                                 "vllm/vllm-openai image unless the preset names another")
     flags: list[str] = Field(default_factory=list)
     env: dict[str, str] = Field(default_factory=dict)
-    revision_flag: bool = Field(True, description="pass --revision; false: the server loads the default branch, "
-                                                  "checked file by file against the pin")
-    pin_ignore: list[str] = Field(default_factory=list, description="globs the default-branch check ignores")
     server_packages: list[list[str]] = Field(default_factory=list,
                                              description="uv pip install argument lists run in the server's Python "
                                                          "first; {repo} and {revision} are the model's")

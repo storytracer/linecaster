@@ -27,13 +27,13 @@ def test_the_resolution_is_the_day_after_the_first_upload(monkeypatch):
 
 
 def test_the_commands_install_the_release_then_the_preset_s_packages(tmp_path):
-    cmds = provision.install_commands("sglang", "0.5.20.dev10+g8d62f5fb9c", [["--no-deps", "https://x/sglang.whl"]],
+    cmds = provision.install_commands("vllm", "0.32.1rc1.dev602+g5d35ce393", [["--no-deps", "https://x/plugin.whl"]],
                                       tmp_path / "e", exclude_newer="2026-10-01T00:00:00Z")
     py = str(tmp_path / "e" / "bin" / "python")
     assert cmds == [["uv", "venv", "-q", "--python", "3.12", str(tmp_path / "e")],
                     ["uv", "pip", "install", "-q", "--python", py, "--exclude-newer", "2026-10-01T00:00:00Z",
-                     "sglang==0.5.20"],
-                    ["uv", "pip", "install", "-q", "--python", py, "--no-deps", "https://x/sglang.whl"]]
+                     "vllm==0.32.1"],
+                    ["uv", "pip", "install", "-q", "--python", py, "--no-deps", "https://x/plugin.whl"]]
 
 
 def test_an_environment_is_built_once(monkeypatch, tmp_path):
@@ -72,7 +72,7 @@ def test_a_failed_build_says_why(monkeypatch, tmp_path):
     monkeypatch.setattr(provision.subprocess, "run", lambda cmd, **kw: Failed())
     with pytest.raises(ServerError, match="No solution found"):
         provision.server_env("vllm", "0.30.0")
-    with pytest.raises(ServerError, match="vllm or sglang"):
+    with pytest.raises(ServerError, match=r"no server environment for 'tgi' \(vllm\)"):
         provision.server_env("tgi", "1.0")
 
 

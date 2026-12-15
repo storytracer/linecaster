@@ -382,4 +382,6 @@ def test_a_vllm_preset_without_a_version_runs_on_linecaster_s_vllm():
     assert (s.version, s.image) == (VLLM_VERSION, f"vllm/vllm-openai:v{VLLM_VERSION}")
     assert Serve(server="vllm", version="0.26.0").image == "vllm/vllm-openai:v0.26.0"      # a named release
     assert Serve(server="vllm", version="0.32.1rc1.dev602+g5d35ce393").image is None       # a build: no image
-    assert Serve(server="sglang").version is None                                          # only vLLM has a pin
+    assert Serve(server="vendor").version is None                                          # only vLLM has a pin
+    with pytest.raises(ValueError):
+        Serve(server="sglang")                                                             # no SGLang any more

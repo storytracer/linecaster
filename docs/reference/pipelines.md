@@ -95,7 +95,7 @@ A model component's backend (`linecaster.backends`) says where its engine runs:
   saturate on `/v1/linecaster/{step}`; `warm_up()` refuses a server whose `/health` names another transcription
   format than `linecaster.page/4`, or none;
 - `Chat(preset, endpoint=None, served_name=None, max_window=32, initial_window=4, read_timeout=600.0, api_key=None,
-  headers=None, prefer="page")`: a chat preset's VLM behind an OpenAI-compatible server (vLLM, SGLang, a hosted
+  headers=None, prefer="page")`: a chat preset's VLM behind an OpenAI-compatible server (vLLM, a hosted
   endpoint) on `/v1/chat/completions`; `preset` is a preset ref, a model's Hugging Face id (its preset with unit
   `prefer`) or a configured adapter (`chat_model`); without an endpoint, the task's `VLMServer` on port 8000.
   `PageRecognizer(backend)` and `RegionRecognizer(backend, labels=..., pad=None)` (`pad`: the adapter's `region_pad`, else 8) take it (or a chat preset's ref).

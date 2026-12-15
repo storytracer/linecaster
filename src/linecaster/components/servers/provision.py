@@ -1,4 +1,4 @@
-"""Server environments built by uv: the server a preset's ``serve`` block names (vLLM, SGLang), installed at its
+"""Server environments built by uv: the server a preset's ``serve`` block names (vLLM), installed at its
 release into a virtual environment of its own, once per machine, and reused by every later task there.
 
 A machine then needs uv and nothing else to serve any preset (a Ray cluster's nodes, a workstation); a job image
@@ -11,8 +11,7 @@ that has the server already (HF Jobs) uses its own (``--server-env path``).
   PyPI install comes to the release's own image, and the same on every machine and every day.
 * **The preset's ``server_packages``** go in after it (``uv pip install`` with the preset's arguments), as they would
   into an image's Python.
-* **A CUDA toolkit**, as a server's image has one (``TOOLKIT``: SGLang compiles kernels as it starts, vLLM in some
-  warm-ups): NVIDIA's compiler and headers from PyPI at the version of the ``cuda-toolkit`` torch brought
+* **A CUDA toolkit**, as a server's image has one (``TOOLKIT``: vLLM compiles kernels in some warm-ups): NVIDIA's compiler and headers from PyPI at the version of the ``cuda-toolkit`` torch brought
   (``[nvcc,cccl,cudart]``, so every part is one release), laid out as a toolkit (``lib64``, the libraries' linker
   names); the server gets it as ``CUDA_HOME`` (``cuda_home``), and the environment's CUDA libraries on
   ``LD_LIBRARY_PATH`` (``ld_library_path``).
@@ -40,11 +39,11 @@ from loguru import logger
 from linecaster.errors import ServerError
 
 #: the server's package on PyPI
-PACKAGES = {"vllm": "vllm", "sglang": "sglang"}
+PACKAGES = {"vllm": "vllm"}
 #: the Python the server environments run (the version every linecaster script runs)
 PYTHON = "3.12"
-#: servers whose environment gets a CUDA toolkit (both compile kernels: SGLang as it starts, vLLM in some warm-ups)
-TOOLKIT = {"sglang", "vllm"}
+#: servers whose environment gets a CUDA toolkit (vLLM compiles kernels in some warm-ups)
+TOOLKIT = {"vllm"}
 ENVS_VAR = "LINECASTER_SERVER_ENVS"
 
 
@@ -100,7 +99,7 @@ def server_env(server: str, version: str, packages: list[list[str]] = (), python
     an environment of its own: the script installs into it, and no other preset's server may find its packages
     changed."""
     if server not in PACKAGES:
-        raise ServerError(f"no server environment for {server!r} (vllm or sglang)")
+        raise ServerError(f"no server environment for {server!r} (vllm)")
     if not version:
         raise ServerError(f"{server}: the preset names no version to install")
     root = envs_root()
@@ -130,16 +129,13 @@ def server_env(server: str, version: str, packages: list[list[str]] = (), python
     return folder
 
 
-def found_release(server: str, path: str, python: str | None = None) -> str | None:
-    """The release of the server already on ``path`` (vLLM's ``vllm``; SGLang in ``python``), ``None`` without one:
-    for ``--server-env auto``, which serves a preset with it when it is the preset's release."""
+def found_release(server: str, path: str) -> str | None:
+    """The release of the server already on ``path`` (vLLM's ``vllm``), ``None`` without one: for
+    ``--server-env auto``, which serves a preset with it when it is the preset's release."""
     env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME")}
     env["PATH"] = path
-    if server == "vllm":
-        exe = shutil.which("vllm", path=path)
-        cmd = [exe, "--version"] if exe else None
-    else:
-        cmd = [python, "-c", "import sglang; print(sglang.__version__)"] if python else None
+    exe = shutil.which("vllm", path=path) if server == "vllm" else None
+    cmd = [exe, "--version"] if exe else None
     if not cmd:
         return None
     try:

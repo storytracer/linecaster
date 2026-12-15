@@ -6,6 +6,15 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Upgrade notes
+
+- **SGLang is no longer a server linecaster starts.** A preset's `serve.server` takes `vllm`, `linecaster` or
+  `vendor`; `sglang` is refused, and so are the serve fields only SGLang used (`revision_flag`, `pin_ignore`). No
+  preset of the catalog used it any more (`unlimited-ocr-2` runs on vLLM). A preset of your own on SGLang has to move
+  to vLLM, or its server has to run outside linecaster and be named with `--recognition-endpoint`.
+- **The kraken recognizer's `precision` takes only `32-true`** (kraken applies no other precision at inference): a
+  run or a preset of your own that sets `auto`, `bf16-mixed` or another value is refused; drop the setting.
+
 ### Changed outputs
 
 - **Seven page presets no longer leave the model's own markup in the text.** The raw output stays verbatim; what
@@ -85,6 +94,9 @@ the tags; the first is `v0.1.0`.
 
 ### Changed
 
+- **SGLang's server code is removed**: `VLMServer` starts vLLM only, the uv-built server environments are vLLM's,
+  and `ChatAdapter.sglang_args`, `VLMServer.server_python` and the default-branch check that only SGLang presets
+  needed are gone.
 - `linecaster-kraken` depends on `kraken==7.3` and declares no source for it; no package of the repository needs
   git on a Job any more.
 

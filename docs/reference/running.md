@@ -20,7 +20,7 @@ Everywhere, a model runs behind a server that its task starts and stops:
 - An engine package's models run behind `linecaster serve`, one server for each package a run's presets need,
   in the package's own environment (`environments/linecaster-<package>.py` and its lock; uv builds it on a
   machine's first use and reuses it afterwards).
-- A vision-language model runs behind vLLM or SGLang, at the release its preset names. Where that server comes
+- A vision-language model runs behind vLLM, at the release its preset names. Where that server comes
   from is `--server-env`:
 
   | `--server-env` | The server |
@@ -61,7 +61,7 @@ linecaster transcribe scans/ out/ --layout pp-doclayoutv3 --lines pp-ocrv6-mediu
 
 A server hosts the engines of one package; presets of several packages need a server each, and `--endpoint-for
 STEP=URL` names a step's own. For a vision-language model, `--recognition-endpoint` points `linecaster transcribe`
-at a running vLLM or SGLang. Servers listen on loopback only.
+at a running vLLM. Servers listen on loopback only.
 
 ### Ray
 

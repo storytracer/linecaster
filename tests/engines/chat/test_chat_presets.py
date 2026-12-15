@@ -43,7 +43,7 @@ def test_every_preset_builds_its_adapter(pid):
 
 def test_every_adapter_is_used():
     used = {catalog().preset(pid).options["adapter"] for pid in PRESETS}
-    assert used == set(ADAPTERS) - {"unlimited-ocr-2-sglang"}       # SGLang's: no preset, kept for its server code
+    assert used == set(ADAPTERS)
 
 
 @pytest.mark.parametrize("hub_id, page, regions", [
