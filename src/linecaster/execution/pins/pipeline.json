@@ -3,7 +3,7 @@
  "requirements": [
   "linecaster[ray,nvimgcodec,rapidfuzz,docling] @ https://github.com/storytracer/linecaster/archive/{commit}.tar.gz",
   "linecaster-mediawiki @ https://github.com/storytracer/linecaster/archive/{commit}.tar.gz#subdirectory=engines/mediawiki",
-  "wikitextprocessor @ git+https://github.com/tatuylonen/wikitextprocessor@6f96ddf5f3466707f1869fe6618390fd77dfd109"
+  "wikitextprocessor @ https://github.com/tatuylonen/wikitextprocessor/archive/6f96ddf5f3466707f1869fe6618390fd77dfd109.tar.gz"
  ],
  "constraints": [
   "aiobotocore==3.10.0",

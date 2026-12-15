@@ -6,6 +6,14 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Fixed
+
+- **A Job in an image without git installs the pipeline's git dependencies.** `execution.jobs.dependencies` spells a
+  git source on GitHub at a full commit as GitHub's source archive of that commit, as it already does for
+  linecaster's own packages. Before, the MediaWiki importer's parser stayed a `git+https` requirement, and a Job in
+  a server's image (which has uv but no git) failed while installing. The kraken fork stays a git source: its build
+  reads its version from git history, and its Jobs run in an image with git.
+
 ## 0.16.5 (2026-12-15)
 
 The hOCR reader reads tables and words as other software writes them. Tried on an aarch64 and an x86_64 machine

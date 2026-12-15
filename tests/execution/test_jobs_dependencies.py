@@ -285,3 +285,55 @@ def test_a_commit_is_resolved_to_the_full_sha_the_checkout_knows():
         pytest.skip("not a git checkout")
     assert resolve_commit("HEAD") == head and resolve_commit(head[:10]) == head
     assert resolve_commit("0" * 40) == "0" * 40                  # unknown here: as given, GitHub resolves it
+
+
+def test_a_git_source_on_github_at_a_full_commit_is_its_source_archive(tmp_path):
+    """Some images have uv but no git: a git source at a full commit on GitHub is spelled as GitHub's archive of
+    that commit, with its subdirectory. A source elsewhere, one at a short commit, a tag or a branch, and a package
+    whose build reads its version from git history stay git sources."""
+    sha = "6f96ddf5f3466707f1869fe6618390fd77dfd109"
+    lock = f"""
+[[package]]
+name = "linecaster"
+version = "0.3.2"
+source = {{ git = "{REPO}?tag=v0.3.2#0123456789abcdef" }}
+dependencies = [{{ name = "parser" }}, {{ name = "nested" }}, {{ name = "elsewhere" }}, {{ name = "kraken" }}]
+
+[[package]]
+name = "parser"
+version = "0.4"
+source = {{ git = "https://github.com/example/parser?rev={sha}#{sha}" }}
+
+[[package]]
+name = "nested"
+version = "1.0"
+source = {{ git = "https://github.com/example/mono.git?subdirectory=packages%2Fnested&rev=abc#{sha}" }}
+
+[[package]]
+name = "elsewhere"
+version = "1.0"
+source = {{ git = "https://git.example.org/tool?rev=abc#{sha}" }}
+
+[[package]]
+name = "kraken"
+version = "7.1"
+source = {{ git = "https://github.com/example/kraken?rev=abc#{sha}" }}
+"""
+    s = script(tmp_path, ["linecaster", "direct", "tagged"], {
+        "linecaster": f'{{ git = "{REPO}", tag = "v0.3.2" }}',
+        "direct": f'{{ git = "https://github.com/example/direct", rev = "{sha}", subdirectory = "py" }}',
+        "tagged": '{ git = "https://github.com/example/tagged", tag = "v1" }',
+    }, lock=lock)
+    found = jobs.dependencies("abc123", s).requirements
+    assert found[:3] == [
+        f"linecaster @ git+{REPO}@v0.3.2",
+        f"direct @ https://github.com/example/direct/archive/{sha}.tar.gz#subdirectory=py",
+        "tagged @ git+https://github.com/example/tagged@v1",
+    ]
+    assert sorted(found[3:]) == sorted([
+        f"parser @ https://github.com/example/parser/archive/{sha}.tar.gz",
+        f"nested @ https://github.com/example/mono/archive/{sha}.tar.gz#subdirectory=packages/nested",
+        f"elsewhere @ git+https://git.example.org/tool@{sha}",
+        f"kraken @ git+https://github.com/example/kraken@{sha}",
+    ])
+
