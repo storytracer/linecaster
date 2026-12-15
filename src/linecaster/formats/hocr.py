@@ -33,7 +33,7 @@ from typing import Any
 from lxml import etree
 
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
-from linecaster.data.transcription import Annotator, Source, Transcription
+from linecaster.data.transcription import Annotator, Source, Table, Transcription
 from linecaster.formats import _languages as L, _provenance as P, _xml as X
 
 XHTML = "http://www.w3.org/1999/xhtml"
@@ -387,8 +387,12 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
 
     The page's box gives ``source.image_width``/``image_height`` (coordinates stay as written); linecaster's
     ``linecaster-step-<n>`` metas and data attributes, where present, restore the steps and what hOCR cannot hold.
-    A file without ``ocr_page`` reads as an empty transcription. A word in a file other software wrote is its span's
-    text without the whitespace around it, and a span of whitespace only is no word.
+    A file without ``ocr_page`` reads as an empty transcription.
+
+    A ``table`` with rows and cells in an ``ocr_table`` (the element itself, or the first inside it) is read as the
+    region's table: its ``td`` and ``th`` cells on the grid, with their spans, each cell's text that of the lines
+    inside it. The lines stay the region's lines. A word in a file other software wrote is its span's text without
+    the whitespace around it, and a span of whitespace only is no word.
 
     The steps the file names become the transcription's annotators (a foreign file: the software ``ocr-system``
     names, as a recognition step); without any, the file is its one annotator (kind ``file``). Regions are
@@ -417,15 +421,20 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
     pg = pages[page]
     pprops = parse_title(pg.get("title"))
     page_holds = writing_at(pg)
-    state = {"line": 0, "region": 0, "orphan_row": 0, "gen": 0, "page": page_holds, "holds": {},
-             "own": _system(root).startswith(P.SOFTWARE)}
+    state = {"line": 0, "region": 0, "orphan_row": 0, "gen": 0, "page": page_holds, "holds": {}, "of": {},
+             "tables": [], "own": _system(root).startswith(P.SOFTWARE)}
     found = _Found()
     _walk(pg, found, state, None)
     pbox = _bbox(pprops)
     image = pprops.get("image", "").strip().strip('"') or None
     source = Source(kind="converted", format="hocr", uri=uri or image,
                     image_width=int(pbox[2]) if pbox else None, image_height=int(pbox[3]) if pbox else None)
-    return X.transcription(found.regions, found.lines, _steps(root), source, ground_truth, **page_holds)
+    t = X.transcription(found.regions, found.lines, _steps(root), source, ground_truth, **page_holds)
+    by = X.annotator_of(t.annotators, "tables", "recognition", "layout")
+    for target, cells in state["tables"]:
+        t.tables.append(Table(annotator=by, target=target, cells=cells, num_rows=max(c.end_row for c in cells),
+                              num_cols=max(c.end_col for c in cells)))
+    return t
 
 
 def writing_at(el) -> dict[str, str | None]:
@@ -505,8 +514,34 @@ def _walk(el, t: _Found, state, region: X.FileRegion | None) -> None:
             state["region_row"] = 0
             _walk(c, t, state, r)
             state["orphan_row"] = 0
+            _table(c, r, t, state)
         else:
             _walk(c, t, state, region)
+
+
+def _table(el, region: X.FileRegion, t: _Found, state) -> None:
+    """The table of a region whose element is a ``table`` or holds one (the first): its ``td`` and ``th`` on the
+    grid, a cell's text that of the lines inside it and its box theirs (without lines: its text content, and its own
+    ``bbox`` if it has one)."""
+    from linecaster.data.transcription import Cell
+    from linecaster.formats.html_table import placed
+
+    table = el if el.tag == "table" else next(iter(el.iter("table")), None)
+    if table is None:
+        return
+    lines = {ln.id: ln for ln in t.lines if ln.region_id == region.id}
+    cells = []
+    for td, r, c, rs, cs in placed(table):
+        inside = [lines[state["of"][d]] for d in td.iter() if d in state["of"] and state["of"][d] in lines]
+        if inside:
+            text = " ".join(ln.text for ln in inside if ln.text)
+            box = X.unit_bbox(inside)
+        else:
+            text, box = " ".join("".join(td.itertext()).split()), _bbox(parse_title(td.get("title")))
+        cells.append(Cell(start_row=r, end_row=r + rs, start_col=c, end_col=c + cs, text=text, box=box,
+                          column_header=td.tag == "th"))
+    if cells:
+        state["tables"].append((region.id, cells))
 
 
 def _ext(el) -> dict[str, Any]:
@@ -580,6 +615,7 @@ def _line(el, t: _Found, state, region: X.FileRegion | None) -> None:
     alternatives = ext.get("alternatives", [])
     if text is None:                # not read: no reading
         confidence, alternatives, words = None, [], []
+    state["of"][el] = lid
     t.lines.append(X.FileLine(lid, region.id if region is not None else None, ext.get("reading_order", rank),
                               ext.get("row", row), bbox, poly, baseline, ext.get("score"), text, confidence,
                               alternatives, words, **X.writing(fl)))

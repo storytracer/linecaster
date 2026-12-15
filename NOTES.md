@@ -2,6 +2,27 @@
 
 Measurements, decisions and open questions, newest first.
 
+## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
+
+- **Reported from an evaluation**: `from_hocr` read a `table` in an `ocr_table` as a region with lines and no
+  table, so such an output could get no table score; and lines had two spaces between words where a writer ends
+  each word's span with the space that follows it.
+- **Decided with the maintainer**: the reader reads such a table with its rows and cells. A cell's text is the
+  text of the lines inside it, joined by spaces, and the lines stay the region's lines, so texts and line-level
+  results are as before. The writer still writes the lines and not the table.
+- **Words**: in a file other software wrote, a word is its span's text without the whitespace around it, and a span
+  of whitespace only is no word. A file linecaster wrote is read as written (its words may be empty or end in a
+  space, and must come back the same). Whitespace within one span stays: it is what the recognizer read.
+- **On five hOCR files of 119 to 236 pages** (four converted from a recognizer's XML in two schema generations,
+  one written by Tesseract 5.3; 871 pages, 26,571 lines): before, 0 of 15 `ocr_table` elements were read as
+  tables and 20,099 lines had double spaces. After, 15 of 15 are tables (2 to 413 cells, 625 in all), every
+  table's cell text equals its region's lines word for word, and 17 lines keep double spaces, all inside one
+  word's span. Tesseract's file has no table markup and no line changed.
+- **Seen about the data**: the cells carry no `rowspan` or `colspan` in these files (the reader reads them where a
+  file has them; tried on a fixture only). Of the 15 tables, 8 are table elements under the default
+  `tables="data"`; the others are contents lists and layout tables, compared as text as that setting says.
+- **Not validated**: a table nested in a cell (read as its cell's lines), hOCR tables of other writers.
+
 ## A worker slot held by one process: the claim decided by the storage's times (2026-12-14; aarch64 machine)
 
 - **The race of the slot claim** (the entry on tests that fail now and then, below) is closed for slots; resource

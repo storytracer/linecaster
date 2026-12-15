@@ -532,7 +532,7 @@ def _written(t: Transcription, target: str) -> dict[str, str | None]:
     return {k: t.written(target, k) for k in WRITING}
 
 
-def _by(annotators: list[Annotator], *steps: str) -> int:
+def annotator_of(annotators: list[Annotator], *steps: str) -> int:
     """The latest annotator of the first of ``steps`` that has one, else the first (as the page/2 upgrade
     attributes what a record held)."""
     for step in steps:
@@ -565,11 +565,11 @@ def transcription(regions: list[FileRegion], lines: list[FileLine], annotators: 
         annotators = [Annotator(kind="human" if ground_truth else "file", step="transcription",
                                 name=source.format or "unknown")]
     t = Transcription(source=source, annotators=annotators)
-    layout = _by(annotators, "layout", "recognition", "lines")
-    role_by = _by(annotators, "hierarchy", "layout", "recognition")
-    lines_by = _by(annotators, "lines", "recognition", "layout")
-    reading_by = _by(annotators, "recognition", "lines")
-    order_by = _by(annotators, "hierarchy", "assignment", "ordering", "lines", "layout", "recognition")
+    layout = annotator_of(annotators, "layout", "recognition", "lines")
+    role_by = annotator_of(annotators, "hierarchy", "layout", "recognition")
+    lines_by = annotator_of(annotators, "lines", "recognition", "layout")
+    reading_by = annotator_of(annotators, "recognition", "lines")
+    order_by = annotator_of(annotators, "hierarchy", "assignment", "ordering", "lines", "layout", "recognition")
     for r in regions:
         t.regions.append(Region(annotator=layout, id=r.id, box=r.bbox, polygon=r.polygon, label=r.raw_label or "",
                                 confidence=r.score, **r.fields))

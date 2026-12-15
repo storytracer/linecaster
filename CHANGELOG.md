@@ -6,6 +6,15 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Fixed
+
+- **`from_hocr` reads a table.** A `table` with rows and cells in an `ocr_table`, the lines inside the cells (as a
+  converter of a recognizer's XML writes it), is read as the region's table with its rows and cells, so such an
+  output gets a table score. Before, the region had its lines and no table. The lines stay the region's lines.
+- **`from_hocr` reads a word without the whitespace around it** in a file other software wrote. A writer that ends
+  each word's span with the space that follows it gave lines with two spaces between words. A span of whitespace
+  only is no longer a word. Scores stay as they are (the lanes collapse whitespace); the literal text changes.
+
 ## 0.16.4 (2026-12-14)
 
 Footnotes can be compared where a page prints them, a worker slot is held by one process, and the first request
