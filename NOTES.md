@@ -18,7 +18,10 @@ Measurements, decisions and open questions, newest first.
   for its Markdown.
 - **The check**: each package run by hand as its makers document it (`indra_ocr.load(variant=...).convert(file)`,
   `LiteParse(ocr_backend="ocria-nano", output_format="markdown").parse(file)`) against the preset through
-  `linecaster transcribe`, on five pages: identical text on all five, for all three presets.
+  `linecaster transcribe`, on five pages: identical text on all five, for all three presets, on the aarch64 and on
+  the x86_64 machine. Between the two architectures the text differs on some pages (Indra OCR 1.2 on one of five,
+  LiteParse on three, Indra Tiny on none), in the makers' own runs as in the presets': ONNX Runtime computes
+  differently on the two CPUs.
 - **MiniCPM-OCR's layout step**: the SDK's `layout` settings (PP-DocLayoutV3, threshold 0.3, NMS) are the preset
   `pp-doclayoutv3`'s, so the pairing is a recipe. On a 20 GB Ada GPU, at linecaster's default share of memory, the
   region preset's own flags load the model in 3.2 GiB and keep 8 GiB of KV cache (six full-context requests at

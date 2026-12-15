@@ -78,7 +78,10 @@ def test_capabilities_read_whole_pages(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     assert ENGINE_PRESETS == ["falcon-ocr", "indra-ocr", "oxr-1.0", "surya-ocr-2.5"]
-    assert Catalog().verify() == []
+    # the presets of linecaster-indra2 and linecaster-liteparse, which are not in this environment
+    # (tests/test_cpu_page_engines_catalog.py checks them)
+    elsewhere = ("indra-ocr-1.2", "indra-tiny", "liteparse-ocria-nano")
+    assert [p for p in Catalog().verify() if not p.startswith(tuple(f"preset {e}: engine " for e in elsewhere))] == []
 
 
 @pytest.mark.parametrize("pid", ENGINE_PRESETS)

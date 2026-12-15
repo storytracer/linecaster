@@ -6,6 +6,12 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.17.2 (2026-12-16)
+
+Three page presets on the CPU (Indra OCR 1.2, Indra Tiny, LiteParse with OCRia-nano), MiniCPM-OCR with its makers'
+layout step, and every vLLM server started without FlashInfer's sampler. No existing preset's settings change.
+Tried on an aarch64 and an x86_64 machine (NOTES.md).
+
 ### Added
 
 - **Three page presets on the CPU, each as its makers' package runs it:**
