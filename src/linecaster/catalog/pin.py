@@ -42,9 +42,12 @@ def folder(revision: str) -> str:
 
 
 def _card_meta(card: Path) -> dict:
+    """The card's front matter; ``{}`` for a card without any (a GitHub repository's README)."""
+    from linecaster.errors import CatalogError
+
     try:
         return yamlio.read_front_matter(card)[0]
-    except ValueError:
+    except (ValueError, CatalogError):
         return {}
 
 

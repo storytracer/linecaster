@@ -2,6 +2,26 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Raw Tesseract as tesserocr runs it by default (2026-12-15; an aarch64 machine)
+
+- **Decided by the maintainer**: raw Tesseract is tesserocr's default setup at its latest release, no longer a
+  rebuild of a digitization service's documented setup. Checked from the 2.13.0 wheel and its source package:
+  `tesseract_version()` says Tesseract 5.5.4 with Leptonica 1.87.0 (the wheel's `libtesseract` is 5.5.4);
+  `PyTessBaseAPI`'s defaults are the language Tesseract initializes with (`eng`), `PSM.AUTO` (3), `OEM.DEFAULT`, no
+  configs and no variables; the wheels bring no language data and the README points to `tesseract-ocr/tessdata`,
+  whose latest commit is `ced78752` (2024-03-09). Preset `tesseract-eng-page`.
+- **How the image goes in matters.** tesserocr's `SetImage` re-encodes a PIL image in its own format (BMP when it has
+  none) for Leptonica to read. A page given as linecaster's RGB pixels was read at 70 dpi like the file, but its
+  thresholded image differed in 976 of 2.6 million pixels from the file decoded by the wheel's Leptonica (another
+  libwebp), and so did the text in places; a PIL image converted to RGB first goes in as a BMP stamped 96 dpi, and
+  the page segmentation changed. The engine therefore takes the file's bytes and does what the README does:
+  `SetImage(Image.open(file))`. Its hOCR is then identical to tesserocr's default setup run by hand, on all five pages
+  tried.
+- **tesserocr 2.12.0 to 2.13.0 for the line presets**: `tesseract-best-eng` on 56 pages, 2,782 lines: the same text on
+  every line, the same time (107 s).
+- **Not validated**: an x86_64 machine's hOCR against the plain run; image formats Leptonica cannot read (tesserocr
+  then fails as the engine does); more than five pages for the page preset.
+
 ## Six page presets left the model's markup in the text (2026-12-15; parsed on an x86_64 machine)
 
 - **Reported from an evaluation**: the text of six page presets held the model's own output format, so a score

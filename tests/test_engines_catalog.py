@@ -82,7 +82,7 @@ def test_capabilities_use_the_vocabulary(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     """With the engines installed, verify also checks that every preset's engine is registered."""
-    assert len(ENGINE_PRESETS) == 35
+    assert len(ENGINE_PRESETS) == 36
     assert Catalog().verify() == []
 
 
@@ -134,7 +134,7 @@ def test_names_resolve_through_the_catalog():
     assert catalog_weights("PP-FormulaNet_plus-L", "safetensors")["model"] == "pp-formulanet-plus-l-safetensors"
     assert catalog_weights("PP-OCRv5_server_det") is None     # not in the catalog: PaddleX downloads it
     assert {k: td.commit for k, td in tess.TESSDATA.items()} == {
-        k: catalog().model(f"tessdata-{k}").pins[-1].revision for k in ("best", "fast")}
+        k: catalog().model(tess.MODEL_IDS[k]).pins[-1].revision for k in ("best", "fast", "standard")}
 
 
 def test_layout_labels_are_the_codes_mapping():

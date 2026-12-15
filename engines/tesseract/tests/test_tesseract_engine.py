@@ -119,7 +119,7 @@ def test_words_are_grouped_as_the_line_text_s_words():
 def test_the_page_engine_reads_the_whole_page_with_tesseract_s_own_segmentation():
     """Conformance, and what the engine sets: mode 3, no resolution (Tesseract's 70 dpi fallback), no variable; the
     hOCR is the raw output and the transcription is read from it."""
-    out = check_engine(TesseractPageEngine, options={"weights": weights_of("tessdata-fast"), "lang": "eng"})
+    out = check_engine(TesseractPageEngine, options={"weights": weights_of("tessdata"), "lang": "eng"})
     assert [ln.reading.text for ln in out.lines][0].startswith("The species")
     assert out.regions and all(ln.region for ln in out.lines) and out.lines[0].baseline
     assert all(w.confidence is not None and w.box for ln in out.lines for w in ln.reading.words)
@@ -128,8 +128,9 @@ def test_the_page_engine_reads_the_whole_page_with_tesseract_s_own_segmentation(
     assert "ocr_par" in raw.content and "ocrx_word" in raw.content
     a = out.annotators[0]
     assert a.engine == "tesseract.recognition.page.v1" and "Tesseract 5." in a.backend
-    assert a.settings == {"lang": "eng", "data": "fast", "psm": 3, "oem": "default", "resolution": None,
+    assert a.settings == {"lang": "eng", "data": "standard", "psm": 3, "oem": "default", "resolution": None,
                           "variables": {}}
+    assert "Tesseract 5.5.4" in a.backend
 
 
 def test_the_page_s_transcription_is_read_from_tesseract_s_hocr():
@@ -147,13 +148,19 @@ def test_the_page_s_transcription_is_read_from_tesseract_s_hocr():
   </div>
 """
     engine = TesseractPageEngine()
-    engine.version = "5.5.3"
+    engine.version = "5.5.4"
     t = engine.transcription(hocr)
     assert [(r.id, t.label(r.id)) for r in t.regions] == [("block_1_1", "text"), ("block_1_2", "picture")]
     assert [(ln.id, ln.region, ln.reading.text) for ln in t.lines] == [("line_1_1", "block_1_1", "The species")]
     assert [(w.text, w.confidence) for w in t.lines[0].reading.words] == [("The", 0.96), ("species", 0.91)]
     assert t.outputs[0].content == hocr and (t.source.image_width, t.source.image_height) == (800, 400)
-    assert t.annotators[0].name == "tesseract fast/eng" and len(t.annotators) == 1
+    assert t.annotators[0].name == "tesseract standard/eng" and len(t.annotators) == 1
     with pytest.raises(ValueError, match="does not name the pinned weights"):
-        TesseractPageEngine(data="best", weights=weights_of("tessdata-fast"))
+        TesseractPageEngine(data="best", weights=weights_of("tessdata"))
+    assert TesseractPageEngine().data == "standard"                     # tesserocr's README's tessdata
 
+
+
+def test_the_standard_tessdata_is_the_catalog_pin():
+    td = tess.tessdata("standard")
+    assert (td.model, td.repo) == ("tessdata", "tesseract-ocr/tessdata") and "eng.traineddata" in td.files

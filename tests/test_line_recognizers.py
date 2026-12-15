@@ -60,7 +60,7 @@ def test_tesseract_crop_masks_outside_the_polygon():
 
 def test_tessdata_languages_and_commits():
     models = pytest.importorskip("linecaster_tesseract.models")
-    assert set(models.TESSDATA) == {"best", "fast"}
+    assert set(models.TESSDATA) == {"best", "fast", "standard"}
     assert all(len(td.commit) == 40 for td in models.TESSDATA.values())
 
 
