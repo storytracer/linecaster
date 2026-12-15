@@ -48,6 +48,21 @@
   "package": "linecaster-indra",
   "target": "linecaster_indra:IndraRecognitionEngine"
  },
+ "kraken.recognition.page.v1": {
+  "capabilities": {
+   "produces": [
+    "lines",
+    "reading_order",
+    "text",
+    "words",
+    "word_confidences",
+    "line_confidences"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-kraken",
+  "target": "linecaster_kraken:KrakenPageEngine"
+ },
  "kraken.recognition.v1": {
   "capabilities": {
    "produces": [

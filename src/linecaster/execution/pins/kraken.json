@@ -2,8 +2,7 @@
  "python": ">=3.12,<3.13",
  "requirements": [
   "linecaster[nvimgcodec] @ https://github.com/storytracer/linecaster/archive/{commit}.tar.gz",
-  "linecaster-kraken @ https://github.com/storytracer/linecaster/archive/{commit}.tar.gz#subdirectory=engines/kraken",
-  "kraken @ git+https://github.com/storytracer/kraken@48eecb78a8e043b1c658042fcb7c357f68aa786c"
+  "linecaster-kraken @ https://github.com/storytracer/linecaster/archive/{commit}.tar.gz#subdirectory=engines/kraken"
  ],
  "constraints": [
   "aiobotocore==3.10.0",
@@ -56,6 +55,7 @@
   "joblib==1.6.0",
   "jsonschema==4.26.0",
   "jsonschema-specifications==2025.9.1",
+  "kraken==7.3",
   "lazy-loader==0.6",
   "lightning==2.6.6",
   "lightning-utilities==0.15.3",

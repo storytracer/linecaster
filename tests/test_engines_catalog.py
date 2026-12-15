@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = [
 #     "linecaster",
-#     # the engines whose catalog presets the test loads (they bring the kraken fork and the OpenCV stub)
+#     # the engines whose catalog presets the test loads (they bring kraken and the OpenCV stub)
 #     "linecaster-kraken",
 #     "linecaster-paddlex",
 #     "linecaster-tesseract",
@@ -34,6 +34,7 @@ from linecaster.core.component import ENGINE_OPERATIONAL  # noqa: E402
 
 ENGINES = {
     "kraken.recognition.v1": "linecaster_kraken:KrakenRecognitionEngine",
+    "kraken.recognition.page.v1": "linecaster_kraken:KrakenPageEngine",
     "paddlex.layout.v1": "linecaster_paddlex:PaddleLayoutEngine",
     "paddlex.lines.v1": "linecaster_paddlex:PaddleLineEngine",
     "paddlex.recognition.v1": "linecaster_paddlex:PaddleRecognitionEngine",
@@ -81,7 +82,7 @@ def test_capabilities_use_the_vocabulary(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     """With the engines installed, verify also checks that every preset's engine is registered."""
-    assert len(ENGINE_PRESETS) == 34
+    assert len(ENGINE_PRESETS) == 35
     assert Catalog().verify() == []
 
 

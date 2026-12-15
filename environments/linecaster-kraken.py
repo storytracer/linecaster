@@ -3,7 +3,7 @@
 # dependencies = [
 #     # the server, with nvImageCodec to decode page images on NVIDIA GPUs where the machine has one
 #     "linecaster[nvimgcodec]",
-#     # kraken's line recognizer (it brings the kraken fork and torch 2.14)
+#     # kraken's line recognizer (it brings kraken and torch 2.14)
 #     "linecaster-kraken",
 # ]
 #

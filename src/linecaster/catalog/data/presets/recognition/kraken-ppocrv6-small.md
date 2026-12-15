@@ -1,11 +1,12 @@
 kraken's PP-OCRv6 small recognizer through kraken's own code (`RecognitionTaskModel`), on every line of the
 page in the line step's order.
 
-- `batch_size` 8. kraken pads a batch to its widest
-  line, so the batch size can move numerics; one page per request, batching only within the page.
-- `precision` auto: bf16-mixed on CUDA (the model was trained in bf16-mixed), 32-true on the CPU. Needs the
-  kraken fork with the inference autocast fix (storytracer/kraken 3d235ee8); on upstream kraken 7.1 the setting is
-  inert.
-  T4-class GPUs have no bf16 tensor cores: use 16-mixed or 32-true there (a new preset).
+- `batch_size` 8; one page per request, batching only within the page. From kraken 7.3 on the recognizer masks
+  a batch's padding, so a line reads the same whatever lines share its batch (kraken's fix of the batch-size
+  dependence).
+- `precision` 32-true: 32-bit floats, which is what kraken runs at inference whatever is asked for (its forward
+  pass does not enter the precision's autocast context), and what the card's command line runs by default. Up to
+  linecaster 0.16.5 the preset said `auto` and ran in bf16-mixed on CUDA through a patched kraken; it is upstream
+  kraken now (7.3 from PyPI), by the maintainer's decision.
 - `text_direction` horizontal-lr; right-to-left material wants horizontal-rl.
 - The card says tiny and small trade accuracy for speed and memory.

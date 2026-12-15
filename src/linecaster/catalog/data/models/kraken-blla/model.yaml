@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: kraken-blla
+version: BLLA base (2026)
+source:
+  kind: hf
+  ref: small-models-for-glam/kraken-blla-base
+pins:
+- revision: 3e91a744c37defc10c3714d9f0f4fa54174fe5c0
+  pinned: 2026-12-15
+  files:
+    blla.mlmodel: sha256:a3ccc7309fe8df62d1cbd372706edc73db6a2a32806e3758522ed8528a734073
+  card: upstream/3e91a744c37defc10c3714d9f0f4fa54174fe5c0/README.md
+  card_sha256: sha256:0d1c39ca86454495af78299ea64ab47d926d9d12c954b6e3ae7030090da1a16c
+  doi: 10.5281/zenodo.22879549
+license: Apache-2.0
+languages:
+- und
+scripts:
+- Latn
+- Arab
+- Grek
+derived_from: []

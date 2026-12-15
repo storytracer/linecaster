@@ -20,9 +20,10 @@ presets:
   indra-ocr: sha256:6d140458e7f699e971ef57b619c2cf83a8318ad57b9c3cf477a23ce6e52f98dd
   jp2-lossless: sha256:5a3853ba238d269d8a87a8815bba9186a1d20d42720ff0adc0f863a1f4f7d9a0
   jpeg-q90: sha256:00d3e36ecb98af091c552f7d6e8f7eb7afa1d5a0e809f30d72035b24822423b3
-  kraken-ppocrv6-medium: sha256:34b66a198e4b14d223d941b5eac419774933531ecca507a1d88cdfc3e501657c
-  kraken-ppocrv6-small: sha256:60361857796abfcc500b21155eda18c6e35205f0f1997c390fdefff61a6646d7
-  kraken-ppocrv6-tiny: sha256:fee7e3c0623db99db8aa348c937449e1a1f7dbbee531f44416b4c70cc5922589
+  kraken-ppocrv6-medium: sha256:613706239cf6723be0fc66ef3ee1a7679779663af5ced4d6c3464f821389abfb
+  kraken-ppocrv6-medium-blla: sha256:7b2b8de043ae4fbcd915e7d5230b436406fdacd1419d8fa8deefd95a3ac75c9c
+  kraken-ppocrv6-small: sha256:db27c29c8ebb3e3b1e811eafb4c271083b3ee8a7def3ce8fd3bb07967999869a
+  kraken-ppocrv6-tiny: sha256:315ed38bbbc104d02d6b60f1d6a2c2d84dc11570b610b26f3f598378eb2dd811
   lightonocr-2-1b: sha256:5b1e5699d11a8d63b78b8406489a9f115b47be73475d8ef6d2939b03cf6e7f77
   lightonocr-2-1b-regions: sha256:230c8b9cd87a8fe68ca59de09be4a0a5d46e70a4301417b3d233630a7cb03aa3
   lightonocr-3-0.8b: sha256:07c39f81b7cc4332fbfcbecb11d4aa57fb616b95f9f592c38ea6ceae5be14ad2
@@ -90,11 +91,11 @@ recipes:
   cer-wer-bow-teds-order:
     sha256: sha256:785b0271efd93a6ff09b9e5f7a83f388ae914ec70ecaa43b11c6095b50b144b4
   kraken-ppocrv6-medium-doclayoutv3:
-    sha256: sha256:427b2081f7cd8771a8750e0f105afd0f8c450e320a4ca1dd05bc20fb5685dbaf
-    pipeline_sha256: sha256:6be635f13307e2c2d720e89c8f413d8e67c8e494405f60c9ce7c55e0d5a84b0e
+    sha256: sha256:529814f1c7755773ed5ecacddefd6a522e20cd941375d98760cd1d820bfbc429
+    pipeline_sha256: sha256:90464aa3c0db0f48ae6a66f3b25d1f3bb1dc0334a1cfd4dfe82047eb68aa31cd
   kraken-ppocrv6-medium-doclayoutv4:
-    sha256: sha256:4a05277b945ef521b6d1e4c0bba86a6effea51add49d52fb653339a83f1546e1
-    pipeline_sha256: sha256:5b813e852605df3b0063f30536a1c49a26553ca40841e5c58a38fb5baefa4805
+    sha256: sha256:f23f6957aa222e4c385c49a7874e5f718591169364431a72ff349a870f18e27b
+    pipeline_sha256: sha256:45f38419a0f3a2cd86b952840e3f465cd9b5a608513310c40ae603572826c2e6
   omnidocbench-suite:
     sha256: sha256:7ee2039106d24b4a5f3a27063c420e2a1127adbb8f1df4efdc93272e700ab5fa
   omnidocbench-suite-cdm:

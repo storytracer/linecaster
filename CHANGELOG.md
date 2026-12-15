@@ -45,6 +45,18 @@ the tags; the first is `v0.1.0`.
 - **`unlimited-ocr-2`: a title that names its level is read.** The model writes such a heading as
   `<BLOCK>title<LEVEL1>[…]`, and the reader took only `<BLOCK>title[…]`, so these headings were missing from the
   text. They are headings now, at the level named. The raw output always held them.
+- **kraken is upstream's release 7.3 from PyPI, no longer a patched 7.1** (the maintainer's decision), and the
+  presets `kraken-ppocrv6-tiny`, `-small` and `-medium` say `precision: 32-true` in place of `auto`. Two things
+  change the recognizer's text, and with it every recipe that uses it:
+  - kraken 7.3 itself: its fix of the PP-OCRv6 recognizer's dependence on the batch size (masked pooling and padding
+    at inference), which kraken's release notes list as a breaking change;
+  - the precision: upstream kraken computes in 32-bit floats at inference whatever precision is asked for, so the
+    presets no longer run in bf16-mixed on CUDA. The option takes only `32-true` now: another value is an error, not
+    a setting without effect.
+
+  On linecaster's test pages about one line in thirteen reads differently, mostly by one character, and
+  recognition on a GPU takes about 1.6 times as long (NOTES.md). kraken's default segmentation model is the one the
+  mirror `small-models-for-glam/kraken-blla-base` holds from 7.2 on.
 
 ### Added
 
@@ -58,15 +70,24 @@ the tags; the first is `v0.1.0`.
   the raw output, and its blocks, lines and words are read from it. Until now Tesseract was only a recognizer for
   the lines another model found. `linecaster.engines.api` gains `from_hocr` for engines whose library answers with
   hOCR.
+- **kraken on the whole page: the engine `kraken.recognition.page.v1` and the preset
+  `kraken-ppocrv6-medium-blla`.** kraken's own baseline segmenter (its default model, pinned as `kraken-blla`)
+  finds the lines and their order and the PP-OCRv6 medium recognizer reads them, as the recognizer's card runs it
+  (`kraken -i image.png output.txt segment -bl ocr -m medium.safetensors`), with the command line's defaults. No
+  layout, line or table model of another maker takes part. Until now kraken was only a recognizer for the lines
+  another model found.
+
+### Changed
+
+- `linecaster-kraken` depends on `kraken==7.3` and declares no source for it; no package of the repository needs
+  git on a Job any more.
 
 ### Fixed
 
 - **A Job in an image without git installs the pipeline's dependencies.** The MediaWiki importer
   (`linecaster-mediawiki`) names its parser by the repository's archive URL at the pinned commit instead of a
   `git+https` URL, which a Job in a server's image (uv but no git) could not install. `execution.jobs.dependencies`
-  also spells a script's own git source on GitHub at a full commit as GitHub's source archive of that commit. The
-  kraken fork stays a git source: its build reads its version from git history, and its Jobs run in an image with
-  git.
+  also spells a script's own git source on GitHub at a full commit as GitHub's source archive of that commit.
 
 ## 0.16.5 (2026-12-15)
 

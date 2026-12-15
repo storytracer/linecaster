@@ -3,7 +3,7 @@
 * ``dependencies(commit, script, engines=True)``: what a Job installs to run a pipeline script (linecaster's or a
   downstream project's), as ``Dependencies``: its requirements with every source spelled out as a URL, the sources of the
   packages it installs taken from its lock (linecaster and the engine packages of the checkout from GitHub's source
-  archive at ``commit``, git sources at their tag, branch or rev, the kraken fork, the OpenCV stub: PaddleX pins
+  archive at ``commit``, git sources at their tag, branch or rev, the OpenCV stub: PaddleX pins
   OpenCV's GUI build, which needs libGL; the Jobs image has none), every other package pinned at the lock's
   version, and the script's overrides.
 * ``JobsExecutor``: datatrove's ``JobsPipelineExecutor`` with the tasks' logs as JSON lines (``runtime.logs``;
@@ -236,7 +236,7 @@ def _reachable(lock: dict, roots: list[tuple[str, tuple[str, ...]]]) -> list[dic
 
 def _locked_sources(reached: list[dict], base: Path, commit: str | None, where: str) -> dict[str, str]:
     """The ``reached`` packages that do not come from an index, with their URLs: the sources the installed packages
-    declare themselves (the kraken fork in linecaster-kraken, the OpenCV stub in linecaster-paddlex), which ``uv lock`` applied and ``uv run --with`` would not."""
+    declare themselves (the OpenCV stub in linecaster-paddlex), which ``uv lock`` applied and ``uv run --with`` would not."""
     found = {}
     for p in reached:
         url = _locked_url(p["name"], p.get("source", {}), base, commit, where)
@@ -303,12 +303,11 @@ def dependencies(commit: str | None, script: str | Path | None = None, engines: 
       (linecaster, an engine package, the OpenCV stub) as GitHub's source archive of linecaster at ``commit``
       (``.../archive/<commit>.tar.gz#subdirectory=...``): some images (``vllm/vllm-openai``) have uv but no git
       executable. Any other path is a ``PipelineConfigError``: a Job has no copy of the folder.
-    * Requirements, the sources of the packages it installs (the kraken fork in linecaster-kraken, the OpenCV
-      stub in linecaster-paddlex), from the script's lock (``<script>.lock``): every
+    * Requirements, the sources of the packages it installs (the OpenCV stub in linecaster-paddlex), from the
+      script's lock (``<script>.lock``): every
       package reachable from the script's dependencies that does not come from an index, a git one at the commit it
-      was locked at. Such a git source needs git on the Job, so linecaster's own packages declare none but the
-      kraken fork (whose build reads its version from git history): the MediaWiki importer names its parser by the
-      repository's archive URL.
+      was locked at. Such a git source needs git on the Job, so linecaster's own packages declare none: the
+      MediaWiki importer names its parser by the repository's archive URL, and kraken is its release on PyPI.
     * A git source of the script's own at a full commit on GitHub is spelled as GitHub's source archive of that
       commit (``_archive``), which an image without git installs; not a package of ``GIT_HISTORY``.
     * Constraints: every package reachable from the script's dependencies that the lock takes from an index, at the
@@ -320,8 +319,7 @@ def dependencies(commit: str | None, script: str | Path | None = None, engines: 
 
     ``engines=False`` (a VLM pipeline whose image brings vLLM, or a CPU pipeline): linecaster with the script's
     extras and the sources its packages need, no engines, the constraints of what those reach; without a script,
-    linecaster alone at ``commit``. The kraken fork needs git on the Job (its version comes from git history); the
-    default Jobs image has it."""
+    linecaster alone at ``commit``. A git source needs git on the Job; linecaster's own packages declare none."""
     if needs_commit(script) and not commit:
         what = "linecaster alone" if script is None else f"{script}, in the linecaster checkout,"
         raise PipelineConfigError(f"{what} needs the linecaster commit the Jobs install (--commit, pushed)")

@@ -326,7 +326,7 @@ source = {{ git = "https://github.com/example/parser?rev={sha}#{sha}" }}
 
 def test_a_job_s_requirements_name_each_package_by_one_url():
     """A package the requirements name by a URL is named by the same URL wherever an engine package of the
-    repository requires it: uv refuses two URLs for one package. And no environment but kraken's needs git."""
+    repository requires it: uv refuses two URLs for one package. And no environment needs git."""
     import re
     import tomllib
     from pathlib import Path
@@ -349,4 +349,4 @@ def test_a_job_s_requirements_name_each_package_by_one_url():
                 assert declared[name] == {url}, (s.name, name)
             if url.startswith("git+"):
                 needs_git.append(name)
-        assert needs_git == (["kraken"] if s.name == "linecaster-kraken.py" else []), s.name
+        assert needs_git == [], s.name

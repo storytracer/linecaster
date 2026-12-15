@@ -448,10 +448,10 @@ script (an environment's, or a downstream project's), as `Dependencies`:
   `tag`, `branch` or `rev` and its `subdirectory`, as `git+URL@REF#subdirectory=DIR`; a `path` into the linecaster
   checkout as GitHub's source archive of linecaster at `commit`, any other path an error), then every package
   reachable from them in the script's lock that comes from no index (the sources the packages declare themselves:
-  the kraken fork at its locked commit, the OpenCV stub). A script's own git source on GitHub at a full commit is
-  spelled as GitHub's source archive of that commit (`https://github.com/OWNER/REPO/archive/COMMIT.tar.gz`), which
-  an image without git installs; a package whose build reads its version from git history stays a git source
-  (`jobs.GIT_HISTORY`: the kraken fork), and so does a git source a locked package brings;
+  the OpenCV stub). A script's own git source on GitHub at a full commit is spelled as GitHub's source archive of
+  that commit (`https://github.com/OWNER/REPO/archive/COMMIT.tar.gz`), which an image without git installs; a
+  package whose build reads its version from git history stays a git source (`jobs.GIT_HISTORY`), and so does a
+  git source a locked package brings;
 - `constraints`: every package reachable from them that the lock takes from an index, at the lock's version
   (`name==version`; a package the lock holds at several versions with its resolution markers), so a Job resolves the
   versions of the lock; none for a script without a lock;

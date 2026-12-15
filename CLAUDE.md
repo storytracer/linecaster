@@ -144,7 +144,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
   environments); `tests/test_scripts.py` checks pins, sources, locks, the package data and wheels for both
   architectures (aarch64 and x86_64). uv's `required-environments` does not work in scripts, so the test does it.
 - **A script lists only what it needs itself, with a comment saying why; a source is declared by the package that
-  needs it** (the kraken fork by linecaster-kraken, the OpenCV stub by linecaster-paddlex;
+  needs it** (the OpenCV stub by linecaster-paddlex;
   `tests/test_scripts.py`). `uv lock` applies the sources of path and git dependencies too; only `uv run --with`
   ignores them, and `jobs.dependencies` takes them from the script's lock. A source then has one place, and a script
   names no package only to carry its source.

@@ -55,8 +55,8 @@ class KrakenRecognizer:
     """``kraken.tasks.recognition.RecognitionTaskModel`` with a ``RecognitionInferenceConfig``."""
 
     def __init__(self, model_path: str | Path, device: str = "auto", batch_size: int = 8,
-                 num_line_workers: int = 0, text_direction: str = "horizontal-lr", precision: str = "auto",
-                 compile_backbone: bool = False):
+                 num_line_workers: int = 0, text_direction: str = "horizontal-lr", precision: str = "32-true",
+                 compile_backbone: bool = False, bidi_reordering: bool = True):
         import logging
 
         import torch
@@ -70,16 +70,15 @@ class KrakenRecognizer:
         self.text_direction = text_direction
         # in-process line extraction (kraken's --num-line-workers 0): the worker pool would receive the whole page
         # image for every line
-        # precision: "auto" = bf16-mixed on CUDA (the model was trained in bf16-mixed; faster recognition, a small
-        # share of lines read differently; NOTES.md), 32-true on the CPU. Needs the kraken fix that applies the Fabric
-        # precision at inference (storytracer/kraken fix/inference-autocast); on upstream 7.1 the setting is inert.
-        if precision == "auto":
-            precision = "bf16-mixed" if device != "cpu" and torch.cuda.is_available() else "32-true"
+        # precision: kraken's inference configuration has the field, but kraken 7.3 runs the forward pass outside
+        # Fabric's autocast context, so every value computes in 32-bit floats: only that one is taken
+        if precision != "32-true":
+            raise ValueError(f"precision={precision!r}: kraken applies no precision but 32-true at inference")
         self.precision = precision
         self.config = RecognitionInferenceConfig(batch_size=max(int(batch_size), 1),
                                                  accelerator="cpu" if device == "cpu" else "auto",
                                                  num_line_workers=num_line_workers,
-                                                 precision=precision)
+                                                 precision=precision, bidi_reordering=bidi_reordering)
         # RecognitionTaskModel.predict prepares the model on every call (a new Fabric, module moved again);
         # prepare once here and call the model's predict directly
         self.task.net.prepare_for_inference(self.config)
@@ -126,17 +125,18 @@ class KrakenRecognitionEngine:
         model: str = Field("medium", description="PP-OCRv6 size (tiny, small, medium) or a path to a kraken "
                                                  "model file; with weights, the size the pin is of")
         device: str = Field("auto", description="auto (CUDA if available), cpu or cuda")
-        batch_size: int = Field(8, description="lines per forward pass; kraken pads a batch to its widest line, "
-                                               "so the batch size can move numerics")
-        precision: str = Field("auto", description="Lightning precision at inference; auto: bf16-mixed on CUDA "
-                                                   "(the training precision), 32-true on the CPU")
+        batch_size: int = Field(8, description="lines per forward pass (kraken pads a batch to its widest line "
+                                               "and masks the padding)")
+        precision: Literal["32-true"] = Field("32-true", description="the precision of the forward pass: 32-bit "
+                                                                     "floats, the only one kraken applies at "
+                                                                     "inference")
         text_direction: Literal["horizontal-lr", "horizontal-rl", "vertical-lr", "vertical-rl"] = Field(
             "horizontal-lr", description="kraken's text direction of the lines (horizontal-rl: right to left)")
         compile_backbone: bool = Field(False, description="torch.compile the backbone (dynamic shapes): fewer "
                                                           "kernel launches, minutes of compiling when the model "
                                                           "loads; moves a few characters")
 
-    def __init__(self, model: str = "medium", device: str = "auto", batch_size: int = 8, precision: str = "auto",
+    def __init__(self, model: str = "medium", device: str = "auto", batch_size: int = 8, precision: str = "32-true",
                  text_direction: str = "horizontal-lr", compile_backbone: bool = False, weights: dict | None = None):
         o = self.Options(model=str(model), device=device, batch_size=batch_size, precision=precision,
                          text_direction=text_direction, compile_backbone=compile_backbone)

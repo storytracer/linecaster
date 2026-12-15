@@ -109,6 +109,64 @@ Measurements, decisions and open questions, newest first.
   assumption.
 - **Not validated**: other items, languages and scripts; pages the Archive read with 5.3.0; the Archive's fallbacks (Sauvola binarization after a timeout, its mode
   for items without a usable language), which are not rebuilt; speed.
+## kraken on the whole page, as its recognizer's card runs it (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Asked by the maintainer**: every system as its makers ship it, so raw kraken beside the recipe: kraken's
+  bundled baseline segmenter with `kraken-ppocrv6-medium`, as the recognizer's card runs it. Built as one page
+  engine (`kraken.recognition.page.v1`, preset `kraken-ppocrv6-medium-blla`) on kraken 7.3.
+- **Why a page engine and not a line step**: a first version added kraken's lines in a `lines` step before the
+  recognizer's own preset. linecaster's line assigner then orders the lines row by row, and on 2 of 5 pages that
+  order was not kraken's (the text of every line was the same). A page engine hands kraken's segmentation to
+  kraken's recognizer and keeps kraken's order.
+- **The check**: the card's command line, run with the same kraken on each of 56 pages, against the preset's text
+  (2,938 lines). With batch size 1, the command's default: every page identical line for line. With batch size 8,
+  the recognizer preset's: 53 pages identical; 4 very short lines (a ditto mark, a digit, a letter) are read where
+  the command leaves them empty. The preset therefore says 1. The command line gave the same text on the CPU and
+  on the GPU (5 pages).
+- **Two things of the command line the engine follows**: `kraken ocr` without `--base-dir` passes an unset base
+  direction as the reordering switch, so right-to-left text is written in display order (seen in Hebrew and Arabic
+  fragments on 3 pages); and it writes one line of text per line found, empty ones included (284 of the 2,938).
+- **The segmentation model**: kraken bundles the retrained BLLA base model from 7.2 on, and the catalog pins the
+  same file from its mirror (equal sha256). kraken 7.1 bundled the earlier model, so the card's command read other
+  lines there.
+- **Time**: 56 pages in 2 min 25 s with batch size 1 and 2 min 48 s with 8 (one run each, server start included);
+  most of it is the segmenter.
+- **Not validated**: an x86_64 machine's text against the command line; other recognizer sizes; right-to-left and
+  vertical pages; no score was run.
+
+## kraken 7.3 from upstream, at full precision (2026-12-15; an aarch64 machine with a GB10 GPU)
+
+- **Decided by the maintainer**: upstream kraken 7.3 from PyPI in place of the patched 7.1 (upstream main of
+  October plus two patches of ours: the precision applied at inference, and lines prepared on the CPU ahead of the
+  GPU), whether or not 7.3 holds the patches; and no preset with a setting that does nothing.
+- **7.3 holds neither patch.** Its recognizer and segmenter still run their forward pass outside Fabric's autocast
+  context (`kraken/models/ctc.py`, `kraken/lib/vgsl/spred.py`), so `precision` has no effect at inference and
+  everything computes in 32-bit floats; kraken's command line says the same of its default ("32-bit
+  single-point precision"; batch size 1). The presets therefore say `32-true`, and the engine refuses another
+  value. 7.3's own changes to recognition speed (lines cropped before they are sent to worker processes) are not
+  the line preparation of our patch.
+- **What the release notes of 7.2 and 7.3 hold that matters here**: 7.2 makes the retrained BLLA model the default
+  segmentation model (the file the mirror pins; the catalog's `sha256` equals the file 7.3 bundles), speeds
+  segmentation up and fixes polygons near the image border, and removes the legacy polygon extractor; 7.3 fixes the
+  PP-OCRv6 recognizer's dependence on the batch size (listed as breaking: predictions change, "existing models are
+  not repaired"), uses PyTorch's attention function in the recognizer's neck, fixes a reading-order regression for
+  touching lines and multi-column right-to-left pages, and makes `medium.safetensors` the default model of
+  `kraken ocr`.
+- **Measured on 56 pages, 2,782 lines**, the recognizer alone on the same lines (those of the recipe's layout and
+  line steps, read from page records), `kraken-ppocrv6-medium`, batch size 8:
+  - each setup twice: the same text on every line both times;
+  - the patched 7.1 in bf16-mixed against 7.3 in 32-true: 208 lines differ (0.075), on 42 pages, about 535 of
+    111,932 characters (0.0048);
+  - of that, the precision alone (the patched 7.1, bf16-mixed against 32-true): 56 lines (0.020), about 67
+    characters;
+  - the release alone (7.1 against 7.3, both 32-true): 214 lines (0.077), about 537 characters;
+  - lines without text: 48 before, 67 after. With 7.3, 28 lines read before come back empty, 6 empty ones are read;
+    the 28 are short or tiny lines (a ditto mark of about 36 x 36 pixels in 14 of them);
+  - recognition time, summed over the pages: 57.9 s before, 94.5 s after (92.2 s for the patched 7.1 in 32-true):
+    the loss is the precision's, about 1.6 times.
+- **Not validated**: which reading is closer to a ground truth (no score was run); the other two recognizer sizes;
+  an x86_64 machine's text and speed; the CPU; whether 7.3's batch-size fix makes a line independent of its batch
+  (not tested here, the batch size stayed 8).
 
 ## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
 

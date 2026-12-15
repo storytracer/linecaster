@@ -329,7 +329,8 @@ def test_whole_page_vlms_are_recognition_presets():
                "falcon-ocr": "falcon.recognition.v1", "falcon-ocr-1.5": "falcon-perception.recognition.v1",
                "oxr-1.0": "oxr.recognition.v1",
                "paddleocr-vl-1.8-doclayoutv4": "paddlex.recognition.paddleocr-vl.v1",
-               "tesseract-fast-eng-page": "tesseract.recognition.page.v1"}                 # page engines
+               "tesseract-fast-eng-page": "tesseract.recognition.page.v1",
+               "kraken-ppocrv6-medium-blla": "kraken.recognition.page.v1"}                 # page engines
     assert len(pages) >= 23 and all(c.preset(pid).engine == engines.get(pid, "chat.v1") for pid in pages)
     assert all(c.resolve(pid).content["step"] == "recognition" for pid in pages)
 
