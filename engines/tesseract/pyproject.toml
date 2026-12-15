@@ -1,7 +1,7 @@
 [project]
 name = "linecaster-tesseract"
 version = "0.2.8"
-description = "Tesseract engines for linecaster: Tesseract's LSTM line recognizer through tesserocr"
+description = "Tesseract engines for linecaster: its LSTM line recognizer and the whole page with its own segmentation, through tesserocr"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -17,6 +17,7 @@ dependencies = [
 # the engines by versioned id (docs/reference/catalog.md); their presets and models live in linecaster's catalog
 [project.entry-points."linecaster.engines"]
 "tesseract.recognition.v1" = "linecaster_tesseract:TesseractRecognitionEngine"
+"tesseract.recognition.page.v1" = "linecaster_tesseract:TesseractPageEngine"
 
 
 [build-system]

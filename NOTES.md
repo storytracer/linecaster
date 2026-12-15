@@ -85,6 +85,30 @@ Measurements, decisions and open questions, newest first.
   56 pages averaged 821 prompt tokens, on other pages); whether `crop_mode` takes effect as SGLang's
   `images_config` does; the page-count guard on a page that needs it; aarch64; Jobs; more than 8 pages; the
   missing n-gram guard on pages that loop.
+## Tesseract on the whole page, rebuilt after a library's documented setup (2026-12-15; aarch64 and x86_64 machines)
+
+- **Asked by the maintainer**: Tesseract "as most people use it", reading the whole page with its own
+  segmentation, rebuilt the way the Internet Archive documents its OCR. Its OCR module is not public, so the
+  preset `tesseract-fast-eng-page` is built from its documentation and from the hOCR it publishes; the card lists
+  what is documented and what is assumed (mode 3, tessdata_fast, the Tesseract release tesserocr bundles: 5.5.3
+  against the Archive's 5.2.0 and 5.3.0).
+- **Checked against the Archive's own hOCR** of five pages of one book it read with Tesseract 5.2.0 and `-l eng`,
+  from its JP2 page images at their own size (1918 x 3074), which is also the size its hOCR pages state:
+  - blocks: the same number on every page (45 in all) and every block's box identical;
+  - lines: the same number on every page (246 in all), 244 with an identical box;
+  - text: 199 of the 246 lines identical; the pages' text is 0.989 to 0.999 similar (a character-level ratio), a
+    page 0 or 1 character longer or shorter;
+  - both hOCRs say `scan_res 70 70`.
+  The x86_64 machine gave the same counts (one page's similarity differs in the fourth decimal).
+  So mode 3 reproduces the Archive's layout on these pages, and the text differs in single characters, which fits
+  three releases between the two Tesseracts.
+- **Other modes**, on three of the pages: mode 1 (with orientation and script detection) gave the same as mode 3;
+  mode 4 (a single column) other blocks on one page (3 of 7 boxes); mode 6 (a single block) one block per page.
+- **tessdata_best instead of tessdata_fast**, same pages: 124 of 246 lines identical and a similarity of 0.963 to
+  0.990, and a block's box differed on three pages. tessdata_fast is the closer one by far, which supports that
+  assumption.
+- **Not validated**: other items, languages and scripts; pages the Archive read with 5.3.0; the Archive's fallbacks (Sauvola binarization after a timeout, its mode
+  for items without a usable language), which are not rebuilt; speed.
 
 ## hOCR tables and words as other software writes them (2026-12-15; x86_64 machine)
 

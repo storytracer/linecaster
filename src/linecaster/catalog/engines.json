@@ -155,6 +155,22 @@
   "package": "linecaster-surya",
   "target": "linecaster_surya:SuryaRecognitionEngine"
  },
+ "tesseract.recognition.page.v1": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "reading_order",
+    "lines",
+    "text",
+    "words",
+    "word_confidences",
+    "line_confidences"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-tesseract",
+  "target": "linecaster_tesseract:TesseractPageEngine"
+ },
  "tesseract.recognition.v1": {
   "capabilities": {
    "produces": [

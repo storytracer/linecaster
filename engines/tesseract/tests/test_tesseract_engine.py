@@ -5,7 +5,7 @@ import pytest
 
 from linecaster.engines.api import weights_of
 from linecaster.testing import check_engine
-from linecaster_tesseract import TesseractRecognitionEngine
+from linecaster_tesseract import TesseractPageEngine, TesseractRecognitionEngine
 from linecaster_tesseract import models as tess
 from linecaster_tesseract.recognizer import crop_line
 
@@ -113,3 +113,47 @@ def test_words_are_grouped_as_the_line_text_s_words():
     assert [(x.text, x.box) for x in thai] == [("สวัส", [0.0, 0.0, 40.0, 10.0])]
     odd = [w("ab", 0)]
     assert as_text_words(odd, "abc") is odd                                 # not groupable: Tesseract's
+
+
+@pytest.mark.network
+def test_the_page_engine_reads_the_whole_page_with_tesseract_s_own_segmentation():
+    """Conformance, and what the engine sets: mode 3, no resolution (Tesseract's 70 dpi fallback), no variable; the
+    hOCR is the raw output and the transcription is read from it."""
+    out = check_engine(TesseractPageEngine, options={"weights": weights_of("tessdata-fast"), "lang": "eng"})
+    assert [ln.reading.text for ln in out.lines][0].startswith("The species")
+    assert out.regions and all(ln.region for ln in out.lines) and out.lines[0].baseline
+    assert all(w.confidence is not None and w.box for ln in out.lines for w in ln.reading.words)
+    raw = out.outputs[0]
+    assert raw.format == "hocr" and "class='ocr_page'" in raw.content and "scan_res 70 70" in raw.content
+    assert "ocr_par" in raw.content and "ocrx_word" in raw.content
+    a = out.annotators[0]
+    assert a.engine == "tesseract.recognition.page.v1" and "Tesseract 5." in a.backend
+    assert a.settings == {"lang": "eng", "data": "fast", "psm": 3, "oem": "default", "resolution": None,
+                          "variables": {}}
+
+
+def test_the_page_s_transcription_is_read_from_tesseract_s_hocr():
+    """Without Tesseract: its hOCR of a page (as ``GetHOCRText`` gives it) becomes regions, lines and words."""
+    hocr = """  <div class='ocr_page' id='page_1' title='image "unknown"; bbox 0 0 800 400; ppageno 0; scan_res 70 70'>
+   <div class='ocr_carea' id='block_1_1' title="bbox 80 52 507 100">
+    <p class='ocr_par' id='par_1_1' lang='eng' title="bbox 80 52 507 100">
+     <span class='ocr_line' id='line_1_1' title="bbox 80 52 507 78; baseline 0 -1; x_size 30">
+      <span class='ocrx_word' id='word_1_1' title='bbox 81 52 136 77; x_wconf 96'>The</span>
+      <span class='ocrx_word' id='word_1_2' title='bbox 150 52 260 77; x_wconf 91'>species</span>
+     </span>
+    </p>
+   </div>
+   <div class='ocr_photo' id='block_1_2' title="bbox 80 120 507 380"></div>
+  </div>
+"""
+    engine = TesseractPageEngine()
+    engine.version = "5.5.3"
+    t = engine.transcription(hocr)
+    assert [(r.id, t.label(r.id)) for r in t.regions] == [("block_1_1", "text"), ("block_1_2", "picture")]
+    assert [(ln.id, ln.region, ln.reading.text) for ln in t.lines] == [("line_1_1", "block_1_1", "The species")]
+    assert [(w.text, w.confidence) for w in t.lines[0].reading.words] == [("The", 0.96), ("species", 0.91)]
+    assert t.outputs[0].content == hocr and (t.source.image_width, t.source.image_height) == (800, 400)
+    assert t.annotators[0].name == "tesseract fast/eng" and len(t.annotators) == 1
+    with pytest.raises(ValueError, match="does not name the pinned weights"):
+        TesseractPageEngine(data="best", weights=weights_of("tessdata-fast"))
+

@@ -41,6 +41,7 @@ ENGINES = {
     "paddlex.formulas.v1": "linecaster_paddlex:PaddleFormulaEngine",
     "paddlex.recognition.paddleocr-vl.v1": "linecaster_paddlex:PaddleOCRVLEngine",
     "tesseract.recognition.v1": "linecaster_tesseract:TesseractRecognitionEngine",
+    "tesseract.recognition.page.v1": "linecaster_tesseract:TesseractPageEngine",
 }
 #: options added to an engine after some of its presets were released: (options, 1)
 #: (paddlex.layout.v1's reading_order came after pp-doclayoutv3, which PP-DocLayoutV3's own order makes indifferent)
@@ -80,7 +81,7 @@ def test_capabilities_use_the_vocabulary(engine):
 
 def test_the_catalog_verifies_with_the_engines_installed():
     """With the engines installed, verify also checks that every preset's engine is registered."""
-    assert len(ENGINE_PRESETS) == 33
+    assert len(ENGINE_PRESETS) == 34
     assert Catalog().verify() == []
 
 

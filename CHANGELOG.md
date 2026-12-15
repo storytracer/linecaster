@@ -51,6 +51,14 @@ the tags; the first is `v0.1.0`.
 - **`linecaster.engines.blocks`**, for an engine whose model answers with labelled blocks or its own markup:
   `add_blocks` (blocks as regions with their lines), `html_lines` (a block of HTML as lines of text) and
   `picture_placeholders`; engine packages get them through `linecaster.engines.api`.
+- **Tesseract on the whole page: the engine `tesseract.recognition.page.v1` and the preset
+  `tesseract-fast-eng-page`.** Tesseract reads the page image with its own page segmentation (mode 3, default
+  engine mode and binarization, no resolution passed, nothing else set), the way the Internet Archive documents its
+  OCR of scanned books; the preset's card says what of that is documented and what is assumed. Tesseract's hOCR is
+  the raw output, and its blocks, lines and words are read from it. Until now Tesseract was only a recognizer for
+  the lines another model found. `linecaster.engines.api` gains `from_hocr` for engines whose library answers with
+  hOCR.
+
 ### Fixed
 
 - **A Job in an image without git installs the pipeline's dependencies.** The MediaWiki importer
