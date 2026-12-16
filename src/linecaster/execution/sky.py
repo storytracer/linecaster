@@ -19,7 +19,7 @@ starts when the bounds of the jobs so far, the time limits of the running ones a
 pass ``max_dollars``; when the bounds of the time already spent reach it, every job of the run is cancelled.
 
 A job's command runs the task range under ``timeout`` (the job's time limit), so a hung task ends the job and SkyPilot
-gives its machine back. ``stop(out)`` (``linecaster sky-stop OUT``) cancels every job of the run and waits until
+gives its machine back. ``stop(out)`` (``linecaster sky-jobs stop OUT``) cancels every job of the run and waits until
 SkyPilot reports none of them running. Jobs are named after the run folder (``lc-<hash of OUT>-<index>``), so a
 second launch into the same OUT while jobs of the first are active is refused.
 
@@ -80,8 +80,8 @@ def job_command(pik_path: str, dependencies: Dependencies, python: str, limit_s:
     script = dependencies.script(LAUNCHER, python=f"=={python}.*")
     return "\n".join([
         "set -o pipefail",
-        'if [ -r /etc/environment ]; then while IFS= read -r l; do case "$l" in [A-Za-z_]*=*) export "$l";; esac; '
-        "done < /etc/environment; fi",
+        'if [ -r /etc/environment ]; then while IFS= read -r l; do l="${l#export }"; case "$l" in '
+        '[A-Za-z_]*=*) export "$l" 2>/dev/null;; esac; done < /etc/environment; fi',          # KEY=VALUE or export KEY=VALUE
         'UV="$(command -v uv || echo "$HOME/.local/bin/uv")"',
         'mkdir -p "$HOME/linecaster-job" && cd "$HOME/linecaster-job"',
         "cat > launch_pickled_pipeline.py <<'LINECASTER_LAUNCHER'",
@@ -169,7 +169,7 @@ class SkyJobsExecutor(JobsExecutor):
         if active:
             raise RuntimeError(f"{len(active)} jobs of this run folder are still active (SkyPilot jobs "
                                f"{', '.join(str(j['job_id']) for j in active)}): wait for them, or stop them with "
-                               f"linecaster sky-stop {self.out}")
+                               f"linecaster sky-jobs stop {self.out}")
         return super().launch_job()
 
     def _write_jobs(self) -> None:
@@ -248,6 +248,14 @@ class SkyJobsExecutor(JobsExecutor):
                 idx = running.pop(job_id)
                 if status == SUCCESS:
                     logger.info("job {id} (index {idx}) succeeded", id=job_id, idx=idx)
+                elif status == "CANCELLED":                   # by `linecaster sky-jobs stop` or by hand: the run stops
+                    if not stopped:
+                        logger.error("job {id} (index {idx}) was cancelled: no job of the run is started again or "
+                                     "anew", id=job_id, idx=idx)
+                    stopped = True
+                    failed.append(idx)
+                    failed.extend(pending)
+                    pending.clear()
                 elif retries.get(idx, 0) < self.max_retries and not stopped:
                     retries[idx] = retries.get(idx, 0) + 1
                     logger.warning("job {id} (index {idx}) ended {status}; started again ({n}/{m})", id=job_id,
@@ -375,7 +383,8 @@ def status(out: str) -> dict:
 
     folder = get_datafolder(out)
     rows = []
-    for name in folder.glob("logs/**/" + LEDGER) + (["logs/" + LEDGER] if folder.exists("logs/" + LEDGER) else []):
+    names = set(folder.glob("logs/**/" + LEDGER)) | ({"logs/" + LEDGER} if folder.exists("logs/" + LEDGER) else set())
+    for name in sorted(names):                   # fsspec's ** matches no folder on some filesystems, all on others
         with folder.open(name, "r") as f:
             rows += [json.loads(x) for x in f.read().splitlines() if x.strip()]
     by_status: dict[str, int] = {}
