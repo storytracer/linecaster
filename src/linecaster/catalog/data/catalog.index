@@ -13,7 +13,7 @@ presets:
   falcon-ocr-1.5: sha256:8104d1703a826be51164e0ada6c28b882ec1ff288a0e2710cc5f8410f46997eb
   geometry-tags: sha256:e41eeba81418bb50f7be4e322c48021b09cdb4d38cc4a96a5122ee3af4f2df1b
   glm-ocr: sha256:aa3ff34b639695ee76706af9a2c984ffc9300c3c2ada50c499b672e1a21fcfa2
-  glm-ocr-doclayoutv3: sha256:fe504b84f74167edf32d17e89bc33f90f8cdb374ea0745affe61edefde27d6e2
+  glm-ocr-doclayoutv3: sha256:ac6b3d190a13620ab4a922e25042d87773fe3eb897c104597bbb3b1c62a93b4f
   granite-docling-v2-2b: sha256:3782ea9d6e0668de6006a08fe75ce8a65244f5a188b7cf6bf167539543d56a48
   hocr-import: sha256:434b44ca4651d73479cdd4681e9e1b54ce0aacc0fca998d2f4a7f4eafb8a60ba
   html-import: sha256:bfdbff2f7892908dc5723e57072175b9acb1f810cd8af2898517cb0da36afdde

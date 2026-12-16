@@ -54,3 +54,39 @@ def test_only_the_pipeline_s_layout_model_is_taken():
         GlmOcrEngine(submodel_weights={"layout": {"model": "pp-doclayoutv3-safetensors", "revision": "x"}})
     with pytest.raises(ValueError, match="layout model's pin"):
         GlmOcrEngine(submodel_weights={"PP-DocLayoutV3": {"model": "pp-doclayoutv3-onnx", "revision": "x"}})
+
+
+def test_read_labels_move_abandoned_region_types_to_the_text_task():
+    config = GlmOcrEngine(read_labels=["footnote", "aside_text", "reference"]).config("/models/layout")
+    dotted = config["_dotted"]
+    assert dotted["pipeline.layout.label_task_mapping.abandon"] == ["header", "footer", "number", "footer_image",
+                                                                    "header_image"]
+    assert dotted["pipeline.layout.label_task_mapping.text"][-3:] == ["footnote", "aside_text", "reference"]
+    assert "pipeline.layout.label_task_mapping.abandon" not in GlmOcrEngine().config("x")["_dotted"]
+    with pytest.raises(ValueError, match="read_labels"):
+        GlmOcrEngine(read_labels=["image"])
+
+
+def test_the_sdk_takes_the_moved_region_types():
+    glmocr = pytest.importorskip("glmocr")
+    from glmocr.config import load_config
+
+    config = GlmOcrEngine(read_labels=["footnote", "aside_text", "reference"]).config("/models/layout")
+    loaded = load_config(**{k: v for k, v in config.items() if k in ("_dotted",)})
+    mapping = loaded.pipeline.layout.label_task_mapping
+    assert "footnote" in mapping["text"] and "footnote" not in mapping["abandon"]
+    assert "header" in mapping["abandon"] and "image" in mapping["skip"]
+    assert glmocr
+
+
+def test_a_footnote_region_is_a_footnote_with_its_lines():
+    regions = [{"index": 0, "label": "text", "native_label": "text", "bbox_2d": [80, 60, 930, 800],
+                "content": "The tendril replaces the leaf*; it then loses its branches."},
+               {"index": 1, "label": "text", "native_label": "footnote", "bbox_2d": [80, 900, 930, 960],
+                "content": "* As the stipules grow larger, by compensation."},
+               {"index": 2, "label": "text", "native_label": "aside_text", "bbox_2d": [940, 100, 990, 200],
+                "content": "Tendrils."}]
+    t = GlmOcrEngine(read_labels=["footnote", "aside_text"]).transcription("", regions)
+    assert [t.role(r.id) for r in t.regions] == ["paragraph", "footnote", "marginalia"]
+    assert [ln.reading.text for ln in t.lines][1:] == ["* As the stipules grow larger, by compensation.", "Tendrils."]
+    assert t.annotators[0].settings["read_labels"] == ["footnote", "aside_text"]
