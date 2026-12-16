@@ -18,6 +18,15 @@ tokens, as the library's ``generate_plain`` returns it. The sequence's tokens ar
 ``prompt_tokens`` and ``completion_tokens``; ``finish_reason`` is ``length`` when the page used all of
 ``max_new_tokens``, else ``stop``. A failed engine step is the error of every page in flight.
 
+**A no-repeat n-gram guard** (``no_repeat_ngram_size``, ``no_repeat_window``; linecaster's addition, the library
+has none): the semantics of vLLM's guard for OCR models (``NoRepeatNGramLogitsProcessor``), on the library's
+greedy decoding. Before a decode step picks its token, a token is not allowed where it would complete a run of
+``no_repeat_ngram_size`` tokens that already stands in the sequence's last ``no_repeat_window`` tokens
+(``banned_tokens``). The guard wraps the engine's ``decode_step`` and the library's ``sample_token`` for this
+engine's thread (``install_guard``); the prefill step (a page's first token) is not guarded. Without the options the
+library decodes as it ships. The page's measurements count the steps where the guard banned a token
+(``no_repeat_bans``).
+
 The library is developed on one torch release (its lock) and compiles the model with it; the environment
 (``environments/linecaster-falcon.py``) pins that release. On GPUs with little shared memory per multiprocessor
 (the library names A40, L40 and RTX 3090/4090) FlexAttention's Triton kernel needs smaller blocks:
@@ -41,6 +50,66 @@ MODEL = "tiiuae/Falcon-OCR"
 SAFE_KERNEL = {"BLOCK_M": 64, "BLOCK_N": 64, "num_stages": 1}
 #: seconds the loop waits for a page when nothing runs
 IDLE_WAIT = 0.05
+
+
+def banned_tokens(ids: list[int], ngram_size: int, window_size: int) -> set[int]:
+    """The tokens that would complete a run of ``ngram_size`` tokens which already stands in the last
+    ``window_size`` tokens of ``ids`` (the answer so far): vLLM's ``NoRepeatNGramLogitsProcessor``, exactly."""
+    if len(ids) < ngram_size:
+        return set()
+    prefix = tuple(ids[-(ngram_size - 1):]) if ngram_size > 1 else ()
+    start, end = max(0, len(ids) - window_size), len(ids) - ngram_size + 1
+    return {ids[i + ngram_size - 1] for i in range(start, end) if tuple(ids[i:i + ngram_size - 1]) == prefix}
+
+
+_GUARD = threading.local()
+
+
+def guarded_sample_token(sample_token):
+    """The library's ``sample_token`` with the guard of the decode step running in this thread (``install_guard``):
+    each sequence's banned tokens get a logit of minus infinity before the token is picked."""
+    def sample(logits_BV, *args, **kwargs):
+        state = getattr(_GUARD, "state", None)
+        if state is not None:
+            import torch
+
+            sequences, ngram_size, window_size = state
+            changed = None
+            for b, seq in enumerate(sequences):
+                recent = getattr(seq, "_output_ids", [])[-window_size:]
+                if len(recent) < ngram_size:
+                    continue
+                banned = banned_tokens([int(x) for x in torch.stack(recent).tolist()], ngram_size, window_size)
+                if banned:
+                    if changed is None:
+                        changed = logits_BV.clone()
+                    changed[b, sorted(banned)] = float("-inf")
+                    seq.no_repeat_bans = getattr(seq, "no_repeat_bans", 0) + 1
+            if changed is not None:
+                logits_BV = changed
+        return sample_token(logits_BV, *args, **kwargs)
+
+    sample.guarded = True
+    return sample
+
+
+def install_guard(engine, ngram_size: int, window_size: int) -> None:
+    """The no-repeat guard on ``engine`` (the library's paged engine): its ``decode_step`` tells the library's
+    ``sample_token`` (wrapped once, ``guarded_sample_token``) which sequences it decodes, in this thread."""
+    import falcon_perception.paged_inference as paged
+
+    if not getattr(paged.sample_token, "guarded", False):
+        paged.sample_token = guarded_sample_token(paged.sample_token)
+    decode = engine.decode_step
+
+    def decode_step(sequences):
+        _GUARD.state = (sequences, ngram_size, window_size)
+        try:
+            return decode(sequences)
+        finally:
+            _GUARD.state = None
+
+    engine.decode_step = decode_step
 
 
 class _Page:
@@ -84,13 +153,23 @@ class FalconPagedEngine:
         max_in_flight: int = Field(1, ge=1, description="pages the engine reads at once, in one continuous batch; "
                                                         "the server calls the engine from this many threads")
         device: str = Field("auto", description="auto (the GPU), or a torch device (cuda, cuda:1)")
+        no_repeat_ngram_size: int | None = Field(None, ge=2, description="a no-repeat n-gram guard: no token that "
+                                                                         "completes a run of this many tokens "
+                                                                         "already in the window (vLLM's guard for "
+                                                                         "OCR models); none: the library's decoding")
+        no_repeat_window: int = Field(128, ge=2, description="the guard's window: the last tokens of the answer it "
+                                                             "searches")
 
     def __init__(self, max_new_tokens: int = 8192, min_image_size: int = 64, max_image_size: int = 1024,
                  dtype: str = "float32", compile: bool = True, cudagraph: bool = True, flex_attn_safe: bool = False,
-                 n_pages: int = 1536, max_in_flight: int = 1, device: str = "auto", weights: dict | None = None):
+                 n_pages: int = 1536, max_in_flight: int = 1, device: str = "auto",
+                 no_repeat_ngram_size: int | None = None, no_repeat_window: int = 128, weights: dict | None = None):
         o = self.Options(max_new_tokens=max_new_tokens, min_image_size=min_image_size, max_image_size=max_image_size,
                          dtype=dtype, compile=compile, cudagraph=cudagraph, flex_attn_safe=flex_attn_safe,
-                         n_pages=n_pages, max_in_flight=max_in_flight, device=device)
+                         n_pages=n_pages, max_in_flight=max_in_flight, device=device,
+                         no_repeat_ngram_size=no_repeat_ngram_size, no_repeat_window=no_repeat_window)
+        if o.no_repeat_ngram_size is not None and o.no_repeat_ngram_size > o.no_repeat_window:
+            raise ValueError("no_repeat_ngram_size must not be larger than no_repeat_window")
         self.options, self.weights = o, weights
         self.name = MODEL
         self.revision: str | None = weights["revision"] if weights else None
@@ -139,6 +218,8 @@ class FalconPagedEngine:
             max_batch_size=max(2, o.max_in_flight), max_seq_length=args.max_seq_len, n_pages=o.n_pages,
             capture_cudagraph=o.cudagraph, kernel_options=dict(SAFE_KERNEL) if o.flex_attn_safe else None)
         engine.temperature, engine.top_k = 0.0, None
+        if o.no_repeat_ngram_size is not None:
+            install_guard(engine, o.no_repeat_ngram_size, o.no_repeat_window)
         self.version = falcon_perception.__version__
         return engine
 
@@ -257,12 +338,14 @@ class FalconPagedEngine:
         stopped = bool(ids) and int(ids[-1]) in stops
         capped = not stopped and seq.output_length >= seq.sampling_params.max_new_tokens
         stats = seq.stats
+        bans = getattr(seq, "no_repeat_bans", 0) if self.options.no_repeat_ngram_size is not None else None
         return self.transcription(text, int(seq.input_length), int(seq.output_length), "length" if capped else "stop",
                                   transcription, batch=(stats.decode_batch_sum / stats.decode_steps
-                                                        if stats.decode_steps else None))
+                                                        if stats.decode_steps else None), bans=bans)
 
     def transcription(self, text: str, prompt_tokens: int | None, completion_tokens: int | None, finish: str,
-                      given: Transcription | None = None, batch: float | None = None) -> Transcription:
+                      given: Transcription | None = None, batch: float | None = None,
+                      bans: int | None = None) -> Transcription:
         """A text-only transcription of the model's ``text``, made anew for ``given`` (the one the engine was called
         with, whose source it keeps): ``text`` verbatim as its raw output, one line per text line."""
         o = self.options
@@ -273,6 +356,8 @@ class FalconPagedEngine:
         settings = o.model_dump(mode="json", exclude={"device", "max_in_flight", "n_pages"})
         measurements = {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
                         "finish_reason": finish}
+        if bans is not None:
+            measurements["no_repeat_bans"] = bans
         a = t.add_annotator(Annotator(kind="model", step=self.step, name=self.name, engine=self.engine_id,
                                       revision=self.revision,
                                       backend=f"falcon-perception {self.version} (paged engine, torch)",

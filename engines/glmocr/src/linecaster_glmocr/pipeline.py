@@ -15,7 +15,10 @@ What the engine decides is where the two models come from:
 Every other setting is the SDK's own configuration as it ships (``glmocr/config.yaml``): its sampling, its
 image encoding (JPEG), its prompts per region type, its layout threshold and box merging, and the region types it
 leaves out of the page (``abandon``: running heads and feet, page numbers, footnotes, side notes, references) and
-those it does not read (``skip``: pictures and charts, which stay pictures).
+those it does not read (``skip``: pictures and charts, which stay pictures). One exception, an option:
+``read_labels`` names abandoned region types that are read as text all the same (moved from the SDK's ``abandon``
+to its ``text`` task). The SDK leaves footnotes out of every page; on printed books they are part of the page's
+text, so ``glm-ocr-doclayoutv3`` reads footnotes, side notes and references (linecaster's choice, said in its card).
 
 The page's Markdown is the transcription's raw output, verbatim. Its regions are the SDK's (``json_result``): each
 a region with the SDK's label (``native_label``), a content role, its box on the page image (the SDK gives it on a
@@ -49,7 +52,13 @@ LABELS = {"text": "paragraph", "abstract": "paragraph", "vertical_text": "paragr
           "paragraph_title": "heading", "figure_title": "caption", "content": "toc_entry",
           "reference_content": "reference", "algorithm": "code", "vision_footnote": "footnote", "table": "table",
           "display_formula": "formula", "inline_formula": "formula", "formula": "formula", "image": "picture",
-          "chart": "chart", "seal": "picture"}
+          "chart": "chart", "seal": "picture", "footnote": "footnote", "aside_text": "marginalia",
+          "reference": "reference"}
+#: the SDK's abandoned region types (``label_task_mapping.abandon`` of its ``config.yaml``, glmocr 0.1.5)
+ABANDONED = ("header", "footer", "number", "footnote", "aside_text", "reference", "footer_image", "header_image")
+#: the SDK's region types read as text (``label_task_mapping.text``, glmocr 0.1.5)
+TEXT_LABELS = ("abstract", "algorithm", "content", "doc_title", "figure_title", "paragraph_title",
+               "reference_content", "text", "vertical_text", "vision_footnote", "seal", "formula_number")
 _FORMULA_DELIMITERS = re.compile(r"^\s*(?:\$\$|\\\[)\s*|\s*(?:\$\$|\\\])\s*$")
 
 
@@ -94,10 +103,16 @@ class GlmOcrEngine:
                                                                       "Hugging Face id")
         device: str = Field("auto", description="where the layout model runs: auto (CUDA if available), cpu, cuda "
                                                 "or cuda:N")
+        read_labels: tuple[str, ...] = Field((),
+                                       description="region types the SDK abandons that are read as text all the same "
+                                                   f"(of {', '.join(ABANDONED)}); none: the SDK as it ships")
 
     def __init__(self, endpoint: str = "http://127.0.0.1:8000/v1", device: str = "auto", weights: dict | None = None,
-                 submodel_weights: dict[str, dict] | None = None):
-        o = self.Options(endpoint=endpoint, device=device)
+                 submodel_weights: dict[str, dict] | None = None, read_labels: tuple[str, ...] = ()):
+        o = self.Options(endpoint=endpoint, device=device, read_labels=tuple(read_labels or ()))
+        unread = sorted(set(o.read_labels) - set(ABANDONED))
+        if unread:
+            raise ValueError(f"read_labels: {unread} are not region types the SDK abandons ({', '.join(ABANDONED)})")
         unknown = set(submodel_weights or {}) - {LAYOUT}
         if unknown:
             raise ValueError(f"submodels: {sorted(unknown)}; the pipeline has one, {LAYOUT}")
@@ -119,10 +134,14 @@ class GlmOcrEngine:
         """The SDK's keyword arguments: self-hosted mode on ``endpoint``, the layout model from ``layout_dir``."""
         u = urlsplit(self.options.endpoint)
         device = None if self.options.device == "auto" else self.options.device
+        dotted = {"pipeline.layout.model_dir": layout_dir,
+                  "pipeline.ocr_api.api_path": u.path.rstrip("/") + "/chat/completions"}
+        read = [x for x in ABANDONED if x in self.options.read_labels]
+        if read:
+            dotted["pipeline.layout.label_task_mapping.abandon"] = [x for x in ABANDONED if x not in read]
+            dotted["pipeline.layout.label_task_mapping.text"] = [*TEXT_LABELS, *read]
         return {"mode": "selfhosted", "ocr_api_host": u.hostname, "ocr_api_port": u.port or 80,
-                "model": self.served_name, "layout_device": device,
-                "_dotted": {"pipeline.layout.model_dir": layout_dir,
-                            "pipeline.ocr_api.api_path": u.path.rstrip("/") + "/chat/completions"}}
+                "model": self.served_name, "layout_device": device, "_dotted": dotted}
 
     def load(self) -> None:
         from importlib.metadata import version
@@ -162,7 +181,8 @@ class GlmOcrEngine:
             kind="model", step=self.step, name=self.served_name, engine=self.engine_id, revision=self.revision,
             backend=f"glmocr {getattr(self, 'version', None)} (vLLM {self.options.endpoint})",
             settings={"layout": LAYOUT, "layout_model": LAYOUT_MODEL, "layout_revision": self.layout_revision,
-                      "config": "the SDK's own (glmocr/config.yaml)"}))
+                      "config": "the SDK's own (glmocr/config.yaml)",
+                      **({"read_labels": list(self.options.read_labels)} if self.options.read_labels else {})}))
         out = t.add_output(RawOutput(annotator=a, content=markdown, format="markdown"))
         add_blocks(t, a, out, blocks_of(regions), PREFIX, SCALE)
         if width and height:

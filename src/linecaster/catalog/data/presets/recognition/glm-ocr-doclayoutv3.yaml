@@ -12,6 +12,10 @@ submodels:
 engine: glmocr.recognition.v1
 options:
   device: auto
+  read_labels:
+  - footnote
+  - aside_text
+  - reference
 serve:
   server: vllm
   flags:
