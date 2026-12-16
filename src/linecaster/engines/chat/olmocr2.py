@@ -7,9 +7,10 @@
   already at that page scale and sent as it is.
 
 The model answers with YAML front matter (primary_language, is_rotation_valid, rotation_correction,
-is_table, is_diagram) above the page text. The completion is stored verbatim (the transcription's raw output, and
-its lines); the front matter is also parsed into the transcription's extension field ``olmocr__front_matter`` as
-page metadata. ``body`` gives the page text without it, for consumers that want the text alone.
+is_table, is_diagram) above the page text. The completion is stored verbatim (the transcription's raw output); the
+front matter is parsed into the transcription's extension field ``olmocr__front_matter`` as page metadata, and the
+lines are the text below it, one per text line (the front matter is no text of the page). ``body`` gives that
+text from a completion.
 """
 from __future__ import annotations
 
@@ -87,8 +88,17 @@ class OlmOCRAdapter(ChatAdapter):
         }
 
     def parse(self, body: dict, backend: str | None = None) -> Transcription:
-        t = super().parse(body, backend=backend)
-        t.olmocr__front_matter = split_front_matter(t.outputs[0].content)[0]
+        """The completion's front matter as ``olmocr__front_matter``, and one line per text line of the text below
+        it (``l<i>``, no geometry, each read as it is): the front matter is metadata about the page, not its text."""
+        t = self.begin(body, backend)
+        meta, text = split_front_matter(t.outputs[0].content)
+        t.olmocr__front_matter = meta
+        ids = []
+        for i, line_text in enumerate(text.split("\n")):
+            line = t.add_line(0, f"l{i}", output=0)
+            t.read(0, line, line_text, output=0)
+            ids.append(line.id)
+        t.add_order(0, lines=ids)
         return t
 
     def settings(self) -> dict[str, Any]:
