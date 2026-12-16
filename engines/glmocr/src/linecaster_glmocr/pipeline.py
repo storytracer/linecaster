@@ -103,13 +103,13 @@ class GlmOcrEngine:
                                                                       "Hugging Face id")
         device: str = Field("auto", description="where the layout model runs: auto (CUDA if available), cpu, cuda "
                                                 "or cuda:N")
-        read_labels: list[str] = Field(default_factory=list,
+        read_labels: tuple[str, ...] = Field((),
                                        description="region types the SDK abandons that are read as text all the same "
                                                    f"(of {', '.join(ABANDONED)}); none: the SDK as it ships")
 
     def __init__(self, endpoint: str = "http://127.0.0.1:8000/v1", device: str = "auto", weights: dict | None = None,
-                 submodel_weights: dict[str, dict] | None = None, read_labels: list[str] | None = None):
-        o = self.Options(endpoint=endpoint, device=device, read_labels=list(read_labels or []))
+                 submodel_weights: dict[str, dict] | None = None, read_labels: tuple[str, ...] = ()):
+        o = self.Options(endpoint=endpoint, device=device, read_labels=tuple(read_labels or ()))
         unread = sorted(set(o.read_labels) - set(ABANDONED))
         if unread:
             raise ValueError(f"read_labels: {unread} are not region types the SDK abandons ({', '.join(ABANDONED)})")
