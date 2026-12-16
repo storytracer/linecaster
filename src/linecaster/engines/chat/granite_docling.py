@@ -252,6 +252,10 @@ def place(t: Transcription, width: int, height: int) -> Transcription:
 
 class GraniteDoclingAdapter(ChatAdapter):
     adapter: ClassVar[str] = "granite-docling"
+    #: the preset's ``server_packages`` install into the server (a vLLM nightly, transformers): its server is built by
+    #: uv wherever it runs, a Job's image included, never the image's vLLM with the packages installed beside it
+    #: (``VLMServer.found_here``), which inside ``uv run`` would put them into the pipeline's own environment
+    setup_installs: ClassVar[bool] = True
 
     @property
     def target_longest(self) -> int:

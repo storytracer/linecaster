@@ -19,7 +19,12 @@ Measurements, decisions and open questions, newest first.
   the image's Python (shown with `uv pip install -v`). For `granite-docling-v2-2b` this replaces, in the running
   pipeline, huggingface_hub 1.16.1 with 2.4.0 (hf_xet stays 1.8.0): a Job then failed with an ImportError of
   `XetProgressReporter` (in 1.16.1, not in 2.4.0) while writing to a bucket, and with an image read of bytes that did
-  not decode. Not changed in this release.
+  not decode. Not changed in 0.17.4.
+- **The cause of the unreadable page, reproduced**: the page's bytes are a valid WebP file (`RIFF ... WEBP`, the
+  same 829,710 bytes before and after). Read with Pillow 12.3.0 imported, then Pillow 13.0.0 installed into the
+  running environment (as Granite's server packages do), the first WebP open fails with `UnidentifiedImageError`; a
+  fresh process with 13.0.0 opens it. Swapping huggingface_hub alone (1.16.1 to 2.4.0) did not change the bytes
+  read. 16 of the pipeline's 134 locked packages are at other versions among Granite's server packages.
 
 ## Four presets on a 24 GB GPU (2026-12-16; an aarch64 machine with a GB10 GPU, an x86_64 machine with a 20 GB Ada GPU)
 

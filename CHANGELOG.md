@@ -6,6 +6,16 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Fixed
+
+- **`granite-docling-v2-2b` runs on HF Jobs.** In a Job's vLLM image, `--server-env auto` took the image's vLLM (the
+  preset's release) and installed the preset's server packages (a vLLM nightly, transformers 5.23.0) with
+  `--python python3`, which inside `uv run` is the pipeline's own environment: they replaced 16 of its packages while
+  it ran, Pillow 12.3.0 with 13.0.0 among them, after which a WebP page no longer decoded (`UnidentifiedImageError`),
+  and huggingface_hub 1.16.1 with 2.4.0 (an `ImportError` while writing to a bucket). Granite Docling's
+  adapter now declares that it installs into its server (`setup_installs`), so its server is always built by uv, as
+  its card says and as it does on a machine without vLLM. No other preset changes.
+
 ## 0.17.4 (2026-12-16)
 
 `nemotron-3.5-parse` runs on HF Jobs; nothing else changes.

@@ -107,6 +107,7 @@ def test_auto_serves_with_the_server_here_only_at_the_preset_s_release(monkeypat
     # image): the image's own pins may not fit what it installs
     assert VLMServer("nemotron-3.5-parse", server_env="auto").found_here() == "uv"
     monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.34.0")
+    assert VLMServer("granite-docling-v2-2b", server_env="auto").found_here() == "uv"   # its server_packages
     assert VLMServer("minicpm-ocr-1.0", server_env="auto").found_here() == "path"    # installs nothing
     monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.35.0")
     assert VLMServer("unlimited-ocr-2", server_env="auto").found_here() == "path"    # its setup only writes a file
