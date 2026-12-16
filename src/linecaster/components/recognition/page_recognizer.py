@@ -98,6 +98,22 @@ def chat_outputs(t: Transcription, annotator: int | None) -> list[int]:
 SENT = ("max_tokens", "temperature", "top_p", "preset")
 
 
+def kept_pass(passes: list[dict]) -> int:
+    """The number (from 1) of the pass a page keeps (``pass_entry``'s, the first request first): the first repair that
+    finished (``"stop"``) with an answer; else the first request where it answered something; else the longest
+    answer of any pass; else the first. An empty answer is never kept over one with text, whatever its finish."""
+    def answered(p: dict) -> bool:
+        return bool(str(p.get("raw") or "").strip())
+
+    for n, p in enumerate(passes[1:], start=2):
+        if p.get("finish_reason") == "stop" and answered(p):
+            return n
+    if answered(passes[0]):
+        return 1
+    lengths = [len(str(p.get("raw") or "").strip()) for p in passes]
+    return lengths.index(max(lengths)) + 1 if max(lengths, default=0) else 1
+
+
 def pass_entry(t: Transcription, request: dict | None = None) -> dict:
     """One request of a page, from the chat annotator's kept raw output in ``t``: the completion verbatim (``raw``),
     ``finish_reason``, ``prompt_tokens``, ``completion_tokens``, the ``max_tokens``, ``temperature`` and ``top_p`` it
@@ -170,8 +186,9 @@ class PageRecognizer(ModelComponent):
     at its cap too is sent again with the next cap, until one finishes or the caps run out. Each repair's
     ``max_tokens`` is its cap, at most the served context minus the page's prompt tokens (the context from the
     server's ``/models`` ``max_model_len``, else the preset's ``--max-model-len``); where that is not above the cap
-    before it, no more repairs are sent (none at all: stat ``repair_skipped``). The page keeps the first completion
-    that finished (``"stop"``), its first one otherwise: every request is one of the transcription's raw outputs (the
+    before it, no more repairs are sent (none at all: stat ``repair_skipped``). The page keeps the first repair that
+    finished (``"stop"``) with an answer, its first completion otherwise, and never an empty answer over one with text
+    (``kept_pass``): every request is one of the transcription's raw outputs (the
     completion verbatim, finish reason, tokens, ``pass`` 1, 2, ... and in ``settings`` the ``max_tokens`` as sent,
     temperature, ``top_p`` and preset), ``kept`` on the one the transcription's annotations were parsed from. The
     annotator's measurements sum the tokens of every request and list them per request (``pass_prompt_tokens``,
@@ -473,14 +490,15 @@ class PageRecognizer(ModelComponent):
         raw outputs (pass 1 the first's own, ``p1``; the repairs after the outputs it had), ``kept`` on the kept one;
         the tokens of every request in the chat annotator's measurements and the repair settings in its settings."""
         a = self.adapter
-        passes, t, kept = [p1], first, 1
+        passes, parsed = [p1], [first]
         for r in repairs:
             second = r.get("transcription")
             if second is None:
                 break
             passes.append(pass_entry(second, r.get("request")))
-            if kept == 1 and passes[-1]["finish_reason"] == "stop":
-                t, kept = second, len(passes)
+            parsed.append(second)
+        kept = kept_pass(passes)
+        t = parsed[kept - 1]
         ci = chat_annotator(first)
         if ci is None:                       # nothing a chat VLM made to record the passes on
             return t, passes, kept
