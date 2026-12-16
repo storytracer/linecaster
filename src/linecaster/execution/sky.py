@@ -5,7 +5,7 @@
 ``hf://`` or ``s3://``), writes ``ranks_to_run.json`` and starts one job per ``tasks_per_job`` tasks (a task range); each
 job runs datatrove's ``launch_pickled_pipeline`` with its array index, which runs its tasks one after the other, each
 task starting its own servers. The jobs are SkyPilot *managed jobs*: each one rents a single-GPU machine on
-``infra`` (a SkyPilot infrastructure: ``vast``, ``runpod``, ``aws``, ``k8s``, ...) in the row's image, runs the
+``infra`` (a SkyPilot infrastructure: ``vast``, ``runpod``, ``aws``, ``k8s``, ...) in the run's image, runs the
 task range and gives the machine back. SkyPilot's jobs controller replaces a machine that disappears (its recovery);
 datatrove's completion markers make the replacement skip the task range's finished tasks.
 
@@ -137,7 +137,7 @@ class SkyJobsExecutor(JobsExecutor):
         resources = {"infra": self.infra, "use_spot": False, "disk_size": self.disk_gb,
                      "job_recovery": {"strategy": "EAGER_NEXT_REGION",
                                       "max_restarts_on_errors": self.max_restarts_on_errors}}
-        # no image of the row's own: the one HF Jobs runs it in (uv on Python 3.12), not the infrastructure's default
+        # no image of the run's own: the one HF Jobs runs it in (uv on Python 3.12), not the infrastructure's default
         resources["image_id"] = f"docker:{self.image or DEFAULT_IMAGE}"
         if len(self.accelerators) == 1:
             resources["accelerators"] = f"{self.accelerators[0]}:1"
