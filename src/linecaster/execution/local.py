@@ -24,6 +24,7 @@ import signal
 import sys
 
 from datatrove.executor import LocalPipelineExecutor
+from datatrove.io import DataFolder
 from loguru import logger
 
 from linecaster.execution.console import Console, component_label, console_sink, count
@@ -131,6 +132,44 @@ def ignore_ctrl_c_in_workers() -> None:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
+class SliceFolder(DataFolder):
+    """The logging folder of a slice of a run (``--local-tasks``): datatrove's ``DataFolder`` whose ``stats.json``
+    and ``executor.json`` are the slice's own (``stats-<tag>.json``, ``executor-<tag>.json``), so slices of one run
+    on several machines do not overwrite each other's; completions, task logs and per-task stats are shared, as
+    they are per task."""
+
+    def __init__(self, path: str, fs=None, auto_mkdir: bool = True, tag: str = "slice", **storage_options):
+        super().__init__(path, fs=fs, auto_mkdir=auto_mkdir, **storage_options)
+        self.tag = tag
+
+    def open(self, path, *args, **kwargs):
+        if path in ("stats.json", "executor.json"):
+            path = path.replace(".json", f"-{self.tag}.json")
+        return super().open(path, *args, **kwargs)
+
+
+def merge_stats(logging_dir, tasks: int) -> bool:
+    """``stats.json`` of the whole run from its tasks' ``stats/<rank>.json`` once every task has its completion
+    marker (the last slice to finish writes it; two at once write the same file). Returns whether it did."""
+    import json
+
+    from datatrove.io import DataFolder, get_datafolder
+    from datatrove.utils.stats import PipelineStats
+
+    folder = get_datafolder(logging_dir)
+    plain = DataFolder(folder.path, fs=folder.fs)
+    done = {name.rsplit("/", 1)[-1] for name in plain.list_files("completions")} if plain.isdir("completions") else set()
+    if any(f"{r:05d}" not in done for r in range(tasks)):
+        return False
+    total = PipelineStats()
+    for rank in range(tasks):
+        with plain.open(f"stats/{rank:05d}.json", "r") as f:
+            total += PipelineStats.from_json(json.load(f))
+    with plain.open("stats.json", "wt") as f:
+        total.save_to_disk(f)
+    return True
+
+
 class LocalExecutor(LocalPipelineExecutor):
     """``LocalPipelineExecutor`` whose console is linecaster's: ``title`` names the run on it, ``out`` is the run
     folder the summary points at, and ``reader`` (a component with ``task_pages(rank, world_size)``, optional) gives the
@@ -142,6 +181,11 @@ class LocalExecutor(LocalPipelineExecutor):
                  retry_failed: bool = False, **kwargs):
         super().__init__(pipeline, **kwargs)
         self.title, self.out, self.reader, self.note = title, out, reader, note
+        self.slice = None
+        if self.local_tasks < self.tasks:        # a slice of the run: its own stats.json and executor.json
+            last = self.local_rank_offset + self.local_tasks - 1
+            self.slice = f"tasks-{self.local_rank_offset:05d}-{last:05d}"
+            self.logging_dir = SliceFolder(self.logging_dir.path, fs=self.logging_dir.fs, tag=self.slice)
         self.retry_failed = retry_failed
         self._retry: set[int] = set()
         self._completed: set[int] | None = None
@@ -230,6 +274,12 @@ class LocalExecutor(LocalPipelineExecutor):
                            s="s" if left != 1 else "")
 
     def run(self):
+        stats = self._run()
+        if self.slice and merge_stats(self.logging_dir, self.tasks):
+            logger.info("every task of the run is done: its stats.json holds all {n}", n=f"{self.tasks:,}")
+        return stats
+
+    def _run(self):
         from linecaster.execution.logs import json_logs
 
         if self.depends is not None and not self.depends._launched:
@@ -254,6 +304,9 @@ class LocalExecutor(LocalPipelineExecutor):
         what = f"{count(total)} {unit} in " if total is not None else ""
         line = (f"{self.title} → {self.out}: {' → '.join(components(self.pipeline))} · {what}{count(self.local_tasks)} "
                 f"task{'s' if self.local_tasks != 1 else ''}, {workers} worker{'s' if workers != 1 else ''}")
+        if self.slice:
+            line += (f" (tasks {self.local_rank_offset + 1:,} to {self.local_rank_offset + self.local_tasks:,} of "
+                     f"{self.tasks:,})")
         if self._completed:
             line += f"; {count(len(self._completed))} done before ({count(done_pages)} {unit})" if pages else \
                     f"; {count(len(self._completed))} done before"

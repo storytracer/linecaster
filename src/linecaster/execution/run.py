@@ -53,7 +53,7 @@ from pathlib import Path
 from linecaster.errors import CatalogError, LinecasterError, PipelineConfigError, exit_code
 from linecaster.execution.cpus import available_cpus
 from linecaster.execution.allocation import (RAY_TASKS_PER_GPU, _plural, _policy_rate_limited, _proxy_plan, _proxy_workers, allocate, available_proxies, has_engines, on_object_storage, rate_note, ray_gpus, run_notes, starts_vlm_server, workers_note)  # noqa: F401
-from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, check, input_options, parser, rate_limits, sample_problem, sample_rule, uri_map)  # noqa: F401
+from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, check, input_options, is_slice, parser, rate_limits, sample_problem, sample_rule, slice_tag, uri_map)  # noqa: F401
 from linecaster.execution.wiring import (http, engines, overrides, pages, preset_models, reader)  # noqa: F401
 from linecaster.serving import model_args  # one place builds the arguments of linecaster serve
 
@@ -122,10 +122,11 @@ def previous_record(out: str) -> dict | None:
     from linecaster.catalog import yamlio
 
     folder = get_datafolder(out)
-    if not folder.exists(RUN_RECORD):
+    names = ([RUN_RECORD] if folder.exists(RUN_RECORD) else []) + list(folder.glob("run-*.yaml"))
+    if not names:
         return None
     records = []
-    for name in [RUN_RECORD, *folder.glob("run-*.yaml")]:
+    for name in names:
         with folder.open(name, "r") as f:
             rec = yamlio.load(f.read()) or {}
         records.append((str(rec.get("created", "")), name != RUN_RECORD, rec))
@@ -159,17 +160,22 @@ def resume_problems(out: str, rec: dict, new_pipeline: bool = False) -> list[str
     return problems
 
 
-def write_record(out: str, rec: dict) -> str:
+def write_record(out: str, rec: dict, tag: str | None = None) -> str:
     """Write ``rec`` as ``OUT/run.yaml`` (any fsspec folder, through datatrove's ``DataFolder``); when one is
-    there already (a resumed run), as ``OUT/run-<created>.yaml``. Returns the file name."""
+    there already (a resumed run), as ``OUT/run-<created>.yaml``. A slice of a run (``tag``, ``slice_tag``) always
+    writes its own, ``OUT/run-<created>-<tag>.yaml``: slices started at once on several machines would otherwise
+    each write ``run.yaml``. Returns the file name."""
     from datatrove.io import get_datafolder
 
     from linecaster.catalog import yamlio
 
     folder = get_datafolder(out)
     name = RUN_RECORD
-    if folder.exists(name):
-        name = f"run-{rec['created'].replace(':', '').replace('-', '')}.yaml"
+    stamp = rec['created'].replace(':', '').replace('-', '')
+    if tag:
+        name = f"run-{stamp}-{tag}.yaml"
+    elif folder.exists(name):
+        name = f"run-{stamp}.yaml"
     with folder.open(name, "w") as f:
         f.write(yamlio.dump(rec))
     return name
@@ -222,11 +228,13 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
         if a.on == "local":
             from linecaster.execution.local import LocalExecutor
 
-            workers = a.workers or stage.tasks
+            local = getattr(a, "local_tasks", None) or stage.tasks         # a slice runs only its own tasks
+            workers = min(a.workers or local, local)
             title = getattr(a, "title", None) or (Path(getattr(a, "script_name", None) or script).stem if script
                                                   else "run")
             reader = next((b for b in stage.components if hasattr(b, "task_pages")), None)
-            previous = LocalExecutor(stage.pipeline, tasks=stage.tasks, workers=min(workers, stage.tasks),
+            previous = LocalExecutor(stage.pipeline, tasks=stage.tasks, workers=workers,
+                                     local_tasks=local, local_rank_offset=getattr(a, "local_rank_offset", 0) or 0,
                                      logging_dir=logs, depends=previous, out=out, reader=reader,
                                      title=f"{title}/{stage.name}" if many else title, note=run_notes(a),
                                      retry_failed=getattr(a, "retry_failed", False))
@@ -332,11 +340,14 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
             raise PipelineConfigError(problems)
         return
     p.check()
+    if is_slice(a) and len(p.stages) > 1:
+        raise PipelineConfigError(f"--local-tasks: the pipeline has {len(p.stages)} stages ({', '.join(s.name for s in p.stages)}), "
+                                  "and a slice of a later stage would need every task of the one before; run it whole")
     rec = record(a, p, script, argv, deps, image or a.image)
     problems = resume_problems(out, rec, getattr(a, "new_pipeline", False))
     if problems:
         raise PipelineConfigError(problems)
-    write_record(out, rec)
+    write_record(out, rec, slice_tag(a))
     if sample is not None:
         from linecaster.execution.sample import write_sample
 
@@ -357,6 +368,11 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
     _executors(a, p, out, image, deps, script).run()
     if a.on == "hf-jobs":
         print(json.dumps({"out": out, "commit": a.commit, "image": a.image or image}))
+    elif after is not None and is_slice(a):
+        from loguru import logger
+
+        logger.info("a slice of the run: the step over all tasks' output does not run here (run it once every "
+                    "slice is done, without --local-tasks)")
     elif after is not None:
         after()
 

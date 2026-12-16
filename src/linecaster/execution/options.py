@@ -59,6 +59,12 @@ def parser(description: str | None) -> argparse.ArgumentParser:
                         "proxy, at most one per CPU (per_worker: share in an HTTP policy, the default) or divided by "
                         f"per_worker (1 or N), at most {OBJECT_STORAGE_WORKERS} with OUT on object storage; "
                         "one with --rate-limit without proxies, one per CPU otherwise; all tasks with engines")
+    g.add_argument("--local-tasks", type=int, default=None, metavar="N",
+                   help="--on local: run only N of the --tasks, a slice of the run (datatrove's local_tasks); "
+                        "several machines each run a slice into the same OUT")
+    g.add_argument("--local-rank-offset", type=int, default=0, metavar="K",
+                   help="--on local with --local-tasks: the slice starts at task K (datatrove's local_rank_offset, "
+                        "counted from 0)")
     g.add_argument("--endpoint", default=None,
                    help="a running server for the engines (default: each task starts its own, one per engine "
                         "package its presets need)")
@@ -296,6 +302,10 @@ def check(ap: argparse.ArgumentParser, a: argparse.Namespace) -> argparse.Namesp
         ap.error(e.problems[0])
     if (a.tasks is not None and a.tasks < 1) or (a.workers is not None and a.workers < 1):
         ap.error("--tasks and --workers need at least 1")
+    if getattr(a, "local_tasks", None) is not None or getattr(a, "local_rank_offset", 0):
+        problem = slice_problem(a)
+        if problem:
+            ap.error(problem)
     if a.tasks_per_job is not None and (a.tasks_per_job < 1 or a.gpus > 1):
         ap.error("--tasks-per-job is for single-GPU Jobs (a multi-GPU Job runs one task per GPU)")
     if a.on == "hf-jobs" and not a.namespace:
@@ -311,6 +321,37 @@ def check(ap: argparse.ArgumentParser, a: argparse.Namespace) -> argparse.Namesp
         if "=" not in kv or kv.startswith("="):
             ap.error(f"--env needs KEY=VALUE, got {kv!r}")
     return a
+
+
+def slice_problem(a: argparse.Namespace) -> str | None:
+    """Why ``--local-tasks`` and ``--local-rank-offset`` do not make a slice of the run, or None. A slice is a local
+    run of tasks ``K`` to ``K + N - 1`` of ``--tasks`` (given: every slice must split the input the same way)."""
+    if a.on != "local":
+        return "--local-tasks and --local-rank-offset are for --on local (a slice of the run on this machine)"
+    if a.local_tasks is None:
+        return "--local-rank-offset needs --local-tasks: the slice's number of tasks"
+    if not a.tasks:
+        return "--local-tasks needs --tasks: every slice of a run splits the input into the same tasks"
+    if a.local_tasks < 1 or a.local_rank_offset < 0:
+        return "--local-tasks needs at least 1 and --local-rank-offset at least 0"
+    if a.local_rank_offset + a.local_tasks > a.tasks:
+        return (f"the slice goes beyond the run: --local-rank-offset {a.local_rank_offset} + --local-tasks "
+                f"{a.local_tasks} > --tasks {a.tasks}")
+    return None
+
+
+def is_slice(a: argparse.Namespace) -> bool:
+    """Whether the run is a slice of its tasks (``--local-tasks`` fewer than ``--tasks``)."""
+    n = getattr(a, "local_tasks", None)
+    return n is not None and bool(getattr(a, "tasks", None)) and n < a.tasks
+
+
+def slice_tag(a: argparse.Namespace) -> str | None:
+    """The slice's name in its files (``tasks-00004-00007``: its first and last task), or None for a whole run."""
+    if not is_slice(a):
+        return None
+    first = a.local_rank_offset
+    return f"tasks-{first:05d}-{first + a.local_tasks - 1:05d}"
 
 
 def sample_problem(a: argparse.Namespace) -> str | None:

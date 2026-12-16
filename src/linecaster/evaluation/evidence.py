@@ -27,6 +27,16 @@ def _run_record(run: str | Path) -> tuple[dict[str, Any], str | None]:
         except (FileNotFoundError, OSError):
             continue
         return yamlio.load(data.decode("utf-8")) or {}, "sha256:" + hashlib.sha256(data).hexdigest()
+    for folder in (base, base.rsplit('/', 1)[0]):      # a run of slices only: the earliest slice's record
+        try:
+            fs, root = fsspec.core.url_to_fs(folder)
+            names = sorted(fs.glob(f"{root.rstrip('/')}/run-*.yaml"))
+        except (FileNotFoundError, OSError, ValueError):
+            continue
+        if names:
+            with fs.open(names[0], "rb") as fh:
+                data = fh.read()
+            return yamlio.load(data.decode("utf-8")) or {}, "sha256:" + hashlib.sha256(data).hexdigest()
     return {}, None
 
 
