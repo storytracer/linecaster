@@ -144,3 +144,56 @@ def test_a_page_that_used_all_its_tokens_is_cut_off():
     assert t.annotators[0].measurements == {"prompt_tokens": 100, "completion_tokens": 5, "finish_reason": "length"}
     with pytest.raises(RuntimeError, match="not loaded"):
         engine.read(np.zeros((4, 4, 3), dtype=np.uint8))
+
+
+# ---------------------------------------------------------------------------- the no-repeat guard
+from linecaster_falcon.recognizer import banned_tokens, install_guard  # noqa: E402
+
+
+def test_banned_tokens_are_vllms_no_repeat_ngram_rule():
+    # "A B C A B" with n=3: the prefix (A, B) stood before, followed by C, so C may not come again
+    assert banned_tokens([1, 2, 3, 1, 2], 3, 128) == {3}
+    assert banned_tokens([1, 2, 3, 1, 4], 3, 128) == set()
+    assert banned_tokens([1, 2], 3, 128) == set()
+    # the window: the earlier run is out of reach of a window of 4
+    assert banned_tokens([1, 2, 3, 9, 9, 9, 1, 2], 3, 4) == set()
+    assert banned_tokens([1, 2, 3, 9, 9, 9, 1, 2], 3, 8) == {3}
+
+
+def test_a_written_loop_cannot_go_round_again():
+    # a map's labels read again and again (each character a token here): once a whole round of the loop stands in
+    # the window, the guard bans the character that would carry the loop on, and only that one
+    unit = [ord(c) for c in "Fort Santiago\n\nFort de la Marcade\n\n"]
+    answer = unit * 3
+    n = 35
+    expected = answer[len(answer) - len(unit)]                     # what came after the same 34 characters before
+    assert banned_tokens(answer[:-1], n, 128) == {answer[-1]}
+    assert banned_tokens(answer, n, 128) == {expected}
+    assert banned_tokens(answer, n, 20) == set()                    # a window shorter than the loop sees no run
+
+
+def test_the_guard_bans_on_the_engines_decode_step():
+    torch = pytest.importorskip("torch")
+    paged = pytest.importorskip("falcon_perception.paged_inference")
+
+    class Engine:
+        def decode_step(self, sequences):
+            logits = torch.zeros(len(sequences), 8)
+            logits[:, 3] = 5.0                           # the model wants token 3 for every sequence
+            token, _, _ = paged.sample_token(logits, temperature=0.0)
+            return token.squeeze(-1).tolist()
+
+    looping = SimpleNamespace(_output_ids=[torch.tensor(t) for t in [1, 2, 3, 1, 2]])
+    fresh = SimpleNamespace(_output_ids=[torch.tensor(t) for t in [5, 6, 7, 1, 2]])
+    engine = Engine()
+    assert engine.decode_step([looping, fresh]) == [3, 3]          # unguarded: the loop goes on
+    install_guard(engine, 3, 128)
+    assert engine.decode_step([looping, fresh]) == [0, 3]          # guarded: the loop's next token is banned
+    assert looping.no_repeat_bans == 1 and not hasattr(fresh, "no_repeat_bans")
+    assert Engine().decode_step([looping]) == [3]                   # another engine, without the guard: unchanged
+
+
+def test_the_guard_needs_a_window_at_least_its_ngram():
+    with pytest.raises(ValueError, match="no_repeat_window"):
+        FalconPagedEngine(no_repeat_ngram_size=200, no_repeat_window=128)
+    assert FalconPagedEngine(no_repeat_ngram_size=35).options.no_repeat_window == 128
