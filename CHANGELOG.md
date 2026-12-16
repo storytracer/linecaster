@@ -4,7 +4,9 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
-## Unreleased
+## 0.17.5 (2026-12-16)
+
+`granite-docling-v2-2b` runs on HF Jobs; nothing else changes.
 
 ### Fixed
 
