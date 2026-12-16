@@ -64,3 +64,18 @@ def test_the_settings_go_to_the_package_by_environment():
     env = SuryaRecognitionEngine(endpoint="http://127.0.0.1:8001/v1").environment()
     assert env["SURYA_INFERENCE_URL"] == "http://127.0.0.1:8001/v1" and env["VLLM_GPU_TYPE"] == "a100-80"
     assert env["SURYA_FULLPAGE_REGEN"] == "false"
+
+
+def test_a_block_that_is_one_table_is_a_table_whatever_its_label():
+    """The model sets a contents list, a list or a text block as an HTML table: the region keeps its role and has the
+    table too, so the scorer reads it as a table; a block with text beside its table stays text."""
+    engine = SuryaRecognitionEngine()
+    toc = "<hr/><table><tr><td>Preface.....</td><td>7</td></tr><tr><td>Index.....</td><td>99</td></tr></table>"
+    blocks = [_block(toc, label="TableOfContents", raw_label="Table-Of-Contents"),
+              _block("<table><tr><td>1. North.</td><td>3. East.</td></tr></table>", label="ListGroup"),
+              _block("<p><b>KEY</b></p><table><tr><td>A</td><td>B</td></tr></table>", label="ListGroup")]
+    full = [{"prompt_type": "full", "raw": "<raw>", "finish_reason": "stop", "tokens": 30, "error": False}]
+    t = engine.transcription(blocks, full, [])
+    assert [tb.target for tb in t.tables] == [t.regions[0].id, t.regions[1].id]
+    assert [c.text for c in t.table(t.regions[0].id).cells] == ["Preface.....", "7", "Index.....", "99"]
+    assert t.role(t.regions[0].id) == "toc_entry"
