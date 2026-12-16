@@ -7,7 +7,9 @@ import argparse
 from linecaster.errors import PipelineConfigError
 
 
-ON = ("local", "ray", "hf-jobs")
+ON = ("local", "ray", "hf-jobs", "sky-jobs")
+#: where a run goes to jobs whose machines install linecaster at a commit (``--commit``)
+REMOTE_JOBS = ("hf-jobs", "sky-jobs")
 #: the most workers a run through proxies gets by default with OUT on object storage (``allocate``): 250 workers
 #: writing to S3-compatible object storage hung in their listings of OUT/images where 64 ran cleanly, an observation
 #: from one setup, not a guarantee; ``--workers`` overrides
@@ -109,6 +111,36 @@ def parser(description: str | None) -> argparse.ArgumentParser:
     g.add_argument("--image", default=None, help="the Jobs' container image")
     g.add_argument("--timeout", default="3h")
     g.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="for the Jobs; repeatable")
+    g = ap.add_argument_group("SkyPilot managed jobs (--on sky-jobs; --commit, --image, --timeout, --env and "
+                              "--tasks-per-job as for Hugging Face Jobs)")
+    g.add_argument("--infra", default="vast", help="SkyPilot's infrastructure for the machines (vast, runpod, aws, "
+                                                   "k8s, ...; default vast)")
+    g.add_argument("--gpu", default=None, metavar="TYPE[,TYPE...]",
+                   help="GPU types in order of preference, SkyPilot's names (A100-80GB,A100); one GPU a machine "
+                        "(required)")
+    g.add_argument("--machines", type=int, default=1, help="machines (jobs) at once (default 1)")
+    g.add_argument("--disk-gb", type=int, default=200, help="each machine's disk, GB (default 200)")
+    g.add_argument("--max-hourly", type=float, default=None, metavar="DOLLARS",
+                   help="the most a machine may cost an hour: the bound of the ledger (required; let the "
+                        "infrastructure's offers keep to it with --sky-config)")
+    g.add_argument("--max-dollars", type=float, default=None, metavar="DOLLARS",
+                   help="the run's cap: no job starts that could pass it, and every job is cancelled when the "
+                        "bound of the time spent reaches it (required)")
+    g.add_argument("--max-restarts", type=int, default=1,
+                   help="SkyPilot's restarts of a job that failed for a reason of its own (default 1; a machine "
+                        "that disappears is replaced whatever this is)")
+    g.add_argument("--sky-config", default=None, metavar="FILE",
+                   help="YAML: SkyPilot config overrides for the jobs (the task's config:, e.g. vast: "
+                        "{datacenter_only: true})")
+    g.add_argument("--any-host", action="store_true",
+                   help="also hosts that are not datacenters (default on Vast: datacenter hosts only)")
+    g.add_argument("--seconds-per-page", type=float, default=None,
+                   help="--dry-run: a measured speed, for the plan's hours and dollars")
+    g.add_argument("--task-start-seconds", type=float, default=120,
+                   help="--dry-run: a task's start-up (its servers), for the plan's hours (default 120)")
+    g.add_argument("--machine-start-seconds", type=float, default=600,
+                   help="--dry-run: a machine's start-up (renting it, its image, SkyPilot's runtime), for the plan's "
+                        "hours (default 600)")
     g.add_argument("--dry-run", action="store_true", help="print the plan (stages, contracts, problems) and its "
                                                           "Mermaid graph, pickle the pipeline; launch nothing")
     return ap
@@ -308,6 +340,13 @@ def check(ap: argparse.ArgumentParser, a: argparse.Namespace) -> argparse.Namesp
             ap.error(problem)
     if a.tasks_per_job is not None and (a.tasks_per_job < 1 or a.gpus > 1):
         ap.error("--tasks-per-job is for single-GPU Jobs (a multi-GPU Job runs one task per GPU)")
+    if a.on == "sky-jobs":
+        if not a.gpu:
+            ap.error("--on sky-jobs needs --gpu: the GPU types in order of preference")
+        if a.max_hourly is None or a.max_dollars is None:
+            ap.error("--on sky-jobs needs --max-hourly and --max-dollars: the ledger's bound and the run's cap")
+        if a.machines < 1 or a.max_restarts < 0 or a.disk_gb < 1:
+            ap.error("--machines and --disk-gb need at least 1, --max-restarts at least 0")
     if a.on == "hf-jobs" and not a.namespace:
         ap.error("--on hf-jobs needs --namespace: the Hugging Face user or organization the Jobs run under")
     if getattr(a, "proxies", None):

@@ -60,6 +60,14 @@ def test_two_slices_run_their_own_tasks_and_keep_their_own_files(tmp_path, capsy
     assert "2 done before (4 pages)" in capsys.readouterr().err
 
 
+def test_a_slice_counts_its_tasks_from_one():
+    from linecaster.execution.console import Console
+
+    c = Console("transcribe", tasks=2, total=28, live=False, offset=2)
+    c.start_task(2)
+    assert "task 1/2" in c.status()
+
+
 def test_a_slice_folder_survives_pickling(tmp_path):
     import pickle
 

@@ -685,17 +685,18 @@ def _ground_truth_parsers(sub) -> None:
 
 
 #: the verbs: each runs a pipeline, the pipeline template of this id (``linecaster.templates``), and takes the
-#: pipelines' options (``IN OUT ... --on local|ray|hf-jobs``)
+#: pipelines' options (``IN OUT ... --on local|ray|hf-jobs|sky-jobs``)
 VERBS = {"transcribe": "transcribe.v1", "harvest": "harvest.v1", "convert": "convert.v1", "bind": "bind.v1",
          "import": "import_transcriptions.v1", "score": "score.v1"}
 #: what ``linecaster --help`` says first: the verbs and the nouns that are not subcommands of its parser
 OVERVIEW = f"""\
 pipelines (each with its own --help):
-  linecaster {{{",".join(VERBS)}}} IN OUT ... [--on local|ray|hf-jobs]
+  linecaster {{{",".join(VERBS)}}} IN OUT ... [--on local|ray|hf-jobs|sky-jobs]
 
 servers and clusters:
   linecaster server start --preset NAME=ID ...   a server for presets, in their engine package's environment
-  linecaster ray ...                             Ray's own commands, with the pipelines' packages"""
+  linecaster ray ...                             Ray's own commands, with the pipelines' packages
+  linecaster sky-jobs {{status,stop}} OUT        the SkyPilot managed jobs of a run (--on sky-jobs)"""
 #: set in an environment the command started itself in (``_in_environment``): its name
 ENVIRONMENT = "LINECASTER_ENVIRONMENT"
 #: options that make ``linecaster score`` a pipeline over tasks; without them it scores in this process
@@ -776,6 +777,23 @@ def _server(argv: list[str]) -> None:
     main(["serve", *args])
 
 
+def _sky_jobs(argv: list[str]) -> None:
+    """``linecaster sky-jobs status OUT``: the run's ledger and its jobs that are still active;
+    ``linecaster sky-jobs stop OUT``: cancel every job of the run and wait until none is active (exit 1 if some
+    still are)."""
+    if len(argv) != 2 or argv[0] not in ("status", "stop"):
+        sys.exit("usage: linecaster sky-jobs {status,stop} OUT")
+    from linecaster.execution import sky
+
+    action, out = argv[0], argv[1].rstrip("/")
+    try:
+        if action == "stop":
+            sys.exit(1 if sky.stop(out) else 0)
+        print(json.dumps(sky.status(out), indent=1))
+    except sky.SkyError as e:
+        sys.exit(f"{e}: nothing is known of the run's jobs")
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else list(argv)
     head = argv[0] if argv else None
@@ -796,6 +814,8 @@ def main(argv: list[str] | None = None) -> None:
             run.worker_python(argv[1:])
         if head == "server":
             return _server(argv[1:])
+        if head == "sky-jobs":
+            return _sky_jobs(argv[1:])
     except LinecasterError as e:
         print(e, file=sys.stderr)
         sys.exit(exit_code(e))

@@ -146,11 +146,14 @@ class RunRecord(_Record):
                                                "settings and hash")
     pipeline_sha256: str = Field(description="the hash of the pipeline's functional parameters: a resume into the "
                                              "same run folder needs the same one")
-    image: str | None = Field(None, description="HF Jobs: the container image")
-    dependencies: list[str] | None = Field(None, description="HF Jobs: what each Job installs")
+    image: str | None = Field(None, description="HF Jobs and SkyPilot managed jobs: the container image")
+    dependencies: list[str] | None = Field(None, description="HF Jobs and SkyPilot managed jobs: what each job installs")
     constraints: list[str] | None = Field(None, description="HF Jobs: the versions each Job resolves, from the "
                                                             "script's lock (name==version)")
     overrides: list[str] | None = Field(None, description="HF Jobs: the script's override-dependencies")
+    machines: dict[str, Any] | None = Field(None, description="SkyPilot managed jobs: the machines asked for "
+                                            "(infrastructure, GPU types in order, machines at once, disk, the "
+                                            "hourly bound and the cap); the ones taken are in logs/sky-ledger.jsonl")
     sample: SampleRecord | None = Field(None, description="the sample the run read (--sample ...): the rule, its "
                                                           "seed and limits, the listing and the sample's hashes")
     software: Software

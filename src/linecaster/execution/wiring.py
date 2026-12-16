@@ -140,7 +140,7 @@ def engines(a: argparse.Namespace, models: list[dict], script: str, window: int 
         groups.setdefault(environment_of(m.get("spec")), []).append(m)
     servers = []
     for name, hosted in groups.items():
-        if a.on == "hf-jobs":
+        if a.on in ("hf-jobs", "sky-jobs"):
             # a Job has no checkout: the environment goes along as a script's text, its packages from the commit's
             # archive and its lock's versions; an engine in no engine package runs in the Job's own environment
             commit = getattr(a, "commit", None)

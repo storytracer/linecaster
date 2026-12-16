@@ -332,7 +332,8 @@ class LocalExecutor(LocalPipelineExecutor):
                         if isinstance(o, Progress):
                             o.report = shared
         console = Console(self.title, self.local_tasks, total, done_pages, len(self._completed),
-                          live=sys.stderr.isatty(), shared=shared, unit=unit).open()
+                          live=sys.stderr.isatty(), shared=shared, unit=unit,
+                          offset=self.local_rank_offset).open()
         if self._completed:                      # their size, read while the run starts
             import threading
 

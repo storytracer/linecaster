@@ -162,8 +162,10 @@ class Console:
     report their counts to (several workers); without it the counts come from ``Progress`` in this process."""
 
     def __init__(self, title: str, tasks: int, total: int | None = None, done_pages: int = 0, done_tasks: int = 0,
-                 live: bool | None = None, shared=None, unit: str = "pages"):
+                 live: bool | None = None, shared=None, unit: str = "pages", offset: int = 0):
         self.title, self.tasks, self.total, self.unit = title, tasks, total, unit
+        #: the first task of a slice of the run (``--local-rank-offset``): tasks are counted within the slice
+        self.offset = offset
         self.done_pages, self.done_tasks = done_pages, done_tasks
         self.shared, self._done_before = shared, done_tasks
         self.pages = self.failed = self.bytes = self.reused = self.reused_bytes = 0
@@ -214,7 +216,7 @@ class Console:
     # -- counting (from ``Progress`` in this process)
 
     def start_task(self, rank: int) -> None:
-        self.task = rank
+        self.task = rank - self.offset
         self._render(force=True)
 
     def add_before(self, nbytes: int) -> None:

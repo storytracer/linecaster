@@ -53,7 +53,7 @@ from pathlib import Path
 from linecaster.errors import CatalogError, LinecasterError, PipelineConfigError, exit_code
 from linecaster.execution.cpus import available_cpus
 from linecaster.execution.allocation import (RAY_TASKS_PER_GPU, _plural, _policy_rate_limited, _proxy_plan, _proxy_workers, allocate, available_proxies, has_engines, on_object_storage, rate_note, ray_gpus, run_notes, starts_vlm_server, workers_note)  # noqa: F401
-from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, check, input_options, is_slice, parser, rate_limits, sample_problem, sample_rule, slice_tag, uri_map)  # noqa: F401
+from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, REMOTE_JOBS, check, input_options, is_slice, parser, rate_limits, sample_problem, sample_rule, slice_tag, uri_map)  # noqa: F401
 from linecaster.execution.wiring import (http, engines, overrides, pages, preset_models, reader)  # noqa: F401
 from linecaster.serving import model_args  # one place builds the arguments of linecaster serve
 
@@ -91,6 +91,8 @@ def executor_name(a: argparse.Namespace) -> str:
     if getattr(a, "page", None):
         return "run_pages"
     ray = "RayGPUExecutor" if has_engines(a) or getattr(a, "gpu_tasks", False) else "RayExecutor"
+    if a.on == "sky-jobs":
+        return "SkyJobsExecutor"
     return {"local": "LocalPipelineExecutor", "ray": ray}.get(a.on, "GPUJobsExecutor" if a.gpus > 1 else "JobsExecutor")
 
 
@@ -101,10 +103,12 @@ def record(a: argparse.Namespace, p, script: str | None, argv: list[str] | None 
     from linecaster.execution.provenance import run_record
 
     extra = {}
-    if a.on == "hf-jobs":
+    if a.on in REMOTE_JOBS:
         extra = {"image": image, "dependencies": deps.requirements if deps else None,
                  "constraints": (deps.constraints or None) if deps else None,
                  "overrides": (deps.overrides or None) if deps else None}
+    if a.on == "sky-jobs":                       # the machines asked for; the ones taken are in logs/sky-ledger.jsonl
+        extra["machines"] = sky_machines(a)
     internal = ("recipe_record", "describe_only", "has_engines", "proxy_count", "templates", "follows", "workers_note",
                 "sample_record", "script_name", "gpu_tasks", "run_id")
     opts = {k: v for k, v in vars(a).items() if k not in internal}
@@ -257,6 +261,16 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
             previous = Ray(stage.pipeline, tasks=stage.tasks, workers=at_once,
                            cpus_per_task=cpus, mem_per_cpu_gb=a.mem_per_cpu_gb, mem_per_task_gb=memory,
                            check_fit=getattr(a, "fit_check", True), logging_dir=logs, depends=previous)
+        elif a.on == "sky-jobs":
+            from linecaster.execution.logs import JSON_ENV
+            from linecaster.execution.sky import SkyJobsExecutor
+
+            run_id = out.rsplit("/", 1)[-1]
+            env = {"LINECASTER_RUN": run_id, JSON_ENV: "1", **dict(kv.split("=", 1) for kv in a.env)}
+            previous = SkyJobsExecutor(stage.pipeline, tasks=stage.tasks, logging_dir=logs, dependencies=deps,
+                                       timeout=a.timeout, python="3.12", tasks_per_job=a.tasks_per_job or 1,
+                                       job_name=f"linecaster-{run_id}" + (f"-{stage.name}" if many else ""),
+                                       env=env, depends=previous, image=a.image or image, **sky_options(a, out))
         else:
             from linecaster.execution.jobs import GPUJobsExecutor, JobsExecutor
             from linecaster.execution.logs import JSON_ENV
@@ -276,12 +290,77 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
     return previous
 
 
+def sky_options(a: argparse.Namespace, out: str) -> dict:
+    """``SkyJobsExecutor``'s options from the command line (``--infra``, ``--gpu``, ``--machines``, ...): datacenter
+    hosts only on Vast unless ``--any-host``, and ``--sky-config``'s overrides on top."""
+    config: dict = {}
+    if a.sky_config:
+        from linecaster.catalog import yamlio
+
+        with open(a.sky_config) as f:
+            config = yamlio.load(f.read()) or {}
+    if a.infra.split("/")[0] == "vast" and not a.any_host:
+        config.setdefault("vast", {}).setdefault("datacenter_only", True)
+    return {"infra": a.infra, "accelerators": [g.strip() for g in a.gpu.split(",") if g.strip()],
+            "machines": a.machines, "disk_gb": a.disk_gb, "max_hourly": a.max_hourly, "max_dollars": a.max_dollars,
+            "max_restarts_on_errors": a.max_restarts, "sky_config": config, "out": out}
+
+
+def sky_machines(a: argparse.Namespace) -> dict:
+    """What the run record says of the machines asked for (``--on sky-jobs``)."""
+    o = sky_options(a, a.out.rstrip("/"))
+    return {k: o[k] for k in ("infra", "accelerators", "machines", "disk_gb", "max_hourly", "max_dollars",
+                              "max_restarts_on_errors", "sky_config")} | {"tasks_per_job": a.tasks_per_job or 1,
+                                                                          "timeout": a.timeout}
+
+
+def sky_plan(a: argparse.Namespace, p, out: str, image: str | None, deps) -> dict:
+    """``--dry-run --on sky-jobs``: the jobs, their slices, the image, the hours and the dollars at most (with
+    ``--seconds-per-page``), and the first job's SkyPilot task as it would be launched (no secret in it)."""
+    from linecaster.execution import sky
+    from linecaster.execution.jobs import Dependencies
+
+    stage = p.stages[-1]
+    reader = next((b for b in stage.components if hasattr(b, "task_pages")), None)
+    pages = None
+    if reader is not None:
+        try:
+            pages = [reader.task_pages(r, stage.tasks) for r in range(stage.tasks)]
+        except Exception as e:  # noqa: BLE001 - a plan without pages
+            from loguru import logger
+
+            logger.warning("the plan has no page counts: {error}", error=f"{type(e).__name__}: {e}")
+            pages = None
+    if pages is None and getattr(a, "paths_file", None):             # a folder's reader shards its file list
+        from datatrove.io import get_datafolder
+
+        path = a.paths_file
+        folder, name = (path.rsplit("/", 1) if "/" in path else (".", path))
+        with get_datafolder(folder).open(name, "r") as f:
+            n = sum(1 for line in f if line.strip())
+        pages = [len(range(r, n, stage.tasks)) for r in range(stage.tasks)]
+    shown = sky.plan(stage.tasks, a.tasks_per_job or 1, a.machines, pages, a.seconds_per_page,
+                     a.task_start_seconds, a.max_hourly, a.machine_start_seconds)
+    executor = sky.SkyJobsExecutor.__new__(sky.SkyJobsExecutor)          # the task without a logging folder
+    o = sky_options(a, out)
+    executor.infra, executor.accelerators, executor.disk_gb = o["infra"], o["accelerators"], o["disk_gb"]
+    executor.max_restarts_on_errors, executor.sky_config = o["max_restarts_on_errors"], o["sky_config"]
+    executor.prefix, executor.image, executor.python, executor.timeout = sky.run_prefix(out), image, "3.12", a.timeout
+    executor.pinned, executor.dependencies = None, deps if deps is not None else Dependencies([])
+    from linecaster.execution.logs import JSON_ENV
+
+    executor.env = {"LINECASTER_RUN": out.rsplit("/", 1)[-1], JSON_ENV: "1", **dict(kv.split("=", 1) for kv in a.env)}
+    shown.update({"image": image, "infra": o["infra"], "gpus": o["accelerators"], "job_prefix": executor.prefix,
+                  "first_task": executor.task_config(0, f"{out}/logs/executor.pik")})
+    return shown
+
+
 def check_commit(a: argparse.Namespace, script: str | None) -> None:
     """``--on hf-jobs`` needs ``--commit`` for linecaster's own scripts (``jobs.needs_commit``): their Jobs install
     linecaster at that commit. A downstream project's script outside the checkout that takes linecaster from a git tag,
     branch or rev runs without one, and so does a linecaster installed without its repository, whose Jobs install
     the commit (or release) it came from."""
-    if a.on != "hf-jobs":
+    if a.on not in REMOTE_JOBS:
         return
     from linecaster.execution.environments import installed_ref, own_module
 
@@ -296,7 +375,7 @@ def check_commit(a: argparse.Namespace, script: str | None) -> None:
     from linecaster.execution.jobs import needs_commit
 
     if needs_commit(script):
-        raise PipelineConfigError(f"--on hf-jobs needs --commit (pushed): {script} is in the linecaster checkout, "
+        raise PipelineConfigError(f"--on {a.on} needs --commit (pushed): {script} is in the linecaster checkout, "
                                   "and its Jobs install linecaster at that commit")
 
 
@@ -316,22 +395,24 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
     p = build_plan(a, pipeline)
     components = p.components
     deps = None
-    if a.on == "hf-jobs":
+    if a.on in REMOTE_JOBS:
         from linecaster.execution.environments import own_module, packaged_dependencies
         from linecaster.execution.jobs import dependencies
 
         if own_module(script):                # installed without the repository: the pipelines' environment's pins
             held = packaged_dependencies("pipeline", a.commit, ray=False)
             if held is None:
-                raise PipelineConfigError("--on hf-jobs: this installation has no pins for the pipelines' "
+                raise PipelineConfigError(f"--on {a.on}: this installation has no pins for the pipelines' "
                                           "environment (linecaster's package data)")
             deps = held[0]
         else:
             deps = dependencies(a.commit, script, engines)
     if a.dry_run:
         rec = record(a, p, script, argv, deps, image or a.image)
-        print(json.dumps({**plan(a, components, deps, image or a.image, p.stages), "plan": p.describe(), "record": rec},
-                         indent=1))
+        shown = {**plan(a, components, deps, image or a.image, p.stages), "plan": p.describe(), "record": rec}
+        if a.on == "sky-jobs":
+            shown["sky_jobs"] = sky_plan(a, p, out, image or a.image, deps)
+        print(json.dumps(shown, indent=1))
         print()
         print(p.mermaid())
         p.check()
@@ -366,7 +447,7 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
     if a.on == "ray":
         connect_ray(a.address, script, getattr(a, "worker_env", "script"))
     _executors(a, p, out, image, deps, script).run()
-    if a.on == "hf-jobs":
+    if a.on in REMOTE_JOBS:
         print(json.dumps({"out": out, "commit": a.commit, "image": a.image or image}))
     elif after is not None and is_slice(a):
         from loguru import logger
