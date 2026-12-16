@@ -381,7 +381,8 @@ def status(out: str) -> dict:
 
     folder = get_datafolder(out)
     rows = []
-    for name in folder.glob("logs/**/" + LEDGER) + (["logs/" + LEDGER] if folder.exists("logs/" + LEDGER) else []):
+    names = set(folder.glob("logs/**/" + LEDGER)) | ({"logs/" + LEDGER} if folder.exists("logs/" + LEDGER) else set())
+    for name in sorted(names):                   # fsspec's ** matches no folder on some filesystems, all on others
         with folder.open(name, "r") as f:
             rows += [json.loads(x) for x in f.read().splitlines() if x.strip()]
     by_status: dict[str, int] = {}

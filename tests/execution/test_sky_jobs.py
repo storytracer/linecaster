@@ -187,3 +187,14 @@ def test_a_cancelled_job_is_not_started_again_and_stops_the_run(tmp_path, fake):
     failed = ex._launch_and_wait(4, "memory://x/executor.pik", 2, "t")
     assert len(f.launched) == 2                                  # neither the cancelled ones nor the pending ones
     assert sorted(failed) == [0, 1, 2, 3]
+
+
+def test_status_counts_each_ledger_once(tmp_path, fake):
+    fake()
+    out = tmp_path / "run"
+    (out / "logs" / "stage-2").mkdir(parents=True)
+    row = {"job_id": "1", "index": 0, "status": "SUCCEEDED", "cost_bound": 0.5}
+    (out / "logs" / sky.LEDGER).write_text(json.dumps(row) + "\n")
+    (out / "logs" / "stage-2" / sky.LEDGER).write_text(json.dumps(row | {"job_id": "2"}) + "\n")
+    shown = sky.status(str(out))
+    assert shown["jobs"] == 2 and shown["dollars_at_most"] == 1.0 and shown["active"] == []
