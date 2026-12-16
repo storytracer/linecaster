@@ -179,3 +179,11 @@ def test_job_command_runs_the_launcher_with_the_pins():
     assert 'requires-python = "==3.12.*"' in cmd and "constraint-dependencies" in cmd and '"pillow==1.0"' in cmd
     assert cmd.rstrip().endswith("launch_pickled_pipeline.py hf://buckets/example/run/logs/executor.pik")
     assert sky.seconds("3h") == 10800 and sky.seconds("90m") == 5400 and sky.seconds(45) == 45
+
+
+def test_a_cancelled_job_is_not_started_again_and_stops_the_run(tmp_path, fake):
+    f = fake(script={0: ["RUNNING", "CANCELLED"], 1: ["RUNNING"] * 3 + ["CANCELLED"]})
+    ex = executor(tmp_path, tasks=4, machines=2)
+    failed = ex._launch_and_wait(4, "memory://x/executor.pik", 2, "t")
+    assert len(f.launched) == 2                                  # neither the cancelled ones nor the pending ones
+    assert sorted(failed) == [0, 1, 2, 3]

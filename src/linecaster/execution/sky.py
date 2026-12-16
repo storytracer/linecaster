@@ -19,7 +19,7 @@ starts when the bounds of the jobs so far, the time limits of the running ones a
 pass ``max_dollars``; when the bounds of the time already spent reach it, every job of the run is cancelled.
 
 A job's command runs the task range under ``timeout`` (the job's time limit), so a hung task ends the job and SkyPilot
-gives its machine back. ``stop(out)`` (``linecaster sky-stop OUT``) cancels every job of the run and waits until
+gives its machine back. ``stop(out)`` (``linecaster sky-jobs stop OUT``) cancels every job of the run and waits until
 SkyPilot reports none of them running. Jobs are named after the run folder (``lc-<hash of OUT>-<index>``), so a
 second launch into the same OUT while jobs of the first are active is refused.
 
@@ -169,7 +169,7 @@ class SkyJobsExecutor(JobsExecutor):
         if active:
             raise RuntimeError(f"{len(active)} jobs of this run folder are still active (SkyPilot jobs "
                                f"{', '.join(str(j['job_id']) for j in active)}): wait for them, or stop them with "
-                               f"linecaster sky-stop {self.out}")
+                               f"linecaster sky-jobs stop {self.out}")
         return super().launch_job()
 
     def _write_jobs(self) -> None:
@@ -248,6 +248,14 @@ class SkyJobsExecutor(JobsExecutor):
                 idx = running.pop(job_id)
                 if status == SUCCESS:
                     logger.info("job {id} (index {idx}) succeeded", id=job_id, idx=idx)
+                elif status == "CANCELLED":                   # by `linecaster sky-jobs stop` or by hand: the run stops
+                    if not stopped:
+                        logger.error("job {id} (index {idx}) was cancelled: no job of the run is started again or "
+                                     "anew", id=job_id, idx=idx)
+                    stopped = True
+                    failed.append(idx)
+                    failed.extend(pending)
+                    pending.clear()
                 elif retries.get(idx, 0) < self.max_retries and not stopped:
                     retries[idx] = retries.get(idx, 0) + 1
                     logger.warning("job {id} (index {idx}) ended {status}; started again ({n}/{m})", id=job_id,
