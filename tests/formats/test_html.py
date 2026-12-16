@@ -356,3 +356,12 @@ def test_a_page_declares_only_the_normalizations_its_text_embodies():
     assert old.source.normalized == ["nfc", "divided-words"]
     assert old.annotators[1].measurements["not_normalized"] == {"long-s": 4, "ligatures": 1}
     assert old.text == "A ſeſſion of the houſe, a ﬁne one."              # the text stays as written
+
+
+def test_latex_written_inside_math_is_the_formula():
+    """``<math>`` without ``alttext`` and without MathML children holds the LaTeX itself (as OCR models write it);
+    ``display="block"`` makes it a display formula."""
+    t = read('<html><body><p>the interval <math>\\delta t</math> passed</p>'
+             '<p><math display="block">\\frac{a}{b} = c</math></p></body></html>')
+    assert [f.latex for f in t.transcription.formulas] == ["\\delta t", "\\frac{a}{b} = c"]
+    assert "\\delta t" in t.transcription.text

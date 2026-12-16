@@ -9,8 +9,8 @@ formulas and notes, by HTML's own semantics and, where given, a source's convent
 - formatting: ``i``/``em``/``cite``/``var`` italic, ``b``/``strong`` bold, ``u``/``ins`` underline,
   ``s``/``strike``/``del`` strikethrough, ``sup``/``sub`` script;
 - tables (``table``, ``tr``, ``td``/``th`` with ``rowspan``/``colspan``, ``caption``); pictures (``img`` with its
-  ``src``, ``figure``, ``figcaption``); formulas (MathML ``math`` with ``alttext``, its LaTeX normalized by
-  ``linecaster.normalization.formulas``; a TeX ``annotation`` that differs is the formula's ``source``);
+  ``src``, ``figure``, ``figcaption``); formulas (MathML ``math`` with ``alttext``, or the LaTeX written inside a
+  ``math`` without MathML children, as OCR models write it; its LaTeX normalized by ``linecaster.normalization.formulas``; a TeX ``annotation`` that differs is the formula's ``source``);
 - ARIA and DPUB-ARIA roles: ``heading`` (with ``aria-level``) a heading, ``doc-pageheader`` and
   ``doc-pagefooter`` the page's furniture (header, footer), ``doc-footnote`` a note, ``doc-noteref`` a note's mark
   (not text);
@@ -677,7 +677,10 @@ class _Walk:
         self.blocks.append(TextBlock(role="picture", part=part, file=src))
 
     def formula(self, el, fmt, part, attrs):
-        tex = clean_formula(el.get("alttext") or "")
+        alt = el.get("alttext")
+        if alt is None and not any(isinstance(c.tag, str) for c in el):
+            alt = "".join(el.itertext())     # LaTeX written inside the element, as OCR models write it; no MathML
+        tex = clean_formula(alt or "")
         if not tex:
             return
         source = next((a.text for a in el.iter("{*}annotation", "annotation")
