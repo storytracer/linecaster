@@ -199,3 +199,14 @@ def test_status_counts_each_ledger_once(tmp_path, fake):
     (out / "logs" / "stage-2" / sky.LEDGER).write_text(json.dumps(row | {"job_id": "2"}) + "\n")
     shown = sky.status(str(out))
     assert shown["jobs"] == 2 and shown["dollars_at_most"] == 1.0 and shown["active"] == []
+
+
+def test_a_remote_run_refuses_a_local_paths_file(tmp_path):
+    from linecaster.execution import run
+
+    ap = run.parser(None)
+    argv = ["s3://bucket.test/images", "s3://bucket.test/runs/r1", "--paths-file", str(tmp_path / "pages.txt"),
+            "--on", "sky-jobs", "--gpu", "A100", "--max-hourly", "1", "--max-dollars", "5"]
+    with pytest.raises(SystemExit):
+        run.check(ap, ap.parse_args(argv))
+    run.check(ap, ap.parse_args(argv + ["--dry-run"]))           # a dry run counts its pages here

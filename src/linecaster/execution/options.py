@@ -340,6 +340,9 @@ def check(ap: argparse.ArgumentParser, a: argparse.Namespace) -> argparse.Namesp
             ap.error(problem)
     if a.tasks_per_job is not None and (a.tasks_per_job < 1 or a.gpus > 1):
         ap.error("--tasks-per-job is for single-GPU Jobs (a multi-GPU Job runs one task per GPU)")
+    if a.on in REMOTE_JOBS and a.paths_file and "://" not in a.paths_file and not a.dry_run:
+        ap.error(f"--paths-file {a.paths_file} is on this machine, which a job on --on {a.on} cannot read: put it in "
+                 "the bucket (hf://, s3://) and name that")
     if a.on == "sky-jobs":
         if not a.gpu:
             ap.error("--on sky-jobs needs --gpu: the GPU types in order of preference")
