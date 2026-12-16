@@ -1401,7 +1401,9 @@
   one-token MTP speculative decoding stays on, as the card serves it.</li>
 <li><code>--max-model-len 16384</code>, <code>--trust-remote-code</code>, <code>--dtype bfloat16</code>, one image per prompt.</li>
 </ul>
-<p><strong>How it is served, linecaster's choice:</strong> linecaster's vLLM release; <code>--distributed-executor-backend uni</code>,
+<p><strong>How it is served, linecaster's choice:</strong> linecaster's vLLM release, in an environment uv builds for this preset
+wherever it runs, a Job's vLLM image included (NVIDIA's constraints pin torch 2.11.0, which an image's own torch and
+its uv overrides do not allow); <code>--distributed-executor-backend uni</code>,
 <code>--max-num-seqs 192</code>, <code>--max-num-batched-tokens 16384</code> and no prefix caching from the card's block; and <strong>vLLM's
 default attention backend</strong>, not the card's <code>--attention-config '{"flash_attn_version": 3}'</code>. FlashAttention 3 is a
 Hopper kernel, and the card's block names it for the H100 it was measured on; without it the preset runs on Ada GPUs
