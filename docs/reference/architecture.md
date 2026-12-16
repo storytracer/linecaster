@@ -209,7 +209,7 @@ line-recognizer presets.
 
 Every verb builds a pipeline template, library code in `linecaster.templates.<name>` (its options, engines,
 components, pipeline id and slots), and takes the same command line from `linecaster.execution.run.main`: `IN OUT`,
-the template's options, `--on local|ray|hf-jobs` (default `local`), `--endpoint` (a server that runs already).
+the template's options, `--on local|ray|hf-jobs|sky-jobs` (default `local`), `--endpoint` (a server that runs already).
 Slots have no default presets: every slot is picked, or a recipe fills them (`--recipe`). A downstream project's
 script can run a template in its own environment with its own defaults
 ([pipelines](pipelines.md#pipeline-templates)). Each pipeline's page in the
@@ -280,9 +280,10 @@ in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `local` | datatrove's `LocalPipelineExecutor` |
 | `ray` | `RayGPUExecutor` for stages with servers and single-stage pipelines with engines (each task holds one GPU; without `--tasks`, 4 tasks per GPU of the cluster, and one per GPU where each task starts a VLM's server, which takes minutes), `RayExecutor` (datatrove's `RayPipelineExecutor`) otherwise, on CPUs (an item stage, a harvest; extra `[ray]`); both stop the run at an error that is not the pages', fail a launch that left tasks unfinished, and check first that a live node can run a task |
 | `hf-jobs` | `JobsExecutor`: datatrove's `JobsPipelineExecutor` with JSON-lines logs; `GPUJobsExecutor` for multi-GPU flavors |
+| `sky-jobs` | `SkyJobsExecutor`: datatrove's `JobsPipelineExecutor` whose jobs are SkyPilot managed jobs, one single-GPU machine each, launched and watched through SkyPilot's own installation (`linecaster.execution.sky_client`), with a window of machines, a ledger and a cap |
 
 datatrove's `JobsPipelineExecutor` is experimental and dill-pickles the pipeline, so the launching machine and the
-Jobs run the same Python minor version (3.12). `uv run` outside a project drops `[tool.uv.sources]`:
+Jobs (HF Jobs or SkyPilot's) run the same Python minor version (3.12). `uv run` outside a project drops `[tool.uv.sources]`:
 `linecaster.execution.jobs.dependencies(commit, script)` spells out a pipeline's dependencies and sources as URLs, the
 installed packages' own sources from the script's lock (the commit must be pushed), and pins every other package at
 the lock's version; each Job runs a uv script that carries the pins and the script's overrides, which `uv run --with`

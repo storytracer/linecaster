@@ -24,10 +24,12 @@ one subject each and link to the page that explains it.
 | **environment** | The packages a pipeline or an engine package runs with, at pinned versions: a uv script with its lock in `environments/`. Pipelines run in one; each engine package has its own, behind a server a task starts. |
 | **recipe** | A tested way to fill a pipeline template, as a catalog entry: a preset for each slot and the options. |
 | **stage** | One datatrove pipeline run as part of a longer computation. Stages run one after another and hand over through files. A pipeline is cut into stages where the unit changes from page to item. |
-| **executor**, **job**, **task**, **worker**, **shard** | datatrove's terms. The executor runs a pipeline as tasks. A job is one launch (one HF Job, one Slurm job). A task is one unit of work. Workers are tasks running at the same time. A shard is the part of the input one task reads. |
+| **executor**, **job**, **task**, **worker**, **shard** | datatrove's terms. The executor runs a pipeline as tasks. A job is one launch (one HF Job, one SkyPilot managed job, one Slurm job). A task is one unit of work. Workers are tasks running at the same time. A shard is the part of the input one task reads. |
 | **backend** | Where a component's engine runs: in the pipeline's process (`InProcess`), behind `linecaster serve` (`Served`), or behind an OpenAI-compatible server (`Chat`). |
 | **server** | A process that hosts models: `linecaster serve`, vLLM, or a vendor's own image. The server components `EngineServer`, `VLMServer` and `VendorServer` start one inside a task; they go last in a pipeline. |
 | **run** | One execution of a pipeline over one input, into one run folder. |
+| **task range** | Tasks `K` to `K + M - 1` of a run that one launch runs (`--local-tasks M --local-rank-offset K`, datatrove's `local_tasks` and `local_rank_offset`), or that one job runs (`--tasks-per-job`). Several machines then share one run folder. |
+| **ledger** | `logs/sky-ledger.jsonl` of a run on SkyPilot: one line per job that ended, with its times and the bound of its cost, against which the run's cap (`--max-dollars`) is held. |
 | **run folder** | The output folder of a run: `pages/` (the page records), `rejects/`, `logs/`, `traces/` and `run.yaml`. |
 | **run record** | `run.yaml` in the run folder: the pipeline as it ran, with every component's parameters, the recipe, the command line and the software versions. |
 | **sample** | The pages a run reads when it is given a sample rule (`--sample N`). The same input and rule always give the same pages. |

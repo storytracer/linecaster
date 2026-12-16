@@ -4,6 +4,22 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+### Added
+
+- `--on sky-jobs`: a pipeline's tasks as SkyPilot managed jobs, one single-GPU machine per job (`--tasks-per-job`
+  tasks each) in the run's image, on the infrastructure `--infra` names (Vast by default, datacenter hosts only
+  unless `--any-host`), with GPU types in order of preference (`--gpu`), machines at once (`--machines`), disk,
+  a time limit per job (`--timeout`), SkyPilot's restarts (`--max-restarts`) and config overrides
+  (`--sky-config`). The launching command keeps a ledger (`logs/sky-ledger.jsonl`) and holds the run to a cap:
+  `--max-hourly` and `--max-dollars` are required. `linecaster sky-jobs status|stop OUT`. `--dry-run` prints the
+  jobs, task ranges, hours and dollars at most without SkyPilot. SkyPilot is not a dependency: it is called through
+  its own installation and API server. The run record names the machines asked for (`machines`).
+- Task ranges of a local run: `--local-tasks M --local-rank-offset K` (datatrove's `local_tasks` and
+  `local_rank_offset`) run some of a run's `--tasks` on this machine, so several machines share one run folder.
+  Each range keeps its own stats, executor file and run record; the last one merges `logs/stats.json`.
+
 ## 0.17.5 (2026-12-16)
 
 `granite-docling-v2-2b` runs on HF Jobs; nothing else changes.

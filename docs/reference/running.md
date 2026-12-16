@@ -13,6 +13,8 @@ The pipeline is the same everywhere; `--on` names where it runs.
 | this machine | none (`--on local`, the default): one task, one GPU |
 | a Ray cluster | `--on ray --tasks 64` |
 | Hugging Face Jobs | `--on hf-jobs --namespace NS --commit <sha>` |
+| rented machines through SkyPilot (Vast, RunPod, a cloud, Kubernetes) | `--on sky-jobs --gpu TYPE --max-hourly D --max-dollars D --commit <sha>` |
+| some of a run's tasks on this machine | `--tasks N --local-tasks M --local-rank-offset K` ([task ranges](#task-ranges)) |
 | a Slurm cluster | from Python, with datatrove's `SlurmPipelineExecutor` |
 
 Everywhere, a model runs behind a server that its task starts and stops:
@@ -44,7 +46,7 @@ Everywhere, a model runs behind a server that its task starts and stops:
 - A server ends with its task, also when the task is killed. One that does not start stops the run with the last
   lines it wrote.
 
-On Ray and HF Jobs every task holds one GPU. A rerun into the same output folder runs only the tasks that did not
+On Ray, HF Jobs and SkyPilot every task holds one GPU. A rerun into the same output folder runs only the tasks that did not
 finish. The executors behind `--on` are in [architecture](architecture.md#executors-and-jobs).
 
 ### A model server that stays up
@@ -127,6 +129,56 @@ A Job waits until its flavor has hardware free, without being billed, and anothe
 run, stop the launching command before cancelling its Jobs: while it runs, it launches a Job again that ended
 without finishing its task, a cancelled one included.
 How a Job gets its dependencies is in [HF Jobs helpers](#hf-jobs-helpers).
+
+### SkyPilot managed jobs
+
+`--on sky-jobs` runs the tasks as [SkyPilot](https://docs.skypilot.co/) managed jobs: each job rents one machine
+with one GPU, runs `--tasks-per-job` tasks one after the other in the run's image (the row's server image, as on
+HF Jobs, or `--image`), and gives the machine back. SkyPilot is not a dependency of linecaster: it is called
+through its own installation (the `sky` command on `PATH`, or the Python in `LINECASTER_SKY_PYTHON`) and its API
+server, whose jobs controller watches the jobs. Its pins would move packages of the pipelines' environment.
+
+```bash
+linecaster transcribe s3://<bucket>/images s3://<bucket>/<run> --recognition <preset> \
+  --paths-file s3://<bucket>/pages.txt --tasks 400 --tasks-per-job 10 \
+  --on sky-jobs --infra vast --gpu A100-80GB,A100 --machines 8 --disk-gb 150 --timeout 3h \
+  --max-hourly 1.50 --max-dollars 300 --commit <sha>
+```
+
+| Option | What it sets |
+|---|---|
+| `--infra` | SkyPilot's infrastructure (`vast` by default; on Vast, datacenter hosts only unless `--any-host`) |
+| `--gpu` | the GPU types in order of preference, by SkyPilot's names; one GPU a machine |
+| `--machines` | jobs at once |
+| `--disk-gb`, `--timeout` | each machine's disk; each job's time limit, after which its command is stopped and the job fails |
+| `--max-hourly`, `--max-dollars` | the bound per machine-hour and the run's cap (both required; see below) |
+| `--max-restarts` | SkyPilot's restarts of a job that failed on its own (default 1); a machine that disappears is replaced whatever it is |
+| `--sky-config FILE` | SkyPilot config overrides for the jobs (the task's `config:`), for example the infrastructure's offer filters |
+
+The launching command stays until the run ends: it keeps `--machines` jobs running, starts a job that failed
+once more (`max_retries`, as on HF Jobs) and keeps a ledger, `OUT/logs/sky-ledger.jsonl`: a line per job that
+ended, with its times and its bound in dollars (the time since it was submitted at `--max-hourly`). It starts no
+job whose time limit could take the bound past `--max-dollars`, and cancels every job once the bound reaches it.
+The bound is an upper bound only where the infrastructure keeps to `--max-hourly`: say so in `--sky-config`
+where it can (an offer filter on the hourly price). A job that SkyPilot replaces on another machine resumes from
+the completion markers, so the finished tasks are not run again; the task that was cut off runs again whole.
+
+`linecaster sky-jobs status OUT` prints the ledger's sums and the run's jobs still active; `linecaster sky-jobs
+stop OUT` cancels them and waits until none is (stop the launching command first, or it starts jobs again).
+`--dry-run` prints the jobs, their task ranges, the image and, with `--seconds-per-page`, the machine-hours and the
+dollars at most, with the first job's task as SkyPilot would get it; it needs neither SkyPilot nor a key. The
+run record names the machines asked for (`machines`); the token is passed to each job as a SkyPilot secret, never
+in the task.
+
+### Task ranges
+
+`--local-tasks M --local-rank-offset K` runs tasks `K` to `K + M - 1` of a local run of `--tasks N` (datatrove's
+`local_tasks` and `local_rank_offset`): several machines then share one run, each with its own range, into the same
+OUT. Every range splits the input the same way, so `--tasks` is required. A range writes its own
+`logs/stats-<range>.json` and `logs/executor-<range>.json` and its own run record (`run-<created>-<range>.yaml`);
+the last range to finish merges `logs/stats.json` for the whole run, and its console counts its own tasks from one.
+A range started again skips its finished tasks. A step over all tasks' output (the scoring after a transcription)
+does not run in a range: run it once every range is done. Multi-stage plans run whole.
 
 ### Slurm
 

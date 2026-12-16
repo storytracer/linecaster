@@ -111,7 +111,7 @@ decisions are in `NOTES.md`, changes in `CHANGELOG.md`.
 ## Commands, environments and servers
 
 - **One command line: a verb runs a pipeline, a noun manages a thing.** `linecaster <verb> IN OUT ... --on
-  local|ray|hf-jobs` (`transcribe`, `harvest`, `convert`, `bind`, `import`, `score`; `local` is the default), and
+  local|ray|hf-jobs|sky-jobs` (`transcribe`, `harvest`, `convert`, `bind`, `import`, `score`; `local` is the default), and
   `linecaster <noun> <action>` (`presets list`, `catalog verify`, `ray start`, `server start`). Where a run runs is
   always `--on`, never another command. A user learns one shape, and the mechanism behind it stays out of sight.
 - **A verb holds no pipeline code: it runs the pipeline template of its name (`linecaster.templates.<name>`)**
