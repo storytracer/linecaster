@@ -4,6 +4,19 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+### Changed outputs
+
+- **`glm-ocr-doclayoutv3` reads footnotes, side notes and references.** The SDK abandons its `footnote`,
+  `aside_text` and `reference` regions as it ships; on book pages the footnotes were then missing wherever the
+  layout model classed them as footnotes. The engine's new option `read_labels` moves abandoned region types to the
+  SDK's text task; the preset reads these three. Running heads and feet and page numbers stay left out.
+- **`falcon-ocr-1.5` has a no-repeat n-gram guard** (`no_repeat_ngram_size` 35, `no_repeat_window` 128, the values of
+  `ovisocr3` and `qianfan-ocr`): the rule of vLLM's guard for OCR models on the library's greedy decoding. Without it
+  the model went round a loop until its 8,192 tokens were used. The page's measurements count the guard's bans
+  (`no_repeat_bans`).
+
 ## 0.17.5 (2026-12-16)
 
 `granite-docling-v2-2b` runs on HF Jobs; nothing else changes.
