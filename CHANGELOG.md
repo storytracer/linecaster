@@ -6,6 +6,10 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.17.4 (2026-12-16)
+
+`nemotron-3.5-parse` runs on HF Jobs; nothing else changes.
+
 ### Fixed
 
 - **`nemotron-3.5-parse` runs on HF Jobs.** In a Job's vLLM image, `--server-env auto` took the image's vLLM (the
