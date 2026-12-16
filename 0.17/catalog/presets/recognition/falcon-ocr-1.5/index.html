@@ -1398,8 +1398,11 @@ runs on aarch64 and x86_64 alike. <code>falcon-ocr</code> is the earlier weights
   image, direct route) gives for the same pages, so this is the service's setting as far as its output shows.</li>
 <li>At most 8,192 output tokens a page (the library's default, and the service's cap); a page that used them all is
   recorded as cut off (finish reason <code>length</code>). Greedy decoding.</li>
-<li>The library's defaults otherwise: float32 weights, <code>torch.compile</code>, CUDA graphs for the decode loop, a KV cache
-  of 1,536 pages of 128 tokens.</li>
+<li>The library's defaults otherwise: float32 weights, <code>torch.compile</code>, CUDA graphs for the decode loop.</li>
+<li><strong>Serving, linecaster's choice:</strong> a KV cache of 256 pages of 128 tokens (5.5 GiB), not the library's 1,536
+  (33 GiB, allocated at start-up, more than a 24 GB GPU has). A page needs at most 64 (the model's 8,192 tokens), so
+  256 holds four pages at full length; the text is the same as with 1,536 (NOTES.md). With <code>max_in_flight</code> above 4,
+  raise it (<code>--set recognition.n_pages=...</code>).</li>
 <li>One page at a time (<code>max_in_flight</code> 1): a page's text then depends only on the page. The library's engine can
   batch the pages in flight (<code>--set recognition.max_in_flight=16</code>), which reads a long run several times faster;
   a few pages in a hundred then differ in single characters from the one-at-a-time reading (NOTES.md).</li>
@@ -1407,8 +1410,8 @@ runs on aarch64 and x86_64 alike. <code>falcon-ocr</code> is the earlier weights
   FlexAttention's kernel needs smaller blocks: <code>--set recognition.flex_attn_safe=true</code>.</li>
 <li>The environment pins torch 2.11.0, the release the library is developed on; it does not compile on 2.13.</li>
 </ul>
-<p>Apache-2.0 (the weights and the library; the library's NOTICE asks for its citation). Experimental. Read on a GPU of
-an aarch64 machine only (NOTES.md); not run on HF Jobs.</p>
+<p>Apache-2.0 (the weights and the library; the library's NOTICE asks for its citation). Experimental. Read on the
+GPUs of an aarch64 and an x86_64 machine (Blackwell and Ada; NOTES.md); not run on HF Jobs.</p>
 <div class="highlight"><pre><span></span><code>linecaster<span class="w"> </span>transcribe<span class="w"> </span>IMAGES<span class="w"> </span>OUT<span class="w"> </span>--recognition<span class="w"> </span>falcon-ocr-1.5
 </code></pre></div>
 <table>
@@ -1484,7 +1487,7 @@ an aarch64 machine only (NOTES.md); not run on HF Jobs.</p>
 </tr>
 <tr>
 <td>n_pages</td>
-<td><code>1536</code></td>
+<td><code>256</code></td>
 </tr>
 <tr>
 <td>max_in_flight</td>
