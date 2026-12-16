@@ -2,6 +2,30 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Handover: HF Jobs fixes for Nemotron 3.5 Parse and Granite Docling (2026-12-16)
+
+- **Branch `nemotron-jobs`**: released as 0.17.4 (merged into `main`, tagged). `nemotron-3.5-parse`'s adapter
+  declares that its setup installs into its server (`setup_installs`), so `--server-env auto` builds its server with
+  uv everywhere, a Job's image included; that build and the setup script run without uv's resolve settings
+  (`UV_OVERRIDE` and the like). Tested as a Job runs it (the pipeline inside the preset's Job image, with the image's
+  environment and its own uv on `PATH`, five pages): 0.17.3 reproduced the Job's failure, 0.17.4 read all five
+  pages. Suite, every engine package's tests and the strict docs build pass on both architectures.
+- **Branch `granite-jobs`** (one commit on 0.17.4, not merged, not released): `granite-docling-v2-2b`'s adapter
+  declares `setup_installs` too, so its server packages no longer go into the pipeline's own environment on a Job.
+  Only that adapter changes. Tested: the suite on aarch64; on x86_64, as a Job runs it, 0.17.4 reproduced the Job's
+  failure (`UnidentifiedImageError`, no page read). **Not tested**: the fix itself as a Job runs it (stopped while its
+  server environment was being built, to free the GPU), the engine packages' tests and the docs build on this
+  branch, a Job.
+- **The cause on Granite** (see the section above): with the image's vLLM, the server packages were installed with
+  `--python python3`, which inside `uv run` is the pipeline's environment; they replaced 16 of its locked packages
+  while it ran. Pillow 12.3.0 to 13.0.0 makes the next WebP open fail although the bytes are a valid file
+  (reproduced); huggingface_hub 1.16.1 to 2.4.0 removes `XetProgressReporter` (the `ImportError` while writing).
+  The reader needs no retry: the bytes are fine.
+- **Remains**: run the Granite fix as a Job runs it (the preset's image `vllm/vllm-openai:v0.34.0`, five pages),
+  then the release checks on both architectures, then 0.17.5 if the maintainer wants it. Open in shared code, for
+  the maintainer: `VLMServer`'s path-mode install with `--python python3` would still go into the pipeline's
+  environment for any future preset with server packages that does not declare `setup_installs`.
+
 ## Nemotron 3.5 Parse in a Job's image, and a preset's server packages on Jobs (2026-12-16; an x86_64 machine with a 20 GB Ada GPU)
 
 - **The failure**: a Job of `nemotron-3.5-parse` in the image `vllm/vllm-openai:v0.30.0` took the image's vLLM
