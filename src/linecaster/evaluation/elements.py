@@ -18,7 +18,10 @@ bar a backslash escapes stays in its cell, character references are decoded as i
 a ``formula`` element whatever its delimiters (``$$…$$`` or ``\\[…\\]`` on one line or over several, ``$…$`` or
 ``\\(…\\)`` filling a line: ``line_formula``), a ``#`` line a ``text`` element with the role ``heading``. A display
 formula's equation number is no part of it (``formula_body``). A
-region whose whole text is an HTML table and that has no ``Table`` is read the same way. Granularity is never
+run of a region's lines whose whole text is an HTML table or an OTSL table (``linecaster.formats.otsl``) and that has
+no ``Table`` is a ``table`` element, and one whose whole text is a display formula in delimiters a ``formula``
+element: a region reader stores each region's completion as it is. Lines outside every region of a page that has
+regions (a model that marked only its pictures) are read as a page without regions reads them. Granularity is never
 reconciled here: matching does that.
 
 Roles are resolved with the policy's precedence, layers with ``policy.layer_of``; regions and lines a policy puts in
@@ -39,7 +42,7 @@ from linecaster.data.transcription import Table, Transcription
 
 #: the version of the element scorer's rules (elements, matching, attribution), in evidence records: a change that
 #: moves element scores raises it
-ELEMENTS_VERSION = 2
+ELEMENTS_VERSION = 3
 #: roles with no text to compare: never elements
 SKIP = {"separator", "noise"}
 #: layers whose content is never compared
@@ -55,6 +58,8 @@ _NUMBER = re.compile(r"(?:\n\s*\(\s*\d+(?:\.\d+)*[a-z]?\s*\)|\s*\\tag\*?\{[^{}]*
 _DELIMITERS = (("$$", "$$", True), ("\\[", "\\]", True), ("\\(", "\\)", False), ("$", "$", False))
 _PIPE_RULE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
+#: a text that is wholly an OTSL table: its first token a cell's or ``<otsl>`` (``linecaster.formats.otsl``)
+_OTSL_WHOLE = re.compile(r"^<(?:otsl|fcel|ecel|ched|rhed|srow)>")
 #: writing-system schemes an element records (``Transcription.written``)
 WRITING = ("language", "script", "direction")
 
@@ -259,12 +264,28 @@ class _Builder:
             self.add("text", table_text(tb), role, layer, region, lines, table_kind=kind)
 
     def text_run(self, text: str, role: str | None, layer: str, region: str | None, lines: tuple[str, ...]) -> None:
+        """A run of text: a table where the whole of it is an HTML table or an OTSL table, a formula where it is one
+        display formula in delimiters (``line_formula``), else text."""
+        from linecaster.formats.otsl import is_otsl, table_from_otsl
+
         stripped = text.strip()
         if stripped.lower().startswith("<table") and stripped.lower().endswith("</table>"):
             tb = _parsed_table(stripped)
             if tb is not None:
                 self.table(tb, role, layer, region, lines)
                 return
+        if _OTSL_WHOLE.match(stripped) and is_otsl(stripped):
+            tb = table_from_otsl(stripped, annotator=0, target="")
+            if tb is not None:
+                self.table(tb, role, layer, region, lines)
+                return
+        rows = stripped.split("\n")
+        found = line_formula(rows, 0) if stripped else None
+        if found is not None and found[1] == len(rows) - 1:
+            latex = formula_body(found[0])
+            self.add("formula", latex, role if role not in (None, "paragraph", "text") else "formula", layer, region,
+                     lines, latex=latex)
+            return
         self.add("text", text, role, layer, region, lines)
 
 
@@ -317,6 +338,8 @@ def _block(b: _Builder, t: Transcription, illegible, policy: RenderingPolicy, re
         b.table(what, role, layer, region)
     elif not isinstance(what, list):
         b.add("formula", formula_body(what.latex), role or "formula", layer, region, latex=formula_body(what.latex))
+    elif region is None:                    # lines outside every region (a page whose model marked only its pictures)
+        _markdown_lines(b, [(ln, x) for ln in what if (x := line_text(t, ln, illegible)) is not None], layer)
     else:
         run: list = []
 
@@ -344,9 +367,13 @@ def _line_elements(b: _Builder, t: Transcription, illegible, policy: RenderingPo
     docstring)."""
     from linecaster.evaluation.render import line_text
 
-    layer = policy.layer(None)
     lines = [(ln, line_text(t, ln, illegible)) for ln in t.ordered_lines()]
-    lines = [(ln, s) for ln, s in lines if s is not None]
+    _markdown_lines(b, [(ln, s) for ln, s in lines if s is not None], policy.layer(None))
+
+
+def _markdown_lines(b: _Builder, lines: list, layer: str) -> None:
+    """Lines outside any region, each (line, its text), read as Markdown: HTML and pipe tables and display formulas
+    over lines, ``#`` headings, each other line a text element (module docstring)."""
     k = 0
     while k < len(lines):
         ln, s = lines[k]

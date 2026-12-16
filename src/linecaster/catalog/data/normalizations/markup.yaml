@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/normalization.json
 schema: linecaster.normalization
 id: markup
-description: 'Markup removed: the HTML tags that mark text inside a word or a line (sub, sup, b, i, em, strong, span and the like) without a trace, so that 185<sup>mm</sup> stays one word; everything else as a space: special tokens, box arrays, the other HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the marks of emphasis, tables and formulas.'
+description: 'Markup removed: the HTML tags that mark text inside a word or a line (sub, sup, b, i, em, strong, span and the like) without a trace, so that 185<sup>mm</sup> stays one word; everything else as a space: special tokens, box arrays, the tokens of OTSL tables, the other HTML tags of a fixed list, Markdown headings, bullets and rules, LaTeX macros, and the marks of emphasis, tables and formulas.'
 scripts:
 - '*'
 languages: []
@@ -14,6 +14,9 @@ rule:
     flags: []
     replace: ' '
   - match: \[\[\s*\d[\d,\s]*\]\]
+    flags: []
+    replace: ' '
+  - match: </?(?:otsl|fcel|ecel|lcel|ucel|xcel|ched|rhed|srow|nl)>
     flags: []
     replace: ' '
   - match: </?(?:a|b|big|code|em|font|i|mark|s|small|span|strike|strong|sub|sup|tt|u)(?:\s[^>\n]{0,80})?\s*/?>
