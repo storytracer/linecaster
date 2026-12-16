@@ -6,6 +6,10 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Tables and formulas that models wrote but the scorers did not read, and three readers that put what is not the
+page's text into its lines. Scores of stored transcriptions change (the element rule's version is 3); re-read stored
+raw outputs of `chandra-ocr-2`, `surya-ocr-2.5` and `olmocr-2-7b-1025-fp8` to get the fixed readings.
+
 ### Added
 
 - `--on sky-jobs`: a pipeline's tasks as SkyPilot managed jobs, one single-GPU machine per job (`--tasks-per-job`
@@ -30,6 +34,22 @@ the tags; the first is `v0.1.0`.
   `ovisocr3` and `qianfan-ocr`): the rule of vLLM's guard for OCR models on the library's greedy decoding. Without it
   the model went round a loop until its 8,192 tokens were used. The page's measurements count the guard's bans
   (`no_repeat_bans`).
+- **OTSL tables are tables.** A region reader stores each region's completion as its one line; a completion in OTSL
+  (`<fcel>…<nl>`) is now read as a table by the element rule (TEDS) and written as an HTML table by the OmniDocBench
+  export, and the `markup` normalization removes OTSL tokens from text (they counted as words before).
+  New: `linecaster.formats.otsl`.
+- **A region whose whole text is one display formula is a formula** (`\[…\]`, `$$…$$`, with an equation number
+  dropped) for the element rule, as the OmniDocBench export already read it.
+- **Lines outside every region are read as Markdown.** On a page whose model marked only its pictures as regions, its
+  Markdown tables and display formulas outside them were text; they are tables and formulas now.
+- **LaTeX inside `<math>`** (no `alttext`, no MathML children) is the formula, in the HTML importer: Chandra OCR 2
+  writes its formulas so, and they were lost.
+- **Chandra OCR 2: what it writes about an image, figure or diagram is a description**, not text of the page.
+- **Surya: a block whose HTML is one table is also a table**, whatever its label (contents lists, lists).
+- **olmOCR 2: the YAML front matter is no line of the page** (it stays in the raw output and in
+  `olmocr__front_matter`); it was about 97 characters of every page's text.
+- **The repair pass never keeps an empty answer over one with text** (`kept_pass`): a repair that finished empty
+  replaced a first answer cut off at its cap.
 
 ## 0.17.5 (2026-12-16)
 

@@ -141,19 +141,37 @@ def prediction_markdown(t: Transcription | None, policy: RenderingPolicy = DEFAU
                 out.append("#" * max(1, min(level or 2, 6)) + " " + text)
         else:
             run: list[str] = []                     # a line a formula fills is a display formula, as in truth_page
+
+            def flush() -> None:
+                text = "\n".join(run).strip()
+                if text:
+                    out.append(_otsl_as_html(text, tables))
             for ln in what:
                 s = t.text_of(ln) or ""
                 latex = display_formula(t, ln.id, s)
                 if latex is None:
                     run.append(s)
                     continue
-                if "\n".join(run).strip():
-                    out.append("\n".join(run).strip())
+                flush()
                 run = []
                 out.append(f"$$\n{latex}\n$$")
-            if "\n".join(run).strip():
-                out.append("\n".join(run).strip())
+            flush()
     return "\n\n".join(out)
+
+
+def _otsl_as_html(text: str, tables: str) -> str:
+    """A region's text that is wholly an OTSL table (a region reader's completion as it is) as the HTML table it
+    writes (``tables="data"``: a contents list or layout table as its text), as ``elements`` reads it; any other
+    text as it is."""
+    from linecaster.evaluation.tables import table_kind
+    from linecaster.formats.otsl import is_otsl, table_from_otsl
+
+    if not text.startswith("<") or not is_otsl(text):
+        return text
+    tb = table_from_otsl(text, annotator=0, target="")
+    if tb is None:
+        return text
+    return table_html(tb) if tables == "all" or table_kind(tb) == "data" else table_text(tb)
 
 
 def page_attributes(gt: Transcription) -> dict[str, str]:

@@ -13,21 +13,29 @@
 The model answers with HTML layout blocks (``<div data-bbox=.. data-label=..>``), stored verbatim as the raw output
 and read into the transcription by linecaster's HTML importer (``parse``): each block's content by HTML's semantics
 (paragraphs, headings, lists, tables, formulas, emphasis), the running head and foot and footnotes by their labels
-(``Page-Header``, ``Page-Footer``, ``Footnote`` as DPUB-ARIA roles), a ``Blank-Page`` block as nothing. The text is
-the model's, read literally; nothing is dropped (the vendor's ``parse_markdown`` drops running heads and feet). The
-blocks' boxes are not placed.
+(``Page-Header``, ``Page-Footer``, ``Footnote`` as DPUB-ARIA roles), a ``Blank-Page`` block as nothing; formulas are
+LaTeX inside ``<math>`` (``display="block"`` a display formula), as the prompt asks. What the model writes inside a
+picture block (``Image``, ``Figure``, ``Diagram``: the prompt asks for a description there, a chart's data, a
+diagram as Mermaid) is a ``Description`` of the picture's region, not text of the page. The text is the model's,
+read literally; nothing is dropped (the vendor's ``parse_markdown`` drops running heads and feet). The blocks' boxes
+are not placed.
 """
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, ClassVar
 
 from linecaster.data import Transcription
+from linecaster.data.transcription import Description
 from linecaster.errors import CatalogError
 from linecaster.engines.chat import ChatAdapter, data_url, png_bytes, text_lines
 
 #: chandra's block labels that HTML's semantics do not tell, as the DPUB-ARIA roles the HTML importer reads
 ROLES = {"Page-Header": "doc-pageheader", "Page-Footer": "doc-pagefooter", "Footnote": "doc-footnote"}
+#: chandra's picture blocks: what the model writes inside them is about the picture (the prompt asks for a
+#: description, a chart's data, a diagram as Mermaid), never the page's text
+DESCRIBED = ("Image", "Figure", "Diagram")
 
 
 def read_layout(raw: str, t: Transcription, annotator: int) -> bool:
@@ -45,14 +53,46 @@ def read_layout(raw: str, t: Transcription, annotator: int) -> bool:
     blocks = [d for d in body if d.tag == "div" and d.get("data-label")] if body is not None else []
     if not blocks:
         return False
+    described = []
     for d in blocks:
         label = d.get("data-label")
         if label == "Blank-Page":
             d.drop_tree()
         elif label in ROLES:
             d.set("role", ROLES[label])
+        elif label in DESCRIBED:
+            described.append(_described(d))
+    regions = {r.id for r in t.regions}
     HtmlConverter().read(root, t, annotator, annotator)
+    pictures = [r.id for r in t.ordered_regions() if r.id not in regions and t.role(r.id) == "picture"]
+    for rid, (kind, text, fmt) in zip(pictures, described):
+        if text:
+            t.descriptions.append(Description(annotator=annotator, output=0, target=rid, kind=kind, text=text,
+                                              format=fmt))
     return True
+
+
+def _described(d) -> tuple[str, str, str]:
+    """A picture block (``DESCRIBED``) emptied to its picture, and what the model wrote about the picture: its
+    content besides the ``img`` (the prompt asks for a description there, a chart's data, a diagram as Mermaid),
+    else the ``img``'s ``alt``, as (kind, text, format): ``data`` for a table, else ``description``; ``html`` where
+    it holds markup."""
+    from lxml import html as H
+
+    img = next(d.iter("img"), None)
+    alt = (img.get("alt") or "").strip() if img is not None else ""
+    inner = (d.text or "") + "".join((c.tail or "") if c is img else H.tostring(c, encoding="unicode") for c in d)
+    inner = inner.strip()
+    if img is not None:
+        img.tail = None
+    for c in list(d):
+        d.remove(c)
+    d.text = None
+    d.append(img if img is not None else H.Element("img"))
+    if not inner:
+        return "description", alt, "text"
+    markup = bool(re.search(r"<[a-zA-Z]", inner))
+    return ("data" if "<table" in inner.lower() else "description"), inner, "html" if markup else "text"
 
 
 def scale_to_fit(img, max_size=(3072, 2048), min_size=(1792, 28), grid_size: int = 28):

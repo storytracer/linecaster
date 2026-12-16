@@ -76,7 +76,9 @@ RAW = ("---\nprimary_language: en\nis_rotation_valid: True\nrotation_correction:
 
 def test_parse_keeps_raw_verbatim_and_reads_front_matter():
     t = chat_model("olmocr-2-7b-1025-fp8").parse(completion(RAW), backend="served x")
-    assert t.outputs[0].content == RAW and t.text == RAW and t.outputs[0].finish_reason == "stop"
+    assert t.outputs[0].content == RAW and t.outputs[0].finish_reason == "stop"
+    # the front matter is metadata, not text of the page: the lines are the text below it
+    assert t.text == "FIG. 1.—Head of\n\nthe beetle." and [t.text_of(ln) for ln in t.ordered_lines()][0] == "FIG. 1.—Head of"
     assert t.olmocr__front_matter == {"primary_language": "en", "is_rotation_valid": True,
                                        "rotation_correction": 0, "is_table": False, "is_diagram": False}
     m = t.annotators[0]
@@ -94,3 +96,16 @@ def test_body_splits_off_the_front_matter():
     assert split_front_matter("\n plain text \n") == (None, "plain text")
     t = chat_model("olmocr-2-7b-1025-fp8").parse(completion(None, usage={}))
     assert t.outputs[0].content == "" and t.olmocr__front_matter is None
+
+
+def test_front_matter_is_no_line_of_the_page():
+    """A completion as the model writes it for a page of running text (the shape of a stored answer): no line holds
+    the front matter's keys or its fences."""
+    raw = ("---\nprimary_language: en\nis_rotation_valid: True\nrotation_correction: 0\nis_table: False\n"
+           "is_diagram: False\n---\nWAYS AND MEANS OF LIVING\n\nspeed up these reactions, for otherwise the animal")
+    t = chat_model("olmocr-2-7b-1025-fp8").parse(completion(raw))
+    texts = [t.text_of(ln) for ln in t.ordered_lines()]
+    assert texts[0] == "WAYS AND MEANS OF LIVING" and not any(x in ("---",) or ":" in x and "is_" in x for x in texts)
+    assert t.olmocr__front_matter["primary_language"] == "en"
+    blank = chat_model("olmocr-2-7b-1025-fp8").parse(completion("---\nprimary_language: null\nis_table: False\n---"))
+    assert blank.text == "" and blank.olmocr__front_matter == {"primary_language": None, "is_table": False}

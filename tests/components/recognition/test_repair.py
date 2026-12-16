@@ -497,3 +497,38 @@ def test_lightonocr_3_0_8b_escalates_to_twice_and_three_times_its_cap():
     assert three.sampling["max_tokens"] == 4096 and three.repair_caps == (8192, 12288)
     assert model(PRESET).repair_caps == ()
     assert three.repair_temperature == 0.1 and three.apply_overrides({"repair_max_tokens": 0}).repair_caps == ()
+
+
+#: a page whose repair comes back empty although it finished (an answer the model ended at once)
+EMPTY = 600
+
+
+def empty_repair(body: dict) -> dict:
+    usage = {"prompt_tokens": PROMPT_TOKENS}
+    if body["max_tokens"] > 4096:
+        return completion("", usage={**usage, "completion_tokens": 1})
+    return completion("THE PAGE\nbegins here and runs on", finish="length", usage={**usage, "completion_tokens": 4096})
+
+
+def test_an_empty_repair_is_never_kept_over_a_first_answer_with_text():
+    with fake_chat_server(empty_repair, models=[{"id": MODEL, "max_model_len": 18000}]) as server:
+        step = PageRecognizer(Chat(PRESET, server.url, max_window=4, overrides={"repair_max_tokens": 8192}))
+        (doc,) = list(step.run(iter([new_page_document("empty", image(EMPTY))])))
+    t = page_of(doc).transcriptions["ocr_new"]
+    assert [(p["finish_reason"], p["raw"]) for p in passes(t)] == [("length", "THE PAGE\nbegins here and runs on"),
+                                                                   ("stop", "")]
+    assert kept(t).pass_ == 1 and t.text == "THE PAGE\nbegins here and runs on"
+    assert "repair_kept" not in stats(step)
+
+
+@pytest.mark.parametrize("answers, expected", [
+    ([("a", "length"), ("abc", "stop")], 2),               # a finished repair with an answer
+    ([("a", "length"), ("", "stop")], 1),                  # an empty repair: the first answer stays
+    ([("", "length"), ("abc", "length"), ("abcd", "length")], 3),   # the first is empty: the longest answer
+    ([("ab", "length"), ("abcd", "length")], 1),           # nothing finished: the first, as before
+    ([("", "length"), ("", "stop")], 1),                   # nothing anywhere: the first
+])
+def test_kept_pass(answers, expected):
+    from linecaster.components.recognition.page_recognizer import kept_pass
+
+    assert kept_pass([{"raw": raw, "finish_reason": finish} for raw, finish in answers]) == expected

@@ -19,8 +19,9 @@ transcription's first raw output (``outputs[0]``, the one its regions and lines 
 region (``linecaster.engines.blocks``): its box the package's, on the page image; its label the model's raw label,
 its role by ``LABELS`` (a label not listed: ``other``, counted); its HTML read as HTML (``html_lines``): a paragraph,
 a line break and a table row begin a line, character references are decoded, inline markup becomes the reading's
-formatting, a heading's level is its ``h1`` to ``h6``, a ``Table`` block's HTML is also the region's ``Table`` and
-an ``Equation`` block's LaTeX its ``Formula``. What the model wrote about a picture, figure, diagram or chart (a
+formatting, a heading's level is its ``h1`` to ``h6``, a ``Table`` block's HTML is also the region's ``Table`` (and
+so is the HTML of any other block that is one table, such as a contents list the model set as a table) and an
+``Equation`` block's LaTeX its ``Formula``. What the model wrote about a picture, figure, diagram or chart (a
 description, the text it saw, a chart's data) is a ``Description`` of the region, which has no lines. From a wrapper around the package's ``generate``: the full-page completion
 before parsing, with its finish reason and tokens (a second raw output, not kept), and the full-page rounds, whether
 the page fell back to block mode, the requests and how many block requests were capped (the extension fields
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from typing import ClassVar
 
@@ -50,6 +52,8 @@ LABELS = {"Text": "paragraph", "TextInlineMath": "paragraph", "Handwriting": "pa
           "PageFooter": "footer", "Footnote": "footnote", "Caption": "caption", "Table": "table",
           "TableOfContents": "toc_entry", "Equation": "formula", "Picture": "picture", "Figure": "picture",
           "Diagram": "picture", "Chart": "chart", "Code": "code", "Form": "form", "Bibliography": "reference"}
+#: a block's HTML that is one table, after rules (``<hr/>``) above it, whatever the block's label
+WHOLE_TABLE = re.compile(r"(?:<hr\s*/?>\s*)*(<table\b.*</table>)", re.DOTALL)
 #: the roles whose HTML is what the model wrote about the block, never the page's text
 DESCRIBED = ("picture", "chart")
 
@@ -66,8 +70,11 @@ def block_of(b: dict):
         out.description = ("data" if role == "chart" else "description", html, "html")
         return out
     out.lines, out.formatting, out.level = html_lines(html)
+    whole = WHOLE_TABLE.fullmatch(html.strip())
     if role == "table" and "<table" in html:
         out.table = html
+    elif whole and whole.group(1).count("<table") == 1:     # a contents list, a list or text the model set as a table
+        out.table = whole.group(1)
     elif role == "formula" and out.lines:
         out.formula = " ".join(line.strip("$").strip() for line in out.lines)
     return out

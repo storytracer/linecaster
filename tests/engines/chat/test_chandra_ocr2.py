@@ -123,3 +123,28 @@ def test_the_layout_blocks_are_read_by_the_html_importer():
     assert text(blank, "full") == ""
     cut = a.parse({"choices": [{"message": {"content": "plain\nlines"}, "finish_reason": "length"}], "usage": {}})
     assert cut.text == "plain\nlines"
+
+
+def test_formulas_are_the_latex_inside_math_and_picture_blocks_are_descriptions():
+    """As the prompt asks and the model answers: LaTeX inside ``<math>`` (``display="block"`` a display formula), and
+    a description of a picture inside its block, after the ``img`` whose ``alt`` repeats its start; the
+    description is a ``Description`` of the picture, never text of the page."""
+    from linecaster.evaluation.elements import elements
+    from linecaster.evaluation.render import text
+
+    raw = ('<div data-bbox="10 10 990 90" data-label="Text"><p>the interval <math>\\delta t</math> will have '
+           'passed; hence</p></div>'
+           '<div data-bbox="275 198 708 231" data-label="Equation-Block">'
+           '<math display="block">\\frac{ys}{l} \\cos \\delta = \\text{years}.</math></div>'
+           '<div data-bbox="172 221 568 428" data-label="Image"><img alt="Two line drawings of a beetle." '
+           'data-bbox="172 221 568 428"/>Two line drawings of a beetle, one larger and one smaller.</div>'
+           '<div data-bbox="10 440 990 470" data-label="Caption"><p>FIG. 9. A beetle</p></div>')
+    t = chat_model("chandra-ocr-2").parse({"choices": [{"message": {"content": raw}, "finish_reason": "stop"}],
+                                           "usage": {}})
+    assert [f.latex for f in t.formulas] == ["\\delta t", "\\frac{ys}{l} \\cos \\delta = \\text{years}."]
+    assert [e.kind for e in elements(t)] == ["text", "formula", "text"]
+    full = text(t, "full")
+    assert "$\\delta t$" in full and "beetle, one larger" not in full and "FIG. 9. A beetle" in full
+    (d,) = t.descriptions
+    assert (t.role(d.target), d.kind, d.text, d.format) == (
+        "picture", "description", "Two line drawings of a beetle, one larger and one smaller.", "text")
