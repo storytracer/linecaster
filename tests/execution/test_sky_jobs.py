@@ -95,7 +95,7 @@ def executor(tmp_path, tasks=4, per_job=1, **kw):
     return ex
 
 
-def test_a_job_is_one_task_range_on_one_gpu_in_the_rows_image_with_a_time_limit(tmp_path):
+def test_a_job_is_one_task_range_on_one_gpu_in_the_runs_image_with_a_time_limit(tmp_path):
     ex = executor(tmp_path)
     ex.image = "vllm/vllm-openai:v0.0.0"
     ex.env = {"LINECASTER_RUN": "r1"}
