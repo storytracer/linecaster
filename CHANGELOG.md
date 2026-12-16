@@ -6,6 +6,16 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Fixed
+
+- **`nemotron-3.5-parse` runs on HF Jobs.** In a Job's vLLM image, `--server-env auto` took the image's vLLM (the
+  preset's release) and installed NVIDIA's plugin into the image's Python, where NVIDIA's constraints (torch 2.11.0
+  and NCCL 2.28.9) conflict with the image's uv override (NCCL 2.30.7): vLLM did not start. A preset whose setup
+  script installs into its server (the adapter's `setup_installs`, only Nemotron's) now always gets a server
+  environment built by uv, as it does on a machine without vLLM, and that build and the setup script run without
+  uv's settings that change a resolve (`UV_OVERRIDE`, `UV_CONSTRAINT`, index settings), which an image may set. No
+  other preset's server changes.
+
 ## 0.17.3 (2026-12-16)
 
 `falcon-ocr-1.5` fits a 24 GB GPU; its text is unchanged. `dots-mocr`, `oxr-1.0` and `surya-ocr-2.5` fit one as they

@@ -7,7 +7,9 @@
 * the architecture is not in vLLM's registry: NVIDIA serves it through a vLLM general plugin shipped in the
   model repo. ``serve_setup`` installs it into the vLLM image's own Python before ``vllm serve``: the files
   ``options.plugin_patterns`` from the model repo at the pinned revision, NVIDIA's inference constraints without
-  their own ``nemotron-parse`` line, and a check that vLLM is still the preset's version.
+  their own ``nemotron-parse`` line, and a check that vLLM is still the preset's version. Since it installs into
+  the server (``setup_installs``), the server is built by uv in an environment of its own wherever it runs, a
+  Job's image included: NVIDIA's constraints (torch 2.11.0) do not fit an image's own torch.
 
 The completion is stored verbatim as the raw output: a stream of blocks, each ``<x_..><y_..>content<x_..><y_..>
 <class_..>`` with the corners of its box as fractions of the page. ``ground`` reads it into one region per block
@@ -177,6 +179,8 @@ def to_markdown(raw: str, revision: str | None = None, preset: str = "nemotron-3
 
 class NemotronParseAdapter(ChatAdapter):
     adapter: ClassVar[str] = "nemotron-parse"
+    #: ``serve_setup`` installs packages into the server: its server is built by uv, never an image's
+    setup_installs: ClassVar[bool] = True
 
     def request(self, image: bytes) -> dict:
         return {

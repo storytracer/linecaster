@@ -103,6 +103,34 @@ def test_auto_serves_with_the_server_here_only_at_the_preset_s_release(monkeypat
     assert VLMServer("nemotron-3.5-parse", server_env="auto").found_here() == "uv"  # installs a plugin: not as it is
     monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.30.0")
     assert VLMServer("dots-mocr", server_env="auto").found_here() == "path"          # in the image already
+    # a preset whose setup installs into its server never takes the server here, even at its release (a Job's
+    # image): the image's own pins may not fit what it installs
+    assert VLMServer("nemotron-3.5-parse", server_env="auto").found_here() == "uv"
+    monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.34.0")
+    assert VLMServer("minicpm-ocr-1.0", server_env="auto").found_here() == "path"    # installs nothing
+    monkeypatch.setattr(provision, "found_release", lambda server, path, python=None: "0.35.0")
+    assert VLMServer("unlimited-ocr-2", server_env="auto").found_here() == "path"    # its setup only writes a file
+
+
+def test_a_server_environment_ignores_an_image_s_uv_settings(monkeypatch, tmp_path):
+    """An image's UV_OVERRIDE (vLLM's images pin NCCL so) would change what a server environment resolves, and the
+    resolve of a setup script that installs into it: neither sees it."""
+    from linecaster.components.servers.serve import VLMServer
+
+    env = {"UV_OVERRIDE": "/etc/uv-overrides.txt", "UV_INDEX_STRATEGY": "unsafe-best-match", "HF_HOME": "/h",
+           "VIRTUAL_ENV": "/v"}
+    assert provision.without_resolution_env(env) == {"HF_HOME": "/h"}
+    monkeypatch.setenv("UV_OVERRIDE", "/etc/uv-overrides.txt")
+    s = VLMServer("nemotron-3.5-parse", server_env="uv")
+    s._env_dir = str(tmp_path)
+    for outside in (True, False):
+        s.outside_venv = outside
+        cmd = s.launch_command()
+        assert cmd[0] == "env" and cmd[cmd.index("UV_OVERRIDE") - 1] == "-u"
+        first = next(i for i, a in enumerate(cmd) if "=" in a)            # env: every -u before an assignment
+        assert "-u" not in cmd[first:]
+    p = VLMServer("dots-mocr", server_env="path")                                  # the image's own server: as it was
+    assert "UV_OVERRIDE" not in p.launch_command()
 
 
 def test_a_server_in_a_container_is_the_tasks_own(monkeypatch, tmp_path):

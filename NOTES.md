@@ -2,6 +2,25 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Nemotron 3.5 Parse in a Job's image, and a preset's server packages on Jobs (2026-12-16; an x86_64 machine with a 20 GB Ada GPU)
+
+- **The failure**: a Job of `nemotron-3.5-parse` in the image `vllm/vllm-openai:v0.30.0` took the image's vLLM
+  (`--server-env auto`: the preset's release on `PATH`) and installed NVIDIA's plugin into the image's Python. NVIDIA's
+  constraints pin torch 2.11.0 with NCCL 2.28.9; the image's `UV_OVERRIDE` (`/etc/uv-overrides.txt`) pins NCCL 2.30.7
+  and its own torch is 2.13.0: no solution, and vLLM died at boot. On machines without vLLM on `PATH` the preset had
+  always been built by uv (vLLM 0.30.0 with torch 2.11.0 and NCCL 2.28.9, as NVIDIA's constraints ask), and earlier
+  runs on Jobs had asked for `--server-env uv`; it had never run in an image's Python.
+- **The check, as a Job runs it**: the pipeline inside the same image, with the image's environment and its uv
+  (0.12.17) on `PATH`, five pages. linecaster 0.17.3: the Job's failure, reproduced. With the fix: the server built
+  by uv, five pages read, none empty; text similarity to two earlier runs outside an image 0.997 to 1.0, as those two
+  runs are to each other.
+- **A preset's `server_packages` on a Job (open)**: with the server taken from the image (`path`), they are
+  installed with `uv pip install --python python3`, and inside `uv run` that is the pipeline's own environment, not
+  the image's Python (shown with `uv pip install -v`). For `granite-docling-v2-2b` this replaces, in the running
+  pipeline, huggingface_hub 1.16.1 with 2.4.0 (hf_xet stays 1.8.0): a Job then failed with an ImportError of
+  `XetProgressReporter` (in 1.16.1, not in 2.4.0) while writing to a bucket, and with an image read of bytes that did
+  not decode. Not changed in this release.
+
 ## Four presets on a 24 GB GPU (2026-12-16; an aarch64 machine with a GB10 GPU, an x86_64 machine with a 20 GB Ada GPU)
 
 - **Asked by the maintainer**: can `dots-mocr`, `oxr-1.0`, `surya-ocr-2.5` and `falcon-ocr-1.5` run on an L4

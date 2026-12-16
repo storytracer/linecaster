@@ -92,12 +92,25 @@ def install_commands(server: str, version: str, packages: list[list[str]], folde
             + [[uv, "pip", "install", "-q", "--python", py, *args] for args in packages])
 
 
+#: uv's settings that change what a resolve picks (an image's overrides, constraints, indexes): a server environment
+#: is built without them, so it resolves the same on every machine and in every image (``without_resolution_env``)
+RESOLUTION_ENV = ("UV_OVERRIDE", "UV_CONSTRAINT", "UV_BUILD_CONSTRAINT", "UV_INDEX_STRATEGY", "UV_INDEX",
+                  "UV_INDEX_URL", "UV_DEFAULT_INDEX", "UV_EXTRA_INDEX_URL", "UV_FIND_LINKS", "UV_TORCH_BACKEND",
+                  "UV_PRERELEASE", "UV_EXCLUDE_NEWER", "UV_NO_BINARY", "UV_NO_BUILD")
+
+
+def without_resolution_env(env: dict[str, str]) -> dict[str, str]:
+    """``env`` without ``RESOLUTION_ENV`` (an image's ``UV_OVERRIDE``, for example), nor a virtual environment's
+    variables."""
+    return {k: v for k, v in env.items() if k not in (*RESOLUTION_ENV, "VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME")}
+
+
 def server_env(server: str, version: str, packages: list[list[str]] = (), python: str = PYTHON,
                uv: str = "uv", setup: str | None = None) -> Path:
     """The environment with ``server`` at ``version`` (and ``packages``), built here unless it is already; its
     folder (the server's commands in ``bin``). A preset whose server runs a ``setup`` script before it starts gets
     an environment of its own: the script installs into it, and no other preset's server may find its packages
-    changed."""
+    changed. uv's settings that change a resolve (``RESOLUTION_ENV``, which an image may set) do not apply."""
     if server not in PACKAGES:
         raise ServerError(f"no server environment for {server!r} (vllm)")
     if not version:
@@ -116,7 +129,7 @@ def server_env(server: str, version: str, packages: list[list[str]] = (), python
         at = resolved_at(PACKAGES[server], release)
         logger.info("server environment {name}: {server} {release} as of {at} (once on this machine)",
                     name=folder.name, server=server, release=release, at=at)
-        env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME")}
+        env = without_resolution_env(dict(os.environ))
         cmds = install_commands(server, version, packages, folder, uv, python, at)
         for cmd in cmds:
             _run(cmd, env, folder)

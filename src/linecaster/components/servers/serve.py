@@ -284,7 +284,8 @@ class VLMServer(Contracted, PipelineStep):
         """``command()``, behind ``env [-u VIRTUAL_ENV PATH=...] [spec.server_env...]`` when either applies; with
         vLLM's tracing arguments (``tracing_args``) when OTLP is configured, ``flashinfer_env()`` and
         ``compile_env()``. A server environment built by uv gets its own CUDA toolkit and libraries, and none of
-        the machine's cuDNN (``provision.ld_library_path``)."""
+        the machine's cuDNN (``provision.ld_library_path``), nor uv's settings that change a resolve
+        (``provision.RESOLUTION_ENV``), for its setup script."""
         if self.server_env == "docker":
             return self.container_command()
         cmd = self.command(python)
@@ -308,10 +309,17 @@ class VLMServer(Contracted, PipelineStep):
             toolkit = {**({"CUDA_HOME": home} if home else {}), **({"LD_LIBRARY_PATH": libs} if libs else {})}
         env = [f"{k}={v}" for k, v in {**toolkit, **(getattr(self.spec, "server_env", None) or {}), **trace_env,
                                        **self.flashinfer_env(), **self.compile_env()}.items()]
+        unset = []                                           # env's -u options go before its assignments
+        if self._env_dir:                                    # its setup installs as the environment was built
+            from linecaster.components.servers.provision import RESOLUTION_ENV
+
+            unset = [a for k in RESOLUTION_ENV if k in os.environ for a in ("-u", k)]
         if self.outside_venv:
-            env = ["-u", "VIRTUAL_ENV", f"PATH={with_toolchains(tools, 'PATH', self.server_path())}", *env]
+            env = ["-u", "VIRTUAL_ENV", *unset, f"PATH={with_toolchains(tools, 'PATH', self.server_path())}", *env]
         elif tools.get("PATH"):
-            env = [f"PATH={with_toolchains(tools, 'PATH', os.environ.get('PATH'))}", *env]
+            env = [*unset, f"PATH={with_toolchains(tools, 'PATH', os.environ.get('PATH'))}", *env]
+        else:
+            env = [*unset, *env]
         return ["env", *env, *cmd] if env else cmd
 
     def container_command(self) -> list[str]:
@@ -332,16 +340,24 @@ class VLMServer(Contracted, PipelineStep):
         return bool(getattr(spec, "job_image", None)) and not spec.server_packages() \
             and not getattr(spec, "serve_setup", lambda: None)()
 
+    def setup_installs(self) -> bool:
+        """Whether the preset's setup script installs packages into its server (the adapter's ``setup_installs``)."""
+        return bool(getattr(self.spec, "setup_installs", False))
+
     def found_here(self) -> str:
-        """Where ``auto`` takes the server from: ``"path"`` when the server on this machine's ``PATH`` (vLLM's
-        ``vllm``) has the preset's release; else ``"docker"`` when the machine runs
-        GPU containers and the preset's server needs nothing but its image; else ``"uv"``."""
+        """Where ``auto`` takes the server from: ``"uv"`` when the preset's setup script installs packages into its
+        server (``setup_installs``: an environment of its own, never the one on ``PATH`` or an image's, whose own
+        pins may not fit); else ``"path"`` when the server on this machine's ``PATH`` (vLLM's ``vllm``) has the
+        preset's release; else ``"docker"`` when the machine runs GPU containers and the preset's server needs
+        nothing but its image; else ``"uv"``."""
         from linecaster.components.servers import container
         from linecaster.components.servers.provision import found_release, release_of
 
         want = getattr(self.spec, "server_version", None)
         here = found_release(self.server, self.server_path())
-        if want and here == release_of(want):
+        if self.setup_installs():
+            mode, how = "uv", f"built by uv: its setup installs into the server (here: {here or 'none'})"
+        elif want and here == release_of(want):
             mode, how = "path", f"the one here ({here})"
         elif self.in_a_container() and container.usable():
             mode, how = "docker", f"its image {self.spec.job_image}"

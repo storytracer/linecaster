@@ -16,7 +16,9 @@ Nemotron 3.5 Parse, its text settings from its model card (`docs/serving.md`, "G
   one-token MTP speculative decoding stays on, as the card serves it.
 - `--max-model-len 16384`, `--trust-remote-code`, `--dtype bfloat16`, one image per prompt.
 
-**How it is served, linecaster's choice:** linecaster's vLLM release; `--distributed-executor-backend uni`,
+**How it is served, linecaster's choice:** linecaster's vLLM release, in an environment uv builds for this preset
+wherever it runs, a Job's vLLM image included (NVIDIA's constraints pin torch 2.11.0, which an image's own torch and
+its uv overrides do not allow); `--distributed-executor-backend uni`,
 `--max-num-seqs 192`, `--max-num-batched-tokens 16384` and no prefix caching from the card's block; and **vLLM's
 default attention backend**, not the card's `--attention-config '{"flash_attn_version": 3}'`. FlashAttention 3 is a
 Hopper kernel, and the card's block names it for the H100 it was measured on; without it the preset runs on Ada GPUs
