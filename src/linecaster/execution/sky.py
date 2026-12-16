@@ -80,8 +80,8 @@ def job_command(pik_path: str, dependencies: Dependencies, python: str, limit_s:
     script = dependencies.script(LAUNCHER, python=f"=={python}.*")
     return "\n".join([
         "set -o pipefail",
-        'if [ -r /etc/environment ]; then while IFS= read -r l; do case "$l" in [A-Za-z_]*=*) export "$l";; esac; '
-        "done < /etc/environment; fi",
+        'if [ -r /etc/environment ]; then while IFS= read -r l; do l="${l#export }"; case "$l" in '
+        '[A-Za-z_]*=*) export "$l" 2>/dev/null;; esac; done < /etc/environment; fi',          # KEY=VALUE or export KEY=VALUE
         'UV="$(command -v uv || echo "$HOME/.local/bin/uv")"',
         'mkdir -p "$HOME/linecaster-job" && cd "$HOME/linecaster-job"',
         "cat > launch_pickled_pipeline.py <<'LINECASTER_LAUNCHER'",
