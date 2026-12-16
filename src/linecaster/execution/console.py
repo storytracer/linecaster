@@ -164,7 +164,7 @@ class Console:
     def __init__(self, title: str, tasks: int, total: int | None = None, done_pages: int = 0, done_tasks: int = 0,
                  live: bool | None = None, shared=None, unit: str = "pages", offset: int = 0):
         self.title, self.tasks, self.total, self.unit = title, tasks, total, unit
-        #: the first task of a slice of the run (``--local-rank-offset``): tasks are counted within the slice
+        #: the first task of a task range of the run (``--local-rank-offset``): tasks are counted within the task range
         self.offset = offset
         self.done_pages, self.done_tasks = done_pages, done_tasks
         self.shared, self._done_before = shared, done_tasks

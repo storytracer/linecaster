@@ -53,7 +53,7 @@ from pathlib import Path
 from linecaster.errors import CatalogError, LinecasterError, PipelineConfigError, exit_code
 from linecaster.execution.cpus import available_cpus
 from linecaster.execution.allocation import (RAY_TASKS_PER_GPU, _plural, _policy_rate_limited, _proxy_plan, _proxy_workers, allocate, available_proxies, has_engines, on_object_storage, rate_note, ray_gpus, run_notes, starts_vlm_server, workers_note)  # noqa: F401
-from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, REMOTE_JOBS, check, input_options, is_slice, parser, rate_limits, sample_problem, sample_rule, slice_tag, uri_map)  # noqa: F401
+from linecaster.execution.options import (OBJECT_STORAGE_WORKERS, ON, REMOTE_JOBS, check, input_options, is_task_range, parser, rate_limits, sample_problem, sample_rule, range_tag, uri_map)  # noqa: F401
 from linecaster.execution.wiring import (http, engines, overrides, pages, preset_models, reader)  # noqa: F401
 from linecaster.serving import model_args  # one place builds the arguments of linecaster serve
 
@@ -166,8 +166,8 @@ def resume_problems(out: str, rec: dict, new_pipeline: bool = False) -> list[str
 
 def write_record(out: str, rec: dict, tag: str | None = None) -> str:
     """Write ``rec`` as ``OUT/run.yaml`` (any fsspec folder, through datatrove's ``DataFolder``); when one is
-    there already (a resumed run), as ``OUT/run-<created>.yaml``. A slice of a run (``tag``, ``slice_tag``) always
-    writes its own, ``OUT/run-<created>-<tag>.yaml``: slices started at once on several machines would otherwise
+    there already (a resumed run), as ``OUT/run-<created>.yaml``. A task range of a run (``tag``, ``range_tag``) always
+    writes its own, ``OUT/run-<created>-<tag>.yaml``: task ranges started at once on several machines would otherwise
     each write ``run.yaml``. Returns the file name."""
     from datatrove.io import get_datafolder
 
@@ -232,7 +232,7 @@ def _executors(a: argparse.Namespace, p, out: str, image: str | None, deps, scri
         if a.on == "local":
             from linecaster.execution.local import LocalExecutor
 
-            local = getattr(a, "local_tasks", None) or stage.tasks         # a slice runs only its own tasks
+            local = getattr(a, "local_tasks", None) or stage.tasks         # a task range runs only its own tasks
             workers = min(a.workers or local, local)
             title = getattr(a, "title", None) or (Path(getattr(a, "script_name", None) or script).stem if script
                                                   else "run")
@@ -315,7 +315,7 @@ def sky_machines(a: argparse.Namespace) -> dict:
 
 
 def sky_plan(a: argparse.Namespace, p, out: str, image: str | None, deps) -> dict:
-    """``--dry-run --on sky-jobs``: the jobs, their slices, the image, the hours and the dollars at most (with
+    """``--dry-run --on sky-jobs``: the jobs, their task ranges, the image, the hours and the dollars at most (with
     ``--seconds-per-page``), and the first job's SkyPilot task as it would be launched (no secret in it)."""
     from linecaster.execution import sky
     from linecaster.execution.jobs import Dependencies
@@ -421,14 +421,14 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
             raise PipelineConfigError(problems)
         return
     p.check()
-    if is_slice(a) and len(p.stages) > 1:
+    if is_task_range(a) and len(p.stages) > 1:
         raise PipelineConfigError(f"--local-tasks: the pipeline has {len(p.stages)} stages ({', '.join(s.name for s in p.stages)}), "
-                                  "and a slice of a later stage would need every task of the one before; run it whole")
+                                  "and a task range of a later stage would need every task of the one before; run it whole")
     rec = record(a, p, script, argv, deps, image or a.image)
     problems = resume_problems(out, rec, getattr(a, "new_pipeline", False))
     if problems:
         raise PipelineConfigError(problems)
-    write_record(out, rec, slice_tag(a))
+    write_record(out, rec, range_tag(a))
     if sample is not None:
         from linecaster.execution.sample import write_sample
 
@@ -449,11 +449,11 @@ def run(a: argparse.Namespace, pipeline: list, script: str, image: str | None = 
     _executors(a, p, out, image, deps, script).run()
     if a.on in REMOTE_JOBS:
         print(json.dumps({"out": out, "commit": a.commit, "image": a.image or image}))
-    elif after is not None and is_slice(a):
+    elif after is not None and is_task_range(a):
         from loguru import logger
 
-        logger.info("a slice of the run: the step over all tasks' output does not run here (run it once every "
-                    "slice is done, without --local-tasks)")
+        logger.info("a task range of the run: the step over all tasks' output does not run here (run it once every "
+                    "task range is done, without --local-tasks)")
     elif after is not None:
         after()
 

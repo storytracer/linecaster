@@ -132,13 +132,13 @@ def ignore_ctrl_c_in_workers() -> None:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
-class SliceFolder(DataFolder):
-    """The logging folder of a slice of a run (``--local-tasks``): datatrove's ``DataFolder`` whose ``stats.json``
-    and ``executor.json`` are the slice's own (``stats-<tag>.json``, ``executor-<tag>.json``), so slices of one run
+class TaskRangeFolder(DataFolder):
+    """The logging folder of a task range of a run (``--local-tasks``): datatrove's ``DataFolder`` whose ``stats.json``
+    and ``executor.json`` are the task range's own (``stats-<tag>.json``, ``executor-<tag>.json``), so task ranges of one run
     on several machines do not overwrite each other's; completions, task logs and per-task stats are shared, as
     they are per task."""
 
-    def __init__(self, path: str, fs=None, auto_mkdir: bool = True, tag: str = "slice", **storage_options):
+    def __init__(self, path: str, fs=None, auto_mkdir: bool = True, tag: str = "tasks", **storage_options):
         super().__init__(path, fs=fs, auto_mkdir=auto_mkdir, **storage_options)
         self.tag = tag
 
@@ -150,7 +150,7 @@ class SliceFolder(DataFolder):
 
 def merge_stats(logging_dir, tasks: int) -> bool:
     """``stats.json`` of the whole run from its tasks' ``stats/<rank>.json`` once every task has its completion
-    marker (the last slice to finish writes it; two at once write the same file). Returns whether it did."""
+    marker (the last task range to finish writes it; two at once write the same file). Returns whether it did."""
     import json
 
     from datatrove.io import DataFolder, get_datafolder
@@ -181,11 +181,11 @@ class LocalExecutor(LocalPipelineExecutor):
                  retry_failed: bool = False, **kwargs):
         super().__init__(pipeline, **kwargs)
         self.title, self.out, self.reader, self.note = title, out, reader, note
-        self.slice = None
-        if self.local_tasks < self.tasks:        # a slice of the run: its own stats.json and executor.json
+        self.task_range = None
+        if self.local_tasks < self.tasks:        # a task range of the run: its own stats.json and executor.json
             last = self.local_rank_offset + self.local_tasks - 1
-            self.slice = f"tasks-{self.local_rank_offset:05d}-{last:05d}"
-            self.logging_dir = SliceFolder(self.logging_dir.path, fs=self.logging_dir.fs, tag=self.slice)
+            self.task_range = f"tasks-{self.local_rank_offset:05d}-{last:05d}"
+            self.logging_dir = TaskRangeFolder(self.logging_dir.path, fs=self.logging_dir.fs, tag=self.task_range)
         self.retry_failed = retry_failed
         self._retry: set[int] = set()
         self._completed: set[int] | None = None
@@ -275,7 +275,7 @@ class LocalExecutor(LocalPipelineExecutor):
 
     def run(self):
         stats = self._run()
-        if self.slice and merge_stats(self.logging_dir, self.tasks):
+        if self.task_range and merge_stats(self.logging_dir, self.tasks):
             logger.info("every task of the run is done: its stats.json holds all {n}", n=f"{self.tasks:,}")
         return stats
 
@@ -304,7 +304,7 @@ class LocalExecutor(LocalPipelineExecutor):
         what = f"{count(total)} {unit} in " if total is not None else ""
         line = (f"{self.title} → {self.out}: {' → '.join(components(self.pipeline))} · {what}{count(self.local_tasks)} "
                 f"task{'s' if self.local_tasks != 1 else ''}, {workers} worker{'s' if workers != 1 else ''}")
-        if self.slice:
+        if self.task_range:
             line += (f" (tasks {self.local_rank_offset + 1:,} to {self.local_rank_offset + self.local_tasks:,} of "
                      f"{self.tasks:,})")
         if self._completed:

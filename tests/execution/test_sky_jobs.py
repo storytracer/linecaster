@@ -95,7 +95,7 @@ def executor(tmp_path, tasks=4, per_job=1, **kw):
     return ex
 
 
-def test_a_job_is_one_slice_on_one_gpu_in_the_rows_image_with_a_time_limit(tmp_path):
+def test_a_job_is_one_task_range_on_one_gpu_in_the_rows_image_with_a_time_limit(tmp_path):
     ex = executor(tmp_path)
     ex.image = "vllm/vllm-openai:v0.0.0"
     ex.env = {"LINECASTER_RUN": "r1"}
@@ -168,7 +168,7 @@ def test_stop_cancels_the_runs_jobs_and_waits_until_none_is_active(tmp_path, fak
 def test_the_plan_counts_jobs_hours_and_dollars():
     p = sky.plan(tasks=10, tasks_per_job=4, machines=2, pages_per_task=[100] * 10, seconds_per_page=0.36,
                  start_s=120, max_hourly=1.5, machine_start_s=0)
-    assert p["jobs"] == 3 and p["slices"] == [[0, 3], [4, 7], [8, 9]] and p["machines_at_once"] == 2
+    assert p["jobs"] == 3 and p["task_ranges"] == [[0, 3], [4, 7], [8, 9]] and p["machines_at_once"] == 2
     assert p["pages"] == 1000 and p["machine_hours"] == pytest.approx((1000 * 0.36 + 10 * 120) / 3600, abs=0.01)
     assert p["dollars_at_most"] == pytest.approx(p["machine_hours"] * 1.5, abs=0.02)
 

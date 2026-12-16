@@ -2,12 +2,12 @@
 
 ``SkyJobsExecutor`` has the shape of ``linecaster.execution.jobs.JobsExecutor`` (datatrove's
 ``JobsPipelineExecutor``): the launch pickles the executor into the logging folder (which has to be object storage,
-``hf://`` or ``s3://``), writes ``ranks_to_run.json`` and starts one job per ``tasks_per_job`` tasks (a slice); each
+``hf://`` or ``s3://``), writes ``ranks_to_run.json`` and starts one job per ``tasks_per_job`` tasks (a task range); each
 job runs datatrove's ``launch_pickled_pipeline`` with its array index, which runs its tasks one after the other, each
 task starting its own servers. The jobs are SkyPilot *managed jobs*: each one rents a single-GPU machine on
 ``infra`` (a SkyPilot infrastructure: ``vast``, ``runpod``, ``aws``, ``k8s``, ...) in the row's image, runs the
-slice and gives the machine back. SkyPilot's jobs controller replaces a machine that disappears (its recovery);
-datatrove's completion markers make the replacement skip the slice's finished tasks.
+task range and gives the machine back. SkyPilot's jobs controller replaces a machine that disappears (its recovery);
+datatrove's completion markers make the replacement skip the task range's finished tasks.
 
 The process that launches stays and keeps the window: at most ``machines`` jobs at once, a job that ends failed
 started again at most ``max_retries`` times (SkyPilot itself restarts a job that failed for a reason of its own at
@@ -18,7 +18,7 @@ enforce, ``sky_config``), so a job's cost is at most its time since it was submi
 starts when the bounds of the jobs so far, the time limits of the running ones and the new one's time limit would
 pass ``max_dollars``; when the bounds of the time already spent reach it, every job of the run is cancelled.
 
-A job's command runs the slice under ``timeout`` (the job's time limit), so a hung task ends the job and SkyPilot
+A job's command runs the task range under ``timeout`` (the job's time limit), so a hung task ends the job and SkyPilot
 gives its machine back. ``stop(out)`` (``linecaster sky-stop OUT``) cancels every job of the run and waits until
 SkyPilot reports none of them running. Jobs are named after the run folder (``lc-<hash of OUT>-<index>``), so a
 second launch into the same OUT while jobs of the first are active is refused.
@@ -391,17 +391,17 @@ def status(out: str) -> dict:
 
 def plan(tasks: int, tasks_per_job: int, machines: int, pages_per_task: list[int] | None, seconds_per_page: float | None,
          start_s: float, max_hourly: float, machine_start_s: float = 600) -> dict:
-    """The dry run's numbers: jobs, slices, and with a speed the hours and the bound in dollars: each job's pages at
+    """The dry run's numbers: jobs, task ranges, and with a speed the hours and the bound in dollars: each job's pages at
     ``seconds_per_page``, ``start_s`` for each task's start-up (its servers) and ``machine_start_s`` for the machine's
     (renting, the image, SkyPilot's runtime)."""
     jobs = math.ceil(tasks / tasks_per_job)
-    slices = [[i * tasks_per_job, min(tasks, (i + 1) * tasks_per_job) - 1] for i in range(jobs)]
-    out = {"jobs": jobs, "machines_at_once": min(machines, jobs), "tasks_per_job": tasks_per_job, "slices": slices}
+    task_ranges = [[i * tasks_per_job, min(tasks, (i + 1) * tasks_per_job) - 1] for i in range(jobs)]
+    out = {"jobs": jobs, "machines_at_once": min(machines, jobs), "tasks_per_job": tasks_per_job, "task_ranges": task_ranges}
     if pages_per_task is not None:
         out["pages"] = sum(pages_per_task)
     if pages_per_task is not None and seconds_per_page:
         hours = [(sum(pages_per_task[a:b + 1]) * seconds_per_page + (b - a + 1) * start_s + machine_start_s) / 3600
-                 for a, b in slices]
+                 for a, b in task_ranges]
         out.update({"machine_hours": round(sum(hours), 2), "longest_job_hours": round(max(hours), 2),
                     "wall_hours": round(sum(hours) / min(machines, jobs), 2),
                     "dollars_at_most": round(sum(hours) * max_hourly, 2)})
