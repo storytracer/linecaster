@@ -350,7 +350,7 @@ def sky_plan(a: argparse.Namespace, p, out: str, image: str | None, deps) -> dic
     from linecaster.execution.logs import JSON_ENV
 
     executor.env = {"LINECASTER_RUN": out.rsplit("/", 1)[-1], JSON_ENV: "1", **dict(kv.split("=", 1) for kv in a.env)}
-    shown.update({"image": image, "infra": o["infra"], "gpus": o["accelerators"], "job_prefix": executor.prefix,
+    shown.update({"image": image or sky.DEFAULT_IMAGE, "infra": o["infra"], "gpus": o["accelerators"], "job_prefix": executor.prefix,
                   "first_task": executor.task_config(0, f"{out}/logs/executor.pik")})
     return shown
 

@@ -133,8 +133,8 @@ How a Job gets its dependencies is in [HF Jobs helpers](#hf-jobs-helpers).
 ### SkyPilot managed jobs
 
 `--on sky-jobs` runs the tasks as [SkyPilot](https://docs.skypilot.co/) managed jobs: each job rents one machine
-with one GPU, runs `--tasks-per-job` tasks one after the other in the run's image (the row's server image, as on
-HF Jobs, or `--image`), and gives the machine back. SkyPilot is not a dependency of linecaster: it is called
+with one GPU, runs `--tasks-per-job` tasks one after the other in the run's image (the server's image, as on
+HF Jobs, or `--image`; else HF Jobs' uv image, `ghcr.io/astral-sh/uv:python3.12-bookworm`), and gives the machine back. SkyPilot is not a dependency of linecaster: it is called
 through its own installation (the `sky` command on `PATH`, or the Python in `LINECASTER_SKY_PYTHON`) and its API
 server, whose jobs controller watches the jobs. Its pins would move packages of the pipelines' environment.
 

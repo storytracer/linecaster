@@ -114,6 +114,7 @@ def test_a_job_is_one_task_range_on_one_gpu_in_the_rows_image_with_a_time_limit(
     one = executor(tmp_path, accelerators=["L40S"])
     one.image, one.env = None, {}
     assert one.task_config(0, "x")["resources"]["accelerators"] == "L40S:1"
+    assert one.task_config(0, "x")["resources"]["image_id"] == f"docker:{sky.DEFAULT_IMAGE}"
 
 
 def test_the_window_restarts_a_failed_job_once_and_keeps_a_ledger(tmp_path, fake):

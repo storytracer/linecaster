@@ -137,8 +137,8 @@ class SkyJobsExecutor(JobsExecutor):
         resources = {"infra": self.infra, "use_spot": False, "disk_size": self.disk_gb,
                      "job_recovery": {"strategy": "EAGER_NEXT_REGION",
                                       "max_restarts_on_errors": self.max_restarts_on_errors}}
-        if self.image:
-            resources["image_id"] = f"docker:{self.image}"
+        # no image of the row's own: the one HF Jobs runs it in (uv on Python 3.12), not the infrastructure's default
+        resources["image_id"] = f"docker:{self.image or DEFAULT_IMAGE}"
         if len(self.accelerators) == 1:
             resources["accelerators"] = f"{self.accelerators[0]}:1"
         else:                                       # in order of preference: SkyPilot's `ordered`
@@ -279,6 +279,8 @@ class SkyJobsExecutor(JobsExecutor):
 # -------------------------------------------------------------------- SkyPilot calls, kept in one place
 
 #: the Python that runs ``sky_client.py``: SkyPilot's own (default: the interpreter of the ``sky`` command)
+#: a job's image when the run names none: huggingface_hub's uv image, which HF Jobs runs such a pipeline in
+DEFAULT_IMAGE = "ghcr.io/astral-sh/uv:python3.12-bookworm"
 SKY_PYTHON_ENV = "LINECASTER_SKY_PYTHON"
 
 
