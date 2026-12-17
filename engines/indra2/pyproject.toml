@@ -1,12 +1,12 @@
 [project]
 name = "linecaster-indra2"
-version = "0.1.0"
+version = "0.1.1"
 description = "Indra OCR engines for linecaster: Datalab's CPU OCR pipeline (ONNX Runtime) on whole pages, indra-ocr 1.3 and its model variants"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
-    "linecaster>=0.17,<0.18",
+    "linecaster>=0.18,<0.19",
     # the latest release: built against the model sets indra-ocr v1.2.0 (default) and indra-tiny v1 (tiny), the
     # catalog's pins. linecaster-indra keeps indra-ocr 1.1.2 for the preset indra-ocr
     "indra-ocr==1.3.1",

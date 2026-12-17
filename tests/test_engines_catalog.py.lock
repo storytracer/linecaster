@@ -1175,7 +1175,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.18.0"
+version = "0.18.1"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -1238,7 +1238,7 @@ docs = [
 
 [[package]]
 name = "linecaster-kraken"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "../engines/kraken" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -1254,7 +1254,7 @@ dependencies = [
 requires-dist = [
     { name = "huggingface-hub", specifier = ">=1.0" },
     { name = "kraken", specifier = "==7.3" },
-    { name = "linecaster", specifier = ">=0.17,<0.18" },
+    { name = "linecaster", specifier = ">=0.18,<0.19" },
     { name = "pillow", specifier = ">=11" },
     { name = "regex" },
     { name = "torch", specifier = "==2.14.0" },
@@ -1263,7 +1263,7 @@ requires-dist = [
 
 [[package]]
 name = "linecaster-paddlex"
-version = "0.2.10"
+version = "0.2.11"
 source = { editable = "../engines/paddlex" }
 dependencies = [
     { name = "ftfy" },
@@ -1285,7 +1285,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "ftfy" },
-    { name = "linecaster", specifier = ">=0.17,<0.18" },
+    { name = "linecaster", specifier = ">=0.18,<0.19" },
     { name = "numpy" },
     { name = "nvidia-cublas", specifier = ">=13,<14" },
     { name = "nvidia-cuda-nvrtc", specifier = ">=13,<14" },
@@ -1302,7 +1302,7 @@ requires-dist = [
 
 [[package]]
 name = "linecaster-tesseract"
-version = "0.2.10"
+version = "0.2.11"
 source = { editable = "../engines/tesseract" }
 dependencies = [
     { name = "linecaster" },
@@ -1314,7 +1314,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "linecaster", specifier = ">=0.17,<0.18" },
+    { name = "linecaster", specifier = ">=0.18,<0.19" },
     { name = "numpy" },
     { name = "pillow", specifier = ">=11" },
     { name = "regex" },

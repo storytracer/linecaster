@@ -542,7 +542,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.18.0"
+version = "0.18.1"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -610,7 +610,7 @@ docs = [
 
 [[package]]
 name = "linecaster-liteparse"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "../engines/liteparse" }
 dependencies = [
     { name = "linecaster" },
@@ -619,7 +619,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "linecaster", specifier = ">=0.17,<0.18" },
+    { name = "linecaster", specifier = ">=0.18,<0.19" },
     { name = "liteparse", specifier = "==2.24.0" },
 ]
 

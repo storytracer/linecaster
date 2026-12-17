@@ -4,6 +4,12 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## 0.18.1 (2026-12-17)
+
+0.18.0 left the engine and scorer packages at `linecaster>=0.17,<0.18`, so its environments did not resolve and
+`transcribe` and the other pipeline commands failed when installed from the tag. They take `linecaster>=0.18,<0.19`
+now; nothing else changes. Use 0.18.1, not 0.18.0.
+
 ## 0.18.0 (2026-12-17)
 
 Runs on rented machines through SkyPilot (`--on sky-jobs`), with a ledger and a required cap, and task ranges that

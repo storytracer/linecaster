@@ -9,7 +9,7 @@ they load (pinned, with their upstream cards) live in [linecaster's catalog](htt
 
 The engine is registered under its id in the entry-point group `linecaster.engines`. In a pipeline it runs behind
 `linecaster serve` (`Served`), which a task starts in this package's own environment (`environments/linecaster-indra2.py`,
-with its lock). It works with `linecaster>=0.17,<0.18`.
+with its lock). It works with `linecaster>=0.18,<0.19`.
 
 ## Tests
 
