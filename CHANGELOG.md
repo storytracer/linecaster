@@ -20,6 +20,9 @@ raw outputs of `chandra-ocr-2`, `surya-ocr-2.5` and `olmocr-2-7b-1025-fp8` to ge
   `--max-hourly` and `--max-dollars` are required. `linecaster sky-jobs status|stop OUT`. `--dry-run` prints the
   jobs, task ranges, hours and dollars at most without SkyPilot. SkyPilot is not a dependency: it is called through
   its own installation and API server. The run record names the machines asked for (`machines`).
+- Preset `deepseek-ocr-2-markdown`: DeepSeek-OCR-2 with the card's document prompt without `<|grounding|>`. With
+  grounding the model often stops before a page's footnotes; without it, it writes them, but its tables come out as
+  LaTeX arrays (read as formulas) and it marks no regions. `deepseek-ocr-2` stays as it is.
 - Task ranges of a local run: `--local-tasks M --local-rank-offset K` (datatrove's `local_tasks` and
   `local_rank_offset`) run some of a run's `--tasks` on this machine, so several machines share one run folder.
   Each range keeps its own stats, executor file and run record; the last one merges `logs/stats.json`.

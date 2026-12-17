@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: deepseek-ocr-2-markdown
+step: recognition
+model:
+  id: deepseek-ocr-2
+  revision: aaa02f3811945a91062062994c5c4a3f4c0af2b0
+engine: chat.v1
+options:
+  adapter: deepseek-ocr
+settings:
+  sampling:
+    temperature: 0.0
+    max_tokens: 4096
+    skip_special_tokens: false
+  prompt: Convert the document to markdown.
+  vllm_xargs:
+    ngram_size: 30
+    window_size: 90
+    whitelist_token_ids:
+    - 128821
+    - 128822
+  logits_processor: vllm.model_executor.models.deepseek_ocr:NGramPerReqLogitsProcessor
+serve:
+  server: vllm
+  version: 0.29.0
+  flags:
+  - --max-model-len
+  - '8192'
+  - --trust-remote-code
+  - --no-enable-prefix-caching
+  - --mm-processor-cache-gb
+  - '0'
+  - --limit-mm-per-prompt
+  - '{"image": 1}'
+capabilities:
+  unit: page
+  produces:
+  - text
+  - markdown
+provenance:
+  derived_from:
+  - uv-scripts/ocr@4ae561fcfef053f60c310cd04f7a7fa0e2fadce2:deepseek-ocr2-vllm.py
+  - deepseek-ai/DeepSeek-OCR-2@aaa02f3811945a91062062994c5c4a3f4c0af2b0:README.md
+  created: 2026-12-17
+support: core
