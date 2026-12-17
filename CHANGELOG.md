@@ -4,11 +4,22 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
-## Unreleased
+## 0.18.0 (2026-12-17)
 
-Tables and formulas that models wrote but the scorers did not read, and three readers that put what is not the
-page's text into its lines. Scores of stored transcriptions change (the element rule's version is 3); re-read stored
-raw outputs of `chandra-ocr-2`, `surya-ocr-2.5` and `olmocr-2-7b-1025-fp8` to get the fixed readings.
+Runs on rented machines through SkyPilot (`--on sky-jobs`), with a ledger and a required cap, and task ranges that
+let several machines share one run. Tables and formulas that models wrote but the scorers did not read are read now,
+three readers no longer put what is not the page's text into its lines, and three page presets read differently
+(GLM-OCR's footnotes, Falcon OCR's loops, a DeepSeek-OCR 2 preset without grounding). Tried end to end on one GPU
+against a stand-in for a cloud's API.
+
+### Upgrade notes
+
+- **Scores of stored transcriptions change** (the element rule's version is 3). Score again to compare with
+  results of this release. Re-read the stored raw outputs of `chandra-ocr-2`, `surya-ocr-2.5` and
+  `olmocr-2-7b-1025-fp8` to get the fixed readings. Transcriptions of `glm-ocr-doclayoutv3` and `falcon-ocr-1.5`
+  change at reading time, so their pages have to be read again.
+- **`--on sky-jobs` needs SkyPilot installed on its own** (it is not a dependency or an extra) and its API server
+  running. `--gpu`, `--max-hourly` and `--max-dollars` are required.
 
 ### Added
 
