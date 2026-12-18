@@ -825,6 +825,59 @@ def _sampling(argv: list[str]) -> None:
     e.add_argument("--resamples", type=int, default=2000)
     e.add_argument("--level", type=float, default=0.95)
     e.add_argument("--json", action="store_true", help="one JSON object per estimate")
+    r = sub.add_parser("report", help="scored runs on a drawn sample: each page's measures, design-weighted rates "
+                                      "per system with intervals, variants and paired differences; OUT/measures.parquet, "
+                                      "rates, pairs (Parquet and CSV), report.md, report.yaml (every input by hash)")
+    r.add_argument("record", help="the draw record's folder (or its draw.parquet)")
+    r.add_argument("scores", nargs="*", help="scored folders (linecaster score's OUT), each SYSTEM=FOLDER or FOLDER "
+                                             "(the system named after the folder)")
+    r.add_argument("--out", required=True, help="the folder the report is written to")
+    r.add_argument("--measures", help="a page measures table (linecaster.page-measures/1) to read instead of "
+                                      "scored folders (an earlier report's measures.parquet)")
+    r.add_argument("--measure", action="append", default=[], help="a measure reported (repeatable; default: every "
+                                                                   "measure of the scorings)")
+    r.add_argument("--lane", action="append", default=[], help="the lanes of the furniture-neutral comparison "
+                                                               "(repeatable; default alnum)")
+    r.add_argument("--target", action="append", default=[], help="population, stratum:<name> or set:<name> "
+                                                                 "(repeatable; default: the population and every set)")
+    r.add_argument("--weighting", action="append", default=[], metavar="NAME=SPEC",
+                   help="NAME=none, NAME=design, NAME=cells:RECORD or NAME=cells-sampled:RECORD (another draw's "
+                        "weighting cells); repeatable (default: 'as drawn=none' and 'design=design')")
+    r.add_argument("--variant", action="append", default=[], metavar="NAME: COND[; COND]",
+                   help="a domain: the pages where every condition holds (column, !column, column==v, column!=v, "
+                        "column>=n, ...) on the record's, --pages' or --flags' columns; repeatable")
+    r.add_argument("--split", action="append", default=[], metavar="COLUMN",
+                   help="one variant per value of a column of the record or --pages (repeatable)")
+    r.add_argument("--pages", action="append", default=[], metavar="FILE",
+                   help="more columns per page for variants (Parquet or CSV with the record's page column); a "
+                        "findings table (page id, check) gives a column per check and 'flagged'")
+    r.add_argument("--flags", action="append", default=[], metavar="FILE",
+                   help="columns per system and page (a column 'system' beside the page column): checks of the "
+                        "systems' outputs, for variants")
+    r.add_argument("--exclude", action="append", default=[], metavar="FILE",
+                   help="pages without a value in every rate (a file of page ids, one per line, or a table with the "
+                        "page column); repeatable")
+    r.add_argument("--pairs", action="append", default=[], metavar="MEASURE",
+                   help="paired differences for this measure (repeatable)")
+    r.add_argument("--pairs-target", action="append", default=[], help="the targets of the pairs (default: all)")
+    r.add_argument("--pairs-weighting", action="append", default=[], help="the weightings of the pairs (default: "
+                                                                          "all)")
+    r.add_argument("--pairs-variant", action="append", default=[], help="the variants of the pairs (default: all)")
+    r.add_argument("--pairs-system", action="append", default=[], help="the systems compared pairwise (default: "
+                                                                       "all)")
+    r.add_argument("--reference", help="a system every other is also compared with, as its own family")
+    r.add_argument("--noise", type=float, help="the ground truth's own error rate: a difference whose interval leaves "
+                                               "out [-noise, noise] is beyond it")
+    r.add_argument("--truth", help="the ground truth's revision, recorded as given")
+    r.add_argument("--run", action="append", default=[], metavar="SYSTEM=FILE",
+                   help="a run's manifest (its run record or listing), recorded by hash")
+    r.add_argument("--resample", choices=["clusters", "pages"], default="clusters")
+    r.add_argument("--seed", type=int, default=0)
+    r.add_argument("--resamples", type=int, default=2000)
+    r.add_argument("--level", type=float, default=0.95)
+    r.add_argument("--min-pages", type=int, default=30, help="fewer pages with the measure: too few (default 30)")
+    r.add_argument("--min-clusters", type=int, default=5, help="fewer clusters: too few (default 5)")
+    r.add_argument("--workers", type=int, default=1, help="scored folders read at once")
     a = ap.parse_args(argv)
     try:
         if a.action == "draw":
@@ -839,6 +892,8 @@ def _sampling(argv: list[str]) -> None:
                       + (f", short by {s['short']:,}" if s["short"] else "") + (", a census" if s["census"] else ""))
             print(f"written to {a.out}")
             return
+        if a.action == "report":
+            return _report(a)
         _estimate(a)
     except (ValueError, FileNotFoundError) as err:          # SamplingError among them
         sys.exit(f"linecaster sample {a.action}: {err}")
@@ -881,6 +936,134 @@ def _estimate(a) -> None:
                   + (f", {est.missing:,} without a value" if est.missing else "") + f"\n    {est.speaks_for}")
 
 
+def _table_rows(path: str) -> list[dict]:
+    """The rows of a Parquet or CSV table."""
+    import pyarrow.csv as pc
+    import pyarrow.parquet as pq
+
+    return (pc.read_csv(path) if path.endswith(".csv") else pq.read_table(path)).to_pylist()
+
+
+def _report(a) -> None:
+    """``linecaster sample report`` (``linecaster.evaluation.report``)."""
+    from concurrent.futures import ProcessPoolExecutor
+    from pathlib import Path
+
+    from linecaster import __version__
+    from linecaster.catalog.registry import sha256_file
+    from linecaster.data.sampling import read_draw
+    from linecaster.evaluation import report as R
+
+    record = read_draw(a.record)
+    rows, manifest = record
+    page = next(iter(rows[0])) if rows else "page_id"
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    lanes = a.lane or ["alnum"]
+    if a.measures:
+        if a.scores:
+            raise ValueError("give scored folders or --measures, not both")
+        measures_file = Path(a.measures)
+    elif a.scores:
+        named = [(s.split("=", 1) if "=" in s else (Path(s).name, s)) for s in a.scores]
+        args = [(folder, name, tuple(lanes)) for name, folder in named]
+        if a.workers > 1:
+            import multiprocessing as mp
+
+            with ProcessPoolExecutor(a.workers, mp_context=mp.get_context("spawn")) as ex:
+                parts = list(ex.map(_page_measures, args))
+        else:
+            parts = [_page_measures(x) for x in args]
+        measures_file = R.write_measures(parts, out / "measures.parquet")
+    else:
+        raise ValueError("give scored folders or --measures")
+    measure_rows, meta = R.read_measures(measures_file)
+    known = [m["name"] for m in meta["measures"]]
+    unknown = [m for m in a.measure + a.pairs if m not in known]
+    if unknown:
+        raise ValueError(f"no measure {', '.join(unknown)}; the table has {', '.join(known)}")
+    pages: dict[str, dict] = {}
+    for f in a.pages:
+        t = _table_rows(f)
+        if t and "check" in t[0] and page in t[0]:              # a findings table: a column per check, 'flagged'
+            for r in t:
+                p = pages.setdefault(r[page], {})
+                p[f"check:{r['check']}"] = True
+                p["flagged"] = True
+                if r.get("action"):
+                    p[f"flagged:{r['action']}"] = True
+            names = {k for p in pages.values() for k in p}
+            for r in rows:
+                p = pages.setdefault(r[page], {})
+                for k in names:
+                    p.setdefault(k, False)
+            continue
+        for r in t:
+            pages.setdefault(r[page], {}).update({k: v for k, v in r.items() if k != page})
+    flags: dict[tuple[str, str], dict] = {}
+    for f in a.flags:
+        for r in _table_rows(f):
+            flags.setdefault((r["system"], r[page]), {}).update({k: v for k, v in r.items()
+                                                                 if k not in ("system", page)})
+    exclude: set[str] = set()
+    for f in a.exclude:
+        if f.endswith((".parquet", ".csv")):
+            exclude |= {r[page] for r in _table_rows(f)}
+        else:
+            exclude |= set(Path(f).read_text(encoding="utf-8").split())
+    weightings = [R.Weighting.parse(w) for w in a.weighting] or None
+    records = {w.record: read_draw(w.record) for w in (weightings or []) if w.kind == "cells"}
+    variants = [R.Variant.parse(v) for v in a.variant]
+    columns = [{**r, **pages.get(r[page], {})} for r in rows]
+    for col in a.split:
+        variants += R.split(columns, col)
+    plan = R.Plan(measures=a.measure or known, targets=a.target, variants=variants, pair_measures=a.pairs,
+                  pair_targets=a.pairs_target, pair_weightings=a.pairs_weighting, pair_variants=a.pairs_variant,
+                  pair_systems=a.pairs_system or None, reference=a.reference, noise=a.noise, seed=a.seed,
+                  resamples=a.resamples, level=a.level, min_pages=a.min_pages, min_clusters=a.min_clusters,
+                  resample=a.resample)
+    if weightings:
+        plan.weightings = weightings
+    result = R.report(measure_rows, record, plan, records, pages, flags, exclude, page)
+    rec = Path(a.record)
+    rec_dir = rec if rec.is_dir() else rec.parent
+    files = lambda d: {f.name: sha256_file(f) for f in sorted(Path(d).iterdir()) if f.is_file()}   # noqa: E731
+    man = {"schema": R.REPORT_SCHEMA, "linecaster": __version__,
+           "draw": {"record": str(a.record), "files": files(rec_dir), "design": manifest["design"]["sha256"],
+                    "population": manifest["population"]["sha256"], "seed": manifest["seed"],
+                    "total": manifest.get("total")},
+           "truth": a.truth,
+           "measures": {"file": str(measures_file), "sha256": sha256_file(measures_file),
+                        "written_by": meta["linecaster"], "furniture": meta.get("furniture"),
+                        "inputs": meta["inputs"]},
+           "runs": {k: {"file": v, "sha256": sha256_file(v)} for k, v in (x.split("=", 1) for x in a.run)},
+           "weightings": [{"name": w.name, "kind": w.kind, "record": w.record, "sizes": w.sizes,
+                           "files": files(Path(w.record) if Path(w.record).is_dir() else Path(w.record).parent)
+                           if w.record else None, "means": w.describe()} for w in plan.weightings],
+           "variants": [{"name": v.name, "domain": v.describe()} for v in variants],
+           "pages": [{"file": f, "sha256": sha256_file(f)} for f in a.pages],
+           "flags": [{"file": f, "sha256": sha256_file(f)} for f in a.flags],
+           "exclude": [{"file": f, "sha256": sha256_file(f)} for f in a.exclude], "excluded_pages": len(exclude),
+           "plan": {"measures": plan.measures, "targets": plan.targets or "the population and every set",
+                    "pairs": plan.pair_measures, "pairs_targets": plan.pair_targets,
+                    "pairs_weightings": plan.pair_weightings, "pairs_variants": plan.pair_variants,
+                    "pairs_systems": plan.pair_systems, "reference": plan.reference, "noise": plan.noise,
+                    "seed": plan.seed, "resamples": plan.resamples, "level": plan.level, "resample": plan.resample,
+                    "min_pages": plan.min_pages, "min_clusters": plan.min_clusters},
+           "counts": {"rates": len(result["rates"]), "pairs": len(result["pairs"]),
+                      "systems": sorted({r["system"] for r in measure_rows})}}
+    R.write(result, man, plan, out)
+    print(f"{len(result['rates']):,} rates, {len(result['pairs']):,} pairs of "
+          f"{len(man['counts']['systems'])} systems: {out}/report.md")
+
+
+def _page_measures(arg: tuple) -> dict:
+    from linecaster.evaluation.report import page_measures
+
+    folder, name, lanes = arg
+    return page_measures(folder, name, lanes)
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else list(argv)
     head = argv[0] if argv else None
@@ -906,7 +1089,7 @@ def main(argv: list[str] | None = None) -> None:
     except LinecasterError as e:
         print(e, file=sys.stderr)
         sys.exit(exit_code(e))
-    if head == "sample" and argv[1:2] in (["draw"], ["estimate"]):
+    if head == "sample" and argv[1:2] in (["draw"], ["estimate"], ["report"]):
         try:
             return _sampling(argv[1:])
         except LinecasterError as e:
