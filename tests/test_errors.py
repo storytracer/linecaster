@@ -14,6 +14,7 @@ COMMAND_LINE = {("cli.py", None), ("execution/run.py", "main"), ("execution/run.
                 ("execution/run.py", "interrupted"),          # main's end after a Ctrl-C
                 ("execution/run.py", "ray_cli"),              # Ray's own command line, with its exit code
                 ("guard.py", None),                           # python -m linecaster.guard, a command of its own
+                ("judgments/cli.py", "main"),                 # linecaster judgments, a part of the command line
                 ("execution/sky_client.py", None)}            # run by SkyPilot's own Python, a command of its own
 
 

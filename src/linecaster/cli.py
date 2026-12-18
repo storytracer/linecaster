@@ -696,7 +696,10 @@ pipelines (each with its own --help):
 servers and clusters:
   linecaster server start --preset NAME=ID ...   a server for presets, in their engine package's environment
   linecaster ray ...                             Ray's own commands, with the pipelines' packages
-  linecaster sky-jobs {{status,stop}} OUT        the SkyPilot managed jobs of a run (--on sky-jobs)"""
+  linecaster sky-jobs {{status,stop}} OUT        the SkyPilot managed jobs of a run (--on sky-jobs)
+
+judgments:
+  linecaster judgments {{run,sample,export,import,agree,estimate}} ...   judges, people's review, agreement, rates"""
 #: set in an environment the command started itself in (``_in_environment``): its name
 ENVIRONMENT = "LINECASTER_ENVIRONMENT"
 #: options that make ``linecaster score`` a pipeline over tasks; without them it scores in this process
@@ -903,6 +906,10 @@ def main(argv: list[str] | None = None) -> None:
             return _server(argv[1:])
         if head == "sky-jobs":
             return _sky_jobs(argv[1:])
+        if head == "judgments":
+            from linecaster.judgments.cli import main as judgments
+
+            return judgments(argv[1:])
     except LinecasterError as e:
         print(e, file=sys.stderr)
         sys.exit(exit_code(e))

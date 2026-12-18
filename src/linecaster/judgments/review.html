@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#6b6b70; --line:#d9d9de; --bg:#fafafa; --card:#fff; --accent:#1f5fbf; --a:#0b6e4f; --b:#8a3b12; --warn:#b00020; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
+  header { position:sticky; top:0; z-index:2; background:var(--card); border-bottom:1px solid var(--line); padding:8px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  .muted { color:var(--muted); }
+  .bar { flex:1; min-width:160px; height:8px; background:#eee; border-radius:4px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--accent); width:0; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); border-radius:6px; padding:4px 10px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  main { max-width:1280px; margin:0 auto; padding:12px 16px 80px; display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; }
+  @media (max-width: 980px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .imgbox { overflow:auto; max-height:62vh; border:1px solid var(--line); border-radius:6px; background:#f2f2f2; }
+  .imgbox img { display:block; max-width:100%; }
+  .imgbox.zoom img { max-width:none; }
+  .sides { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .side { border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-family:ui-serif,Georgia,serif; font-size:18px; white-space:pre-wrap; word-break:break-word; }
+  .side h3 { margin:0 0 4px; font:600 12px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.04em; }
+  .side.a h3 { color:var(--a); } .side.b h3 { color:var(--b); }
+  .empty { color:var(--muted); font-style:italic; font-family:system-ui,sans-serif; font-size:14px; }
+  .ctx { margin-top:10px; font-family:ui-serif,Georgia,serif; font-size:17px; }
+  .ctx .da { color:var(--a); font-weight:600; } .ctx .db { color:var(--b); font-weight:600; }
+  .choices { display:flex; flex-direction:column; gap:6px; }
+  .choice { text-align:left; display:flex; gap:10px; align-items:flex-start; padding:7px 9px; }
+  .choice kbd { min-width:22px; text-align:center; }
+  .choice.sel { border-color:var(--accent); background:#eaf1fc; box-shadow:0 0 0 1px var(--accent) inset; }
+  .choice .def { color:var(--muted); font-size:13px; }
+  .choice .name { font-weight:600; }
+  kbd { font:12px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:1px 5px; background:#f6f6f6; }
+  textarea { width:100%; font:inherit; border:1px solid var(--line); border-radius:6px; padding:6px; min-height:44px; }
+  .others { margin-top:10px; font-size:13px; }
+  .others table { border-collapse:collapse; width:100%; }
+  .others td { border-top:1px solid var(--line); padding:4px; vertical-align:top; }
+  .flag { color:var(--warn); font-weight:600; }
+  .help { font-size:13px; color:var(--muted); margin-top:10px; }
+  .meta { font-size:12px; color:var(--muted); margin-top:6px; }
+  dialog { border:1px solid var(--line); border-radius:8px; max-width:640px; }
+  .rubric { font-size:13px; margin:6px 0 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Review</h1>
+  <span id="who" class="muted"></span>
+  <div class="bar"><div id="progress"></div></div>
+  <span id="count" class="muted"></span>
+  <label id="filterbox" class="muted" hidden><input type="checkbox" id="filter"> only where the verdicts shown disagree <kbd>f</kbd></label>
+  <button id="download" title="save your verdicts as a file (d)">Download verdicts <kbd>d</kbd></button>
+  <button id="helpbtn">Keys <kbd>?</kbd></button>
+</header>
+<main>
+  <section class="card">
+    <div class="muted" id="where"></div>
+    <div class="imgbox" id="imgbox"><img id="img" alt="the page image"></div>
+    <div class="meta"><span id="imgnote"></span> <kbd>p</kbd> page / crop, <kbd>z</kbd> zoom</div>
+    <div class="sides" id="sides"></div>
+    <div class="ctx" id="ctx"></div>
+  </section>
+  <aside class="card">
+    <div class="choices" id="choices"></div>
+    <div style="margin-top:10px"><textarea id="note" placeholder="note (optional) — n to write, Esc to leave"></textarea></div>
+    <div style="display:flex; gap:8px; margin-top:8px">
+      <button id="prev">← previous</button><button id="next">next →</button><button id="nextopen">next open <kbd>Space</kbd></button>
+    </div>
+    <div class="others" id="others"></div>
+    <div class="help" id="taskhelp"></div>
+  </aside>
+</main>
+<dialog id="help">
+  <h3>Keys</h3>
+  <p><kbd>1</kbd>–<kbd>9</kbd> choose a verdict (and go to the next open item), <kbd>0</kbd> cannot tell,
+  <kbd>←</kbd>/<kbd>→</kbd> or <kbd>k</kbd>/<kbd>j</kbd> previous/next, <kbd>Space</kbd> next open item,
+  <kbd>n</kbd> write a note, <kbd>Esc</kbd> leave the note, <kbd>p</kbd> page or crop, <kbd>z</kbd> zoom,
+  <kbd>f</kbd> filter, <kbd>d</kbd> download your verdicts.</p>
+  <p>Your verdicts are kept in this browser (local storage) as you go; download them to keep them and send them on.
+  Nothing is uploaded.</p>
+  <p class="muted" id="modehelp"></p>
+  <button onclick="document.getElementById('help').close()">Close</button>
+</dialog>
+<script src="data.js"></script>
+<script>
+"use strict";
+const R = window.REVIEW;
+const store = "linecaster-review:" + R.id;
+let state = JSON.parse(localStorage.getItem(store) || "null") || {reviewer: null, verdicts: {}, pos: 0};
+let shownAt = performance.now();
+let page = false, zoom = false, filterOn = false;
+const CANNOT = "cannot_tell";
+const values = R.scheme.values;                 // [{value, key, definition, counts, does_not_count}]
+const mirror = R.scheme.mirror || {};
+const byKey = Object.fromEntries(values.map(v => [v.key, v.value]));
+function save() { localStorage.setItem(store, JSON.stringify(state)); }
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function mirrored(v, order) { return order === "ba" ? (mirror[v] || v) : v; }
+function visible() { return R.items.map((it, i) => i).filter(i => !filterOn || R.items[i].disagree); }
+function reviewer() {
+  while (!state.reviewer) {
+    const name = prompt("Your name or a pseudonym (it is written into your verdicts):", "");
+    if (name === null) break;
+    if (name.trim()) { state.reviewer = name.trim(); save(); }
+  }
+  document.getElementById("who").textContent = state.reviewer ? "reviewer: " + state.reviewer : "";
+}
+function shownSides(it) {
+  const t = it.texts || {};
+  return it.order === "ba" ? {a: t.b ?? "", b: t.a ?? ""} : {a: t.a ?? "", b: t.b ?? ""};
+}
+function render() {
+  const vis = visible();
+  if (!vis.length) { document.getElementById("where").textContent = "no items"; return; }
+  if (!vis.includes(state.pos)) state.pos = vis[0];
+  const it = R.items[state.pos];
+  const done = Object.keys(state.verdicts).length;
+  document.getElementById("title").textContent = R.title;
+  document.getElementById("count").textContent = `${done} of ${R.items.length} done · item ${vis.indexOf(state.pos) + 1} of ${vis.length}`;
+  document.getElementById("progress").style.width = (100 * done / R.items.length) + "%";
+  document.getElementById("where").textContent = `item ${it.id}` + (it.stratum ? ` · ${it.stratum}` : "");
+  const img = document.getElementById("img");
+  const hasCrop = !!(it.images && it.images.crop), hasPage = !!(it.images && it.images.page);
+  const usePage = (page && hasPage) || !hasCrop;
+  img.src = usePage ? it.images.page : it.images.crop;
+  document.getElementById("imgnote").textContent = usePage ? "the whole page" : "a crop around the place (it can be off by a few lines)";
+  document.getElementById("imgbox").classList.toggle("zoom", zoom);
+  const sides = document.getElementById("sides"), ctx = document.getElementById("ctx");
+  if (R.task.sided) {
+    const s = shownSides(it);
+    const cell = (k, txt) => `<div class="side ${k}"><h3>${esc(R.task.sides[k])}</h3>${txt.trim() ? esc(txt) : '<span class="empty">(nothing: no words here)</span>'}</div>`;
+    sides.innerHTML = cell("a", s.a) + cell("b", s.b);
+    if (it.context && R.task.target === "difference") {
+      ctx.innerHTML = `${esc(it.context.before)} [[<span class="da">${esc(s.a) || "∅"}</span> | <span class="db">${esc(s.b) || "∅"}</span>]] ${esc(it.context.after)}`;
+    } else ctx.innerHTML = "";
+  } else if (it.texts && it.texts.text !== undefined) {
+    sides.innerHTML = `<div class="side" style="grid-column:1/3"><h3>text</h3>${esc(it.texts.text)}</div>`; ctx.innerHTML = "";
+  } else { sides.innerHTML = ""; ctx.innerHTML = ""; }
+  const mine = state.verdicts[it.id];
+  const shownValue = mine ? mirrored(mine.value, it.order) : null;   // the value as the sides are shown
+  document.getElementById("choices").innerHTML = values.map(v =>
+    `<button class="choice${shownValue === v.value ? " sel" : ""}" data-v="${v.value}"><kbd>${v.key}</kbd><span><span class="name">${esc(v.value)}</span><br><span class="def">${esc(v.definition)}</span></span></button>`).join("");
+  document.querySelectorAll(".choice").forEach(b => b.onclick = () => choose(b.dataset.v));
+  document.getElementById("note").value = mine ? (mine.note || "") : "";
+  const others = document.getElementById("others");
+  const show = R.mode === "check" || (R.reveal && mine);
+  if (show && it.verdicts && it.verdicts.length) {
+    others.innerHTML = `<b>${R.mode === "check" ? "Verdicts" : "Other verdicts"}</b>${it.disagree ? ' <span class="flag">they disagree</span>' : ""}<table>` +
+      it.verdicts.map(v => `<tr><td>${esc(v.annotator)}</td><td><b>${esc(mirrored(v.value, it.order))}</b>${v.confidence != null ? ` (${(+v.confidence).toFixed(2)})` : ""}</td><td>${esc(v.reason || "")}</td></tr>`).join("") + "</table>";
+  } else others.innerHTML = R.mode === "blind" ? '<span class="muted">blind review: no other verdict is shown</span>' : "";
+  shownAt = performance.now();
+}
+function choose(shownValue) {
+  const it = R.items[state.pos];
+  const prev = state.verdicts[it.id];
+  const lead = (performance.now() - shownAt) / 1000;
+  state.verdicts[it.id] = {
+    value: mirrored(shownValue, it.order), shown_order: it.order, note: document.getElementById("note").value.trim() || null,
+    created: new Date().toISOString(), lead_time_s: Math.round(((prev ? prev.lead_time_s : 0) + lead) * 10) / 10,
+    revised: prev ? (prev.revised || 0) + 1 : 0};
+  save();
+  if (R.reveal && R.mode === "blind" && it.verdicts && it.verdicts.length && !prev) { render(); return; }
+  nextOpen();
+}
+function move(d) { const vis = visible(); const k = vis.indexOf(state.pos); state.pos = vis[Math.max(0, Math.min(vis.length - 1, k + d))]; save(); render(); }
+function nextOpen() {
+  const vis = visible(); const k = vis.indexOf(state.pos);
+  const rest = vis.slice(k + 1).concat(vis.slice(0, k + 1));
+  const open = rest.find(i => !state.verdicts[R.items[i].id]);
+  state.pos = open !== undefined ? open : vis[Math.min(vis.length - 1, k + 1)]; save(); render();
+  if (open === undefined) alert("Every item has a verdict. Download your verdicts (d).");
+}
+function download() {
+  reviewer();
+  const lines = R.items.filter(it => state.verdicts[it.id]).map(it => {
+    const v = state.verdicts[it.id];
+    const rec = {schema: "linecaster.verdict/1", item: it.id, item_sha256: it.sha256, task: R.task.id, task_sha256: R.task.sha256,
+      annotator: {kind: "human", name: state.reviewer || "anonymous"}, value: v.value, mode: R.mode, shown_order: R.task.sided ? v.shown_order : undefined,
+      note: v.note || undefined, created: v.created, lead_time_s: v.lead_time_s,
+      based_on: R.mode === "check" && it.verdicts && it.verdicts.length ? it.verdicts.map(x => x.annotator).join(", ") : undefined,
+      sample: it.set ? {draw: R.sample || undefined, set: it.set, stratum: it.stratum, pi: it.pi} : undefined};
+    return JSON.stringify(rec);
+  });
+  const blob = new Blob([lines.join("\n") + "\n"], {type: "application/jsonl"});
+  const a = document.createElement("a");
+  const day = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "");
+  a.href = URL.createObjectURL(blob);
+  a.download = `verdicts-${R.task.id}-${(state.reviewer || "anonymous").replace(/[^A-Za-z0-9_-]+/g, "_")}-${day}.jsonl`;
+  a.click();
+}
+document.addEventListener("keydown", e => {
+  const inNote = document.activeElement === document.getElementById("note");
+  if (inNote) { if (e.key === "Escape") { document.getElementById("note").blur(); const it = R.items[state.pos]; if (state.verdicts[it.id]) { state.verdicts[it.id].note = document.getElementById("note").value.trim() || null; save(); } } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "0") { choose(CANNOT); e.preventDefault(); return; }
+  if (byKey[e.key]) { choose(byKey[e.key]); e.preventDefault(); return; }
+  switch (e.key) {
+    case "ArrowRight": case "j": move(1); break;
+    case "ArrowLeft": case "k": move(-1); break;
+    case " ": nextOpen(); break;
+    case "n": document.getElementById("note").focus(); break;
+    case "p": page = !page; render(); break;
+    case "z": zoom = !zoom; render(); break;
+    case "f": if (!document.getElementById("filterbox").hidden) { filterOn = !filterOn; document.getElementById("filter").checked = filterOn; render(); } break;
+    case "d": download(); break;
+    case "?": document.getElementById("help").showModal(); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+document.getElementById("note").addEventListener("change", () => { const it = R.items[state.pos]; if (state.verdicts[it.id]) { state.verdicts[it.id].note = document.getElementById("note").value.trim() || null; save(); } });
+document.getElementById("prev").onclick = () => move(-1);
+document.getElementById("next").onclick = () => move(1);
+document.getElementById("nextopen").onclick = () => nextOpen();
+document.getElementById("download").onclick = download;
+document.getElementById("helpbtn").onclick = () => document.getElementById("help").showModal();
+document.getElementById("filter").onchange = e => { filterOn = e.target.checked; render(); };
+document.getElementById("filterbox").hidden = !(R.mode === "check" || R.reveal) || !R.items.some(it => it.disagree);
+document.getElementById("modehelp").textContent = R.mode === "blind"
+  ? "Blind review: no model's verdict is shown, so that your verdicts can measure the models. The two sides are shown in an order drawn per item; the verdicts' A and B are the sides as shown."
+  : "Check review: the models' verdicts are shown; confirm or change them.";
+document.getElementById("taskhelp").innerHTML = `<b>${esc(R.task.description)}</b>` + (R.task.rubric && R.task.rubric.length ? `<ul class="rubric">${R.task.rubric.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "") +
+  `<details style="margin-top:6px"><summary>what counts</summary>${values.filter(v => (v.counts||[]).length || (v.does_not_count||[]).length).map(v => `<p><b>${esc(v.value)}</b>${(v.counts||[]).length ? "<br>counts: " + v.counts.map(esc).join("; ") : ""}${(v.does_not_count||[]).length ? "<br>does not count: " + v.does_not_count.map(esc).join("; ") : ""}</p>`).join("")}</details>`;
+reviewer();
+render();
+</script>
+</body>
+</html>

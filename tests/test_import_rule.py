@@ -12,7 +12,7 @@ from pathlib import Path
 
 LIGHT = ("linecaster.data", "linecaster.formats", "linecaster.text", "linecaster.normalization", "linecaster.conventions",
          "linecaster.document", "linecaster.images", "linecaster.engines",
-         "linecaster.evaluation")
+         "linecaster.evaluation", "linecaster.judgments")
 HEAVY = ("datatrove", "saturate", "linecaster.components", "linecaster.execution")
 
 CHECK = f"""
@@ -90,7 +90,7 @@ def test_the_rule_finds_an_internal_import(tmp_path):
 #: (an import inside a function may reach up: the builder puts writers into a pipeline, the catalog asks the
 #: installed engines)
 LAYERS = (("errors", "secrets", "guard"), ("data",), ("text", "normalization", "conventions", "images"), ("formats",),
-          ("document",), ("engines",), ("catalog",), ("evaluation",), ("net", "backends"), ("core",), ("tracing",),
+          ("document",), ("engines",), ("catalog",), ("evaluation",), ("judgments",), ("net", "backends"), ("core",), ("tracing",),
           ("components",), ("serving",), ("execution", "pipeline"), ("templates",), ("schemas", "docs", "testing", "cli"))
 
 
