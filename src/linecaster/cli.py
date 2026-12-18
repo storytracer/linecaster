@@ -868,7 +868,7 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("--reference", help="a system every other is also compared with, as its own family")
     r.add_argument("--noise", type=float, help="the ground truth's own error rate: a difference whose interval leaves "
                                                "out [-noise, noise] is beyond it")
-    r.add_argument("--truth", help="the ground truth's revision, recorded as given")
+    r.add_argument("--ground-truth", help="the ground truth's revision, recorded as given")
     r.add_argument("--run", action="append", default=[], metavar="SYSTEM=FILE",
                    help="a run's manifest (its run record or listing), recorded by hash")
     r.add_argument("--resample", choices=["clusters", "pages"], default="clusters")
@@ -1032,7 +1032,7 @@ def _report(a) -> None:
            "draw": {"record": str(a.record), "files": files(rec_dir), "design": manifest["design"]["sha256"],
                     "population": manifest["population"]["sha256"], "seed": manifest["seed"],
                     "total": manifest.get("total")},
-           "truth": a.truth,
+           "ground_truth": a.ground_truth,
            "measures": {"file": str(measures_file), "sha256": sha256_file(measures_file),
                         "written_by": meta["linecaster"], "furniture": meta.get("furniture"),
                         "inputs": meta["inputs"]},

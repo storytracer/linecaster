@@ -170,6 +170,13 @@ Explained in [sampling designs](sampling.md).
 | **design weight** | A page's weighting cell's pages in the frame over its pages in the sample set: how many pages of the frame it stands for. Its inverse is the page's inclusion probability. |
 | **carried page** | A page of an earlier draw that a nested draw takes first into the same sample set. |
 | **target** (of an estimate) | The pages an estimate speaks for: the population, the population's pages of one stratum, or one sample set's frame. |
+| **page measures** | A table of a run's measures per page: for each system and page, every measure's numerator and denominator (`linecaster.page-measures/1`). |
+| **furniture-neutral** (comparison) | The ground truth's body text against the output with the page's furniture lines set aside at its ends: running heads, page numbers and the like neither cost nor count. |
+| **weighting** (of a report) | How a report weighs the pages of a rate: not at all (as drawn), by the record's design weights, or by another draw's weighting cells (post-stratification). |
+| **post-stratification** | Weighting a draw's pages by the weighting cells of another draw of the same population, so that both speak for the same pages. |
+| **variant** (of a report) | A domain: the pages where the variant's conditions hold. A page outside it adds nothing to a rate but keeps its place in its weighting cell. |
+| **paired difference** | Two systems' rates on the same pages, subtracted in each of the same resamples: a sharper test than two separate intervals. |
+| **too few** | A rate without a value, because fewer pages or clusters than the report's minimum were measured. |
 
 ## Vision-language models
 

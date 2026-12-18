@@ -642,8 +642,8 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
            f"{plan.resamples:,} resamples of the {plan.resample} within each weighting cell, seed {plan.seed}, the same "
            f"for every system. Too few: under {plan.min_pages} pages or {plan.min_clusters} clusters measured.",
            "- Each cell: value [interval] (pages measured).", ""]
-    if manifest.get("truth"):
-        out.insert(4, f"- Ground truth: `{manifest['truth']}`.")
+    if manifest.get("ground_truth"):
+        out.insert(4, f"- Ground truth: `{manifest['ground_truth']}`.")
     for w in plan.weightings:
         out.append(f"- Weighting **{w.name}**: {w.describe()}.")
     out.append("")

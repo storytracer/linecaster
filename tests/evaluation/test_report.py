@@ -332,13 +332,13 @@ def test_sample_report_writes_rates_pairs_and_every_input_by_hash(drawn, capsys)
     main(["sample", "report", str(tmp / "capped"), *folders, "--out", str(out), "--measure", "cer_neutral_alnum",
           "--measure", "cer_full_alnum", "--pairs", "cer_full_alnum", "--variant", "footnote pages: footnotes>=1",
           "--pages", str(findings), "--variant", "truth not flagged: !flagged", "--split", "set",
-          "--resamples", "50", "--min-pages", "1", "--min-clusters", "1", "--truth", "example/truth@0123",
+          "--resamples", "50", "--min-pages", "1", "--min-clusters", "1", "--ground-truth", "example/truth@0123",
           "--noise", "0.0004"])
     for f in ("measures.parquet", "rates.parquet", "rates.csv", "pairs.parquet", "pairs.csv", "report.md",
               "report.yaml"):
         assert (out / f).exists(), f
     man = yaml.safe_load((out / "report.yaml").read_text())
-    assert man["schema"] == "linecaster.report/1" and man["truth"] == "example/truth@0123"
+    assert man["schema"] == "linecaster.report/1" and man["ground_truth"] == "example/truth@0123"
     assert set(man["draw"]["files"]) == {"draw.parquet", "draw.yaml", "design.yaml"}
     assert all(v.startswith("sha256:") for v in man["draw"]["files"].values())
     assert {i["system"] for i in man["measures"]["inputs"]} == {"a", "b"}

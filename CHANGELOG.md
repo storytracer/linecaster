@@ -22,6 +22,16 @@ the tags; the first is `v0.1.0`.
   population, a stratum or a set's frame, with design weights or pooled as drawn, a percentile bootstrap interval
   over clusters (or pages, `--resample pages`) within weighting cells (the same resamples for every system), and a sentence saying which pages
   the number speaks for.
+- Reports of scored runs on a drawn sample (`linecaster.evaluation.report`, `linecaster sample report RECORD
+  SYSTEM=FOLDER... --out OUT`, [sampling designs](docs/reference/sampling.md#reports)): each page's measures
+  (`linecaster.page-measures/1`: every scorer's rates per page as the evidence record pools them, and the
+  furniture-neutral comparison from the scoring's texts export), rates per system with intervals under named
+  weightings (as drawn, design weights, or another draw's weighting cells), variants as domains (conditions on the
+  record's columns, a page table, a findings table or each system's own flags), pages excluded, paired differences
+  in the same resamples with bootstrap p-values and Holm's adjustment, a too-few rule, and `report.yaml`
+  (`linecaster.report/1`) with every input by `sha256`.
+- `linecaster.evaluation.estimates.Estimator`: the resampled values of an estimate, for many systems on one record;
+  `estimate` takes a `domain`.
 - `linecaster.errors.SamplingError`.
 
 ## 0.18.1 (2026-12-17)
