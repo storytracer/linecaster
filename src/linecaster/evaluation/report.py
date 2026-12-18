@@ -254,7 +254,8 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
             "measures": [{"name": m.name, "scorer": m.scorer, "numerator": list(m.numerator),
                           "denominator": m.denominator if m.denominator == 1 else list(m.denominator),
                           "better": m.better, "text": m.text, "lane": m.lane} for m in names.values()],
-            "furniture": {"lines": FURNITURE_LINES, "share": "2/3"},
+            "furniture": {"lines": FURNITURE_LINES, "share": "2/3",
+                          "lanes": {m.lane: _lane_sha256(m.lane) for m in names.values() if m.text == "neutral"}},
             "inputs": [p["inputs"] for p in parts]}
     types = {"system": pa.string(), "page_id": pa.string(), "item_id": pa.string()}
     table = pa.table({k: pa.array(v, types.get(k, pa.float64())) for k, v in cols.items()})
@@ -263,6 +264,14 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(table, path, compression="zstd")
     return path
+
+
+def _lane_sha256(lane: str) -> str:
+    """The comparison strategy's hash of ``lane`` in this linecaster: the furniture-neutral comparison is computed
+    here, not by the scoring, so its lane is this release's."""
+    from linecaster.evaluation.lanes import resolve
+
+    return resolve(lane).sha256
 
 
 def read_measures(path: str | Path) -> tuple[list[dict], dict]:

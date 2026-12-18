@@ -243,7 +243,8 @@ with the page's furniture set aside. The truth's furniture lines are its `full` 
 From the top of the output and from its bottom, at most 4 lines at each end are set aside while a line is blank or at
 least two thirds of its words (in the lane) are furniture words not yet used. The edit counts are the CER scorer's.
 A system that writes the running head and the page number and one that leaves them out are then measured alike.
-`furniture_written` is the share of the truth's furniture words found anywhere in the output.
+`furniture_written` is the share of the truth's furniture words found anywhere in the output. The comparison is made by the linecaster that writes the report, in its lanes, whose
+hashes the table's metadata names; the scorers' measures are the scoring's.
 
 **Rates** (`OUT/rates.parquet`, `.csv`): for each system, measure (`--measure`, default all; `<measure>@page` is the
 mean of the pages' rates, each page with a denominator once, where the measure itself pools), target (`--target`,
