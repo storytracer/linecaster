@@ -64,7 +64,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from linecaster.data.sample import Stratum, _strata
+from linecaster.data.sample import DEFAULT_SEED, Stratum, _strata
 from linecaster.errors import SamplingError
 
 SCHEMA = "linecaster.sampling-design/1"
@@ -289,7 +289,7 @@ class Design(_Model):
     schema_: Literal["linecaster.sampling-design/1"] = Field(SCHEMA, alias="schema")
     id: str
     description: str = ""
-    seed: int
+    seed: int = DEFAULT_SEED
     population: Population
     order: Order
     strata: Strata
@@ -926,11 +926,14 @@ def write_draw(out: str | Path, result: DrawResult, design_text: str | None = No
     return out
 
 
-def draw_files(design_path: str | Path, population: str | Path, out: str | Path, total: int | None = None) -> DrawResult:
+def draw_files(design_path: str | Path, population: str | Path, out: str | Path, total: int | None = None,
+               seed: int | None = None) -> DrawResult:
     """Read a design and its population table, draw, and write the record into ``out`` (``linecaster sample
-    draw``)."""
+    draw``). ``seed``, if given, replaces the design's seed (``--seed``); the manifest records the seed used."""
     design_path = Path(design_path)
     design = read_design(design_path)
+    if seed is not None:
+        design = design.model_copy(update={"seed": seed})
     exclusions, earlier, sources = resolve(design, design_path.parent)
     population = Path(population)
     table = _read_table(population, design.columns())

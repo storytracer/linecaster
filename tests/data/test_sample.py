@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from linecaster.data.sample import (Sample, SampleRule, item_hash, listing_sha256, page_hash, sample_pairs, select,
+from linecaster.data.sample import (DEFAULT_SEED, Sample, SampleRule, item_hash, listing_sha256, page_hash, sample_pairs, select,
                                     selection_sha256)
 
 
@@ -104,7 +104,7 @@ def test_duplicates_count_once_and_are_counted():
 def test_pages_without_item_are_one_item_named_empty():
     got = sample_pairs([(None, f"p{i}") for i in range(10)], SampleRule(pages=4))
     assert [s.item_id for s in got.selected] == [""] * 4
-    assert ids(got) == reference([("", f"p{i}") for i in range(10)], n=4)
+    assert ids(got) == reference([("", f"p{i}") for i in range(10)], seed=DEFAULT_SEED, n=4)
 
 
 def test_the_listing_and_selection_fingerprints_are_documented_hashes():

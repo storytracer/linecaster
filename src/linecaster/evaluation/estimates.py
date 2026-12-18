@@ -34,6 +34,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
 import numpy as np
+from linecaster.data.sample import DEFAULT_SEED
 
 WEIGHTS = ("design", "none", "strata")
 RESAMPLE = ("clusters", "pages")
@@ -129,7 +130,7 @@ class Estimator:
     measured pages in the cell. Only the sampled strata are resampled."""
 
     def __init__(self, rows: list[dict], manifest: dict, target: str = "population", weights: str = "design",
-                 via: str | None = None, seed: int = 0, resamples: int = 2000, page: str = "page_id",
+                 via: str | None = None, seed: int = DEFAULT_SEED, resamples: int = 2000, page: str = "page_id",
                  resample: str = "clusters", _post: bool = False):
         if resample not in RESAMPLE:
             raise ValueError(f"resample is one of {RESAMPLE}, not {resample!r}")
@@ -334,7 +335,7 @@ class ClusterMean:
     of the target that has a denominator counting once: a rate that weighs titles alike, not pages. Its interval
     draws the target's clusters with replacement (the same draws for every system). Same use as ``Estimator``."""
 
-    def __init__(self, rows: list[dict], manifest: dict, target: str = "population", seed: int = 0,
+    def __init__(self, rows: list[dict], manifest: dict, target: str = "population", seed: int = DEFAULT_SEED,
                  resamples: int = 2000, page: str = "page_id"):
         base = Estimator(rows, manifest, target, "design", None, seed, 0, page) if not target.startswith(
             "stratum:") else Estimator(rows, manifest, target, "strata", None, seed, 0, page)
@@ -381,7 +382,7 @@ def interval(stats, level: float = 0.95) -> tuple[float | None, float | None]:
 
 
 def estimate(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]], target: str = "population",
-             weights: str = "design", via: str | None = None, seed: int = 0, resamples: int = 2000,
+             weights: str = "design", via: str | None = None, seed: int = DEFAULT_SEED, resamples: int = 2000,
              level: float = 0.95, page: str = "page_id", resample: str = "clusters",
              domain: Callable[[str], bool] | None = None) -> Estimate:
     """The rate over ``target`` from a draw record's ``rows`` and ``manifest`` (``linecaster.data.sampling.read_draw``)
@@ -442,7 +443,7 @@ def standard_targets(manifest: dict) -> list[tuple[str, str]]:
 
 
 def estimates(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]],
-              targets: list[tuple[str, str]] | None = None, seed: int = 0, resamples: int = 2000,
+              targets: list[tuple[str, str]] | None = None, seed: int = DEFAULT_SEED, resamples: int = 2000,
               level: float = 0.95, page: str = "page_id", resample: str = "clusters") -> list[Estimate]:
     """``estimate`` for each (target, weights) of ``targets`` (default ``standard_targets``)."""
     return [estimate(rows, manifest, values, t, w, None, seed, resamples, level, page, resample)

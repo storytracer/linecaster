@@ -9,6 +9,7 @@ from collections import Counter
 import pytest
 
 from linecaster.data.sample import (
+    DEFAULT_SEED,
     Sample,
     SampleRule,
     sample_pairs,
@@ -252,7 +253,7 @@ def test_items_and_per_item_apply_inside_each_stratum_and_a_split_comes_first():
     splits = {"test": 0.5, "train": 0.5}
     half = sample_pairs(pairs, SampleRule(strata=[{"name": "all", "where": {}}], splits=splits, split="test"),
                         profiles=profile)
-    assert all(split_of(0, s.item_id, splits) == "test" for s in half.selected)
+    assert all(split_of(DEFAULT_SEED, s.item_id, splits) == "test" for s in half.selected)
     assert half.stratum_counts == [{"name": "all", "listed": len(half.selected), "selected": len(half.selected)}]
 
 

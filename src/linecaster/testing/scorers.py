@@ -11,6 +11,7 @@ import random
 from typing import Any
 
 from linecaster.evaluation.api import ElementGroup, FormulaPair, Order, TablePair, TextPair
+from linecaster.data.sample import DEFAULT_SEED
 
 
 def sample_comparison(slot: str):
@@ -169,7 +170,7 @@ def _rewritten(markdown: str, table: str = "compact", formula: str = "dollars") 
     return "\n\n".join(blocks)
 
 
-def behavior(scorers: list[str], truth: str, benchmark_file: str, pages: int = 50, seed: int = 0,
+def behavior(scorers: list[str], truth: str, benchmark_file: str, pages: int = 50, seed: int = DEFAULT_SEED,
              share: float = 0.05, dots: int = 2000) -> dict[str, Any]:
     """How ``scorers`` behave on a ground truth: at most ``pages`` pages of the benchmark's page set (its texts,
     lanes, policy and matching; its own scorers replaced by ``scorers``), scored against outputs made from the

@@ -815,7 +815,7 @@ entry's settings.
 
 **The behavior on a ground truth:**
 
-    linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 0] [--json OUT]
+    linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 42] [--json OUT]
 
 scores at most `--pages` pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
 under its texts, lanes, policy and matching (`linecaster.testing.scorers.behavior`). The run is made from the ground

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from linecaster.data.sample import DEFAULT_SEED
 from linecaster.errors import PipelineConfigError
 
 
@@ -247,7 +248,7 @@ def input_options(ap: argparse.ArgumentParser) -> None:
                    help="at most the first K pages of each item (every item's first K pages without --sample)")
     g.add_argument("--sample-items", type=int, default=None, metavar="M", help="only the first M items")
     g.add_argument("--sample-seed", type=int, default=None, metavar="S",
-                   help="the seed of the sample order (default 0)")
+                   help=f"the seed of the sample order (default: linecaster's default seed, {DEFAULT_SEED})")
 
 
 def uri_map(values: list[str]) -> dict[str, str]:
@@ -423,4 +424,4 @@ def sample_rule(a: argparse.Namespace):
     if all(v is None for v in limits):
         return None
     seed = getattr(a, "sample_seed", None)
-    return SampleRule(pages=limits[0], items=limits[1], per_item=limits[2], seed=0 if seed is None else seed)
+    return SampleRule(pages=limits[0], items=limits[1], per_item=limits[2], seed=DEFAULT_SEED if seed is None else seed)

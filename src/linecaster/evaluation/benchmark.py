@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from linecaster.data.sample import listing_sha256
+from linecaster.data.sample import DEFAULT_SEED, listing_sha256
 from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, lane, resolve
 from linecaster.evaluation.render import TEXTS
 
@@ -100,7 +100,7 @@ class ElementSettings(_Model):
 
 
 class Bootstrap(_Model):
-    seed: int = 0
+    seed: int = DEFAULT_SEED
     resamples: int = Field(1000, ge=0)
     level: float = Field(0.95, gt=0, lt=1)
     over: Literal["items"] = "items"

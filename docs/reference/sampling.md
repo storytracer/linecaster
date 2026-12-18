@@ -4,7 +4,7 @@ How linecaster draws a sample from a large collection by a declared design, reco
 measured on the sample as a statement about a stated population. Terms are the [glossary](glossary.md)'s. The run
 option `--sample` is something else: it picks the pages one run reads ([running](running.md#samples)).
 
-    linecaster sample draw DESIGN POPULATION OUT [--total T]
+    linecaster sample draw DESIGN POPULATION OUT [--total T] [--seed S]
     linecaster sample estimate OUT VALUES --numerator COL [--denominator COL] [--by COL]
         [--target population|stratum:<name>|set:<name> ...] [--weights design|none|strata] [--via SET]
         [--resample clusters|pages] [--seed S] [--resamples B] [--level L] [--json]
@@ -79,7 +79,7 @@ sets:                         # drawn in this order; a page is in one set at mos
 
 | Field | Holds |
 |---|---|
-| `schema`, `id`, `description`, `seed` | the format, the design's name, prose, and the seed of the order (a whole number) |
+| `schema`, `id`, `description`, `seed` | the format, the design's name, prose, and the seed of the order (a whole number; default linecaster's default seed, 42; `draw --seed` replaces it, and the record states the seed used) |
 | `population` | `page`, `item` and `cluster` (column names), `where` (conditions a page meets to be in it), `exclude` (each `file` with `where`, or `pages` listed, with its `why`), `keep` (more columns for the record), `why` |
 | `order` | `key` (default `{seed}\t{page}`), `hash` (`sha256`), `why` |
 | `strata` | `rules` (each `name`, `where`, an optional `tag` with `column` and `counts`, `why`), `otherwise` (the stratum of a page no rule holds for; default `none`), `why` |

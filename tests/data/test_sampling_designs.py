@@ -375,6 +375,27 @@ def test_the_cli_draws(tmp_path, capsys):
     assert len(rows) == manifest["record"]["pages"] == 100
 
 
+def test_the_seed_defaults_to_linecaster_s_and_the_flag_replaces_the_design_s(tmp_path):
+    from linecaster.catalog import yamlio
+    from linecaster.cli import main
+    from linecaster.data.sample import DEFAULT_SEED
+
+    pq.write_table(pa.Table.from_pylist(population()), tmp_path / "population.parquet")
+    d = design()
+    del d["seed"]
+    assert Design.model_validate(d).seed == DEFAULT_SEED
+    (tmp_path / "design.yaml").write_text(yamlio.dump(d), encoding="utf-8")
+    args = [str(tmp_path / "design.yaml"), str(tmp_path / "population.parquet")]
+    main(["sample", "draw", *args, str(tmp_path / "default"), "--total", "100"])
+    main(["sample", "draw", *args, str(tmp_path / "flag"), "--total", "100", "--seed", "5"])
+    (tmp_path / "design5.yaml").write_text(yamlio.dump({**d, "seed": 5}), encoding="utf-8")
+    main(["sample", "draw", str(tmp_path / "design5.yaml"), args[1], str(tmp_path / "design5"), "--total", "100"])
+    default, flag, five = (read_draw(tmp_path / x) for x in ("default", "flag", "design5"))
+    assert default[1]["seed"] == DEFAULT_SEED and flag[1]["seed"] == five[1]["seed"] == 5
+    assert [r["page_id"] for r in flag[0]] == [r["page_id"] for r in five[0]]
+    assert [r["page_id"] for r in flag[0]] != [r["page_id"] for r in default[0]]
+
+
 def test_the_reference_page_s_example_is_a_valid_design():
     import re
     from pathlib import Path

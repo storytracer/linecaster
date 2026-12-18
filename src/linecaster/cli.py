@@ -5,7 +5,11 @@ import argparse
 import json
 import sys
 
+from linecaster.data.sample import DEFAULT_SEED
 from linecaster.errors import CatalogError, LinecasterError, PipelineConfigError, exit_code
+
+#: how the flags' help names the default seed
+DEFAULT_SEED_HELP = f"linecaster's default seed, {DEFAULT_SEED}"
 
 
 def _serve(a) -> None:
@@ -646,7 +650,8 @@ def _ground_truth_parsers(sub) -> None:
     tp.add_argument("--split", action="append", default=[], metavar="NAME:FRACTION",
                     help="a split of the items (all pages of an item in one), e.g. test:0.2; repeatable; default: "
                          "every page in train")
-    tp.add_argument("--seed", type=int, default=0, help="the seed of the splits")
+    tp.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                    help=f"the seed of the splits (default: {DEFAULT_SEED_HELP})")
     tp.add_argument("--license", help="the card's license, where the records record none (default: other)")
     tp.add_argument("--name", help="the card's title (default: OUT's name)")
     tp.add_argument("--shard-pages", type=int, default=1000, help="pages per Parquet file")
@@ -662,7 +667,8 @@ def _ground_truth_parsers(sub) -> None:
     sc.add_argument("--ground-truth", dest="truth", help="check: the ground truth's page records")
     sc.add_argument("--benchmark", help="check: a benchmark definition (its texts, lanes, policy and page set)")
     sc.add_argument("--pages", type=int, default=50, help="check: at most this many pages of the benchmark")
-    sc.add_argument("--seed", type=int, default=0, help="check: the seed of the changes it makes")
+    sc.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                    help=f"check: the seed of the changes it makes (default: {DEFAULT_SEED_HELP})")
     sc.add_argument("--json", metavar="OUT", help="check: also write the report as JSON to OUT")
     sc.set_defaults(handler=_scorers)
     tc = sub.add_parser("toolchains", help="the toolchains of the catalog, programs a machine may lack, pinned: list "
@@ -710,7 +716,8 @@ def _ground_truth_parsers(sub) -> None:
     bi.add_argument("--sample", type=int, metavar="N", help="at most N pages (stratified: shared in proportion)")
     bi.add_argument("--sample-items", type=int, metavar="M", help="at most M items")
     bi.add_argument("--sample-per-item", type=int, metavar="K", help="at most K pages of each item")
-    bi.add_argument("--seed", "--sample-seed", type=int, default=0, help="the sample's and splits' seed")
+    bi.add_argument("--seed", "--sample-seed", type=int, default=DEFAULT_SEED,
+                    help=f"the sample's and splits' seed (default: {DEFAULT_SEED_HELP})")
     bi.add_argument("--stratify", metavar="SCHEME", help="strata by a page value: a scheme recorded on the page "
                                                          "(language, script, direction, ...), metadata.KEY, "
                                                          "source.FIELD or profile.DIMENSION")
@@ -851,6 +858,8 @@ def _sampling(argv: list[str]) -> None:
     d.add_argument("population", help="the population table: one row per page (Parquet or CSV)")
     d.add_argument("out", help="the folder the draw record is written to")
     d.add_argument("--total", type=int, help="the total T the sizes follow from (default: the design's)")
+    d.add_argument("--seed", type=int, help="the seed of the order (default: the design's seed, else "
+                                            f"{DEFAULT_SEED_HELP})")
     e = sub.add_parser("estimate", help="rates from a draw record and the values measured on its pages, each with "
                                         "its interval and the population it speaks for")
     e.add_argument("record", help="the draw record's folder (or its draw.parquet)")
@@ -867,7 +876,8 @@ def _sampling(argv: list[str]) -> None:
     e.add_argument("--via", help="with --target: the set the estimate comes from")
     e.add_argument("--resample", choices=["clusters", "pages"], default="clusters",
                    help="what the bootstrap draws within each weighting cell: its clusters (default) or its pages")
-    e.add_argument("--seed", type=int, default=0, help="the bootstrap's seed")
+    e.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                   help=f"the bootstrap's seed (default: {DEFAULT_SEED_HELP})")
     e.add_argument("--resamples", type=int, default=2000)
     e.add_argument("--level", type=float, default=0.95)
     e.add_argument("--json", action="store_true", help="one JSON object per estimate")
@@ -947,7 +957,7 @@ def _sampling(argv: list[str]) -> None:
         if a.action == "draw":
             from linecaster.data.sampling import draw_files
 
-            m = draw_files(a.design, a.population, a.out, a.total).manifest()
+            m = draw_files(a.design, a.population, a.out, a.total, a.seed).manifest()
             print(f"{m['record']['pages']:,} pages in {len(m['sets'])} sets from {m['population']['pages']:,} "
                   f"(design {m['design']['sha256']}, population {m['population']['sha256']})")
             for s in m["sets"]:
