@@ -65,9 +65,15 @@ def load_check_set(ref: str):
     return doc, canonical_sha256(doc.functional())
 
 
+#: what ``Transcription.text`` writes around the words of tables and formulas: HTML tags, LaTeX commands
+_MARKUP = re.compile(r"<[^<>]+>|\\[A-Za-z]+")
+
+
 def words(text: str) -> collections.Counter:
-    """The words of a text as a multiset: maximal runs of letters and digits, casefolded."""
-    return collections.Counter(w.casefold() for w in _WORD.findall(text or ""))
+    """The words of a text as a multiset: maximal runs of letters and digits, casefolded, outside HTML tags and
+    LaTeX commands (the markup ``Transcription.text`` writes for tables and formulas; the cells' and the formulas'
+    letters and digits stay words)."""
+    return collections.Counter(w.casefold() for w in _WORD.findall(_MARKUP.sub(" ", text or "")))
 
 
 def model_signals(t: Transcription, engine: str = "tagging.decision.v1", revision: str | None = None) -> dict[str, float]:
