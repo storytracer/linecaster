@@ -296,7 +296,7 @@ class Formula(Annotation):
 #: each defined by its vocabulary in the catalog (``vocabularies/<scheme>.yaml``)
 PROPERTIES = ("degraded", "tiny", "rotated", "multi_column", "form",
               # of a page: what it holds, and what a transcription of it does (a decision model's questions)
-              "blank", "has_table", "has_equation", "extra", "omission", "loop")
+              "blank", "has_table", "has_equation", "has_figure", "extra", "omission", "loop")
 #: classification schemes
 SCHEMES = ("role", "production", "heading_level", "language", "script", "direction", "status", "picture_class",
            "code_language", *PROPERTIES)

@@ -37,7 +37,8 @@ class FakeChatServer:
 
 @contextmanager
 def fake_chat_server(answer: Callable[[dict], str | dict] | None = None,
-                     models: list[dict] | None = None) -> Iterator[FakeChatServer]:
+                     models: list[dict] | None = None,
+                     routes: tuple[str, ...] = ("/v1/chat/completions",)) -> Iterator[FakeChatServer]:
     """Runs an OpenAI-compatible chat server on loopback that answers ``/v1/chat/completions`` from a function.
 
     ``answer`` gets each request's body and returns the content of the completion (a string, wrapped by
@@ -48,6 +49,8 @@ def fake_chat_server(answer: Callable[[dict], str | dict] | None = None,
     Args:
         answer: the function that answers; ``None``: every request is answered ``"text"``.
         models: the entries of ``GET /v1/models``; ``None``: that route answers 404 too.
+        routes: the POST routes answered (a decision server's ``/v1/systemone`` besides or instead of the chat
+            completions); a dict ``answer`` returns is the response body as it is.
 
     Example:
         from linecaster.backends import Chat
@@ -77,7 +80,7 @@ def fake_chat_server(answer: Callable[[dict], str | dict] | None = None,
 
         def do_POST(self):  # noqa: N802
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            if self.path != "/v1/chat/completions":
+            if self.path not in routes:
                 self.send_response(404)
                 self.end_headers()
                 return
