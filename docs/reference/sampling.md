@@ -7,7 +7,7 @@ option `--sample` is something else: it picks the pages one run reads ([running]
     linecaster sample draw DESIGN POPULATION OUT [--total T]
     linecaster sample estimate OUT VALUES --numerator COL [--denominator COL] [--by COL]
         [--target population|stratum:<name>|set:<name> ...] [--weights design|none] [--via SET]
-        [--seed S] [--resamples B] [--level L] [--json]
+        [--resample clusters|pages] [--seed S] [--resamples B] [--level L] [--json]
 
 `draw` applies a sampling design (`DESIGN`, YAML) to a population table (`POPULATION`, Parquet or CSV, one row per
 page) and writes a draw record into `OUT`. `estimate` reads the record and a table of values measured on its pages
@@ -205,7 +205,10 @@ cell to stand for it, and the estimate counts it as `missing`.
 
 **Intervals** are percentile bootstrap intervals (`--resamples`, default 2,000; `--level`, default 0.95), the ends
 taken as in a benchmark's rates. Within each cell of the set an estimate comes from, its clusters are drawn with
-replacement, as many as it has; a cell of one cluster (a cluster held at its limit) draws its pages instead. A
+replacement, as many as it has; a cell of one cluster (a cluster held at its limit) draws its pages instead. With
+`--resample pages`, every cell draws its pages. The two answer different questions: the draw takes pages, so
+drawing pages follows the design's own randomness; drawing clusters also counts how much titles differ, as if
+the collection's titles were themselves a sample of titles, and gives wider intervals. A
 census cell and the pages of earlier sets are not drawn: they hold no sampling error, given what was taken before.
 The weights are taken again in every resample. A cell's draws depend only on the seed, the set and the cell's name,
 so every system measured on one record gets the same resamples.

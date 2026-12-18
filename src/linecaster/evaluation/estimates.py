@@ -22,7 +22,8 @@ to stand for it.
 
 The interval is a percentile bootstrap of the estimate, conditional on what earlier sets took: within each cell of
 the set the estimate comes from, its clusters are drawn with replacement (a cell of a single cluster, a cluster held
-at its limit, draws its pages instead); a cell that is a census (every page of its frame in the set) and the pages of
+at its limit, draws its pages instead), or with ``resample="pages"`` its pages. Clusters speak for titles beyond the
+ones the population holds and give wider intervals; pages follow the draw, which takes pages, not titles; a cell that is a census (every page of its frame in the set) and the pages of
 earlier sets are not drawn, as they hold no sampling error. Each cell's draws depend only on the seed, the set and
 the cell, so every system measured on the same record gets the same resamples.
 """
@@ -35,6 +36,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 WEIGHTS = ("design", "none")
+RESAMPLE = ("clusters", "pages")
 
 
 @dataclass(frozen=True)
@@ -114,10 +116,13 @@ def _percentile(stats: list[float], level: float) -> tuple[float | None, float |
 
 def estimate(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]], target: str = "population",
              weights: str = "design", via: str | None = None, seed: int = 0, resamples: int = 2000,
-             level: float = 0.95, page: str = "page_id") -> Estimate:
+             level: float = 0.95, page: str = "page_id", resample: str = "clusters") -> Estimate:
     """The rate over ``target`` from a draw record's ``rows`` and ``manifest`` (``linecaster.data.sampling.read_draw``)
     and each measured page's ``values`` (page id -> numerator, denominator), with its percentile bootstrap interval
-    (module docstring). ``page``: the record's page column."""
+    (module docstring). ``page``: the record's page column; ``resample``: ``clusters`` (within each cell, its
+    clusters, the default) or ``pages`` (its pages, as the draw took them)."""
+    if resample not in RESAMPLE:
+        raise ValueError(f"resample is one of {RESAMPLE}, not {resample!r}")
     if weights not in WEIGHTS:
         raise ValueError(f"weights are one of {WEIGHTS}, not {weights!r}")
     kind, name, via = plan(manifest, target, via)
@@ -152,7 +157,7 @@ def estimate(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float,
         rs = cells[cell]
         frame, sampled = rs[0]["cell_frame"], rs[0]["cell_sampled"]
         groups: dict[str, list[float]] = {}
-        many = len({r["cluster"] for r in rs}) > 1
+        many = resample == "clusters" and len({r["cluster"] for r in rs}) > 1
         for r in rs:
             g = groups.setdefault(r["cluster"] if many else r[page], [0.0, 0.0, 0])
             v = values.get(r[page])
@@ -245,7 +250,7 @@ def standard_targets(manifest: dict) -> list[tuple[str, str]]:
 
 def estimates(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]],
               targets: list[tuple[str, str]] | None = None, seed: int = 0, resamples: int = 2000,
-              level: float = 0.95, page: str = "page_id") -> list[Estimate]:
+              level: float = 0.95, page: str = "page_id", resample: str = "clusters") -> list[Estimate]:
     """``estimate`` for each (target, weights) of ``targets`` (default ``standard_targets``)."""
-    return [estimate(rows, manifest, values, t, w, None, seed, resamples, level, page)
+    return [estimate(rows, manifest, values, t, w, None, seed, resamples, level, page, resample)
             for t, w in (targets or standard_targets(manifest))]

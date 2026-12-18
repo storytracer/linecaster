@@ -20,7 +20,7 @@ the tags; the first is `v0.1.0`.
   replaced from their own set's frame while every other page stays.
 - Estimates from a draw record (`linecaster.evaluation.estimates`, `linecaster sample estimate`): a rate for the
   population, a stratum or a set's frame, with design weights or pooled as drawn, a percentile bootstrap interval
-  over clusters within weighting cells (the same resamples for every system), and a sentence saying which pages
+  over clusters (or pages, `--resample pages`) within weighting cells (the same resamples for every system), and a sentence saying which pages
   the number speaks for.
 - `linecaster.errors.SamplingError`.
 

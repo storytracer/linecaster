@@ -819,6 +819,8 @@ def _sampling(argv: list[str]) -> None:
     e.add_argument("--weights", choices=["design", "none"], help="with --target: design (each page by its "
                    "weighting cell, the default) or none (pooled as drawn)")
     e.add_argument("--via", help="with --target: the set the estimate comes from")
+    e.add_argument("--resample", choices=["clusters", "pages"], default="clusters",
+                   help="what the bootstrap draws within each weighting cell: its clusters (default) or its pages")
     e.add_argument("--seed", type=int, default=0, help="the bootstrap's seed")
     e.add_argument("--resamples", type=int, default=2000)
     e.add_argument("--level", type=float, default=0.95)
@@ -869,7 +871,7 @@ def _estimate(a) -> None:
     for key in sorted(groups, key=lambda k: (k is None, str(k))):
         for t, w in targets:
             est = estimate(rows, manifest, groups[key], t, w, a.via if a.target else None, a.seed, a.resamples,
-                           a.level, page)
+                           a.level, page, a.resample)
             if a.json:
                 print(json.dumps({**({a.by: key} if a.by else {}), **est.to_dict()}, ensure_ascii=False))
                 continue

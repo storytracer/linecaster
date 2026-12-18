@@ -144,3 +144,13 @@ def test_the_cli_estimates(tmp_path, capsys):
           "--denominator", "chars", "--by", "system", "--target", "population", "--resamples", "50", "--json"])
     lines = capsys.readouterr().out.strip().splitlines()
     assert len(lines) == 2 and '"system": "a"' in lines[0] and '"system": "b"' in lines[1]
+
+
+def test_resampling_pages_instead_of_clusters():
+    rows, m = record()
+    by_cluster = estimate(rows, m, values(), resamples=400, seed=2)
+    by_page = estimate(rows, m, values(), resamples=400, seed=2, resample="pages")
+    assert by_page.value == by_cluster.value
+    assert (by_page.lo, by_page.hi) != (by_cluster.lo, by_cluster.hi)
+    with pytest.raises(ValueError, match="resample"):
+        estimate(rows, m, values(), resample="items")
