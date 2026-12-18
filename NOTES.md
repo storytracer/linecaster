@@ -2,6 +2,39 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Judgments: decisions behind the judge, the review sample and the estimates (2026-12-18; an x86_64 machine with a 20 GB Ada GPU)
+
+- **Both orders for two sides, inconsistent answers `cannot_tell`.** A judge comparing two texts prefers a
+  position; a random order per item only spreads that bias over the rates, asking both orders exposes it, item by
+  item, and an answer that changes with the order is no verdict. The cost is two requests per item.
+- **Structured outputs and explicit sampling.** The reply is held to the verdicts' numbers by vLLM's
+  `structured_outputs` (its older `guided_*` fields are gone); temperature, top-p, top-k, seed and the cap are sent
+  with every request, so a server's or a model's `generation_config` defaults never apply.
+- **Probabilities over the verdicts only.** The answer token's `top_logprobs` are read for each verdict's number and
+  renormalized over them; what the top list does not cover is recorded. vLLM reports log-probabilities before the
+  structured-output mask (its default `raw_logprobs` mode), so they are the model's preference, not the mask's.
+- **Determinism.** vLLM at temperature 0 is not batch-invariant: the same request can answer differently in another
+  batch unless the server runs with `VLLM_BATCH_INVARIANT=1` (slower). The cache by request hash makes a rerun
+  return the recorded answers; a fresh run on another server is reproducible only up to that.
+- **Strata by the judge's verdict, disagreements first; blind review for estimates.** Correcting the judge needs
+  people's verdicts where the judge is likely wrong and in proportion elsewhere: half proportional, half Neyman with
+  the judge's confidence as the spread, at least 30 a stratum or all it has (Fisch et al. 2024's stratified PPI;
+  the floor follows the usual rule for a stratum's variance estimate). Reviewing in check mode anchors people on the
+  verdicts shown, so check mode is triage and blind mode measures.
+- **PPI++ per stratum, with lambda per stratum** (Angelopoulos, Duchi and Zrnic 2023), held to [0, 1]; intervals by
+  a cluster bootstrap (titles: errors of one book are not independent) beside the design-based normal interval.
+  `ppi_py` is not a dependency; the estimate is checked by hand-computed examples and a coverage simulation in the
+  tests.
+- **Agreement with Gwet's AC1 beside Cohen's kappa.** Kappa falls where one verdict is rare however often the
+  annotators agree; AC1's chance term does not. Krippendorff's alpha takes any number of annotators and missing
+  verdicts.
+- **Formats.** One record for models' and people's verdicts (the data model's annotator kinds), with the semantic
+  value and the order shown; W3C Web Annotation for interchange, Label Studio as the editor most annotation teams
+  run, Argilla as a lossy export (one suggestion per question).
+- **Planned, not built: controls.** Items with a known answer planted in a judge's run (a modernized spelling
+  against the print) would measure its fluency bias directly; the format has room for them (`meta`), the sampling
+  does not yet treat them apart.
+
 ## Handover: HF Jobs fixes for Nemotron 3.5 Parse and Granite Docling (2026-12-16)
 
 - **Branch `nemotron-jobs`**: released as 0.17.4 (merged into `main`, tagged). `nemotron-3.5-parse`'s adapter
