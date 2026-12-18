@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: ocr-decision-0.8b-truth
+step: tagging
+model:
+  id: ocr-decision-0.8b
+  revision: 2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7
+engine: tagging.decision.v1
+options:
+  schemes:
+  - blank
+  - has_table
+  - has_equation
+  - has_figure
+  - extra
+  - omission
+  questions:
+    blank:
+      ask: "Is there printed text on this page?"
+      means: "no"
+      text: false
+    has_table:
+      ask: "The page contains a table."
+      means: "yes"
+      text: false
+    has_equation:
+      ask: "The page contains mathematical or chemical equations."
+      means: "yes"
+      text: false
+    has_figure:
+      ask: "The page contains a figure, illustration or photograph."
+      means: "yes"
+      text: false
+    extra:
+      ask: "Does this transcription contain text that is not printed on the page?"
+      means: "yes"
+      text: true
+    omission:
+      ask: "Is a block of printed text on this page missing from the transcription?"
+      means: "yes"
+      text: true
+  temperature: 2.5
+  threshold: 0.5
+  api: systemone
+  max_side: 1024
+  jpeg_quality: 90
+  text_limit: 12000
+  top_logprobs: 20
+capabilities:
+  unit: page
+  produces:
+  - tags
+provenance:
+  derived_from:
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:README.md
+  - davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7:calibration.json
+  created: 2026-12-18
+support: experimental

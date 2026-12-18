@@ -133,6 +133,11 @@ one subject each and link to the page that explains it.
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
 | **split** | A named share of a ground truth's items (`test`, `train`). Every page of an item is in the same split. |
 | **export** | A ground truth and a run written as another project's benchmark files (`linecaster ground-truth export omnidocbench`). |
+| **truth check** | One declared test of a ground-truth page for a defect of the ground truth: a transcription of another page, one that covers only part of the page, one whose structure differs from the page's, markup left in the text. Its bounds on the page's signals, its action and its reason are data in a check set. |
+| **check set** | A catalog entry, or a downstream project's file of the same format, that declares truth checks (`checks/<id>.yaml`). It is recorded by its hash with every finding. |
+| **signal** | One number about a ground-truth page that a truth check reads: a decision tagger's probability of yes, a count of what the ground truth records, a comparison with a reference transcription, a pattern's matches, the page's place in its item. |
+| **reference transcription** | Another transcription of the same page that a truth check compares the ground truth with, such as the OCR delivered with the page (`ocr_original`). |
+| **finding** | A page a truth check found: the check, the kind of defect, the action (`review` or `exclude`), the reason, the score and the check's hash. A finding changes nothing in the ground truth. |
 
 ## Running at scale
 

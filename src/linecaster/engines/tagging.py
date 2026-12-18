@@ -92,6 +92,12 @@ answer.
   ``json``, which every classification names): per scheme the probability of yes (``yes``), the two
   log-probabilities, the letter the model wrote and the question asked. A page whose answer has not both letters
   among the server's top log-probabilities is undecided for that scheme: nothing is recorded.
+* *The decision API* (``api: systemone``): a server that answers decision questions itself (flide's
+  ``/v1/systemone``) is sent the page once per state, the page alone for the questions about the page and the page
+  with its text for the questions about a transcription, all of a state's questions in one request (yes/no
+  questions, type ``noul``); its answer is the probability of yes, calibrated by the server with the model's own
+  calibration (``temperature`` and ``top_logprobs`` are then not used and not recorded). One page per request still
+  holds: a request carries the questions about one page.
 
 Import-light, like the data model: the catalog (vocabularies, presets) is read when the engine loads.
 """
@@ -133,9 +139,11 @@ NO_ANSWERS = ("cannot_tell", "not_here")
 SETTLE_RULES = ("first_with_referee", "majority", "first")
 
 
-def post_chat(who: str, base_url: str, api_key_env: str | None, body: dict, timeout: float, retries: int) -> dict:
-    """``body`` to an OpenAI-compatible server's ``/chat/completions`` (``base_url``: its ``.../v1``); a failure sent
-    again ``retries`` times (after 1, 2, 4 ... seconds), then a ``ServerError`` naming ``who`` asked."""
+def post_chat(who: str, base_url: str, api_key_env: str | None, body: dict, timeout: float, retries: int,
+              path: str = "/chat/completions") -> dict:
+    """``body`` to an OpenAI-compatible server's ``/chat/completions`` (``base_url``: its ``.../v1``; another route of
+    it: ``path``); a failure sent again ``retries`` times (after 1, 2, 4 ... seconds), then a ``ServerError`` naming
+    ``who`` asked."""
     headers = {"Content-Type": "application/json"}
     if api_key_env:
         key = os.environ.get(api_key_env)
@@ -143,7 +151,7 @@ def post_chat(who: str, base_url: str, api_key_env: str | None, body: dict, time
             raise PipelineConfigError(f"{who}: the environment variable {api_key_env} is not set")
         headers["Authorization"] = f"Bearer {key}"
     data = json.dumps(body).encode()
-    url = base_url.rstrip("/") + "/chat/completions"
+    url = base_url.rstrip("/") + path
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, data=data, headers=headers, method="POST")
@@ -1011,6 +1019,16 @@ class DecisionTaggingEngine(RuleEngine):
         temperature: float = Field(2.5, gt=0, description="the calibration temperature of the two letters' "
                                                           "log-probabilities (the model's card's, for yes/no)")
         threshold: float = Field(0.5, gt=0, lt=1, description="a probability of yes at or above it is yes")
+        api: Literal["chat", "systemone"] = Field(
+            "chat", description="how the server is asked: chat, an OpenAI-compatible server's chat completions (one "
+                                "token, its log-probabilities); systemone, a decision server's own route (flide's "
+                                "/v1/systemone: the page's questions in one request, the probability of yes "
+                                "calibrated by the server)")
+        states: Literal["apart", "shared"] = Field(
+            "apart", description="api systemone: apart, the questions about the page asked of the page alone and those "
+                                 "about the transcription with its text (two requests); shared, all in one request "
+                                 "with the text in the state (the page encoded once: faster, but what the page holds "
+                                 "is then asked with its transcription in view)")
         max_side: int = Field(1024, ge=64, description="the page image's longer side at most, in pixels (the "
                                                        "model's training and evaluation resolution)")
         jpeg_quality: int = Field(90, ge=1, le=100, description="the quality of the JPEG the page is sent as")
@@ -1129,6 +1147,33 @@ class DecisionTaggingEngine(RuleEngine):
             return None, seen
         return 1.0 / (1.0 + math.exp(-(top["A"] - top["B"]) / temperature)), seen
 
+    def systemone_body(self, url: str, text: str, schemes: list[str], o) -> dict:
+        """The request for one state of the page (``api: systemone``): the page, with its text where the questions
+        are about a transcription, and the state's yes/no questions."""
+        state = {"page": "<image:1>"}
+        if any(o.questions[s].text for s in schemes) or (o.states == "shared" and text):
+            state["ocr_transcription"] = text[:o.text_limit]
+        return {"state": state, "media": [{"type": "image", "data": url}],
+                "questions": {s: {"type": "noul", "instructions": o.questions[s].ask} for s in schemes}}
+
+    def _systemone(self, url: str, text: str, o) -> list[tuple[dict, tuple[float | None, dict]]]:
+        """Per scheme, the response and the probability of yes, asked by state (``api: systemone``): the questions
+        about the page in one request, those about its transcription in another."""
+        out: dict[str, tuple[dict, tuple[float | None, dict]]] = {}
+        groups = ([list(o.schemes)] if o.states == "shared" else
+                  [[s for s in o.schemes if o.questions[s].text == about_text] for about_text in (False, True)])
+        for schemes in groups:
+            if not schemes:
+                continue
+            response = post_chat(self.engine_id, o.endpoint, o.api_key_env,
+                                 self.systemone_body(url, text, schemes, o), o.timeout, o.retries, path="/systemone")
+            answers = response.get("answers") or {}
+            for i, s in enumerate(schemes):
+                p = (answers.get(s) or {}).get("noul")
+                seen = {"A": None, "B": None, "answer": None}
+                out[s] = (response if i == 0 else {}, (float(p) if isinstance(p, (int, float)) else None, seen))
+        return [out[s] for s in o.schemes]
+
     def __call__(self, image, t: Transcription, page: str | None = None, **options) -> Transcription:
         """Adds the page's classifications; ``image`` is the page image (an RGB array)."""
         o = self.configured(options)
@@ -1140,22 +1185,30 @@ class DecisionTaggingEngine(RuleEngine):
         settings = o.model_dump(mode="json", exclude=set(self.OPERATIONAL))
         settings["questions"] = {s: settings["questions"][s] for s in o.schemes}
         settings["vocabularies"] = {s: self._vocabularies[s] for s in o.schemes}
+        if o.api == "systemone":                                 # the server calibrates; no log-probabilities
+            for key in ("temperature", "top_logprobs"):
+                settings.pop(key, None)
+        else:
+            settings.pop("states", None)
         a = t.add_annotator(Annotator(kind="model", step=self.step, name=name, engine=self.engine_id,
                                       revision=revision, settings=settings))
         url = self._image(image, o)
         text = t.text if any(o.questions[s].text for s in o.schemes) else ""
 
-        def ask(scheme):
-            q = o.questions[scheme]
-            response = post_chat(self.engine_id, o.endpoint, o.api_key_env, self.body(name, url, q, text, o),
-                                 o.timeout, o.retries)
-            return response, self.probability(response, o.temperature)
-
-        if o.concurrency > 1 and len(o.schemes) > 1:
-            with ThreadPoolExecutor(max_workers=o.concurrency) as pool:
-                results = list(pool.map(ask, o.schemes))
+        if o.api == "systemone":
+            results = self._systemone(url, text, o)
         else:
-            results = [ask(s) for s in o.schemes]
+            def ask(scheme):
+                q = o.questions[scheme]
+                response = post_chat(self.engine_id, o.endpoint, o.api_key_env, self.body(name, url, q, text, o),
+                                     o.timeout, o.retries)
+                return response, self.probability(response, o.temperature)
+
+            if o.concurrency > 1 and len(o.schemes) > 1:
+                with ThreadPoolExecutor(max_workers=o.concurrency) as pool:
+                    results = list(pool.map(ask, o.schemes))
+            else:
+                results = [ask(s) for s in o.schemes]
         tally = _Tally()
         tokens = {"prompt_tokens": 0, "completion_tokens": 0}
         evidence, decided = {}, []
@@ -1164,7 +1217,8 @@ class DecisionTaggingEngine(RuleEngine):
             for key in tokens:
                 if isinstance((response.get("usage") or {}).get(key), int):
                     tokens[key] += response["usage"][key]
-            entry = {"question": q.ask, "A": seen["A"], "B": seen["B"], "answer": seen["answer"]}
+            entry = {"question": q.ask, **({"A": seen["A"], "B": seen["B"], "answer": seen["answer"]}
+                                           if o.api == "chat" else {})}
             if p is None:
                 tally.skip(scheme)
                 evidence[scheme] = entry

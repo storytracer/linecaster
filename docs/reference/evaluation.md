@@ -715,6 +715,56 @@ In total also the pages whose texts are the same (whitespace aside: `duplicates`
 (below). The text report names at most ten pages of each problem; `--json` writes everything
 (`linecaster.truth-check/1`). A check changes nothing: what it finds is fixed in the source or its import.
 
+## Truth checks (`linecaster ground-truth check --checks`)
+
+    linecaster ground-truth check TRUTH --checks ID|FILE.yaml [--reference NAME] [--findings OUT.parquet]
+        [--signals OUT.parquet] [--transcription ground_truth] [--ids FILE]
+
+A ground truth made by people can be wrong where no scorer sees it: the transcription of a neighbouring page, a page
+whose transcription covers only part of what is printed (an article transcribed alone, text inside a picture left
+in the picture), a table or formula on one side only, a template the import did not expand. The **truth checks**
+of a **check set** ([catalog](catalog.md#check-set-checksidyaml)) find such pages
+(`linecaster.evaluation.checks`). They run in two stages:
+
+1. **The model stage** (a pipeline): the `Tagger` with a decision tagger's preset on the ground truth's
+   transcription, such as `ocr-decision-0.8b-truth` (`Tagger("ocr-decision-0.8b-truth", transcription="ground_truth",
+   options={"endpoint": ...})`), which records the decision model's classifications and, in its raw output, each
+   probability of yes. The ground truth's text is not changed: the tags are a model's annotations beside the
+   people's.
+2. **The checks** (this command, no model): each page's **signals** computed once, and every check's bounds tested
+   on them.
+
+| Signal | Is |
+|---|---|
+| `model.<scheme>` | the decision tagger's probability of yes for the scheme (the raw output of the last annotator of the set's `tagger.engine`, at its `revision` if the set names one) |
+| `truth.words`, `truth.characters` | the ground truth's text (`Transcription.text`): its words (below) and characters |
+| `truth.pictures`, `truth.tables` | picture and chart regions a rendering shows; tables with cells |
+| `truth.data_tables`, `truth.formulas`, `truth.picture_only`, `truth.blank` | as the [page profile](#the-page-profile) counts them (the last two 1 or 0) |
+| `reference.words`, `reference.shared` | the reference transcription's words; the words both share (multisets) |
+| `reference.coverage`, `reference.precision` | shared over the reference's words; shared over the ground truth's words |
+| `reference.missing`, `reference.missing_real` | the reference's words the ground truth lacks; those of them that match the set's `real_word` |
+| `pattern.<name>` | the matches of the set's pattern in the ground truth's text outside its formulas (`$LaTeX$`, whose braces are not markup) |
+| `removed.<name>` | the matches of the set's pattern in the text of the lines a rendering leaves out (what the source's conventions removed) |
+| `item.first`, `item.last`, `item.edge` | the page is the first, the last, either of its item's ground-truth pages by sequence (1 or 0) |
+
+Words are maximal runs of letters and digits (Unicode), casefolded; the ground truth's outside HTML tags and LaTeX
+commands (the markup its text writes for tables and formulas; their cells' and symbols' letters and digits stay
+words), the reference's all of them. The reference is another reading of the same
+page, the check set's `reference` (`--reference` names another): the OCR delivered with the page reads a page it
+transcribed well with most of the ground truth's words, so a block of its words missing from the ground truth is
+text the ground truth lacks, and a ground truth that shares few of its words is likely of another page. An item's
+extent is that of the pages read (all of them, also with `--ids`); `run_checks(..., item_extents=)` takes another.
+
+A page lacking a signal a check names (no tagger's answer, no reference) is not checked by it and counted as
+unchecked. A check whose bounds all hold gives a **finding**: the page and its item, the check, what it finds
+(`non_corresponding`, `partial`, `structure`, `markup`), the action (`review`: flag for a person; `exclude`: leave
+out of what is built on the ground truth), the reason, the score (the check's `score` signal) and the check's hash.
+The command prints, per check, the pages checked, unchecked and found, and the pages found by any check; with
+`--findings` it writes them, one row each (`linecaster.truth-findings/1`), with `--signals` every page's signals
+(`linecaster.truth-signals/1`), for setting thresholds. Both files' metadata name the check set, its hash, each
+check's hash and the linecaster that wrote them. A check changes nothing: a downstream project decides what its
+findings do, by the actions of its own check set.
+
 ## Benchmark definitions from the data (`linecaster benchmark init`)
 
     linecaster benchmark init TRUTH OUT.yaml (--scoring RECIPE | --scorer ID ...) [--id ID]

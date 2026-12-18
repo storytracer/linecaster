@@ -21,9 +21,9 @@ src/linecaster/catalog/schemas/<kind>.json        # generated from the Pydantic 
 
 ## What the catalog holds
 
-The catalog and its docs are organized by eleven kinds: engines and pipelines (code, by versioned id) and
-nine kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
-vocabularies, scorers; a YAML file each). The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
+The catalog and its docs are organized by twelve kinds: engines and pipelines (code, by versioned id) and
+ten kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
+vocabularies, scorers, check sets; a YAML file each), besides the toolchains. The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
 format, id rule, index table and prose rule), so loading, the index and the checks of prose are the same for all.
 
 | Kind | Is | Named | Lives in |
@@ -39,6 +39,7 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | strategy | a transcription strategy: normalizations in order, to write texts or to compare them (a lane) | slug: `latin-historic`, `alnum` | `strategies/<id>.yaml` |
 | vocabulary | what the values of one classification scheme mean: each value's definition, what counts and what does not | the scheme: `role`, `degraded` | `vocabularies/<scheme>.yaml` |
 | scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | slug: `cer`, `teds-structure` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
+| check set | [truth checks](evaluation.md#truth-checks-linecaster-ground-truth-check-checks) of a ground truth's pages: each a test on the page's signals, the kind of defect it finds and the action for a page it finds | slug, what it reads: `ocr-decision-0.8b-reference` | `checks/<id>.yaml` |
 
 Besides these: the **index** (`catalog.index`: every entry's hash) and the **run record** (`OUT/run.yaml`, and per
 page each `Annotator` of the page record: what a run resolved).
@@ -239,6 +240,23 @@ to the definition. The catalog ships the vocabularies of `role` (every content r
 each defines a scheme of the data model and that `role`, `status` and the property schemes list exactly its values
 ([data model](data-model.md#classifications)). The content roles' PAGE-XML types, region labels and default layers
 stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows them.
+
+### Check set (`checks/<id>.yaml`)
+
+| Field | Meaning |
+|---|---|
+| `id`, `description` | its id and file name; what the checks look for, in a sentence |
+| `tagger` | whose answers the `model.*` signals are: the tagging engine (`tagging.decision.v1`) and, optionally, the model revision its annotator must record |
+| `reference` | the transcription the `reference.*` signals compare the ground truth with (default `ocr_original`) |
+| `real_word` | a regular expression: the reference's missing words that match it in full are `reference.missing_real` |
+| `patterns` | name -> a regular expression; its matches in the ground truth's text are the signal `pattern.<name>`, in the text of the lines a rendering leaves out `removed.<name>` |
+| `checks` | the truth checks, in order, each: `id`; `finds` (`non_corresponding`, `partial`, `structure`, `markup`); `when` (signal -> bounds `min`, `above`, `max`, `below`, all of which must hold); `score` (the signal reported, default the first of `when`); `action` (`review` or `exclude`); `reason` (one sentence a reviewer reads); `why` (not functional) |
+| `provenance` | where the checks come from |
+
+The hash of a check set is that of everything but `description`, the checks' `why` and `provenance`; each check also
+has a hash of its own (the check and the settings its signals depend on), which every finding names. A check set
+outside the catalog (a downstream project's, with its own thresholds and actions) is the same file, validated and
+hashed the same way. The catalog's check sets flag for review only: what a dataset excludes is its own policy.
 
 ### Toolchain (`toolchains/<id>.yaml`)
 
@@ -579,7 +597,8 @@ output that holds the evidence.
   presets, revisions and sampling (never a server's address or key), the rules and each vocabulary's hash. The
   catalog ships no preset of it: which models make a panel, and in which order, is for a review of their answers to
   decide.
-- `tagging.decision.v1` (`DecisionTaggingEngine`, presets `ocr-decision-0.8b` and `ocr-decision-0.8b-check`): a
+- `tagging.decision.v1` (`DecisionTaggingEngine`, presets `ocr-decision-0.8b`, `ocr-decision-0.8b-check` and
+  `ocr-decision-0.8b-truth`): a
   decision model behind an OpenAI-compatible chat server, annotator kind `model`. A decision model chooses between
   listed options in one token: each scheme's question (the preset's `questions`, worded as the model's card words
   them) is put to it with the page image, and for a question about a transcription with the page's text, and the
@@ -589,7 +608,11 @@ output that holds the evidence.
   every scheme's probability of yes, the two log-probabilities and the question. `ocr-decision-0.8b` asks about
   the page before anything reads it (`blank`, `has_table`, `has_equation`), `ocr-decision-0.8b-check` about a
   transcription of it (`extra`, `omission`, `loop`). The engine is the server's client (`endpoint`, operational);
-  the run starts the server itself (vLLM serves the model as it is).
+  the run starts the server itself (vLLM serves the model as it is). With `api: systemone` it asks a decision
+  server's own route instead (flide's `/v1/systemone`): the questions about the page in one request with the page
+  alone, those about the transcription in another with its text (`states: shared`: all in one request, with the
+  text), and the probability of yes as the server calibrates it. `ocr-decision-0.8b-truth` asks a ground truth's page both kinds (`blank`, `has_table`,
+  `has_equation`, `has_figure`; `extra`, `omission`) for the truth checks.
 
 ### Scripts and dispatch
 

@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Bounds": {
+      "additionalProperties": false,
+      "description": "Bounds on one signal; every bound given must hold.",
+      "properties": {
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the signal is at least this",
+          "title": "Min"
+        },
+        "above": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the signal is greater than this",
+          "title": "Above"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the signal is at most this",
+          "title": "Max"
+        },
+        "below": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the signal is less than this",
+          "title": "Below"
+        }
+      },
+      "title": "Bounds",
+      "type": "object"
+    },
+    "Check": {
+      "additionalProperties": false,
+      "description": "One truth check: a page is found when every bound of ``when`` holds for its signals.",
+      "properties": {
+        "id": {
+          "description": "the check's name, unique in its set (lowercase, digits, '.', '-' and '_')",
+          "title": "Id",
+          "type": "string"
+        },
+        "finds": {
+          "description": "the kind of defect: non_corresponding (the transcription is of another page or holds text not on it), partial (it covers only part of the page), structure (its structure disagrees with the page's: a table, formula or figure on one side only), markup (the source's markup left in the text)",
+          "enum": [
+            "non_corresponding",
+            "partial",
+            "structure",
+            "markup"
+          ],
+          "title": "Finds",
+          "type": "string"
+        },
+        "when": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Bounds"
+          },
+          "description": "signal -> its bounds; all must hold. A page without one of the signals is not checked",
+          "minProperties": 1,
+          "title": "When",
+          "type": "object"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the signal reported as the finding's score (default: the first of when)",
+          "title": "Score"
+        },
+        "action": {
+          "description": "what a page found gets: review (flagged for a person), exclude (left out of what is built on the ground truth)",
+          "enum": [
+            "review",
+            "exclude"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "reason": {
+          "description": "what a finding means, as one sentence a reviewer reads",
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "why the check and its thresholds are as they are (not functional)",
+          "title": "Why"
+        }
+      },
+      "required": [
+        "id",
+        "finds",
+        "when",
+        "action",
+        "reason"
+      ],
+      "title": "Check",
+      "type": "object"
+    },
+    "Tagger": {
+      "additionalProperties": false,
+      "description": "Whose answers the ``model.*`` signals are.",
+      "properties": {
+        "engine": {
+          "default": "tagging.decision.v1",
+          "description": "the tagging engine whose raw output holds the probabilities of yes (by scheme)",
+          "title": "Engine",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the model's revision the annotator must record; none: any",
+          "title": "Revision"
+        }
+      },
+      "title": "Tagger",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A check set. Its functional content (hashed in ``catalog.index`` and recorded with every finding) is\neverything but ``description``, the checks' ``why`` and ``provenance``.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.check-set",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "description": "the check set's id, also its file's name",
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "description": "what the checks look for, in a sentence (not functional)",
+      "title": "Description",
+      "type": "string"
+    },
+    "tagger": {
+      "$ref": "#/$defs/Tagger",
+      "description": "whose answers the model.* signals are"
+    },
+    "reference": {
+      "default": "ocr_original",
+      "description": "the transcription of the page the reference.* signals compare the ground truth with (another reading of the page, such as the OCR delivered with it)",
+      "title": "Reference",
+      "type": "string"
+    },
+    "real_word": {
+      "default": "[^\\W\\d_]{3,}",
+      "description": "reference.missing_real counts the reference's words that match this expression in full (a word, not noise read from a picture)",
+      "title": "Real Word",
+      "type": "string"
+    },
+    "patterns": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "name -> a regular expression whose matches in the ground truth's text are the signal pattern.<name>, in the text of the lines it leaves out removed.<name>",
+      "title": "Patterns",
+      "type": "object"
+    },
+    "checks": {
+      "description": "the checks, in the order they are reported",
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "minItems": 1,
+      "title": "Checks",
+      "type": "array"
+    },
+    "provenance": {
+      "description": "where the checks come from (not functional)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Provenance",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "description",
+    "checks"
+  ],
+  "title": "CheckSetDoc",
+  "type": "object"
+}

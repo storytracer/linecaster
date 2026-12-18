@@ -266,6 +266,7 @@ in the same scheme (the layout model and the hierarchy rules); none overwrites a
 | `blank` | a property of a page, `yes` or `no`: there is no printed text on it | a decision model |
 | `has_table` | a property of a page, `yes` or `no`: it contains a table | a decision model |
 | `has_equation` | a property of a page, `yes` or `no`: it contains mathematical or chemical equations | a decision model |
+| `has_figure` | a property of a page, `yes` or `no`: it contains a figure, an illustration or a photograph | a decision model |
 | `extra` | a property of a page's transcription, `yes` or `no`: it contains text that is not printed on the page | a decision model |
 | `omission` | a property of a page's transcription, `yes` or `no`: a block of the page's printed text is missing from it | a decision model |
 | `loop` | a property of a page's transcription, `yes` or `no`: it is stuck in a loop, repeating a pattern | a decision model |
@@ -289,8 +290,8 @@ their answers share: a model tagger's questions are generated from them.
 **Property schemes** (`linecaster.data.PROPERTIES`: [`degraded`](../catalog/vocabularies/degraded.md),
 [`tiny`](../catalog/vocabularies/tiny.md), [`rotated`](../catalog/vocabularies/rotated.md),
 [`multi_column`](../catalog/vocabularies/multi_column.md), [`form`](../catalog/vocabularies/form.md); of a page
-[`blank`](../catalog/vocabularies/blank.md), [`has_table`](../catalog/vocabularies/has_table.md) and
-[`has_equation`](../catalog/vocabularies/has_equation.md), of a page's transcription
+[`blank`](../catalog/vocabularies/blank.md), [`has_table`](../catalog/vocabularies/has_table.md),
+[`has_equation`](../catalog/vocabularies/has_equation.md) and [`has_figure`](../catalog/vocabularies/has_figure.md), of a page's transcription
 [`extra`](../catalog/vocabularies/extra.md), [`omission`](../catalog/vocabularies/omission.md) and
 [`loop`](../catalog/vocabularies/loop.md)) say what
 content is like, as `yes` or `no` (`Transcription.classify` refuses another value); a vocabulary's `answers` name the

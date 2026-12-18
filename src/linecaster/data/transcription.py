@@ -296,7 +296,7 @@ class Formula(Annotation):
 #: each defined by its vocabulary in the catalog (``vocabularies/<scheme>.yaml``)
 PROPERTIES = ("degraded", "tiny", "rotated", "multi_column", "form",
               # of a page: what it holds, and what a transcription of it does (a decision model's questions)
-              "blank", "has_table", "has_equation", "extra", "omission", "loop")
+              "blank", "has_table", "has_equation", "has_figure", "extra", "omission", "loop")
 #: classification schemes
 #: the schemes of judgment tasks (``linecaster.catalog.judgment``): verdicts about texts against their page
 JUDGMENT_SCHEMES = ("difference", "block_difference", "preference", "error_attribution", "truth_check")

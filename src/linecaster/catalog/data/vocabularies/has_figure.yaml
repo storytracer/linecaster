@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: has_figure
+description: Whether the page contains a figure, an illustration or a photograph.
+targets:
+- page
+values:
+  yes:
+    definition: The page contains a figure, an illustration or a photograph.
+    counts:
+    - an engraving, a drawing or a photograph
+    - a map, a chart or a diagram
+    - a figure that takes only part of the page
+  no:
+    definition: The page contains no figure, illustration or photograph.
+    does_not_count:
+    - a printer's ornament, a rule or a decorated initial
+answers:
+  yes: has_figure
+  no: not_has_figure
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: one of the layout questions its card evaluates
+  (has_figure)'

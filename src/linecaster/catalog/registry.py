@@ -2,7 +2,7 @@
 
 A catalog directory holds ``models/<id>/model.yaml`` (+ ``upstream/<revision>/``), ``presets/<step>/<id>.yaml``,
 ``recipes/<id>.yaml``, ``policies/<id>.yaml``, ``conventions/<format>/<id>.yaml``, ``normalizations/<id>.yaml``,
-``strategies/<id>.yaml``, ``vocabularies/<scheme>.yaml`` and ``catalog.index`` (no evidence
+``strategies/<id>.yaml``, ``vocabularies/<scheme>.yaml``, ``checks/<id>.yaml`` and ``catalog.index`` (no evidence
 records: an evaluation keeps those); a model, preset or recipe may have its prose in a Markdown file next to it
 (``model.md``, ``<id>.md``), which only the docs read.
 
@@ -38,6 +38,7 @@ from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, P
                                        StrategyDoc, ToolchainDoc, schema_file)
 from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
+from linecaster.catalog.checks import CheckSetDoc
 
 CORE = Path(__file__).resolve().parent / "data"
 #: the rendering policy a block renders with unless it is given another
@@ -176,6 +177,7 @@ KINDS: tuple[EntryKind, ...] = (
     EntryKind("toolchain", "toolchains/*.yaml", ToolchainDoc, lambda path: path.stem, None, "toolchains",
               lambda doc: True),
     EntryKind("scorer", "scorers/*.yaml", ScorerDoc, lambda path: path.stem, None, "scorers", lambda doc: True),
+    EntryKind("check set", "checks/*.yaml", CheckSetDoc, lambda path: path.stem, None, "checks"),
 )
 KIND = {k.name: k for k in KINDS}
 #: the headings every conventions entry's prose has
@@ -384,6 +386,17 @@ class Catalog:
         content = doc.functional()
         content["scheme"] = {"id": doc.scheme, "sha256": self.vocabulary_sha256(doc.scheme)}
         return Resolved(tid, content, canonical_sha256(content))
+
+    @property
+    def check_sets(self) -> dict[str, tuple[Directory, CheckSetDoc]]:
+        return self.index["check set"]
+
+    def check_set(self, cid: str) -> CheckSetDoc:
+        """The check set ``cid`` (``checks/<id>.yaml``): truth checks of a ground truth
+        (``linecaster.evaluation.checks``)."""
+        if cid not in self.check_sets:
+            raise CatalogError(f"unknown check set {cid!r}; known: {', '.join(sorted(self.check_sets)) or 'none'}")
+        return self.check_sets[cid][1]
 
     def vocabulary_sha256(self, scheme: str) -> str:
         """The hash of vocabulary ``scheme``'s functional content (``VocabularyDoc.functional``), as the index lists
@@ -605,7 +618,7 @@ class Catalog:
                     table[eid] = self.scorer(eid).sha256
                 elif kind.name == "judgment":
                     table[eid] = self.judgment(eid).sha256
-                elif kind.name in ("vocabulary", "toolchain"):
+                elif kind.name in ("vocabulary", "toolchain", "check set"):
                     table[eid] = canonical_sha256(doc.functional())
                 else:
                     table[eid] = canonical_sha256(self.conventions_functional(doc))

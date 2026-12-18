@@ -1,0 +1,187 @@
+# yaml-language-server: $schema=../../schemas/check-set.json
+schema: linecaster.check-set
+id: ocr-decision-0.8b-reference
+description: >-
+  Truth checks from ocr-decision-0.8b's answers about a ground truth's page (the preset ocr-decision-0.8b-truth), a
+  comparison with another reading of the page (the OCR delivered with it) and wiki markup left in the text; every
+  check flags for review and none excludes.
+tagger:
+  engine: tagging.decision.v1
+  revision: 2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7
+reference: ocr_original
+real_word: '(?=[^\W\d_]*[aeiouy])[^\W\d_]{3,}'
+patterns:
+  template: '\{\{|\}\}'
+  wiki_link: '\[\[|\]\]'
+  external_link: '\[https?://'
+  html_tag: '</?(?:ref|span|div|small|big|center|br|sup|sub|font|section|noinclude|includeonly)\b[^>]*>'
+  wiki_table: '(?m)\{\||\|\}|^\|-(?!-)'
+  error_message: '(?i)\b(?:lua (?:execution )?error|script error|expression error|template loop detected)'
+checks:
+- id: extra
+  finds: non_corresponding
+  when:
+    model.extra: {min: 0.5}
+  action: review
+  reason: The model sees text in the transcription that is not printed on the page.
+  why: The card's threshold for yes.
+- id: reference-other-text
+  finds: non_corresponding
+  when:
+    truth.words: {min: 20}
+    reference.words: {min: 20}
+    reference.precision: {below: 0.5}
+  score: reference.precision
+  action: review
+  reason: Less than half of the transcription's words are in the page's OCR, as where the transcription is of another
+    page.
+  why: The OCR is a second, independent reading of the page; a transcription of the page shares most of its words with
+    it, even where the OCR is poor, and one of another page shares only the common words.
+- id: omission
+  finds: partial
+  when:
+    model.omission: {min: 0.5}
+  action: review
+  reason: The model sees a block of printed text on the page that the transcription lacks.
+  why: The card's threshold for yes. The card calls omission its weakest check and advises a threshold of one's own;
+    0.5 keeps the flags few.
+- id: reference-text-missing
+  finds: partial
+  when:
+    truth.words: {min: 20}
+    reference.precision: {min: 0.8}
+    reference.missing: {min: 30}
+    reference.coverage: {below: 0.6}
+  score: reference.coverage
+  action: review
+  reason: The page's OCR reads this page well (it holds most of the transcription's words), yet a block of its words is
+    not in the transcription.
+  why: The OCR must hold 80 % of the transcription's words to show that it read the same page; 30 words and 40 % of the
+    OCR's missing make a block, not a running head or noise.
+- id: reference-text-in-picture
+  finds: partial
+  when:
+    truth.words: {below: 20}
+    reference.missing_real: {min: 10}
+    reference.coverage: {below: 0.5}
+  score: reference.coverage
+  action: review
+  reason: The transcription is a few words (a caption, a page number), but the page's OCR reads ten words or more that
+    are not in it, such as text inside a picture.
+  why: Real words only (three letters or more, letters only, with a vowel), so that noise the OCR reads from an
+    engraving does not count.
+- id: reference-page-not-transcribed
+  finds: partial
+  when:
+    truth.words: {below: 10}
+    reference.missing_real: {min: 50}
+  score: reference.missing_real
+  action: review
+  reason: The transcription is a few words, but the page's OCR reads a page of text.
+  why: Fifty real words are a page of text, not the lettering of a picture; text-in-picture finds these pages too,
+    under a reason that does not fit them.
+- id: reference-edge
+  finds: partial
+  when:
+    item.edge: {min: 1}
+    truth.words: {min: 20}
+    reference.coverage: {below: 0.8}
+  score: reference.coverage
+  action: review
+  reason: The first or last transcribed page of the item shares less than 80 % of the OCR's words, as where an excerpt
+    begins or ends mid-page and the neighbouring text is not transcribed.
+- id: table-not-in-truth
+  finds: structure
+  when:
+    model.has_table: {min: 0.5}
+    truth.tables: {max: 0}
+  score: model.has_table
+  action: review
+  reason: The model sees a table on the page; the transcription has none.
+- id: table-not-on-page
+  finds: structure
+  when:
+    model.has_table: {max: 0.25}
+    truth.data_tables: {min: 1}
+  score: model.has_table
+  action: review
+  reason: The transcription has a data table; the model sees none on the page.
+- id: formula-not-in-truth
+  finds: structure
+  when:
+    model.has_equation: {min: 0.5}
+    truth.formulas: {max: 0}
+  score: model.has_equation
+  action: review
+  reason: The model sees mathematical or chemical equations on the page; the transcription has no formula.
+- id: formula-not-on-page
+  finds: structure
+  when:
+    model.has_equation: {max: 0.25}
+    truth.formulas: {min: 1}
+  score: model.has_equation
+  action: review
+  reason: The transcription has a formula; the model sees no equation on the page.
+- id: figure-only-with-text
+  finds: structure
+  when:
+    model.has_figure: {min: 0.5}
+    model.blank: {min: 0.5}
+    truth.words: {min: 20}
+  score: model.blank
+  action: review
+  reason: The model sees a figure and no printed text on the page; the transcription has running text.
+- id: figure-not-in-truth
+  finds: structure
+  when:
+    model.has_figure: {min: 0.5}
+    truth.pictures: {max: 0}
+    truth.words: {below: 20}
+  score: model.has_figure
+  action: review
+  reason: The model sees a figure on a page whose transcription is a few words and marks no picture.
+- id: template-left
+  finds: markup
+  when:
+    pattern.template: {min: 1}
+  action: review
+  reason: The text holds template braces, a template the import did not expand.
+- id: wiki-link-left
+  finds: markup
+  when:
+    pattern.wiki_link: {min: 1}
+  action: review
+  reason: The text holds wiki link brackets.
+- id: external-link-left
+  finds: markup
+  when:
+    pattern.external_link: {min: 1}
+  action: review
+  reason: The text holds an external link in wiki markup.
+- id: wiki-table-left
+  finds: markup
+  when:
+    pattern.wiki_table: {min: 1}
+  action: review
+  reason: The text holds the markup of a wiki table (its start, end or row marks).
+- id: error-message
+  finds: markup
+  when:
+    pattern.error_message: {min: 1}
+  action: review
+  reason: The text holds an error message of the wiki's software instead of the page's text.
+- id: error-message-removed
+  finds: partial
+  when:
+    removed.error_message: {min: 1}
+  action: review
+  reason: An error message of the wiki's software stands where a template's text should be, and the import removed
+    it, so the text it should have shown is missing.
+- id: html-left
+  finds: markup
+  when:
+    pattern.html_tag: {min: 1}
+  action: review
+  reason: The text holds an HTML tag of wiki markup.
+provenance:
+- 'davanstrien/ocr-decision-0.8b@2d11e11b7a7d3c2f3de1f1cd8a025b7b8df6eed7: the threshold 0.5 of its card'

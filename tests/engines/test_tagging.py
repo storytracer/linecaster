@@ -438,3 +438,53 @@ def test_an_answer_without_both_letters_is_undecided_and_the_decision_tagger_con
         DecisionTaggingEngine(schemes=["tiny"], questions={"tiny": {"ask": "Is it small?"}}, model="m").load()
     with pytest.raises(ServerError):
         DecisionTaggingEngine(**_decision_options("http://127.0.0.1:9/v1", retries=0, timeout=2))(image, t)
+
+
+def test_a_decision_server_s_own_route_is_asked_by_state_and_its_probability_recorded():
+    """``api: systemone``: the questions about the page in one request with the page alone, those about the
+    transcription in another with its text; the server's calibrated probability of yes is recorded as it is, and no
+    temperature (the server calibrates)."""
+    from linecaster.catalog.registry import engine_spec
+    from linecaster.engines import DecisionTaggingEngine
+
+    def answer(body):
+        asked = body["questions"]
+        p = {"blank": 0.83, "has_table": 0.2, "has_equation": 0.17, "has_figure": 0.81, "extra": 0.84, "omission": None}
+        return {"answers": {k: {"noul": p[k]} for k in asked if p[k] is not None}}
+
+    image, t = _sample()
+    options = {**engine_spec("ocr-decision-0.8b-truth")[1], "text_limit": 10}
+    assert options["api"] == "systemone"
+    with fake_chat_server(answer, routes=("/v1/systemone",)) as server:
+        out = DecisionTaggingEngine(**options, endpoint=server.url)(image, t)
+        bodies = list(server.requests)
+    assert len(bodies) == 2
+    page, text = bodies
+    assert set(page["questions"]) == {"blank", "has_table", "has_equation", "has_figure"}
+    assert page["state"] == {"page": "<image:1>"} and page["media"][0]["data"].startswith("data:image/jpeg")
+    assert set(text["questions"]) == {"extra", "omission"} and text["state"]["ocr_transcription"] == t.text[:10]
+    assert text["questions"]["extra"] == {"type": "noul", "instructions": options["questions"]["extra"]["ask"]}
+    got = {c.scheme: (c.value, c.confidence) for c in out.classifications if c.target == ""}
+    assert got == {"blank": ("no", 0.83), "has_table": ("no", 0.8), "has_equation": ("no", 0.83),
+                   "has_figure": ("yes", 0.81), "extra": ("yes", 0.84)}       # blank: no to "is there printed text"
+    a = out.annotators[-1]
+    assert "temperature" not in a.settings and a.settings["api"] == "systemone"
+    assert a.measurements["undecided"] == {"omission": 1}
+    evidence = json.loads(out.outputs[-1].content)
+    assert evidence["blank"]["yes"] == pytest.approx(0.17) and evidence["extra"] == {
+        "question": options["questions"]["extra"]["ask"], "yes": 0.84}
+
+
+def test_shared_states_ask_every_question_in_one_request_with_the_text():
+    from linecaster.catalog.registry import engine_spec
+    from linecaster.engines import DecisionTaggingEngine
+
+    image, t = _sample()
+    options = {**engine_spec("ocr-decision-0.8b-truth")[1], "states": "shared"}
+    with fake_chat_server(lambda body: {"answers": {k: {"noul": 0.2} for k in body["questions"]}},
+                          routes=("/v1/systemone",)) as server:
+        out = DecisionTaggingEngine(**options, endpoint=server.url)(image, t)
+        bodies = list(server.requests)
+    assert len(bodies) == 1 and set(bodies[0]["questions"]) == set(options["schemes"])
+    assert bodies[0]["state"]["ocr_transcription"] == t.text[:options["text_limit"]]
+    assert out.annotators[-1].settings["states"] == "shared"

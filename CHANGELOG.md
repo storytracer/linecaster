@@ -59,6 +59,24 @@ the tags; the first is `v0.1.0`.
   W3C Web Annotation, Label Studio and Argilla exports, and imports of the tool's files and Label Studio exports;
   agreement (raw, Cohen's kappa, Gwet's AC1, Krippendorff's alpha, Fleiss' kappa, confusion tables, cluster
   bootstrap); rates people-only and corrected (stratified PPI++), with intervals.
+- **Truth checks**: `linecaster ground-truth check TRUTH --checks ID|FILE.yaml [--reference NAME] [--findings
+  OUT.parquet] [--signals OUT.parquet]` applies a check set to a ground truth's pages and reports what each check
+  found (`linecaster.evaluation.checks`). A check is data: bounds on the page's signals (a decision tagger's
+  probabilities, what the ground truth records, a comparison with a reference transcription such as the delivered
+  OCR, patterns, the page's place in its item), the kind of defect it finds (`non_corresponding`, `partial`,
+  `structure`, `markup`) and an action (`review` or `exclude`). Findings and signals are written as
+  `linecaster.truth-findings/1` and `linecaster.truth-signals/1`, naming the check set and each check by hash.
+- A new kind of catalog entry, the check set (`checks/<id>.yaml`, `linecaster.check-set`), and the check set
+  `ocr-decision-0.8b-reference` (twenty checks, all for review).
+- Preset `ocr-decision-0.8b-truth`: ocr-decision-0.8b's questions about a ground truth's page (`blank`, `has_table`,
+  `has_equation`, `has_figure`; `extra`, `omission` with the transcription), asked of flide.
+- Property scheme `has_figure` (a page holds a figure, an illustration or a photograph), with its vocabulary.
+- `tagging.decision.v1` takes `api: systemone`: a decision server's own route (flide's `/v1/systemone`), the
+  questions about the page in one request and those about the transcription in another, with the probability the
+  server calibrates; with `states: shared`, all of a page's questions in one request with the transcription in the
+  state (faster; what the page holds is then asked with its transcription in view). `chat` (an OpenAI-compatible
+  server) stays the default; existing presets are unchanged.
+- `linecaster.testing.chat.fake_chat_server(routes=...)`: the POST routes the fake server answers.
 
 ### Changed
 

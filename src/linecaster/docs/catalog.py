@@ -24,7 +24,7 @@ STEP_TITLES = {"layout": "🗺️ Layout", "lines": "📏 Lines", "recognition":
 #: the preset sections of the index: one per step, page presets (VLMs reading whole pages) last
 SECTIONS = (*((STEP_TITLES[s], s, False) for s in STEPS), ("🤖 Vision-language models, whole pages", "recognition", True))
 KINDS = ("engines", "models", "presets", "pipelines", "recipes", "policies", "conventions", "normalizations",
-         "strategies", "vocabularies", "judgments", "scorers", "toolchains")
+         "strategies", "vocabularies", "judgments", "scorers", "toolchains", "checks")
 
 
 def preset_path(c: Catalog, pid: str) -> str:
@@ -383,6 +383,31 @@ def _terms(terms: dict, answers: dict | None = None) -> list[str]:
     return out
 
 
+def check_set_page(c: Catalog, cid: str) -> str:
+    """A check set: what it looks for, the settings its signals depend on, and each check with its bounds, its action
+    and its reasons."""
+    from linecaster.catalog.registry import canonical_sha256
+
+    doc = c.check_set(cid)
+    lines = [f"# {cid}", "", f"*Check set · {len(doc.checks)} truth checks · `{canonical_sha256(doc.functional())}`*",
+             "", _md(doc.description), "",
+             f"- Model signals: the answers of `{doc.tagger.engine}`"
+             + (f" at the model revision `{doc.tagger.revision}`" if doc.tagger.revision else "") + ".",
+             f"- Reference signals: against the transcription `{doc.reference}`; a real word matches "
+             f"`{doc.real_word}`.", ""]
+    if doc.patterns:
+        lines += [*_table(("Pattern", "Expression"), [(f"`{k}`", f"`{v}`") for k, v in doc.patterns.items()]), ""]
+    lines += ["## Checks", ""]
+    for ch in doc.checks:
+        bounds = "; ".join(f"`{name}` " + ", ".join(f"{k} {v:g}" for k, v in b.model_dump(exclude_none=True).items())
+                           for name, b in ch.when.items())
+        lines += [f"### `{ch.id}`", "", f"*Finds {ch.finds.replace('_', ' ')} · {ch.action} · score "
+                  f"`{ch.scored_by()}`*", "", f"When: {bounds}.", "", _md(ch.reason), ""]
+        if ch.why:
+            lines += [f"Why: {_md(ch.why)}", ""]
+    return "\n".join(lines)
+
+
 def vocabulary_page(c: Catalog, scheme: str) -> str:
     """A vocabulary: what its scheme classifies, each value's definition, what counts and what does not; the content
     roles' PAGE-XML types, region labels and default layers (``linecaster.data.policy.ROLES``)."""
@@ -481,6 +506,12 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
                   "([judgments](../reference/judgments.md)).", "", *_table(("Task", "Target", "Scheme"), [
                       (f"[`{tid}`](judgments/{tid}.md)", doc.target, f"`{doc.scheme}`")
                       for tid, (_, doc) in sorted(c.judgments.items())])]
+    if c.check_sets:
+        lines += ["## 🔎 Check sets", "", "Truth checks of a ground truth's pages (`linecaster ground-truth check "
+                  "--checks ID`).", "", *_table(("Check set", "Checks", "Finds"), [
+                      (f"[`{cid}`](checks/{cid}.md)", str(len(doc.checks)),
+                       ", ".join(sorted({ch.finds.replace('_', ' ') for ch in doc.checks})))
+                      for cid, (_, doc) in sorted(c.check_sets.items())])]
     if c.normalizations:
         lines += ["## 🔤 Normalizations", "", *_table(("Normalization", "For", "Languages"), [
             (f"[`{nid}`](normalizations/{nid}.md)", ", ".join(doc.use), ", ".join(doc.languages) or "-")
@@ -521,6 +552,8 @@ def pages(c: Catalog, out: str | Path, links: Links | None = None, repo: Path | 
         found[f"scorers/{sid}.md"] = scorer_page(c, sid)
     for tid in c.toolchains:
         found[f"toolchains/{tid}.md"] = toolchain_page(c, tid)
+    for cid in c.check_sets:
+        found[f"checks/{cid}.md"] = check_set_page(c, cid)
     for eid, e in engines.items():
         found[f"engines/{eid}.md"] = engine_page(c, e, out, links)
     for pid, pl in pipelines.items():

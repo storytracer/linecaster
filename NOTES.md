@@ -35,6 +35,33 @@ Measurements, decisions and open questions, newest first.
   against the print) would measure its fluency bias directly; the format has room for them (`meta`), the sampling
   does not yet treat them apart.
 
+## Truth checks: how they fit, and why (2026-12-18; an x86_64 machine with a 20 GB Ada GPU)
+
+Decisions of the design, each with its reason:
+
+- **Two stages, the model's and the checks'.** The decision model runs as a tagger on the ground truth's
+  transcription (the existing `Tagger` and `tagging.decision.v1`, a new preset); its probabilities stay in the page
+  record as raw output. The checks are a function of page records only, run by a noun's action, without a model.
+  Thresholds then change without asking the model again, and the model's answers are evidence beside the people's
+  text, never an edit of it.
+- **Every check is bounds on named signals, as data.** One shape covers the model's checks, the rules against a
+  reference transcription, the comparison of the model's view of the page with the structure the ground truth
+  records, and markup patterns; a downstream project writes its own policy (other thresholds, `exclude` where it
+  decides so) as a file of the same format, recorded by hash like the catalog's. The catalog's check set flags for
+  review only: what a dataset counts as its ground truth is that project's choice.
+- **The rules against the reference are generic.** They name no source: words of the ground truth against words of
+  another reading of the page (the delivered OCR), a page at the edge of its item's ground truth. A source's
+  conventions would go into a conventions entry; none was needed.
+- **The decision server's own route** (`api: systemone`): flide is the server the model's card recommends and
+  calibrates the probability itself; a request still carries one page. The questions about the page are asked of
+  the page alone, so that what a page holds (a table, a figure) is not judged from its transcription.
+- **An extension of `ground-truth check`, not a new verb.** Checking a ground truth is what that command does; the
+  checks read page records and write a report and files, as `ground-truth profile` does. The model stage is a
+  pipeline with the `Tagger`; the `transcribe` template has no tagging slot yet, so it runs through the Python API.
+- **Not yet validated**: an OpenAI-compatible server for `ocr-decision-0.8b-truth` (`api: chat`), and the aarch64
+  machine. On the x86_64 machine, the stage's probabilities for `extra` and `omission` match those of the model
+  card's own client code against the same server within 0.02 on 1,891 pages of a public wiki's ground truth.
+
 ## Handover: HF Jobs fixes for Nemotron 3.5 Parse and Granite Docling (2026-12-16)
 
 - **Branch `nemotron-jobs`**: released as 0.17.4 (merged into `main`, tagged). `nemotron-3.5-parse`'s adapter
