@@ -26,8 +26,8 @@ the tags; the first is `v0.1.0`.
 - Judgments ([judgments](docs/reference/judgments.md)): judgment tasks as catalog entries (`judgments/<id>.yaml`,
   `linecaster.judgment`: target `page`, `region`, `line`, `text`, `pair` or `difference`, a scheme, views, a rubric,
   an order for two sides), answered by a judge and by people in one format. New vocabularies `difference`,
-  `block_difference`, `preference` and `error_attribution`, and tasks `transcription-difference`,
-  `transcription-block-difference`, `output-preference` and `error-attribution`. Vocabularies take the targets `text`, `pair` and `difference` and a `mirror` (the value each
+  `block_difference`, `preference`, `error_attribution` and `truth_check`, and tasks `transcription-difference`,
+  `transcription-block-difference`, `output-preference`, `error-attribution` and `ground-truth-check`. Vocabularies take the targets `text`, `pair` and `difference` and a `mirror` (the value each
   becomes when A and B change places).
 - The judge engine `tagging.judge.v1` and its presets `gemma-4-12b-qat-judge` and `qwen3-vl-8b-judge` (models
   `gemma-4-12b-it-qat-w4a16` and `qwen3-vl-8b-instruct` pinned): a question generated from the task and its

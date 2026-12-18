@@ -48,7 +48,8 @@ The catalog has three tasks: `transcription-difference` (scheme `difference`: `a
 `output-preference` (scheme `preference`: `a_better`, `b_better`, `equal`, `both_bad`) and `error-attribution`
 (scheme `error_attribution`: `ocr_error`, `truth_error`, `convention`; a difference between a page's ground truth and
 an output, shown in a fixed order under the names `ground truth` and `output`, since the verdicts name the sides'
-roles). A new task is a new entry, not new code.
+roles) and `ground-truth-check` (scheme `truth_check`: `truth_ok`, `truth_partial`, `truth_wrong_other`; target `text`, a page's
+ground truth against its scan, for setting defective pages aside). A new task is a new entry, not new code.
 
 ## Items and verdicts
 

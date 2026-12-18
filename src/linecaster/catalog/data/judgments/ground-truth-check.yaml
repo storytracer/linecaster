@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../schemas/judgment.json
+schema: linecaster.judgment
+id: ground-truth-check
+description: Whether a page's ground truth is a transcription of that page, against its scan.
+target: text
+scheme: truth_check
+views:
+- page
+- texts
+rubric:
+- The scan decides; compare the ground truth's blocks with the page's blocks, top to bottom, before its words.
+- A few wrong words are truth_ok; this check is about whole blocks, not letters.
+- If the ground truth both lacks a block and holds text the page does not have, answer truth_wrong_other.
+- Answer cannot_tell if the scan is unreadable or does not show a whole page.
+provenance:
+  created: 2026-12-18
