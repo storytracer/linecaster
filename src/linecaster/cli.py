@@ -981,7 +981,7 @@ def _report(a) -> None:
         raise ValueError("give scored folders or --measures")
     measure_rows, meta = R.read_measures(measures_file)
     known = [m["name"] for m in meta["measures"]]
-    unknown = [m for m in a.measure + a.pairs if m not in known]
+    unknown = [m for m in a.measure + a.pairs if m.removesuffix(R.PAGE_MEAN) not in known]
     if unknown:
         raise ValueError(f"no measure {', '.join(unknown)}; the table has {', '.join(known)}")
     pages: dict[str, dict] = {}
