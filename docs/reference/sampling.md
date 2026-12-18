@@ -6,7 +6,7 @@ option `--sample` is something else: it picks the pages one run reads ([running]
 
     linecaster sample draw DESIGN POPULATION OUT [--total T]
     linecaster sample estimate OUT VALUES --numerator COL [--denominator COL] [--by COL]
-        [--target population|stratum:<name>|set:<name> ...] [--weights design|none] [--via SET]
+        [--target population|stratum:<name>|set:<name> ...] [--weights design|none|strata] [--via SET]
         [--resample clusters|pages] [--seed S] [--resamples B] [--level L] [--json]
 
 `draw` applies a sampling design (`DESIGN`, YAML) to a population table (`POPULATION`, Parquet or CSV, one row per
@@ -198,6 +198,13 @@ weights**:
   over its measured pages in the set. The rate speaks for the target's pages.
 - **`--weights none`**: the pages are pooled as drawn. The rate describes the sample's make-up: with a
   cluster limit, a collection in which no cluster has more pages than the limit, not the collection itself.
+- **`--weights strata`** (targets `population` and `stratum:<name>`): each stratum is estimated by itself and the
+  strata are summed. A stratum the draw took whole (a census) counts each page once and has no sampling error. A
+  sampled stratum is drawn by the last set whose strata hold it; where that set's other strata are all censuses,
+  its pages are post-stratified by the set's weighting cells (a page stands for the stratum's pages in its cell's
+  frame, the census strata's pages left out, over the stratum's measured pages in the cell), otherwise it is
+  `stratum:<name>` with design weights. Only the sampled strata are resampled. A design with a census of each rare
+  feature and one sampled set over all strata reads this way.
 
 Each estimate carries a sentence (`speaks_for`) that names the pages it is about, the exclusions and the weights.
 Weights are taken again over the pages measured, cell by cell: a page without a value leaves the other pages of its
@@ -212,3 +219,94 @@ the collection's titles were themselves a sample of titles, and gives wider inte
 census cell and the pages of earlier sets are not drawn: they hold no sampling error, given what was taken before.
 The weights are taken again in every resample. A cell's draws depend only on the seed, the set and the cell's name,
 so every system measured on one record gets the same resamples.
+
+## Reports
+
+`linecaster sample report RECORD SCORES... --out OUT` reads scored runs on a drawn sample (each `SYSTEM=FOLDER`, a
+folder `linecaster score` wrote) and reports every system's rates from the record
+(`linecaster.evaluation.report`). It is `sample estimate` for many systems and measures at once, with variants and
+differences between systems; it runs no pipeline.
+
+RECORD may also be a **page list**: a text file of page ids, or a table with `page_id` (and `cluster`, `item_id` and
+any columns for variants). The pages are read as a simple random sample: one set, `sample`, and one weighting cell,
+so the design-weighted rate is the plain pooled rate, and its resamples draw from the list. `--frame N` names the
+pages the list was drawn from (not known when not given, which changes no rate); `--census` says the list is every
+page of its frame, so nothing is resampled. `--fpc` (with `--frame` and `--resample pages`) applies the
+finite-population correction: every resampled value's distance from the estimate is shrunk by √(1 − n/N). A page's
+cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
+of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
+by): volumes of a periodical, for example, in place of its title.
+
+**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/1`): a row per system and page, and per measure
+its numerator and denominator on that page (`<measure>.numerator`, `<measure>.denominator`). The measures are the
+scorers' rates as the evidence record pools them: `<rate>_<text>_<lane>` for the scorers of texts, elements and
+tables, `<rate>` for the others, each the sum of the rate's numerator values over the page's rows of that scorer
+over the sum of its denominator values (a denominator of 1 counts the rows). A page without a scorer's rows has
+nothing measured (0 and 0). `--measures FILE` reads such a table instead of scored folders. The table's metadata
+names each measure's scorer and values, and each folder's files with their `sha256`, the benchmark and the
+linecaster that scored.
+
+**Furniture-neutral comparison** (`cer_neutral_<lane>`, `furniture_written_<lane>`, for each `--lane`, default
+`alnum`), from the scoring's `texts` export (`prepared/texts/texts.parquet`). It changes what is compared, not the
+measure: the ground truth's `body` text (its furniture layer left out by the rendering policy) against the output
+with the page's furniture set aside. The truth's furniture lines are its `full` lines that are not `body` lines.
+From the top of the output and from its bottom, at most 4 lines at each end are set aside while a line is blank or at
+least two thirds of its words (in the lane) are furniture words not yet used. The edit counts are the CER scorer's.
+A system that writes the running head and the page number and one that leaves them out are then measured alike.
+`furniture_written` is the share of the truth's furniture words found anywhere in the output. The comparison is made by the linecaster that writes the report, in its lanes, whose
+hashes the table's metadata names; the scorers' measures are the scoring's.
+
+**Rates** (`OUT/rates.parquet`, `.csv`): for each system, measure (`--measure`, default all; `<measure>@page` is the
+mean of the pages' rates, each page with a denominator once, where the measure itself pools), target (`--target`,
+default the population and every set), weighting and variant, an estimate as above, with `pages` and `clusters`
+measured (pages with a denominator), `missing`, `too_few` and `speaks_for`. A rate is **too few**, without a value,
+under `--min-pages` (30) pages or `--min-clusters` (5) clusters.
+
+| Weighting (`--weighting NAME=…`) | Each page counts |
+|---|---|
+| `none` | once: the pages pooled as drawn |
+| `design` | by its weighting cell in this record |
+| `strata` | by its stratum, each estimated by itself and summed (targets `population` and `stratum:<name>`): a stratum the draw took whole (a census) counts each page once and is not resampled; a sampled stratum whose set's other strata are all censuses is post-stratified by that set's weighting cells, each page standing for the stratum's pages in its cell's frame over its measured pages there; any other sampled stratum is `stratum:<name>` with design weights |
+| `post-expected:TABLE` | as `post:TABLE`, but a cluster has its own cell where its expected pages in the set (the set's size times its share of TABLE's pages) are at least 10 and at least one was sampled: the cells follow from the counts, not from the draw |
+| `post:TABLE` | by its cluster's known size: post-stratified by cluster to the page counts of TABLE (columns `cell`, a cluster, and `pages`); a cluster with fewer than 5 pages in the set is pooled with every other such cluster, and with the clusters of TABLE not sampled, in one cell |
+| `clusters` | not by pages: the rate is the mean over the target's clusters of each cluster's rate over its measured pages, every cluster once (title-balanced); its interval draws clusters with replacement |
+| `cells:RECORD` | by the weighting cell its cluster has in the same set of another draw of the same population table, with that cell's pages in that draw's frame (post-stratification) |
+| `cells-sampled:RECORD` | the same, with that cell's pages in that draw's set: the make-up of the other draw's set |
+
+The default is `as drawn=none` and `design=design`. `cells:` makes two draws comparable: the earlier, smaller
+draw's pages weighted to the later draw's cells speak for the same population as the later draw's.
+
+**Variants** are domains. `--variant "NAME: COND; COND"` keeps the pages where every condition holds, on the
+record's columns, a page table's (`--pages`) or a system's own flags (`--flags`, a table with a `system` column:
+checks of each system's output); `--split COLUMN` makes one variant per value. A condition is `column` (true),
+`!column` (false or missing), `column==value`, `column!=value`, or `column>=n` (also `<=`, `>`, `<`). A page outside
+the domain adds nothing but keeps its place in its cell, so the rate speaks for the target's pages in the domain.
+A findings table given to `--pages` (a page column and `check`) becomes a column `check:<id>` per check,
+`flagged` and `flagged:<action>`. `--exclude FILE` is different: the pages it lists have no value in any rate, and
+their cells' other pages stand for them.
+
+**Paired differences** (`--pairs MEASURE`; `OUT/pairs.parquet`, `.csv`): for each pair of systems (`--pairs-system`,
+default all) and, as a family of its own, each system against `--reference`, the difference of the two rates on the
+same pages in the same resamples (with a system's flags, the pages where neither is flagged), its percentile
+interval, the bootstrap p-value `min(1, 2·min((#{d ≤ 0} + 1)/(B + 1), (#{d ≥ 0} + 1)/(B + 1)))`, and Holm's
+adjustment within the family. A pair **separates** where its interval leaves out 0, after Holm where the adjusted
+p-value is under 1 − level, and is **beyond the noise** where its interval leaves out `[−noise, noise]`
+(`--noise`, the ground truth's own error rate, measured elsewhere). With B resamples no p-value is under
+1/(B + 1): Holm over k pairs needs B well above k/(1 − level).
+`--p-value normal` takes the p-values from the bootstrap standard error instead (`2Φ(−|d|/se)`), which has no such
+floor. With `--noise`, **beyond the noise after Holm** is the normal test that the difference lies beyond
+`[−noise, noise]` (`2Φ(−(|d| − noise)/se)`, 1 inside it), Holm-adjusted within the family: the margin as an
+a-priori equivalence bound.
+
+**The furniture rule's parameters** (`--furniture-lines N`, default 4; `--furniture-share F`, default `2/3`) set the
+lines set aside at each end at most and the share of a line's words that must be furniture words. They are recorded
+in the measures table's metadata; a grid of them is one measures table per setting.
+
+**Groups** (`OUT/groups.parquet`, `.csv`): for each measure, target, weighting and variant with pairs among the
+systems, every largest set of systems of which no two separate after Holm is a group, lettered from the group whose
+best system has the lowest rate. A system can be in several groups, and within a group the rates' order says nothing.
+
+`OUT/report.md` holds the tables; `OUT/report.yaml` (`linecaster.report/1`) every input by `sha256`: the record's
+files, the design's and the population's hashes, the measures table and each scored folder's files, the other
+records of the weightings, the page tables, flags and exclusions, the run manifests given (`--run SYSTEM=FILE`),
+the ground truth's revision as given (`--ground-truth`), the options, and the linecaster that wrote it.

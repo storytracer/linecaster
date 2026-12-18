@@ -72,9 +72,25 @@ def _alnum2(t: str) -> str:
 
 
 
+#: what ``markup-tags`` removes ahead of the rest of ``alnum`` (since 0.18.2): comments, inline tags without a trace,
+#: every other tag-shaped ``<name …>`` and LaTeX environment delimiters as a space
+_INLINE = re.compile(r"</?(?:a|abbr|b|big|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|"
+                     r"sub|sup|tt|u|var)(?:\s[^<>]*)?/?>", re.I)
+_TAGS = [re.compile(r"<!--[\s\S]*?-->"), re.compile(r"</?[A-Za-z][A-Za-z0-9_:-]*(?:\s[^<>]*)?/?>"),
+         re.compile(r"\\(?:begin|end)\s*\{[A-Za-z]+\*?\}(?:\s*\{[lcrpmbsxX|@.:\s\d*]*\})?")]
+
+
+def _alnum3(t: str) -> str:
+    t = _TAGS[0].sub(" ", t)
+    t = _INLINE.sub("", t)
+    for rx in _TAGS[1:]:
+        t = rx.sub(" ", t)
+    return _alnum2(t)
+
+
 class lanes:  # noqa: N801 - the old module's names
-    _diplomatic, _reading, _alnum, _alnum2, _ascii_alnum = (staticmethod(f) for f in (
-        _diplomatic, _reading, _alnum, _alnum2, _ascii_alnum))
+    _diplomatic, _reading, _alnum, _alnum2, _alnum3, _ascii_alnum = (staticmethod(f) for f in (
+        _diplomatic, _reading, _alnum, _alnum2, _alnum3, _ascii_alnum))
 
 CASES = [
     "", "  The  ſtrange\tcaſe\n of  ﬁne ﬂour  ", "Straße ΣΊΣΥΦΟΣ ῆ", "क्षत्रिय नमस्ते", "ä ä é",
@@ -92,7 +108,7 @@ def corpus(n=300, seed=7):
     return CASES + ["".join(rnd.choice(POOL) for _ in range(rnd.randint(0, 60))) for _ in range(n)]
 
 
-@pytest.mark.parametrize("strategy, old", [("diplomatic", lanes._diplomatic), ("alnum", lanes._alnum2),
+@pytest.mark.parametrize("strategy, old", [("diplomatic", lanes._diplomatic), ("alnum", lanes._alnum3),
                                            ("alnum-nonmark", lanes._alnum), ("ascii-alnum", lanes._ascii_alnum)])
 def test_the_lanes_rebuilt_from_normalizations_are_the_old_lanes(strategy, old):
     """The old lanes, on every text without a formula (0.10.4 put ``latex-text`` first in ``reading`` and ``alnum``)."""
@@ -100,6 +116,21 @@ def test_the_lanes_rebuilt_from_normalizations_are_the_old_lanes(strategy, old):
     for text in corpus():
         if latex_text(text) == text:
             assert s.text(text) == old(text), repr(text)
+
+
+def test_alnum_removes_tags_and_environments_of_any_name_on_both_sides():
+    """Markup is format, not reading: a tag's name and attributes, and a LaTeX environment's delimiters, leave no
+    letters, whatever the name; inline tags leave no space."""
+    s = catalog().strategy("alnum", use="comparison").text
+    assert s("sur-\n<MERGE>\nface") == "sur face"
+    assert s("not <del>desist</del>, a") == "not desist a"
+    assert s("185<sup>mm</sup>") == "185mm"
+    assert s('<td colspan="2" class="x">Geology</td>') == "geology"
+    assert s('<span class="ws-poem-break"><br /></span>line') == "line"
+    assert s("<!-- note --> text") == "text"
+    assert s("\\begin{array}{c c} a & b \\end{array}") == "a b"
+    assert s("\\begin{tabular}{|l|r|} x \\end{tabular}") == "x"
+    assert s("a < b and c > d") == "a b and c d"                    # angle brackets around text stay text
 
 
 def test_reading_is_the_old_lane_without_its_hyphen_join():

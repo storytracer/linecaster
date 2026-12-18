@@ -8,6 +8,9 @@ the tags; the first is `v0.1.0`.
 
 ### Added
 
+- `linecaster sample report`: `--p-value normal` (pairs' p-values from the bootstrap standard error), the margin test
+  after Holm (`beyond_noise_holm`), `--fpc` (finite-population correction of a page list), `post-expected:TABLE`
+  (post-stratification cells fixed by expected pages), and `--furniture-lines`, `--furniture-share`.
 - Sampling designs (`linecaster.data.sampling`, `linecaster.sampling-design/1`, [sampling designs](docs/reference/sampling.md)):
   a sample drawn from a large collection declared as a YAML file, every decision with its `why` (population,
   filters and exclusions, an order by `sha256` of the seed and the page id, strata, sample sets drawn one after
@@ -22,7 +25,30 @@ the tags; the first is `v0.1.0`.
   population, a stratum or a set's frame, with design weights or pooled as drawn, a percentile bootstrap interval
   over clusters (or pages, `--resample pages`) within weighting cells (the same resamples for every system), and a sentence saying which pages
   the number speaks for.
+- Reports of scored runs on a drawn sample (`linecaster.evaluation.report`, `linecaster sample report RECORD
+  SYSTEM=FOLDER... --out OUT`, [sampling designs](docs/reference/sampling.md#reports)): each page's measures
+  (`linecaster.page-measures/1`: every scorer's rates per page as the evidence record pools them, and the
+  furniture-neutral comparison from the scoring's texts export), rates per system with intervals under named
+  weightings (as drawn, design weights, strata summed with censuses counted once, title-balanced, post-stratified
+  by cluster to known page counts, or another draw's weighting cells), a page list read as a simple random sample
+  in place of a draw record, another column as the clusters (`--cluster-column`), page-mean rates (`<measure>@page`), variants as domains (conditions on the record's columns, a
+  page table, a findings table or each system's own flags), pages excluded, paired differences in the same
+  resamples with bootstrap p-values and Holm's adjustment, groups of systems no pair separates, a too-few rule, and
+  `report.yaml` (`linecaster.report/1`) with every input by `sha256`.
+- `linecaster.evaluation.estimates.Estimator`: the resampled values of an estimate, for many systems on one record;
+  `estimate` takes a `domain`. Weights `strata` (`sample estimate --weights strata`) sum a target's strata, each
+  estimated by itself: a census once per page and never resampled, a sampled stratum post-stratified by its set's
+  weighting cells where the set's other strata are censuses. `ClusterMean`: the mean over clusters of each
+  cluster's rate.
 - `linecaster.errors.SamplingError`.
+
+### Changed
+
+- **The lane `alnum` starts with the new normalization `markup-tags`** (lane hash
+  `sha256:8f2e7f4f…`, was `sha256:569a83c5…`): comments, tags of any name with any attributes (`<MERGE>`, `<del>`,
+  `<td colspan="2">`) and LaTeX `\begin{…}{spec}` / `\end{…}` leave no letters, on both sides; inline tags leave no
+  space. Before, letters of unknown tags, of tags inside a formula's dollars, and of environment names and column
+  specifications survived the lane in some outputs (up to 0.00045 of a row's words on a 4,000-page sample).
 
 ## 0.18.1 (2026-12-17)
 
