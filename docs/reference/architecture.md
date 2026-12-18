@@ -22,7 +22,7 @@ built on top of it.
 
 | Package | Holds |
 |---|---|
-| `linecaster.data` | the data model: `Item`, `Page`, `PageImage`, annotation sets (`AnnotationSet`, `Transcription`) with their annotators (`Annotator`), raw outputs (`RawOutput`) and annotations, `Text`, rendering policies (`RenderingPolicy`), the measurements vocabulary |
+| `linecaster.data` | the data model: `Item`, `Page`, `PageImage`, annotation sets (`AnnotationSet`, `Transcription`) with their annotators (`Annotator`), raw outputs (`RawOutput`) and annotations, `Text`, rendering policies (`RenderingPolicy`), the measurements vocabulary, samples: the sample rule (`linecaster.data.sample`) and sampling designs with their draws (`linecaster.data.sampling`) |
 | `linecaster.formats` | ALTO, PAGE-XML and hOCR out and in; HTML in (`HtmlConverter`, by HTML's semantics and a source's conventions); plain text in; DoclingDocuments in (the `docling` extra); the IIIF annotation page |
 | `linecaster.document` | a page's or an item's document (`Document`, its blocks and their origins), built from transcriptions (`DocumentBuilder`) and written as HTML, Markdown, text and JSON |
 | `linecaster.conventions` | conventions: their format (`linecaster.conventions`), layering, decisions, matchers (CSS selectors, JSONPath, regular expressions), coverage, and anchors into a source text by alignment |
@@ -34,7 +34,7 @@ built on top of it.
 | `linecaster.components` | the components, one package per step or kind ([components](../components/README.md)) |
 | `linecaster.backends` | `InProcess`, `Served`, `Chat` |
 | `linecaster.engines.chat` | one adapter per VLM family, `ADAPTERS` |
-| `linecaster.evaluation` | scoring: lanes, the scorer API (`linecaster.evaluation.api`: the slots and their comparisons) and linecaster's own scorers (`linecaster.evaluation.scorers`), elements, benchmarks, score records, evidence records, ground-truth tools |
+| `linecaster.evaluation` | scoring: lanes, the scorer API (`linecaster.evaluation.api`: the slots and their comparisons) and linecaster's own scorers (`linecaster.evaluation.scorers`), elements, benchmarks, score records, evidence records, ground-truth tools, estimates from a draw record (`linecaster.evaluation.estimates`) |
 | `linecaster.serving` | `linecaster serve` |
 | `linecaster.net` | http(s) fetching (`linecaster.net.http`), the HTTP policy, the proxy pools ([http](http.md)) |
 | `linecaster.net.broker` | the [broker](broker.md): leases, marks and worker slots in a shared folder; `linecaster broker` |
@@ -202,7 +202,7 @@ line-recognizer presets.
 | `linecaster convert` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them (`convert.v1`) |
 | `linecaster import` | transcriptions in any format read into page records by an importer, a ground truth by default (`import_transcriptions.v1`) |
 | `linecaster score` | page records scored against a ground truth under a benchmark: in this process, or with `--on`, `--tasks` or `--workers` as a pipeline over tasks (`score.v1`) |
-| `linecaster presets list`, `catalog`, `ground-truth`, `benchmark`, `evidence`, `traces`, `broker`, `images`, `docs`, `sample write` | what the catalog, a ground truth, a run or a broker holds |
+| `linecaster presets list`, `catalog`, `ground-truth`, `benchmark`, `evidence`, `traces`, `broker`, `images`, `docs`, `sample write`, `sample draw`, `sample estimate` | what the catalog, a ground truth, a run or a broker holds |
 | `linecaster scorers list`, `show`, `run`, `check` | the catalog's scorers and scoring recipes, one scorer's entry with its hash, the reference scorers of a scorer package on a scoring's prepared comparisons (what a scoring starts in the package's environment), and how scorers behave on a ground truth ([evaluation](evaluation.md#scorers)) |
 | `linecaster ray ...` | Ray's own command line with the pipelines' packages |
 | `linecaster server start` | `linecaster serve` in the environment of the engine package its presets are in |

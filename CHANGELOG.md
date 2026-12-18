@@ -4,6 +4,26 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+### Added
+
+- Sampling designs (`linecaster.data.sampling`, `linecaster.sampling-design/1`, [sampling designs](docs/reference/sampling.md)):
+  a sample drawn from a large collection declared as a YAML file, every decision with its `why` (population,
+  filters and exclusions, an order by `sha256` of the seed and the page id, strata, sample sets drawn one after
+  another from their frames, sizes from a total, cluster limits, what a short set does, tags and halves, an earlier
+  draw to contain). `linecaster sample draw DESIGN POPULATION OUT [--total T]` writes a draw record:
+  `draw.parquet` (each page with its set, stratum, weighting cell, design weight and inclusion probability),
+  `draw.yaml` (the manifest, `linecaster.draw/1`: the design's and the population's hashes, the counts of every
+  set, what ran short, what was carried) and the design. A draw does not depend on the table's row order, and the
+  same inputs give the same bytes. A nested draw contains the earlier one; pages excluded after the fact are
+  replaced from their own set's frame while every other page stays.
+- Estimates from a draw record (`linecaster.evaluation.estimates`, `linecaster sample estimate`): a rate for the
+  population, a stratum or a set's frame, with design weights or pooled as drawn, a percentile bootstrap interval
+  over clusters within weighting cells (the same resamples for every system), and a sentence saying which pages
+  the number speaks for.
+- `linecaster.errors.SamplingError`.
+
 ## 0.18.1 (2026-12-17)
 
 0.18.0 left the engine and scorer packages at `linecaster>=0.17,<0.18`, so its environments did not resolve and

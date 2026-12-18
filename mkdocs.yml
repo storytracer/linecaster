@@ -80,6 +80,7 @@ nav:
       - Serialization: reference/serialization.md
       - Catalog files: reference/catalog.md
       - Evaluation: reference/evaluation.md
+      - Sampling designs: reference/sampling.md
       - Glossary: reference/glossary.md
   - Operations:
       - Running at scale: reference/running.md
