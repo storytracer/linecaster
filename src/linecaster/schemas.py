@@ -1,5 +1,5 @@
 """Every format linecaster writes, by schema id, with its pydantic model: the catalog's kinds and the data formats
-(page records, documents, run records, benchmarks, evidence records). The JSON Schemas in ``catalog/schemas/`` are
+(page records, documents, run records, benchmarks, evidence records, sampling designs). The JSON Schemas in ``catalog/schemas/`` are
 generated from them (``linecaster catalog schemas``), and a test fails when a committed one differs."""
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, P
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.conventions.model import ConventionsDoc
 from linecaster.data.page import PAGE_SCHEMA, Page
+from linecaster.data.sampling import SCHEMA as DESIGN_SCHEMA, Design
 from linecaster.document.model import SCHEMA as DOCUMENT_SCHEMA, Document
 from linecaster.evaluation.benchmark import Benchmark
 from linecaster.evaluation.evidence_format import Evidence, Evidence2, Evidence3
@@ -37,6 +38,7 @@ FORMATS: dict[str, type[BaseModel]] = {
     "linecaster.run-record/2": RunRecord,
     PAGE_SCHEMA: Page,                   # a page record's `page` (the row: schema, id, text, page, errors)
     DOCUMENT_SCHEMA: Document,
+    DESIGN_SCHEMA: Design,
 }
 
 
