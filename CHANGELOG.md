@@ -24,7 +24,8 @@ others from the same print, tested for being the same edition, their differences
   nowhere), the strategy `reading`, 6-word anchors, small differences up to 3 words a side, the edition test at 0.8
   of A's words aligned and 0.7 of at least 5 tested page breaks landing within 2 words of a page start.
 - HTML editions with page breaks: the conventions decision `page_break` (a page of the print begins at the element;
-  its label from its text or an attribute, `extract` a regular expression whose group is the label) and
+  its label from its text or an attribute, `extract` a regular expression whose group is the label; an element
+  without a label is read as HTML, so that an anchor inside it may be the page break) and
   `linecaster.formats.edition.read_edition`, which reads a whole book's HTML into one page record per printed page.
   Read as one page (`HtmlConverter`), a page break prints nothing.
 - Conventions entries `gutenberg` (a distributor's boilerplate around an ebook's text) and
