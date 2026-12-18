@@ -177,6 +177,9 @@ Explained in [sampling designs](sampling.md).
 | **variant** (of a report) | A domain: the pages where the variant's conditions hold. A page outside it adds nothing to a rate but keeps its place in its weighting cell. |
 | **paired difference** | Two systems' rates on the same pages, subtracted in each of the same resamples: a sharper test than two separate intervals. |
 | **too few** | A rate without a value, because fewer pages or clusters than the report's minimum were measured. |
+| **group** (of a report) | A largest set of systems no pair of which a paired difference separates after Holm's adjustment. |
+| **title-balanced rate** | The mean over clusters of each cluster's rate, every cluster counting once (weighting `clusters`). |
+| **page-mean rate** | The mean of the pages' rates, each page counting once (`<measure>@page`), where a rate otherwise pools. |
 
 ## Vision-language models
 

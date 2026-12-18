@@ -26,12 +26,16 @@ the tags; the first is `v0.1.0`.
   SYSTEM=FOLDER... --out OUT`, [sampling designs](docs/reference/sampling.md#reports)): each page's measures
   (`linecaster.page-measures/1`: every scorer's rates per page as the evidence record pools them, and the
   furniture-neutral comparison from the scoring's texts export), rates per system with intervals under named
-  weightings (as drawn, design weights, or another draw's weighting cells), variants as domains (conditions on the
-  record's columns, a page table, a findings table or each system's own flags), pages excluded, paired differences
-  in the same resamples with bootstrap p-values and Holm's adjustment, a too-few rule, and `report.yaml`
-  (`linecaster.report/1`) with every input by `sha256`.
+  weightings (as drawn, design weights, strata summed with censuses counted once, title-balanced, or another draw's
+  weighting cells), page-mean rates (`<measure>@page`), variants as domains (conditions on the record's columns, a
+  page table, a findings table or each system's own flags), pages excluded, paired differences in the same
+  resamples with bootstrap p-values and Holm's adjustment, groups of systems no pair separates, a too-few rule, and
+  `report.yaml` (`linecaster.report/1`) with every input by `sha256`.
 - `linecaster.evaluation.estimates.Estimator`: the resampled values of an estimate, for many systems on one record;
-  `estimate` takes a `domain`.
+  `estimate` takes a `domain`. Weights `strata` (`sample estimate --weights strata`) sum a target's strata, each
+  estimated by itself: a census once per page and never resampled, a sampled stratum post-stratified by its set's
+  weighting cells where the set's other strata are censuses. `ClusterMean`: the mean over clusters of each
+  cluster's rate.
 - `linecaster.errors.SamplingError`.
 
 ## 0.18.1 (2026-12-17)

@@ -65,6 +65,9 @@ FURNITURE_SHARE = 2 / 3
 #: the slots whose rates are given per text and lane (``linecaster.evaluation.run.PER_TEXT``)
 PER_TEXT = ("text", "element", "table")
 NUM, DEN = ".numerator", ".denominator"
+#: a measure named ``<measure>@page`` is the mean of the pages' rates (each page with a denominator once), not the
+#: pooled rate
+PAGE_MEAN = "@page"
 
 
 # --- page measures ------------------------------------------------------------------------------------------------
@@ -509,10 +512,12 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
         if r[page] in exclude:
             continue
         for m in plan.measures:
-            n, d = r.get(m + NUM), r.get(m + DEN)
-            if n is None or d is None:
+            base_m, per_page = (m[:-len(PAGE_MEAN)], True) if m.endswith(PAGE_MEAN) else (m, False)
+            n, d = r.get(base_m + NUM), r.get(base_m + DEN)
+            if n is None or d is None or per_page and not d:
                 continue
-            values.setdefault((r["system"], m), {})[r[page]] = (float(n), float(d))
+            values.setdefault((r["system"], m), {})[r[page]] = (float(n) / float(d), 1.0) if per_page else (
+                float(n), float(d))
     base = {r[page]: {**r, **(pages or {}).get(r[page], {})} for r in rows}
     targets = plan.targets or [t for t, w in standard_targets(manifest) if w == "design"]
     variants = [ALL_PAGES, *plan.variants]
@@ -577,7 +582,56 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
                                   "clusters": nclusters, "missing": counts["missing"], "too_few": few,
                                   "speaks_for": descriptions[(wname, t)], "domain": v.describe()})
     pairs = _pairs(plan, systems, values, estimators, variants, stats, domain_of, counted)
-    return {"rates": rates, "pairs": pairs}
+    return {"rates": rates, "pairs": pairs, "groups": groups(rates, pairs)}
+
+
+def groups(rates: list[dict], pairs: list[dict]) -> list[dict]:
+    """The systems no pair separates, for each measure, target, weighting and variant with pairs (family
+    ``among``): every largest set of systems of which no two are separated after Holm (a pair without a value
+    separates nothing) is a group, lettered a, b, … by its best member's rate, lowest first. A row per system: its
+    rate and its groups' letters (``groups``, a system can be in several). The groups are what the results say,
+    not the order of the rates within them."""
+    by: dict[tuple, list[dict]] = {}
+    for r in pairs:
+        if r["family"] == "among":
+            by.setdefault((r["measure"], r["target"], r["weighting"], r["variant"]), []).append(r)
+    value = {(r["system"], r["measure"], r["target"], r["weighting"], r["variant"]): r["value"] for r in rates}
+    out: list[dict] = []
+    for key, rs in by.items():
+        members = sorted({r["system_a"] for r in rs} | {r["system_b"] for r in rs},
+                         key=lambda s: (value.get((s, *key)) is None, value.get((s, *key)) or 0.0, s))
+        members = [s for s in members if value.get((s, *key)) is not None]
+        if not members:
+            continue
+        apart = {frozenset((r["system_a"], r["system_b"])) for r in rs if r["separates_holm"]}
+        near = {s: {t for t in members if t != s and frozenset((s, t)) not in apart} for s in members}
+        cliques: list[set[str]] = []
+
+        def grow(r: set[str], p: set[str], x: set[str]) -> None:     # Bron-Kerbosch with a pivot
+            if not p and not x:
+                cliques.append(r)
+                return
+            pivot = max(p | x, key=lambda u: len(near[u] & p))
+            for u in sorted(p - near[pivot]):
+                grow(r | {u}, p & near[u], x & near[u])
+                p = p - {u}
+                x = x | {u}
+
+        grow(set(), set(members), set())
+        rank = {s: i for i, s in enumerate(members)}
+        cliques.sort(key=lambda c: (min(rank[s] for s in c), -len(c)))
+        letters = {s: "" for s in members}
+        for i, c in enumerate(cliques):
+            for s in c:
+                letters[s] += _letter(i)
+        out += [{"system": s, "measure": key[0], "target": key[1], "weighting": key[2], "variant": key[3],
+                 "value": value[(s, *key)], "groups": letters[s], "best_group": "a" in letters[s]
+                 if len(cliques) <= 26 else letters[s].startswith("a")} for s in members]
+    return out
+
+
+def _letter(i: int) -> str:
+    return chr(ord("a") + i) if i < 26 else f"[{i + 1}]"
 
 
 def _pairs(plan, systems, values, estimators, variants, stats, domain_of, counted) -> list[dict]:
@@ -686,6 +740,17 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
         out += ["What each column speaks for:", ""]
         out += [f"- {t}, {w}: {s}." for (t, w), s in speaks.items()]
         out.append("")
+    if result.get("groups"):
+        out += ["## Groups", "",
+                "Systems no pair separates (Holm, among the systems): each letter a largest such group, a the one "
+                "with the lowest rate. A system can be in several groups; within a group the order says nothing.", ""]
+        by: dict[tuple, list[dict]] = {}
+        for r in result["groups"]:
+            by.setdefault((r["measure"], r["target"], r["weighting"], r["variant"]), []).append(r)
+        for (m, t, w, v), rs in by.items():
+            out += [f"### `{m}`, {t}, {w}, {v}", "", "| system | rate | groups |", "|---|---:|---|"]
+            out += [f"| {r['system']} | {r['value']:.4f} | {r['groups']} |" for r in rs]
+            out.append("")
     if pairs:
         out += ["## Paired differences", "",
                 "Two systems' rates on the same pages in the same resamples: the difference (a − b), its interval, "
@@ -717,7 +782,7 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
 
 
 def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | Path) -> Path:
-    """``out/rates.parquet`` and ``.csv``, ``out/pairs.parquet`` and ``.csv``, ``out/report.md`` and
+    """``out/rates.parquet``, ``out/pairs.parquet`` and ``out/groups.parquet``, each also as ``.csv``, ``out/report.md`` and
     ``out/report.yaml`` (the manifest)."""
     import pyarrow as pa
     import pyarrow.csv as pc
@@ -727,8 +792,8 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     meta = {b"linecaster.report": json.dumps({"schema": REPORT_SCHEMA, "linecaster": manifest["linecaster"]})}
-    for name in ("rates", "pairs"):
-        rs = result[name]
+    for name in ("rates", "pairs", "groups"):
+        rs = result.get(name, [])
         table = pa.Table.from_pylist(rs) if rs else pa.table({"system": pa.array([], pa.string())})
         pq.write_table(table.replace_schema_metadata(meta), out / f"{name}.parquet", compression="zstd")
         pc.write_csv(table, out / f"{name}.csv")
@@ -739,5 +804,5 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
 
 
 __all__ = ["ALL_PAGES", "Condition", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
-           "furniture_lines", "holm", "markdown", "neutral", "page_measures", "read_measures", "report", "reweight",
+           "furniture_lines", "groups", "holm", "markdown", "neutral", "page_measures", "read_measures", "report", "reweight",
            "scorer_measures", "set_aside", "split", "write", "write_measures"]

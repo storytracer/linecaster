@@ -406,3 +406,27 @@ def test_the_title_balanced_rate_is_the_mean_over_clusters(drawn):
     assert got["value"] == pytest.approx(sum(e / n for e, n in by.values()) / len(by))
     assert got["clusters"] == len(by) and got["lo"] < got["value"] < got["hi"]
     assert res["pairs"][0]["difference"] == pytest.approx(res["pairs"][0]["rate_a"] - res["pairs"][0]["rate_b"])
+
+
+def test_a_measure_at_page_is_the_mean_of_the_pages_rates(drawn):
+    tmp, _, _ = drawn
+    rec = read_draw(tmp / "capped")
+    rows, _ = rec
+    ms = measures(rows)
+    plan = Plan(measures=["m@page"], targets=["set:core"], weightings=[Weighting.parse("as drawn=none")],
+                pair_measures=[], resamples=0, min_pages=1, min_clusters=1)
+    got = next(r for r in report(ms, rec, plan)["rates"] if r["system"] == "a")
+    core = {r["page_id"] for r in rows if r["set"] == "core"}
+    rates = [r["m" + NUM] / r["m" + DEN] for r in ms if r["system"] == "a" and r["page_id"] in core and r["m" + DEN]]
+    assert got["measure"] == "m@page" and got["value"] == pytest.approx(sum(rates) / len(rates))
+
+
+def test_groups_are_the_largest_sets_no_pair_separates():
+    from linecaster.evaluation.report import groups
+    key = {"measure": "m", "target": "t", "weighting": "w", "variant": "all pages"}
+    rates = [{"system": s, "value": v, **key} for s, v in (("a", 0.1), ("b", 0.11), ("c", 0.2), ("d", 0.21))]
+    apart = {("a", "c"), ("a", "d"), ("b", "d")}
+    pairs = [{"system_a": x, "system_b": y, "family": "among", "separates_holm": (x, y) in apart, **key}
+             for x, y in (("a", "b"), ("a", "c"), ("a", "d"), ("b", "c"), ("b", "d"), ("c", "d"))]
+    got = {r["system"]: r["groups"] for r in groups(rates, pairs)}
+    assert got == {"a": "a", "b": "ab", "c": "bc", "d": "c"}
