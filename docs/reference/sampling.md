@@ -231,7 +231,9 @@ RECORD may also be a **page list**: a text file of page ids, or a table with `pa
 any columns for variants). The pages are read as a simple random sample: one set, `sample`, and one weighting cell,
 so the design-weighted rate is the plain pooled rate, and its resamples draw from the list. `--frame N` names the
 pages the list was drawn from (not known when not given, which changes no rate); `--census` says the list is every
-page of its frame, so nothing is resampled. A page's cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
+page of its frame, so nothing is resampled. `--fpc` (with `--frame` and `--resample pages`) applies the
+finite-population correction: every resampled value's distance from the estimate is shrunk by √(1 − n/N). A page's
+cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
 of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
 by): volumes of a periodical, for example, in place of its title.
 
@@ -265,6 +267,7 @@ under `--min-pages` (30) pages or `--min-clusters` (5) clusters.
 | `none` | once: the pages pooled as drawn |
 | `design` | by its weighting cell in this record |
 | `strata` | by its stratum, each estimated by itself and summed (targets `population` and `stratum:<name>`): a stratum the draw took whole (a census) counts each page once and is not resampled; a sampled stratum whose set's other strata are all censuses is post-stratified by that set's weighting cells, each page standing for the stratum's pages in its cell's frame over its measured pages there; any other sampled stratum is `stratum:<name>` with design weights |
+| `post-expected:TABLE` | as `post:TABLE`, but a cluster has its own cell where its expected pages in the set (the set's size times its share of TABLE's pages) are at least 10 and at least one was sampled: the cells follow from the counts, not from the draw |
 | `post:TABLE` | by its cluster's known size: post-stratified by cluster to the page counts of TABLE (columns `cell`, a cluster, and `pages`); a cluster with fewer than 5 pages in the set is pooled with every other such cluster, and with the clusters of TABLE not sampled, in one cell |
 | `clusters` | not by pages: the rate is the mean over the target's clusters of each cluster's rate over its measured pages, every cluster once (title-balanced); its interval draws clusters with replacement |
 | `cells:RECORD` | by the weighting cell its cluster has in the same set of another draw of the same population table, with that cell's pages in that draw's frame (post-stratification) |
@@ -290,6 +293,14 @@ adjustment within the family. A pair **separates** where its interval leaves out
 p-value is under 1 − level, and is **beyond the noise** where its interval leaves out `[−noise, noise]`
 (`--noise`, the ground truth's own error rate, measured elsewhere). With B resamples no p-value is under
 1/(B + 1): Holm over k pairs needs B well above k/(1 − level).
+`--p-value normal` takes the p-values from the bootstrap standard error instead (`2Φ(−|d|/se)`), which has no such
+floor. With `--noise`, **beyond the noise after Holm** is the normal test that the difference lies beyond
+`[−noise, noise]` (`2Φ(−(|d| − noise)/se)`, 1 inside it), Holm-adjusted within the family: the margin as an
+a-priori equivalence bound.
+
+**The furniture rule's parameters** (`--furniture-lines N`, default 4; `--furniture-share F`, default `2/3`) set the
+lines set aside at each end at most and the share of a line's words that must be furniture words. They are recorded
+in the measures table's metadata; a grid of them is one measures table per setting.
 
 **Groups** (`OUT/groups.parquet`, `.csv`): for each measure, target, weighting and variant with pairs among the
 systems, every largest set of systems of which no two separate after Holm is a group, lettered from the group whose

@@ -489,3 +489,48 @@ def test_poststratify_pools_small_clusters_into_one_cell():
     assert next(r for r in got if r["cell"] == "big")["cell_frame"] == 600
     with pytest.raises(ValueError, match="no page count"):
         poststratify(rows, "s", {"big": 600})
+
+
+def test_poststratify_by_expected_pages_pools_what_the_counts_make_small():
+    from linecaster.evaluation.report import OTHER, poststratify
+    rows = [{"page_id": f"p{i}", "set": "s", "cluster": "big" if i < 15 else "mid"} for i in range(20)]
+    # 20 pages: big expects 20 * 600/1000 = 12, mid 20 * 300/1000 = 6, so only big has its own cell
+    got = poststratify(rows, "s", {"big": 600, "mid": 300, "unsampled": 100}, min_expected=10)
+    assert {r["cell"] for r in got} == {"big", OTHER}
+    assert next(r for r in got if r["cell"] == OTHER)["cell_frame"] == 400
+    assert Weighting.parse("t=post-expected:counts.csv").sizes == "expected"
+
+
+def test_the_furniture_rule_takes_its_lines_and_share():
+    furn = Counter("the annals of example town".split())
+    out = "THE ANNALS OF EXAMPLE TOWN\nA B C\n" + BODY
+    assert set_aside(out, furn, lines_max=0) == out
+    assert set_aside(out, furn, lines_max=2, share="1/2") == "A B C\n" + BODY
+    half = "THE ANNALS OF other words\n" + BODY        # 3 of 5 words: past 1/2, short of 2/3
+    assert set_aside(half, furn, share="1/2") == BODY
+    assert set_aside(half, furn, share="2/3") == half
+
+
+def test_normal_p_values_the_margin_test_and_the_finite_population_correction():
+    import numpy as np
+
+    from linecaster.evaluation.report import _p_normal, _shrink
+    assert _p_normal(0.002, 0.001) == pytest.approx(0.0455, abs=1e-4)
+    assert _p_normal(0.0003, 0.001, margin=0.00036) == 1.0
+    assert _p_normal(-0.00236, 0.001, margin=0.00036) == pytest.approx(0.0455, abs=1e-4)
+    boot = np.array([0.9, 1.1])
+    assert _shrink(1.0, boot, 0.19).tolist() == pytest.approx([0.91, 1.09])
+    assert _shrink(1.0, boot, 0.0) is boot
+
+
+def test_pairs_with_normal_p_values_and_the_margin_after_holm(drawn):
+    tmp, _, _ = drawn
+    rec = read_draw(tmp / "capped")
+    ms = measures(rec[0], ("a", "b"), shift=0.5)
+    plan = Plan(measures=["m"], targets=["population"], pair_measures=["m"], pair_weightings=["design"],
+                resamples=300, min_pages=1, min_clusters=1, p_value="normal", noise=0.0)
+    got = report(ms, rec, plan)["pairs"]
+    assert got and all(r["se"] is not None and 0 <= r["p"] <= 1 for r in got)
+    assert all(r["beyond_noise_holm"] == (r["p_beyond_noise_holm"] < 0.05) for r in got)
+    # with a margin of 0 the margin test is the normal test
+    assert all(r["p_beyond_noise"] == pytest.approx(r["p"]) for r in got)

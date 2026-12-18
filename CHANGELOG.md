@@ -8,6 +8,9 @@ the tags; the first is `v0.1.0`.
 
 ### Added
 
+- `linecaster sample report`: `--p-value normal` (pairs' p-values from the bootstrap standard error), the margin test
+  after Holm (`beyond_noise_holm`), `--fpc` (finite-population correction of a page list), `post-expected:TABLE`
+  (post-stratification cells fixed by expected pages), and `--furniture-lines`, `--furniture-share`.
 - Sampling designs (`linecaster.data.sampling`, `linecaster.sampling-design/1`, [sampling designs](docs/reference/sampling.md)):
   a sample drawn from a large collection declared as a YAML file, every decision with its `why` (population,
   filters and exclusions, an order by `sha256` of the seed and the page id, strata, sample sets drawn one after

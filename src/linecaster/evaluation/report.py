@@ -35,18 +35,25 @@ stand for them. A rate is **too few** (no value) where fewer than ``min_pages`` 
 percentile interval, a two-sided bootstrap p-value, ``min(1, 2 min((k<= + 1) / (B + 1), (k>= + 1) / (B + 1)))``, and
 Holm's adjustment within a family (the pairs among the systems compared, or each against a reference). A pair
 **separates** where its interval leaves out 0; it is **beyond the noise** where its interval leaves out the
-interval ``[-noise, noise]`` given (the ground truth's own error rate, measured elsewhere).
+interval ``[-noise, noise]`` given (the ground truth's own error rate, measured elsewhere), and **beyond the noise
+after Holm** where the normal test that it lies beyond that margin (the difference less the margin over the
+bootstrap standard error) passes after Holm's adjustment in the family. ``p_value="normal"`` takes the pairs'
+p-values from the bootstrap standard error instead of counting resamples (whose resolution, 1 / B, is too coarse
+for Holm over many pairs). ``fpc``: a simple random sample's sampling fraction; every resampled value's distance from
+the estimate is shrunk by sqrt(1 - fpc) (the finite-population correction).
 
 Import-light: numpy and pyarrow."""
 from __future__ import annotations
 
 import itertools
 import json
+import math
 import operator
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -119,36 +126,44 @@ def furniture_lines(full: str, body: str) -> list[str]:
     return out
 
 
-def set_aside(output: str, furniture: Counter, lane: str = "alnum") -> str:
+def _share(share: Any) -> Fraction:
+    """A share given as a fraction (``"2/3"``), a number or a ``Fraction``, exact."""
+    return Fraction(share).limit_denominator(1000) if not isinstance(share, str) else Fraction(share)
+
+
+def set_aside(output: str, furniture: Counter, lane: str = "alnum", lines_max: int = FURNITURE_LINES,
+              share: Any = FURNITURE_SHARE) -> str:
     """``output`` without the furniture lines at its ends (module docstring): from the top, then from the bottom, at
-    most ``FURNITURE_LINES`` lines each, while a line is blank or at least ``FURNITURE_SHARE`` of its words (in
-    ``lane``) are words of ``furniture`` not yet used."""
+    most ``lines_max`` lines each (default ``FURNITURE_LINES``), while a line is blank or at least ``share`` of its
+    words (in ``lane``; default ``FURNITURE_SHARE``) are words of ``furniture`` not yet used."""
     from linecaster.evaluation.lanes import normalize
 
     lines = output.splitlines()
     pool = Counter(furniture)
+    frac = _share(share)
 
     def is_furniture(line: str) -> bool:
         w = normalize(line, lane).split()
         if not w:
             return False
         hit = Counter(w) & pool
-        if sum(hit.values()) * 3 >= 2 * len(w):
+        if sum(hit.values()) * frac.denominator >= frac.numerator * len(w):
             pool.subtract(hit)
             return True
         return False
 
     top = 0
-    while top < min(FURNITURE_LINES, len(lines)) and (not lines[top].strip() or is_furniture(lines[top])):
+    while top < min(lines_max, len(lines)) and (not lines[top].strip() or is_furniture(lines[top])):
         top += 1
     end = len(lines)
-    while end > top and len(lines) - end < FURNITURE_LINES and (not lines[end - 1].strip()
+    while end > top and len(lines) - end < lines_max and (not lines[end - 1].strip()
                                                                  or is_furniture(lines[end - 1])):
         end -= 1
     return "\n".join(lines[top:end])
 
 
-def neutral(full: str, body: str, output: str, lane: str = "alnum") -> dict[str, int]:
+def neutral(full: str, body: str, output: str, lane: str = "alnum", lines_max: int = FURNITURE_LINES,
+            share: Any = FURNITURE_SHARE) -> dict[str, int]:
     """One page's furniture-neutral counts in ``lane``: ``errors`` and ``n`` (the truth's body against the output with
     its furniture set aside: the CER's numerator and denominator), ``furniture`` (the truth's furniture words) and
     ``written`` (those found anywhere in the output)."""
@@ -157,7 +172,7 @@ def neutral(full: str, body: str, output: str, lane: str = "alnum") -> dict[str,
 
     full, body, output = full or "", body or "", output or ""
     furn = Counter(w for line in furniture_lines(full, body) for w in normalize(line, lane).split())
-    c = edit_counts(normalize(body, lane), normalize(set_aside(output, furn, lane), lane))
+    c = edit_counts(normalize(body, lane), normalize(set_aside(output, furn, lane, lines_max, share), lane))
     written = furn & Counter(normalize(output, lane).split())
     return {"errors": c.errors, "n": c.n, "furniture": sum(furn.values()), "written": sum(written.values())}
 
@@ -168,12 +183,14 @@ def _read(path: Path) -> list[dict]:
     return pq.read_table(path).to_pylist() if path.exists() else []
 
 
-def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable[str] = ("alnum",)) -> dict:
+def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable[str] = ("alnum",),
+                  furniture: tuple[int, Any] = (FURNITURE_LINES, FURNITURE_SHARE)) -> dict:
     """A scored folder's page measures (module docstring): ``{"columns": {name: list}, "measures": [Measure],
     "inputs": {...}}``, one row per page of the scoring, with ``page_id``, ``item_id``, ``system`` (default: the
     folder's name) and per measure ``<name>.numerator`` and ``<name>.denominator``. A page without a scorer's rows
     has 0 and 0 for its measures (nothing measured). ``inputs``: each file read with its sha256, the benchmark, the
-    scorers and the linecaster that scored."""
+    scorers and the linecaster that scored. ``furniture``: the furniture-neutral comparison's lines at each end and
+    share of furniture words (module docstring)."""
     import yaml
 
     from linecaster.catalog.registry import sha256_file
@@ -214,8 +231,8 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
         by_page = {r["page_id"]: r for r in _read(texts)}
         for lane in lanes:
             cer, fw = (f"cer_neutral_{lane}", f"furniture_written_{lane}")
-            vals = [neutral(by_page[p]["full"], by_page[p]["body"], by_page[p]["output"], lane) if p in by_page
-                    else None for p in ids]
+            vals = [neutral(by_page[p]["full"], by_page[p]["body"], by_page[p]["output"], lane, *furniture)
+                    if p in by_page else None for p in ids]
             cols[cer + NUM] = [float(v["errors"]) if v else 0.0 for v in vals]
             cols[cer + DEN] = [float(v["n"]) if v else 0.0 for v in vals]
             cols[fw + NUM] = [float(v["written"]) if v else 0.0 for v in vals]
@@ -227,7 +244,8 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
               "files": {f.relative_to(folder).as_posix(): sha256_file(f) for f in files if f.exists()},
               "benchmark": ev.get("benchmark"), "scored_by": scored_by,
               "scorers": {s["id"]: s.get("sha256") for s in ((ev.get("scoring") or {}).get("scorers") or [])},
-              "run": (ev.get("run") or {}).get("uri"), "pages": len(ids)}
+              "run": (ev.get("run") or {}).get("uri"), "pages": len(ids),
+              "furniture": {"lines": int(furniture[0]), "share": str(_share(furniture[1]))}}
     return {"columns": cols, "measures": measures, "inputs": inputs}
 
 
@@ -254,7 +272,8 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
             "measures": [{"name": m.name, "scorer": m.scorer, "numerator": list(m.numerator),
                           "denominator": m.denominator if m.denominator == 1 else list(m.denominator),
                           "better": m.better, "text": m.text, "lane": m.lane} for m in names.values()],
-            "furniture": {"lines": FURNITURE_LINES, "share": "2/3",
+            "furniture": {**(parts[0]["inputs"].get("furniture") if parts else None
+                             or {"lines": FURNITURE_LINES, "share": str(_share(FURNITURE_SHARE))}),
                           "lanes": {m.lane: _lane_sha256(m.lane) for m in names.values() if m.text == "neutral"}},
             "inputs": [p["inputs"] for p in parts]}
     types = {"system": pa.string(), "page_id": pa.string(), "item_id": pa.string()}
@@ -399,7 +418,7 @@ class Weighting:
     @classmethod
     def parse(cls, text: str) -> "Weighting":
         """``NAME=none``, ``NAME=design``, ``NAME=strata``, ``NAME=clusters``, ``NAME=cells:RECORD``,
-        ``NAME=cells-sampled:RECORD`` or ``NAME=post:TABLE``."""
+        ``NAME=cells-sampled:RECORD``, ``NAME=post:TABLE`` or ``NAME=post-expected:TABLE``."""
         name, sep, spec = text.partition("=")
         if not sep:
             name, spec = text, text
@@ -408,10 +427,10 @@ class Weighting:
             return cls(name.strip(), kind)
         if kind in ("cells", "cells-sampled") and record:
             return cls(name.strip(), "cells", record, "sampled" if kind == "cells-sampled" else "frame")
-        if kind == "post" and record:
-            return cls(name.strip(), "post", record)
+        if kind in ("post", "post-expected") and record:
+            return cls(name.strip(), "post", record, "expected" if kind == "post-expected" else "frame")
         raise ValueError(f"weighting {text!r}: NAME=none, NAME=design, NAME=strata, NAME=clusters, NAME=cells:RECORD, "
-                         "NAME=cells-sampled:RECORD or NAME=post:TABLE")
+                         "NAME=cells-sampled:RECORD, NAME=post:TABLE or NAME=post-expected:TABLE")
 
     def describe(self) -> str:
         if self.kind == "none":
@@ -425,7 +444,8 @@ class Weighting:
             return "the mean over clusters of each cluster's rate, every cluster once (title-balanced)"
         if self.kind == "post":
             return (f"post-stratified by cluster to the page counts of {self.record} (clusters with fewer than "
-                    f"{POST_MIN} sampled pages pooled in one cell)")
+                    + (f"{POST_EXPECTED} expected" if self.sizes == "expected" else f"{POST_MIN}")
+                    + " sampled pages pooled in one cell)")
         return (f"post-stratified to the weighting cells of {self.record}, each cell by its pages "
                 + ("in that draw's set" if self.sizes == "sampled" else "in that draw's frame"))
 
@@ -465,17 +485,22 @@ def reweight(rows: list[dict], manifest: dict, other_rows: list[dict], other_man
     return out, m
 
 
-#: a cluster with fewer sampled pages than this is pooled with the others like it in one cell (``poststratify``)
+#: a cluster with fewer sampled pages than this is pooled with the others like it in one cell (``poststratify``,
+#: by sampled pages)
 POST_MIN = 5
+#: a cluster with fewer expected sampled pages than this (n times its share of the known pages) is pooled
+#: (``poststratify``, by expected pages: the default, fixed by the counts before any page is read)
+POST_EXPECTED = 10
 #: the cell of the pooled clusters
 OTHER = "other clusters"
 
 
-def poststratify(rows: list[dict], set_name: str, counts: Mapping[str, int], min_pages: int = POST_MIN
-                 ) -> list[dict]:
+def poststratify(rows: list[dict], set_name: str, counts: Mapping[str, int], min_pages: int = POST_MIN,
+                 min_expected: float | None = None) -> list[dict]:
     """The record ``rows`` with set ``set_name``'s pages post-stratified by cluster to known page counts (``counts``:
-    cluster -> its pages in the population): each cluster with at least ``min_pages`` pages in the set is a cell of
-    its known size; every other cluster of ``counts`` (fewer pages sampled, or none) goes to one cell, ``OTHER``,
+    cluster -> its pages in the population): each cluster with at least ``min_pages`` pages in the set (or, with
+    ``min_expected``, at least that many expected: the set's size times the cluster's share of ``counts``, and at
+    least one sampled) is a cell of its known size; every other cluster of ``counts`` (fewer pages sampled, or none) goes to one cell, ``OTHER``,
     whose size is their pages together. Weights are then taken over each cell's measured pages. A sampled page whose
     cluster ``counts`` lacks is a ``ValueError``."""
     inset = [r for r in rows if r["set"] == set_name]
@@ -483,7 +508,11 @@ def poststratify(rows: list[dict], set_name: str, counts: Mapping[str, int], min
     missing = sorted(set(n) - set(counts))
     if missing:
         raise ValueError(f"post-stratification: no page count for cluster {missing[0]!r} ({len(missing)} such)")
-    own = {c for c, k in n.items() if k >= min_pages}
+    if min_expected is None:
+        own = {c for c, k in n.items() if k >= min_pages}
+    else:
+        total, size = sum(counts.values()), len(inset)
+        own = {c for c, k in n.items() if k >= 1 and size * counts[c] / total >= min_expected}
     other = sum(v for c, v in counts.items() if c not in own)
     out = []
     for r in rows:
@@ -556,6 +585,12 @@ class Plan:
     min_pages: int = 30
     min_clusters: int = 5
     resample: str = "clusters"
+    #: the pairs' p-values: ``bootstrap`` (the share of resampled differences past 0) or ``normal`` (the difference
+    #: over its bootstrap standard error, two-sided)
+    p_value: str = "bootstrap"
+    #: the sampling fraction n / N of a simple random sample whose finite-population correction is applied: every
+    #: resampled value's distance from the estimate shrunk by sqrt(1 - fpc) (0: none)
+    fpc: float = 0.0
 
 
 def _p_value(d: np.ndarray) -> float:
@@ -564,6 +599,22 @@ def _p_value(d: np.ndarray) -> float:
         return 1.0
     b = len(d)
     return float(min(1.0, 2 * min((np.sum(d <= 0) + 1) / (b + 1), (np.sum(d >= 0) + 1) / (b + 1))))
+
+
+def _p_normal(d: float, se: float, margin: float = 0.0) -> float:
+    """Two-sided normal p-value that a difference ``d`` with standard error ``se`` lies beyond ``[-margin, margin]``:
+    ``min(1, 2 Φ(-(|d| - margin) / se))``; 1 where ``|d| <= margin``."""
+    if se is None or not se > 0 or abs(d) <= margin:
+        return 1.0 if abs(d) <= margin or se is None or not se == se else 0.0
+    return float(min(1.0, math.erfc((abs(d) - margin) / se / math.sqrt(2))))
+
+
+def _shrink(value: float | None, boot: np.ndarray, fpc: float) -> np.ndarray:
+    """The resampled values with the finite-population correction: their distance from ``value`` times
+    sqrt(1 - fpc)."""
+    if not fpc or value is None or not len(boot):
+        return boot
+    return value + math.sqrt(1.0 - fpc) * (np.asarray(boot, dtype=float) - value)
 
 
 def holm(p: list[float]) -> list[float]:
@@ -622,7 +673,7 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
                 if counts is None:
                     raise ValueError(f"weighting {w.name}: the page counts {w.record} were not given")
                 via = Estimator(rows, manifest, t, "design", None, plan.seed, 0, page, plan.resample).via
-                rws = poststratify(rows, via, counts)
+                rws = poststratify(rows, via, counts, min_expected=POST_EXPECTED if w.sizes == "expected" else None)
                 est = Estimator(rws, manifest, t, "design", via, plan.seed, plan.resamples, page, plan.resample)
                 descriptions[(w.name, t)] = f"{est.speaks_for}; {w.describe()}"
             elif w.kind == "clusters":
@@ -664,6 +715,7 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
                         continue
                     dom = domain_of(v, (s,))
                     value, boot, counts = est.resampled(sv, dom)
+                    boot = _shrink(value, boot, plan.fpc)
                     npages, nclusters = counted(sv, est, dom)
                     few = npages < plan.min_pages or nclusters < plan.min_clusters or value is None
                     lo, hi = (None, None) if few else interval(boot, plan.level)
@@ -752,22 +804,34 @@ def _pairs(plan, systems, values, estimators, variants, stats, domain_of, counte
                         else:
                             ra, ba, _ = est.resampled(va, dom)
                             rb, bb, _ = est.resampled(vb, dom)
+                            ba, bb = _shrink(ra, ba, plan.fpc), _shrink(rb, bb, plan.fpc)
                         na, ca = counted(va, est, dom)
                         nb, cb = counted(vb, est, dom)
                         few = (min(na, nb) < plan.min_pages or min(ca, cb) < plan.min_clusters
                                or ra is None or rb is None)
                         d = ba - bb
                         lo, hi = (None, None) if few else interval(d, plan.level)
+                        fin = d[np.isfinite(d)] if len(d) else d
+                        se = float(np.std(fin, ddof=1)) if len(fin) > 1 else None
+                        diff = None if few else ra - rb
+                        p = None if few else (_p_normal(diff, se) if plan.p_value == "normal" else _p_value(d))
                         rows_.append({"system_a": a, "system_b": b, "measure": m, "target": t, "weighting": wname,
                                       "variant": v.name, "family": family, "rate_a": ra, "rate_b": rb,
-                                      "difference": None if few else ra - rb, "lo": lo, "hi": hi,
-                                      "p": None if few else _p_value(d), "pages": min(na, nb),
-                                      "clusters": min(ca, cb), "too_few": few})
+                                      "difference": diff, "lo": lo, "hi": hi, "se": None if few else se,
+                                      "p": p, "p_beyond_noise": (None if few or plan.noise is None
+                                                                 else _p_normal(diff, se, plan.noise)),
+                                      "pages": min(na, nb), "clusters": min(ca, cb), "too_few": few})
                     ok = [r for r in rows_ if r["p"] is not None]
                     for r, adj in zip(ok, holm([r["p"] for r in ok])):
                         r["p_holm"] = adj
+                    if plan.noise is not None:
+                        for r, adj in zip(ok, holm([r["p_beyond_noise"] for r in ok])):
+                            r["p_beyond_noise_holm"] = adj
                     for r in rows_:
                         r.setdefault("p_holm", None)
+                        r.setdefault("p_beyond_noise_holm", None)
+                        r["beyond_noise_holm"] = (None if r["p_beyond_noise_holm"] is None
+                                                  else bool(r["p_beyond_noise_holm"] < 1 - plan.level))
                         r["separates"] = None if r["lo"] is None else bool(r["lo"] > 0 or r["hi"] < 0)
                         r["separates_holm"] = None if r["p_holm"] is None else bool(r["p_holm"] < 1 - plan.level)
                         r["beyond_noise"] = (None if r["lo"] is None or plan.noise is None
@@ -845,9 +909,13 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
     if pairs:
         out += ["## Paired differences", "",
                 "Two systems' rates on the same pages in the same resamples: the difference (a − b), its interval, "
-                "the bootstrap p-value and Holm's adjustment within the family. **separates**: the interval leaves "
-                "out 0" + (f"; **beyond noise**: it leaves out [−{plan.noise}, {plan.noise}]" if plan.noise else "")
-                + ".", ""]
+                f"the {'normal (difference over its bootstrap standard error)' if plan.p_value == 'normal' else 'bootstrap'}"
+                " p-value and Holm's adjustment within the family. **separates**: the interval leaves "
+                "out 0" + (f"; **beyond noise**: it leaves out [−{plan.noise}, {plan.noise}]; **(Holm)**: the normal "
+                           "test that the difference lies beyond that margin, Holm-adjusted in the family"
+                           if plan.noise else "")
+                + (f". Intervals with the finite-population correction (sampling fraction {plan.fpc:.4f})"
+                   if plan.fpc else "") + ".", ""]
         groups: dict[tuple, list[dict]] = {}
         for r in pairs:
             groups.setdefault((r["measure"], r["target"], r["weighting"], r["variant"], r["family"]), []).append(r)
@@ -856,18 +924,21 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
             sep = sum(1 for r in ok if r["separates"])
             sep_h = sum(1 for r in ok if r["separates_holm"])
             noise = sum(1 for r in ok if r["beyond_noise"])
+            noise_h = sum(1 for r in ok if r.get("beyond_noise_holm"))
             out += [f"### `{m}`, {t}, {w}, {v}: {fam}", "",
                     f"{len(rs)} pairs, {len(ok)} with values; {sep} separate, {sep_h} after Holm"
-                    + (f", {noise} beyond the noise" if plan.noise else "") + ".", "",
-                    "| a | b | rate a | rate b | difference [interval] | p | p (Holm) |"
-                    + (" beyond noise |" if plan.noise else ""),
-                    "|---|---|---:|---:|---:|---:|---:|" + ("---|" if plan.noise else "")]
+                    + (f", {noise} beyond the noise, {noise_h} beyond it after Holm" if plan.noise else "") + ".",
+                    "", "| a | b | rate a | rate b | difference [interval] | p | p (Holm) |"
+                    + (" beyond noise | beyond noise (Holm) |" if plan.noise else ""),
+                    "|---|---|---:|---:|---:|---:|---:|" + ("---|---|" if plan.noise else "")]
             for r in sorted(ok, key=lambda r: (r["p"], r["system_a"], r["system_b"])):
                 mark = "**" if r["separates"] else ""
                 ends = "" if r["lo"] is None else f" [{r['lo']:+.4f}, {r['hi']:+.4f}]"
                 out.append(f"| {r['system_a']} | {r['system_b']} | {r['rate_a']:.4f} | {r['rate_b']:.4f} | "
                            f"{mark}{r['difference']:+.4f}{ends}{mark} | {r['p']:.4f} | "
-                           f"{r['p_holm']:.4f} |" + (f" {'yes' if r['beyond_noise'] else 'no'} |" if plan.noise else ""))
+                           f"{r['p_holm']:.4f} |" + (f" {'yes' if r['beyond_noise'] else 'no'} | "
+                                                     f"{'yes' if r['beyond_noise_holm'] else 'no'} |"
+                                                     if plan.noise else ""))
             out.append("")
     return "\n".join(out) + "\n"
 
@@ -894,6 +965,6 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
     return out
 
 
-__all__ = ["ALL_PAGES", "Condition", "OTHER", "POST_MIN", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
+__all__ = ["ALL_PAGES", "Condition", "OTHER", "POST_EXPECTED", "POST_MIN", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
            "furniture_lines", "groups", "holm", "page_list_record", "poststratify", "markdown", "neutral", "page_measures", "read_measures", "report", "reweight",
            "scorer_measures", "set_aside", "split", "write", "write_measures"]

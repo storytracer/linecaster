@@ -882,6 +882,15 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("--run", action="append", default=[], metavar="SYSTEM=FILE",
                    help="a run's manifest (its run record or listing), recorded by hash")
     r.add_argument("--resample", choices=["clusters", "pages"], default="clusters")
+    r.add_argument("--p-value", choices=["bootstrap", "normal"], default="bootstrap",
+                   help="the pairs' p-values: resamples counted, or the difference over its bootstrap standard error")
+    r.add_argument("--fpc", action="store_true", help="with a page list and --frame, pages resampled: apply the "
+                                                      "finite-population correction (sampling fraction n / frame)")
+    r.add_argument("--furniture-lines", type=int, default=4,
+                   help="the furniture-neutral comparison: lines set aside at each end at most (default 4)")
+    r.add_argument("--furniture-share", default="2/3",
+                   help="the furniture-neutral comparison: the share of a line's words that are furniture words "
+                        "(default 2/3)")
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--resamples", type=int, default=2000)
     r.add_argument("--level", type=float, default=0.95)
@@ -984,7 +993,7 @@ def _report(a) -> None:
         measures_file = Path(a.measures)
     elif a.scores:
         named = [(s.split("=", 1) if "=" in s else (Path(s).name, s)) for s in a.scores]
-        args = [(folder, name, tuple(lanes)) for name, folder in named]
+        args = [(folder, name, tuple(lanes), (a.furniture_lines, a.furniture_share)) for name, folder in named]
         if a.workers > 1:
             import multiprocessing as mp
 
@@ -1052,7 +1061,11 @@ def _report(a) -> None:
                   pair_targets=a.pairs_target, pair_weightings=a.pairs_weighting, pair_variants=a.pairs_variant,
                   pair_systems=a.pairs_system or None, reference=a.reference, noise=a.noise, seed=a.seed,
                   resamples=a.resamples, level=a.level, min_pages=a.min_pages, min_clusters=a.min_clusters,
-                  resample=a.resample)
+                  resample=a.resample, p_value=a.p_value)
+    if a.fpc:
+        if listed is None or not a.frame or a.resample != "pages":
+            raise ValueError("--fpc needs a page list, its --frame and --resample pages")
+        plan.fpc = len(rows) / a.frame
     if weightings:
         plan.weightings = weightings
     result = R.report(measure_rows, record, plan, records, pages, flags, exclude, page)
@@ -1083,7 +1096,8 @@ def _report(a) -> None:
                     "pairs_weightings": plan.pair_weightings, "pairs_variants": plan.pair_variants,
                     "pairs_systems": plan.pair_systems, "reference": plan.reference, "noise": plan.noise,
                     "seed": plan.seed, "resamples": plan.resamples, "level": plan.level, "resample": plan.resample,
-                    "min_pages": plan.min_pages, "min_clusters": plan.min_clusters},
+                    "min_pages": plan.min_pages, "min_clusters": plan.min_clusters, "p_value": plan.p_value,
+                    "fpc": plan.fpc},
            "counts": {"rates": len(result["rates"]), "pairs": len(result["pairs"]),
                       "systems": sorted({r["system"] for r in measure_rows})}}
     R.write(result, man, plan, out)
@@ -1094,8 +1108,8 @@ def _report(a) -> None:
 def _page_measures(arg: tuple) -> dict:
     from linecaster.evaluation.report import page_measures
 
-    folder, name, lanes = arg
-    return page_measures(folder, name, lanes)
+    folder, name, lanes, furniture = arg
+    return page_measures(folder, name, lanes, furniture)
 
 
 def main(argv: list[str] | None = None) -> None:
