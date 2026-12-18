@@ -132,6 +132,13 @@ one subject each and link to the page that explains it.
 | **long-tail character** | A letter of a language's own script that is not among the language's exemplar characters in Unicode's CLDR (a historic letterform, a rare ideograph). |
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
 | **split** | A named share of a ground truth's items (`test`, `train`). Every page of an item is in the same split. |
+| **comparison of transcriptions** | Two transcriptions of one edition aligned word by word, tested for being the same edition, and their differences listed by page (`linecaster transcriptions compare`, [comparison](comparison.md)). |
+| **comparison policy** | A catalog entry that says how two transcriptions are compared: the rendering policy and layers, the comparison strategy, the alignment anchors' length, the size of a small difference, the edition test. |
+| **alignment anchor** | An n-gram of words that occurs once in each of two transcriptions; the longest chain of them increasing on both sides anchors their alignment. Not a zone's anchor. |
+| **edition test** | Whether two transcriptions are of the same edition: enough of the first's words aligned, and enough of the second's page breaks landing on the first's page starts. |
+| **small difference** | Where two aligned transcriptions differ by at most a few words a side (the policy's `small`), classified (`word_substitution`, `page_divided`, ...). |
+| **large difference** | Where two aligned transcriptions differ by more words than a small difference has: skipped or repeated lines, a moved caption, a page one side lacks. |
+| **substantive** (difference) | A small difference that changes what the text says: a word substituted, missing or extra. |
 | **export** | A ground truth and a run written as another project's benchmark files (`linecaster ground-truth export omnidocbench`). |
 
 ## Running at scale
@@ -177,9 +184,11 @@ Explained in the [catalog](catalog.md) and in [evaluation](evaluation.md).
 | **source file** | The file, record or wiki page an importer reads (`SourceFile`). |
 | **conventions** | A catalog entry that says what one public source's markup means, as rules an importer applies. |
 | **match** | Where a conventions rule points: a CSS selector, a JSONPath or a regular expression. |
-| **decision** | What a conventions rule says the matched thing is: `remove`, `text_block`, `note`, `edit`, `cell`. Also: one choice the `ParagraphBuilder` made at a row end, always written "paragraph decision". |
+| **decision** | What a conventions rule says the matched thing is: `remove`, `text_block`, `note`, `edit`, `cell`, `page_break`. Also: one choice the `ParagraphBuilder` made at a row end, always written "paragraph decision". |
 | **coverage** | What an importer's conventions handled on a page: the matches per rule and what no rule matched. |
 | **anchor** | Where a zone's text comes from in the source text: a character range. |
+| **HTML edition** | A book's text as one HTML file, made from a printed book, that keeps where each printed page began; read into one page record per printed page (`linecaster.formats.edition`). |
+| **page break** | Where a printed page begins in a text that runs on: an element of an HTML edition that a conventions rule decides is one (`page_break`), with the page's label. |
 | **line image** | An image of one line with its text, as line-level ground-truth datasets give them. |
 | **tokenizer** | How a text is cut into words for a scorer of words or a page's role words (`uax29`, `whitespace`, `characters`). A model's tokenizer is always written "the model's tokenizer". |
 

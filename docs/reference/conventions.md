@@ -73,7 +73,7 @@ Reason: one spelling for everything typed, matching Python and its ecosystem.
   part of it; git keeps their history.
 
 Schemas: the catalog's kinds without a version (`preset`, `recipe`, `model`, `policy`, `conventions`,
-`normalization`, `strategy`: the release versions them), the data formats with theirs (`benchmark-2`, `evidence-3`,
+`normalization`, `strategy`, `comparison`: the release versions them), the data formats with theirs (`benchmark-2`, `evidence-3`,
 and the older evidence formats readers upgrade, `run-record-2`, `page-6`, `document-2`). Stored page records name
 their format in a `schema` field of their row (`linecaster.page/6`).
 
