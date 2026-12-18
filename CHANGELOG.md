@@ -42,6 +42,14 @@ the tags; the first is `v0.1.0`.
   cluster's rate.
 - `linecaster.errors.SamplingError`.
 
+### Changed
+
+- **The lane `alnum` starts with the new normalization `markup-tags`** (lane hash
+  `sha256:8f2e7f4f…`, was `sha256:569a83c5…`): comments, tags of any name with any attributes (`<MERGE>`, `<del>`,
+  `<td colspan="2">`) and LaTeX `\begin{…}{spec}` / `\end{…}` leave no letters, on both sides; inline tags leave no
+  space. Before, letters of unknown tags, of tags inside a formula's dollars, and of environment names and column
+  specifications survived the lane in some outputs (up to 0.00045 of a row's words on a 4,000-page sample).
+
 ## 0.18.1 (2026-12-17)
 
 0.18.0 left the engine and scorer packages at `linecaster>=0.17,<0.18`, so its environments did not resolve and
