@@ -219,9 +219,11 @@ def _builtin_options(engine: str) -> dict:
 
 #: built-in engines that are clients of chat servers: they conform against a fake one (tests/engines/test_tagging.py)
 CHAT_CLIENTS = {"tagging.chat.v1", "tagging.decision.v1"}
+#: built-in engines that judge items of a judgment task, never pages (tests/judgments)
+ITEM_JUDGES = {"tagging.judge.v1"}
 
 
-@pytest.mark.parametrize("engine", sorted(set(BUILTIN_ENGINES) - SERVED_ONLY - CHAT_CLIENTS))
+@pytest.mark.parametrize("engine", sorted(set(BUILTIN_ENGINES) - SERVED_ONLY - CHAT_CLIENTS - ITEM_JUDGES))
 def test_every_builtin_engine_conforms(engine):
     if engine == "import.docling.v1":
         pytest.importorskip("docling_core")                # the docling extra

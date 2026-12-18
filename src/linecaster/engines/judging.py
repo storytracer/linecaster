@@ -41,7 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from linecaster.engines.base import RuleEngine
 from linecaster.engines.tagging import post_chat
@@ -242,10 +242,10 @@ class ChatJudgeEngine(RuleEngine):
                                                                          "or the answer alone (none)")
         reason_chars: int = Field(300, ge=20, description="the reason's length at most, in characters")
         max_tokens: int = Field(256, ge=8, description="the cap of the reply")
-        temperature: float = Field(0.0, ge=0)
-        top_p: float = Field(1.0, gt=0, le=1)
+        temperature: float = Field(0.0, ge=0, description="sampling temperature; 0 takes the most likely token")
+        top_p: float = Field(1.0, gt=0, le=1, description="nucleus sampling; 1 keeps every token")
         top_k: int = Field(-1, description="-1: no limit")
-        seed: int = Field(0)
+        seed: int = Field(0, description="the sampling seed sent with every request")
         top_logprobs: int = Field(20, ge=0, le=20, description="log-probabilities read at the answer (0: none)")
         image_longest: int = Field(1600, ge=64, description="an image's longer side at most, in pixels")
         cache: bool = Field(True, description="answers cached under the hash of the request and read from there")
@@ -253,10 +253,19 @@ class ChatJudgeEngine(RuleEngine):
         concurrency: int = Field(4, ge=1, description="items in flight at once (operational)")
         timeout: float = Field(300.0, gt=0, description="a request's timeout in seconds (operational)")
         retries: int = Field(2, ge=0, description="a failed request is sent again this many times (operational)")
+        weights: dict | None = Field(None, description="the model's pin (a preset's model: its source and revision); "
+                                                       "its revision is taken where none is given")
+
+        @model_validator(mode="after")
+        def _from_pin(self):
+            pin = self.weights or {}
+            if self.revision is None and pin.get("revision"):
+                self.revision = pin["revision"]
+            return self
 
     #: options that say where and how it runs, not what it answers: left out of the annotator's settings
     OPERATIONAL: ClassVar[tuple[str, ...]] = ("url", "api_key_env", "cache", "cache_dir", "concurrency", "timeout",
-                                              "retries")
+                                              "retries", "weights")
 
     def __call__(self, image, t, page: str | None = None, **options):
         raise PipelineConfigError(f"{self.engine_id} judges items of a judgment task (linecaster judgments run), "
