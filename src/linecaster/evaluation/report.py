@@ -59,6 +59,7 @@ from typing import Any
 
 import numpy as np
 
+from linecaster.data.sample import DEFAULT_SEED
 from linecaster.evaluation.estimates import ClusterMean, Estimator, interval, standard_targets
 
 #: the page measures' table format (Parquet metadata key ``linecaster.page-measures``)
@@ -579,7 +580,7 @@ class Plan:
     pair_systems: list[str] | None = None
     reference: str | None = None
     noise: float | None = None
-    seed: int = 0
+    seed: int = DEFAULT_SEED
     resamples: int = 2000
     level: float = 0.95
     min_pages: int = 30

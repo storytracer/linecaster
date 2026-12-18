@@ -946,7 +946,8 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("--furniture-share", default="2/3",
                    help="the furniture-neutral comparison: the share of a line's words that are furniture words "
                         "(default 2/3)")
-    r.add_argument("--seed", type=int, default=0)
+    r.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                   help=f"the seed of the resamples (default: {DEFAULT_SEED_HELP})")
     r.add_argument("--resamples", type=int, default=2000)
     r.add_argument("--level", type=float, default=0.95)
     r.add_argument("--min-pages", type=int, default=30, help="fewer pages with the measure: too few (default 30)")

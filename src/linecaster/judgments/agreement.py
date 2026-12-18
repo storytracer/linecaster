@@ -21,6 +21,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from linecaster.data.sample import DEFAULT_SEED
 from linecaster.judgments.records import CANNOT_TELL, Verdict, by_annotator
 
 
@@ -154,7 +155,7 @@ def pair(a_name: str, b_name: str, a: dict[str, Verdict], b: dict[str, Verdict],
 
 
 def report(verdicts: list[Verdict], task: str, annotators: list[str] | None = None, items_path: str | None = None,
-           seed: int = 0, resamples: int = 2000, categories: list[str] | None = None) -> dict:
+           seed: int = DEFAULT_SEED, resamples: int = 2000, categories: list[str] | None = None) -> dict:
     """Every pair's agreement and the all-annotator coefficients on task ``task``."""
     ann = by_annotator(verdicts, task)
     names = annotators or sorted(ann)

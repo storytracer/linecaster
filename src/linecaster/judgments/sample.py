@@ -25,6 +25,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+from linecaster.data.sample import DEFAULT_SEED
 from linecaster.judgments.records import CANNOT_TELL, JudgmentItem, Verdict, by_annotator
 
 DISAGREE, NO_ANSWER = "disagree", "no-answer"
@@ -143,7 +144,7 @@ def review_design(rows: list[dict], total: int, seed: int, per_cluster: int = 3,
 
 
 def draw_review(items: list[JudgmentItem], verdicts: list[Verdict], task: str, judge: str, out: str | Path, total: int,
-                seed: int = 0, versus: str | None = None, per_cluster: int = 3, min_per_stratum: int = 30,
+                seed: int = DEFAULT_SEED, versus: str | None = None, per_cluster: int = 3, min_per_stratum: int = 30,
                 first: list[str] | None = None) -> dict:
     """Draw a review sample and write its record into ``out``; returns the manifest."""
     import pyarrow as pa

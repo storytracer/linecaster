@@ -140,7 +140,7 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
     if (benchmark.pages.rule or {}).get("strata"):
         from linecaster.data.sample import SampleRule, stratum_of
 
-        summary["stratum"] = stratum_of(SampleRule(seed=0, strata=benchmark.pages.rule["strata"]), profile)
+        summary["stratum"] = stratum_of(SampleRule(strata=benchmark.pages.rule["strata"]), profile)
     if benchmark.element_metrics:
         el = score_elements(gt, out, benchmark.texts, benchmark.lanes, policy, benchmark.output,
                             benchmark.elements.matching(), benchmark.elements.tables, benchmark.elements.lane,

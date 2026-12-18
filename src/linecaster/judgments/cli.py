@@ -9,6 +9,8 @@ import sys
 import time
 from pathlib import Path
 
+from linecaster.data.sample import DEFAULT_SEED
+
 
 def _run(a) -> None:
     from linecaster.judgments.records import read_items, write_lines
@@ -122,7 +124,8 @@ def main(argv: list[str]) -> None:
     s.add_argument("--versus", help="another annotator: items where it and the judge differ are a stratum of "
                                     "their own, drawn first")
     s.add_argument("--total", type=int, required=True, help="the sample's size")
-    s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                   help=f"the seed (default: linecaster\'s default seed, {DEFAULT_SEED})")
     s.add_argument("--per-cluster", type=int, default=3, help="at most this many items of one cluster per set")
     s.add_argument("--min-per-stratum", type=int, default=30,
                    help="each stratum at least this many items, or all it has")
@@ -159,7 +162,8 @@ def main(argv: list[str]) -> None:
     g.add_argument("--task", required=True)
     g.add_argument("--annotator", action="append", help="annotators compared (default: all)")
     g.add_argument("--items", help="the items (their clusters: the bootstrap resamples them)")
-    g.add_argument("--seed", type=int, default=0)
+    g.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                   help=f"the seed (default: linecaster\'s default seed, {DEFAULT_SEED})")
     g.add_argument("--resamples", type=int, default=2000)
     g.add_argument("--json", action="store_true")
     t = sub.add_parser("estimate", help="the rate of each verdict over all judged items: people only (design "
@@ -176,7 +180,8 @@ def main(argv: list[str]) -> None:
                    help="the judge's score per item: 1 for its verdict (value) or its probability")
     t.add_argument("--also", action="append", help="another annotator whose accuracy against people is estimated "
                                                    "(repeatable)")
-    t.add_argument("--seed", type=int, default=0)
+    t.add_argument("--seed", type=int, default=DEFAULT_SEED,
+                   help=f"the seed (default: linecaster\'s default seed, {DEFAULT_SEED})")
     t.add_argument("--resamples", type=int, default=2000)
     t.add_argument("--level", type=float, default=0.95)
     t.add_argument("--json", action="store_true")
