@@ -1147,7 +1147,7 @@ def main(argv: list[str] | None = None) -> None:
         action = {"presets": "list", "sample": "write"}[head]
         if argv[1:2] != [action]:
             sys.exit(f"usage: linecaster {head} {action} ..." if head == "presets"
-                     else "usage: linecaster sample write|draw|estimate ...")
+                     else "usage: linecaster sample write|draw|estimate|report ...")
         argv = [head, *argv[2:]]
     ap = argparse.ArgumentParser(prog="linecaster", formatter_class=argparse.RawDescriptionHelpFormatter,
                                  description=OVERVIEW)

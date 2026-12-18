@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/normalization.json
 schema: linecaster.normalization
 id: markup-tags
-description: 'Tags and environment delimiters removed before anything else reads the text, whatever their name and attributes: comments; inline HTML tags (a, abbr, b, cite, del, em, i, ins, mark, q, s, span, sub, sup, u and the like) without a trace, so that 185<sup>mm</sup> stays one word; every other tag-shaped <name …>, </name> or <name/> as a space; and LaTeX \begin{…} and \end{…} with a column specification after \begin, as a space. Markup is format, not reading: a tag''s name and attributes are letters neither the page nor the reader has, on either side.'
+description: 'Tags and environment delimiters removed before anything else reads the text, whatever their name: comments; a bare tag <name>, </name> or <name/> of any name (nothing but the name inside); a tag whose every attribute is name=value (quoted or not) or a known HTML boolean attribute, with at least one name=value; inline HTML tags (a, abbr, b, cite, del, em, i, ins, mark, q, s, span, sub, sup, u and the like) of either form without a trace, so that 185<sup>mm</sup> stays one word, every other tag as a space; and LaTeX \begin{…} and \end{…} with a column specification after \begin, as a space. Angle brackets around free words (a stray < … > in an output, <<quoted>>) are text and stay. Markup is format, not reading: a tag''s name and attributes are letters neither the page nor the reader has, on either side.'
 scripts:
 - '*'
 languages: []
@@ -13,11 +13,13 @@ rule:
   - match: <!--[\s\S]*?-->
     flags: []
     replace: ' '
-  - match: </?(?:a|abbr|b|big|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?:\s[^<>]*)?/?>
+  - match: |-
+      (?<!<)</?(?:a|abbr|b|big|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var)(?:(?:\s+(?:checked|compact|disabled|hidden|nowrap|readonly|selected))*\s+[A-Za-z_:][A-Za-z0-9_:.-]*=(?:"[^"<>]*"|'[^'<>]*'|[^\s"'<>]+)(?:\s+[A-Za-z_:][A-Za-z0-9_:.-]*=(?:"[^"<>]*"|'[^'<>]*'|[^\s"'<>]+)|\s+(?:checked|compact|disabled|hidden|nowrap|readonly|selected))*)? */?>(?!>)
     flags:
     - I
     replace: ''
-  - match: </?[A-Za-z][A-Za-z0-9_:-]*(?:\s[^<>]*)?/?>
+  - match: |-
+      (?<!<)</?[A-Za-z][A-Za-z0-9_:-]*(?:(?:\s+(?:border|checked|compact|declare|defer|disabled|hidden|ismap|multiple|nohref|noresize|noshade|nowrap|readonly|required|selected))*\s+[A-Za-z_:][A-Za-z0-9_:.-]*=(?:"[^"<>]*"|'[^'<>]*'|[^\s"'<>]+)(?:\s+[A-Za-z_:][A-Za-z0-9_:.-]*=(?:"[^"<>]*"|'[^'<>]*'|[^\s"'<>]+)|\s+(?:border|checked|compact|declare|defer|disabled|hidden|ismap|multiple|nohref|noresize|noshade|nowrap|readonly|required|selected))*)? */?>(?!>)
     flags: []
     replace: ' '
   - match: \\(?:begin|end)\s*\{[A-Za-z]+\*?\}(?:\s*\{[lcrpmbsxX|@.:\s\d*]*\})?

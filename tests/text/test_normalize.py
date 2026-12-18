@@ -72,11 +72,23 @@ def _alnum2(t: str) -> str:
 
 
 
-#: what ``markup-tags`` removes ahead of the rest of ``alnum`` (since 0.18.2): comments, inline tags without a trace,
-#: every other tag-shaped ``<name …>`` and LaTeX environment delimiters as a space
-_INLINE = re.compile(r"</?(?:a|abbr|b|big|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|"
-                     r"sub|sup|tt|u|var)(?:\s[^<>]*)?/?>", re.I)
-_TAGS = [re.compile(r"<!--[\s\S]*?-->"), re.compile(r"</?[A-Za-z][A-Za-z0-9_:-]*(?:\s[^<>]*)?/?>"),
+#: what ``markup-tags`` removes ahead of the rest of ``alnum`` (since 0.18.2): comments, then tags that are a bare
+#: name or whose every attribute is name=value or a known boolean (at least one name=value), inline ones without a
+#: trace, the others as a space, and LaTeX environment delimiters as a space
+_BOOL = "border|checked|compact|declare|defer|disabled|hidden|ismap|multiple|nohref|noresize|noshade|nowrap|readonly|" \
+        "required|selected"
+_IBOOL = "checked|compact|disabled|hidden|nowrap|readonly|selected"
+_KV = r"""[A-Za-z_:][A-Za-z0-9_:.-]*=(?:"[^"<>]*"|'[^'<>]*'|[^\s"'<>]+)"""
+
+
+def _tag(names: str, booleans: str) -> str:
+    attrs = rf"(?:(?:\s+(?:{booleans}))*\s+{_KV}(?:\s+{_KV}|\s+(?:{booleans}))*)?"
+    return rf"(?<!<)</?{names}{attrs} */?>(?!>)"
+
+
+_INLINE = re.compile(_tag("(?:a|abbr|b|big|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|"
+                          "sub|sup|tt|u|var)", _IBOOL), re.I)
+_TAGS = [re.compile(r"<!--[\s\S]*?-->"), re.compile(_tag("[A-Za-z][A-Za-z0-9_:-]*", _BOOL)),
          re.compile(r"\\(?:begin|end)\s*\{[A-Za-z]+\*?\}(?:\s*\{[lcrpmbsxX|@.:\s\d*]*\})?")]
 
 
@@ -131,6 +143,12 @@ def test_alnum_removes_tags_and_environments_of_any_name_on_both_sides():
     assert s("\\begin{array}{c c} a & b \\end{array}") == "a b"
     assert s("\\begin{tabular}{|l|r|} x \\end{tabular}") == "x"
     assert s("a < b and c > d") == "a b and c d"                    # angle brackets around text stay text
+    assert s("so <Ihe quick brown fox jumps over > the") == "so ihe quick brown fox jumps over the"   # a stray < … >
+    assert s("<Ihe quick fox=3> w") == "ihe quick fox 3 w"           # free words: not a tag
+    assert s("<<quoted>>") == "quoted"
+    assert s("x<y") == "x y"
+    assert s("<td rowspan=2 nowrap>x</td>") == "x"
+    assert s("<br/>y <hr /> z") == "y z"
 
 
 def test_reading_is_the_old_lane_without_its_hyphen_join():
