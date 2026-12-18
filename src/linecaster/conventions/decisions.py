@@ -193,8 +193,8 @@ class Describe(Decision):
 class PageBreak(Decision):
     """A page of the print begins here (a page number an edition keeps where the print's page began): the element
     is no text of the page. Its label is ``attr``'s value, else the element's text; ``extract``: a regular
-    expression whose first group is the label (searched; no match: the element is no page break and is read as
-    what HTML says it is). Read as one page, the element prints nothing; an edition's reader
+    expression whose first group is the label (searched). Without a match or a label the element is no page
+    break and is read as what HTML says it is (an element inside it may be one). Read as one page, the element prints nothing; an edition's reader
     (``linecaster.formats.edition``) begins a new page at it."""
 
     name: ClassVar[str] = "page_break"

@@ -33,6 +33,7 @@ the paragraph runs on <span class="pagenum">[Pg 2]</span>onto the second page.</
 <a id="pageant"></a>
 <p>An anchor that is no page break.</p>
 <p><span class="pagenum">[Pg 4]</span></p>
+<p><span class="pagenum"><a id="page5"></a></span>A page whose number is the anchor's.</p>
 </body></html>"""
 
 
@@ -44,8 +45,9 @@ def test_the_decision_takes_a_label_from_text_or_attribute():
 
 def test_an_edition_is_cut_into_its_pages_at_the_page_breaks():
     e = read_edition(BOOK, CONVENTIONS, item_id="book")
-    assert e.labels == [None, "1", "2", "3", "4"]
-    assert e.breaks == 4
+    # an element without a label is no page break, and an anchor inside it may be one
+    assert e.labels == [None, "1", "2", "3", "4", "5"]
+    assert e.breaks == 5
     assert [p.page_id for p in e.pages][:2] == ["book-0000", "book-0001"]
     pages = [p.transcriptions["edition"] for p in e.pages]
     assert pages[0].text == "A Title\nFront matter before any page number."
@@ -55,6 +57,7 @@ def test_an_edition_is_cut_into_its_pages_at_the_page_breaks():
     assert "A note of the second page." in pages[2].text
     assert pages[3].text == "Page three, marked by an anchor only.\nAn anchor that is no page break."
     assert pages[4].text == ""
+    assert pages[5].text == "A page whose number is the anchor's."
     assert not any("" in (ln.reading.text or "") for t in pages for ln in t.lines)
 
 

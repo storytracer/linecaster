@@ -654,6 +654,8 @@ class _Walk:
                     if m is None:
                         return False
                     label = (m.group(1) or "").strip()
+                if not label:                            # no label: read as HTML (an element inside may be one)
+                    return False
                 if self.page_breaks:                     # its own run, outside the text's case and spacing
                     self.block(part).runs.append(Run(f" {PAGE_BREAK[0]}{label}{PAGE_BREAK[1]} "))
             case _:

@@ -37,7 +37,8 @@ An **HTML edition** is a book's text as one HTML file, made from a printed book,
 began: a **page break**, usually an element holding the page's number set in the margin. Which elements are page
 breaks is a convention of the edition's producer: a rule of its [conventions entry](catalog.md#conventions-conventionsformatidyaml)
 with the decision `page_break` (its label from the element's text, or an attribute's value; `extract`, a regular
-expression whose first group is the label, and without a match the element is no page break).
+expression whose first group is the label, and without a match, or without a label, the element is no page break and is read as
+HTML, so that an element inside it may be one).
 
 `read_edition` reads the HTML as the HTML importer reads any page (HTML's semantics and the entry's decisions:
 notes, removed editorial text, captions), then cuts the text at the page breaks into one page record per printed

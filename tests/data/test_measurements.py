@@ -14,6 +14,7 @@ SOURCES = [REPO / "src" / "linecaster", *sorted((REPO / "engines").glob("*/src")
 #: places whose keys are computed (file relative to the repository, the expression), each checked below
 COMPUTED = {("src/linecaster/engines/hierarchy.py", "stats.counts()"),
             ("src/linecaster/engines/importers.py", "reading.coverage.measurements()"),
+            ("src/linecaster/formats/edition.py", "reading.coverage.measurements()"),
             ("src/linecaster/engines/tagging.py", "tally.measurements()"),
             ("engines/mediawiki/src/linecaster_mediawiki/reader.py", "reading.coverage.measurements()")}
 
