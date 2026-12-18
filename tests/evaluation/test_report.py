@@ -308,6 +308,8 @@ def test_conditions_and_holm():
     assert Condition.parse("set==core").holds(page) and Condition.parse("set!=table").holds(page)
     assert Condition.parse("!flag").holds(page) and not Condition.parse("flag").holds(page)
     assert Condition.parse("flag!=x").holds(page) and not Condition.parse("flag==x").holds(page)
+    # a value with outer whitespace (a cluster named "A title | ") matches as written without it
+    assert not Condition.parse("cluster!=A title | ").holds({"cluster": "A title | "})
     with pytest.raises(ValueError, match="no such column"):
         Condition.parse("nothing").holds(page)
     v = Variant.parse("core footnotes: set==core; footnotes>=1")
@@ -348,3 +350,59 @@ def test_sample_report_writes_rates_pairs_and_every_input_by_hash(drawn, capsys)
     md = (out / "report.md").read_text()
     assert "## `cer_full_alnum`" in md and "## Paired differences" in md
     assert "pairs of 2 systems" in capsys.readouterr().out
+
+
+def test_strata_weights_sum_a_census_exactly_and_post_stratify_the_sampled_stratum(drawn):
+    tmp, _, _ = drawn
+    rows, manifest = read_draw(tmp / "capped")
+    table = next(s for s in manifest["strata"] if s["name"] == "table")
+    assert table["sampled"] == table["pages"], "the fixture's table stratum is a census"
+    vals = {r["page_id"]: (r["m" + NUM], r["m" + DEN]) for r in measures(rows) if r["system"] == "a"}
+    core = next(s for s in manifest["sets"] if s["name"] == "core")
+    frames = {c["cell"]: c["frame"] for c in core["cells"]}
+    for r in rows:                                     # the census pages leave the cells' frames of stratum none
+        if r["stratum"] == "table":
+            frames[r["cluster"] if r["cluster"] in frames and r["cluster"] != "rest" else "rest"] -= 1
+    y = sum(vals[r["page_id"]][0] for r in rows if r["stratum"] == "table")
+    x = sum(vals[r["page_id"]][1] for r in rows if r["stratum"] == "table")
+    cells: dict = {}
+    for r in rows:
+        if r["stratum"] == "none":
+            c = cells.setdefault(r["cell"], [0.0, 0.0, 0])
+            c[0] += vals[r["page_id"]][0]
+            c[1] += vals[r["page_id"]][1]
+            c[2] += 1
+    y += sum(frames[k] / c[2] * c[0] for k, c in cells.items())
+    x += sum(frames[k] / c[2] * c[1] for k, c in cells.items())
+    got = estimate(rows, manifest, vals, "population", "strata", resamples=200)
+    assert got.value == pytest.approx(y / x) and got.lo < got.value < got.hi
+    assert "table (a census, each page once)" in got.speaks_for and "post-stratified" in got.speaks_for
+    # the census alone has no sampling error
+    only = estimate(rows, manifest, vals, "stratum:table", "strata", resamples=200)
+    assert only.lo == only.hi == pytest.approx(only.value)
+    # the weighted pages add up to the population's pages
+    from linecaster.evaluation.estimates import Estimator
+    _, pages, *_ = Estimator(rows, manifest, "population", "strata", resamples=0)._totals(
+        {p: (0.0, 1.0) for p in vals}, None)
+    assert pages == pytest.approx(manifest["population"]["pages"])
+
+
+def test_the_title_balanced_rate_is_the_mean_over_clusters(drawn):
+    tmp, _, _ = drawn
+    rec = read_draw(tmp / "capped")
+    rows, _ = rec
+    ms = measures(rows)
+    plan = Plan(measures=["m"], targets=["set:core"], weightings=[Weighting.parse("titles=clusters")],
+                pair_measures=["m"], resamples=100, min_pages=1, min_clusters=1)
+    res = report(ms, rec, plan)
+    got = next(r for r in res["rates"] if r["system"] == "a")
+    vals = {r["page_id"]: (r["m" + NUM], r["m" + DEN]) for r in ms if r["system"] == "a"}
+    by: dict = {}
+    for r in rows:
+        if r["set"] == "core":
+            c = by.setdefault(r["cluster"], [0.0, 0.0])
+            c[0] += vals[r["page_id"]][0]
+            c[1] += vals[r["page_id"]][1]
+    assert got["value"] == pytest.approx(sum(e / n for e, n in by.values()) / len(by))
+    assert got["clusters"] == len(by) and got["lo"] < got["value"] < got["hi"]
+    assert res["pairs"][0]["difference"] == pytest.approx(res["pairs"][0]["rate_a"] - res["pairs"][0]["rate_b"])

@@ -52,7 +52,7 @@ from typing import Any
 
 import numpy as np
 
-from linecaster.evaluation.estimates import Estimator, interval, standard_targets
+from linecaster.evaluation.estimates import ClusterMean, Estimator, interval, standard_targets
 
 #: the page measures' table format (Parquet metadata key ``linecaster.page-measures``)
 MEASURES_SCHEMA = "linecaster.page-measures/1"
@@ -285,8 +285,8 @@ _OPS = {"==": operator.eq, "!=": operator.ne, ">=": operator.ge, "<=": operator.
 @dataclass(frozen=True)
 class Condition:
     """A condition on one column of a page: ``column`` (true), ``!column`` (false or missing), or ``column OP value``
-    with ``==``, ``!=`` (text or number) and ``>=``, ``<=``, ``>``, ``<`` (numbers). A missing value meets only
-    ``!column`` and ``!=``."""
+    with ``==``, ``!=`` (text, compared without outer whitespace, or number) and ``>=``, ``<=``, ``>``, ``<``
+    (numbers). A missing value meets only ``!column`` and ``!=``."""
 
     column: str
     op: str | None = None
@@ -326,8 +326,8 @@ class Condition:
                 v = float(v)
             except (TypeError, ValueError):
                 return self.op == "!="
-        elif isinstance(self.value, str):
-            v = str(v)
+        elif isinstance(self.value, str):              # text compared without its outer whitespace
+            v = str(v).strip()
         return bool(_OPS[self.op](v, self.value))
 
     def __str__(self) -> str:
@@ -372,9 +372,10 @@ def split(rows: list[dict], column: str, values: Iterable[Any] | None = None) ->
 
 @dataclass(frozen=True)
 class Weighting:
-    """A named weighting: ``none`` (pooled as drawn), ``design`` (the record's own design weights) or ``cells`` (the
-    weighting cells of another draw record, ``record``, with each cell's pages in its frame, ``sizes`` ``frame``, or
-    in its set, ``sampled``: ``reweight``)."""
+    """A named weighting: ``none`` (pooled as drawn), ``design`` (the record's own design weights), ``strata`` (each
+    stratum by itself, summed: ``linecaster.evaluation.estimates.Estimator``), ``clusters`` (the mean over clusters
+    of each cluster's rate: ``ClusterMean``) or ``cells`` (the weighting cells of another draw record, ``record``,
+    with each cell's pages in its frame, ``sizes`` ``frame``, or in its set, ``sampled``: ``reweight``)."""
 
     name: str
     kind: str = "design"
@@ -383,22 +384,29 @@ class Weighting:
 
     @classmethod
     def parse(cls, text: str) -> "Weighting":
-        """``NAME=none``, ``NAME=design``, ``NAME=cells:RECORD`` or ``NAME=cells-sampled:RECORD``."""
+        """``NAME=none``, ``NAME=design``, ``NAME=strata``, ``NAME=clusters``, ``NAME=cells:RECORD`` or
+        ``NAME=cells-sampled:RECORD``."""
         name, sep, spec = text.partition("=")
         if not sep:
             name, spec = text, text
         kind, _, record = spec.partition(":")
-        if kind in ("none", "design") and not record:
+        if kind in ("none", "design", "strata", "clusters") and not record:
             return cls(name.strip(), kind)
         if kind in ("cells", "cells-sampled") and record:
             return cls(name.strip(), "cells", record, "sampled" if kind == "cells-sampled" else "frame")
-        raise ValueError(f"weighting {text!r}: NAME=none, NAME=design, NAME=cells:RECORD or NAME=cells-sampled:RECORD")
+        raise ValueError(f"weighting {text!r}: NAME=none, NAME=design, NAME=strata, NAME=clusters, NAME=cells:RECORD "
+                         "or NAME=cells-sampled:RECORD")
 
     def describe(self) -> str:
         if self.kind == "none":
             return "the pages pooled as drawn, without weights"
         if self.kind == "design":
             return "the draw record's design weights"
+        if self.kind == "strata":
+            return ("each stratum by itself, summed: a census stratum's pages once each, a sampled stratum by its "
+                    "weighting cells")
+        if self.kind == "clusters":
+            return "the mean over clusters of each cluster's rate, every cluster once (title-balanced)"
         return (f"post-stratified to the weighting cells of {self.record}, each cell by its pages "
                 + ("in that draw's set" if self.sizes == "sampled" else "in that draw's frame"))
 
@@ -521,6 +529,9 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
                 est = Estimator(rws, man, t, "design", via, plan.seed, plan.resamples, page, plan.resample)
                 descriptions[(w.name, t)] = (f"{est.speaks_for}; {w.describe()}" if w.sizes == "frame"
                                              else f"the pages of set {via} weighted to {w.describe()}")
+            elif w.kind == "clusters":
+                est = ClusterMean(rows, manifest, t, plan.seed, plan.resamples, page)
+                descriptions[(w.name, t)] = est.speaks_for
             else:
                 est = Estimator(rows, manifest, t, w.kind, None, plan.seed, plan.resamples, page, plan.resample)
                 descriptions[(w.name, t)] = est.speaks_for
@@ -538,13 +549,13 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
             return cache[pid]
         return inside
 
-    def counted(sys_values: dict, est: Estimator, dom) -> tuple[int, int]:
+    members: dict[int, dict[str, str]] = {}
+
+    def counted(sys_values: dict, est, dom) -> tuple[int, int]:
         """Pages with a denominator in the target and domain, and their clusters."""
-        inside = {pid for _, _, _, _, members in est.parts for pid, _, _, ok in members if ok}
-        inside |= {pid for pid, _ in est.fixed}
-        cl = {r[page]: r["cluster"] for r in rows}
+        inside = members.setdefault(id(est), est.members())
         got = [pid for pid in inside if pid in sys_values and sys_values[pid][1] > 0 and (dom is None or dom(pid))]
-        return len(got), len({cl[p] for p in got})
+        return len(got), len({inside[p] for p in got})
 
     rates: list[dict] = []
     stats: dict[tuple, tuple[float | None, np.ndarray]] = {}
@@ -627,6 +638,8 @@ def _cell(r: dict | None) -> str:
         return ""
     if r["value"] is None:
         return f"too few ({r['pages']:,})"
+    if r["lo"] is None:                            # no resamples
+        return f"{r['value']:.4f} ({r['pages']:,})"
     return f"{r['value']:.4f} [{r['lo']:.4f}, {r['hi']:.4f}] ({r['pages']:,})"
 
 
@@ -695,8 +708,9 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
                     "|---|---|---:|---:|---:|---:|---:|" + ("---|" if plan.noise else "")]
             for r in sorted(ok, key=lambda r: (r["p"], r["system_a"], r["system_b"])):
                 mark = "**" if r["separates"] else ""
+                ends = "" if r["lo"] is None else f" [{r['lo']:+.4f}, {r['hi']:+.4f}]"
                 out.append(f"| {r['system_a']} | {r['system_b']} | {r['rate_a']:.4f} | {r['rate_b']:.4f} | "
-                           f"{mark}{r['difference']:+.4f} [{r['lo']:+.4f}, {r['hi']:+.4f}]{mark} | {r['p']:.4f} | "
+                           f"{mark}{r['difference']:+.4f}{ends}{mark} | {r['p']:.4f} | "
                            f"{r['p_holm']:.4f} |" + (f" {'yes' if r['beyond_noise'] else 'no'} |" if plan.noise else ""))
             out.append("")
     return "\n".join(out) + "\n"

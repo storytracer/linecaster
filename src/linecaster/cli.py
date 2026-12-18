@@ -816,8 +816,9 @@ def _sampling(argv: list[str]) -> None:
     e.add_argument("--target", action="append", default=[],
                    help="population, stratum:<name> or set:<name>; repeatable (default: the population, every "
                         "stratum and every set)")
-    e.add_argument("--weights", choices=["design", "none"], help="with --target: design (each page by its "
-                   "weighting cell, the default) or none (pooled as drawn)")
+    e.add_argument("--weights", choices=["design", "none", "strata"], help="with --target: design (each page by its "
+                   "weighting cell, the default), none (pooled as drawn) or strata (each stratum by itself, summed: "
+                   "censuses counted once, a sampled stratum by its cells)")
     e.add_argument("--via", help="with --target: the set the estimate comes from")
     e.add_argument("--resample", choices=["clusters", "pages"], default="clusters",
                    help="what the bootstrap draws within each weighting cell: its clusters (default) or its pages")
@@ -841,8 +842,9 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("--target", action="append", default=[], help="population, stratum:<name> or set:<name> "
                                                                  "(repeatable; default: the population and every set)")
     r.add_argument("--weighting", action="append", default=[], metavar="NAME=SPEC",
-                   help="NAME=none, NAME=design, NAME=cells:RECORD or NAME=cells-sampled:RECORD (another draw's "
-                        "weighting cells); repeatable (default: 'as drawn=none' and 'design=design')")
+                   help="NAME=none, NAME=design, NAME=strata (each stratum by itself, summed), NAME=clusters (the "
+                        "mean over clusters, title-balanced), NAME=cells:RECORD or NAME=cells-sampled:RECORD (another "
+                        "draw's weighting cells); repeatable (default: 'as drawn=none' and 'design=design')")
     r.add_argument("--variant", action="append", default=[], metavar="NAME: COND[; COND]",
                    help="a domain: the pages where every condition holds (column, !column, column==v, column!=v, "
                         "column>=n, ...) on the record's, --pages' or --flags' columns; repeatable")
