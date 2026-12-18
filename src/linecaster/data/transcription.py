@@ -299,7 +299,7 @@ PROPERTIES = ("degraded", "tiny", "rotated", "multi_column", "form",
               "blank", "has_table", "has_equation", "extra", "omission", "loop")
 #: classification schemes
 #: the schemes of judgment tasks (``linecaster.catalog.judgment``): verdicts about texts against their page
-JUDGMENT_SCHEMES = ("difference", "block_difference", "preference")
+JUDGMENT_SCHEMES = ("difference", "block_difference", "preference", "error_attribution")
 SCHEMES = ("role", "production", "heading_level", "language", "script", "direction", "status", "picture_class",
            "code_language", *PROPERTIES, *JUDGMENT_SCHEMES)
 STATUSES = ("illegible", "gap", "suppressed", "duplicate", "removed")

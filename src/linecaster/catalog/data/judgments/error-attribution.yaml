@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../schemas/judgment.json
+schema: linecaster.judgment
+id: error-attribution
+description: Whose error a difference between a page's ground truth and an output is, judged by the print.
+target: difference
+scheme: error_attribution
+views:
+- crop
+- texts
+- context
+rubric:
+- The print decides, letter by letter; do not assume that either side is usually right.
+- If the output differs from the print, answer ocr_error, whatever the ground truth says.
+- A misprint the output keeps and the ground truth corrects is a truth_error of the measurement, not an ocr_error.
+- The crop is cut around the estimated height of the place and can be off by a few lines; look above and below.
+- Answer cannot_tell if you did not find the words on the image or the print is unreadable there.
+order: fixed
+sides:
+  a: ground truth
+  b: output
+provenance:
+  created: 2026-12-18

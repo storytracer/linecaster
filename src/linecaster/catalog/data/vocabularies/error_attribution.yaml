@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: error_attribution
+description: Whose error a difference between a ground truth and an output of a page is, judged by the print.
+targets:
+- difference
+values:
+  ocr_error:
+    definition: The output differs from the print here; the difference counts against the output.
+    counts:
+    - a letter, a word or a number of the output that the print does not have
+    - a word the print has and the output lacks
+    - the output differs from the print and the ground truth differs too
+    does_not_count:
+    - a difference only in how the same printed text is written (that is a convention)
+  truth_error:
+    definition: The output reads as the print here and the ground truth does not; the measured error is the ground truth's.
+    counts:
+    - a letter, a word or a number of the ground truth that the print does not have
+    - a word the print has, the output keeps and the ground truth lacks
+    - a misprint the output keeps and the ground truth corrects silently
+  convention:
+    definition: Both are acceptable renderings of the print; they differ by how they write what is printed, not by what they read.
+    counts:
+    - a word divided at a line end, joined or not
+    - a long s, a ligature, an abbreviation or a number written out or as printed
+    - text that is not the page's body (a running head, a page number, a printer's mark) written by one side only
+    - the same words in another reading order (a footnote, a caption, a column)

@@ -35,8 +35,8 @@ class _Doc(BaseModel):
 class Sides(_Doc):
     """How the two sides of a ``pair`` or ``difference`` are named where they are shown."""
 
-    a: str = Field("transcription A", description="the first side's name as shown (never its source)")
-    b: str = Field("transcription B", description="the second side's name as shown (never its source)")
+    a: str = Field("transcription A", description="the first side's name as shown (a role at most, never its source)")
+    b: str = Field("transcription B", description="the second side's name as shown (a role at most, never its source)")
 
 
 class JudgmentProvenance(_Doc):

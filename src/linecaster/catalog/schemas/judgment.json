@@ -35,13 +35,13 @@
       "properties": {
         "a": {
           "default": "transcription A",
-          "description": "the first side's name as shown (never its source)",
+          "description": "the first side's name as shown (a role at most, never its source)",
           "title": "A",
           "type": "string"
         },
         "b": {
           "default": "transcription B",
-          "description": "the second side's name as shown (never its source)",
+          "description": "the second side's name as shown (a role at most, never its source)",
           "title": "B",
           "type": "string"
         }

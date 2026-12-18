@@ -45,8 +45,10 @@ Every judgment also takes `cannot_tell`.
 The catalog has three tasks: `transcription-difference` (scheme `difference`: `a_error`, `b_error`, `a_faithful`,
 `b_faithful`, `both_wrong`, `convention`, `not_found`), `transcription-block-difference` (scheme `block_difference`:
 `a_omits`, `a_adds`, `b_omits`, `b_adds`, `both_wrong`, `convention`, `other_page`, `not_found`) and
-`output-preference` (scheme `preference`: `a_better`, `b_better`, `equal`, `both_bad`). A new task is a new entry,
-not new code.
+`output-preference` (scheme `preference`: `a_better`, `b_better`, `equal`, `both_bad`) and `error-attribution`
+(scheme `error_attribution`: `ocr_error`, `truth_error`, `convention`; a difference between a page's ground truth and
+an output, shown in a fixed order under the names `ground truth` and `output`, since the verdicts name the sides'
+roles). A new task is a new entry, not new code.
 
 ## Items and verdicts
 

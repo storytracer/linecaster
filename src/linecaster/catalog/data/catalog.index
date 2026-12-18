@@ -177,6 +177,7 @@ vocabularies:
   block_difference: sha256:bd2a2211ecd82419a46ce460a46812473320d2fa7a9b7aad18d5664ab381a0f0
   degraded: sha256:ada35eed0e815af0d82cdd9d0fbde3dea0bc88be38c4c4bf8f08786797a0eedc
   difference: sha256:562cf8cf206dc003b73611198110937765b2dddab6b994d963a439604ec7677a
+  error_attribution: sha256:10528e6abe53cad0ae028bffce500854724819a88d35c7fdf8427c6a3771849d
   extra: sha256:6cf714882b45ae5f7189f710e62da908fe89669376abe79bc9e88e022ba153b5
   form: sha256:0d8dba3344c8430ee83cec301ca9e42cd338aba60e6e52fd17a4edc09d3f74d0
   has_equation: sha256:6134a795aaeb98efd514eb0d38a546f9db3387f2fa61de4c4aa855db5696d78c
@@ -191,6 +192,7 @@ vocabularies:
   status: sha256:d787e6b2ccdfd226d4c3d55e1e70dd6a23cee90e5de22d1102436cd4be69d9f0
   tiny: sha256:a76580dc9effe1bb33742419f3daae1646af91f2778848521e9f85b85dab3de7
 judgments:
+  error-attribution: sha256:a699f21b3e8bcec7b425caf514cb89677ddd7e51704ab252adaedf692af2e54d
   output-preference: sha256:a858f2820467c78a33c71645616d474c0b0582a8fbc7479606de7305c3fba864
   transcription-block-difference: sha256:3cd8dd84957475dd252083ec0a56c053e4e7da8f24731b1bfef8da4264755c75
   transcription-difference: sha256:5da2fd4c478ce1aabb015820196f5f3bb8c514f3258e6fa5f22af5995f4f044f
