@@ -794,6 +794,91 @@ def _sky_jobs(argv: list[str]) -> None:
         sys.exit(f"{e}: nothing is known of the run's jobs")
 
 
+def _sampling(argv: list[str]) -> None:
+    """``linecaster sample draw`` and ``linecaster sample estimate`` (``linecaster.data.sampling``,
+    ``linecaster.evaluation.estimates``)."""
+    ap = argparse.ArgumentParser(prog="linecaster sample", description="sampling designs: draw a sample by a design "
+                                 "(draw), and estimate rates from its record (estimate) (docs/reference/sampling.md)")
+    sub = ap.add_subparsers(dest="action", required=True)
+    d = sub.add_parser("draw", help="draw a sample by a sampling design from a population table: OUT/draw.parquet, "
+                                    "OUT/draw.yaml (the manifest), OUT/design.yaml")
+    d.add_argument("design", help="the design (linecaster.sampling-design/1 YAML)")
+    d.add_argument("population", help="the population table: one row per page (Parquet or CSV)")
+    d.add_argument("out", help="the folder the draw record is written to")
+    d.add_argument("--total", type=int, help="the total T the sizes follow from (default: the design's)")
+    e = sub.add_parser("estimate", help="rates from a draw record and the values measured on its pages, each with "
+                                        "its interval and the population it speaks for")
+    e.add_argument("record", help="the draw record's folder (or its draw.parquet)")
+    e.add_argument("values", help="a table of the pages' values (Parquet or CSV), with the record's page column")
+    e.add_argument("--numerator", required=True, help="the column summed over pages for the rate's numerator")
+    e.add_argument("--denominator", help="the column summed for its denominator (default: 1 per page, a mean)")
+    e.add_argument("--by", help="a column to estimate apart for each of its values (the system measured)")
+    e.add_argument("--target", action="append", default=[],
+                   help="population, stratum:<name> or set:<name>; repeatable (default: the population, every "
+                        "stratum and every set)")
+    e.add_argument("--weights", choices=["design", "none"], help="with --target: design (each page by its "
+                   "weighting cell, the default) or none (pooled as drawn)")
+    e.add_argument("--via", help="with --target: the set the estimate comes from")
+    e.add_argument("--seed", type=int, default=0, help="the bootstrap's seed")
+    e.add_argument("--resamples", type=int, default=2000)
+    e.add_argument("--level", type=float, default=0.95)
+    e.add_argument("--json", action="store_true", help="one JSON object per estimate")
+    a = ap.parse_args(argv)
+    try:
+        if a.action == "draw":
+            from linecaster.data.sampling import draw_files
+
+            m = draw_files(a.design, a.population, a.out, a.total).manifest()
+            print(f"{m['record']['pages']:,} pages in {len(m['sets'])} sets from {m['population']['pages']:,} "
+                  f"(design {m['design']['sha256']}, population {m['population']['sha256']})")
+            for s in m["sets"]:
+                print(f"  {s['name']}: {s['drawn']:,} of {s['size']:,} from a frame of {s['frame']:,}"
+                      + (f", limit {s['limit']}" if s["limit"] is not None else "")
+                      + (f", short by {s['short']:,}" if s["short"] else "") + (", a census" if s["census"] else ""))
+            print(f"written to {a.out}")
+            return
+        _estimate(a)
+    except (ValueError, FileNotFoundError) as err:          # SamplingError among them
+        sys.exit(f"linecaster sample {a.action}: {err}")
+
+
+def _estimate(a) -> None:
+    from pathlib import Path
+
+    import pyarrow.csv as pc
+    import pyarrow.parquet as pq
+
+    from linecaster.data.sampling import read_draw
+    from linecaster.evaluation.estimates import estimate, standard_targets
+
+    rows, manifest = read_draw(a.record)
+    page = next(k for k in rows[0]) if rows else "page_id"
+    path = Path(a.values)
+    table = pc.read_csv(path) if path.suffix == ".csv" else pq.read_table(path)
+    cols = [page, a.numerator, *([a.denominator] if a.denominator else []), *([a.by] if a.by else [])]
+    missing = [x for x in cols if x not in table.column_names]
+    if missing:
+        raise ValueError(f"{a.values} has no column {', '.join(missing)}")
+    groups: dict = {}
+    for r in table.select(cols).to_pylist():
+        if r[a.numerator] is None or (a.denominator and r[a.denominator] is None):
+            continue
+        groups.setdefault(r[a.by] if a.by else None, {})[r[page]] = (
+            float(r[a.numerator]), float(r[a.denominator]) if a.denominator else 1.0)
+    targets = ([(t, a.weights or "design") for t in a.target] if a.target else standard_targets(manifest))
+    for key in sorted(groups, key=lambda k: (k is None, str(k))):
+        for t, w in targets:
+            est = estimate(rows, manifest, groups[key], t, w, a.via if a.target else None, a.seed, a.resamples,
+                           a.level, page)
+            if a.json:
+                print(json.dumps({**({a.by: key} if a.by else {}), **est.to_dict()}, ensure_ascii=False))
+                continue
+            fmt = (lambda v: "–" if v is None else f"{v:.4f}")
+            print(f"{'' if key is None else str(key) + '  '}{t} ({w} weights, from {est.via}): {fmt(est.value)} "
+                  f"[{fmt(est.lo)}, {fmt(est.hi)}], {est.pages:,} pages, {est.clusters:,} clusters"
+                  + (f", {est.missing:,} without a value" if est.missing else "") + f"\n    {est.speaks_for}")
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else list(argv)
     head = argv[0] if argv else None
@@ -819,10 +904,17 @@ def main(argv: list[str] | None = None) -> None:
     except LinecasterError as e:
         print(e, file=sys.stderr)
         sys.exit(exit_code(e))
-    if head in ("presets", "sample"):                          # nouns with one action: say it
+    if head == "sample" and argv[1:2] in (["draw"], ["estimate"]):
+        try:
+            return _sampling(argv[1:])
+        except LinecasterError as e:
+            print(e, file=sys.stderr)
+            sys.exit(exit_code(e))
+    if head in ("presets", "sample"):                          # their action is said, then dropped
         action = {"presets": "list", "sample": "write"}[head]
         if argv[1:2] != [action]:
-            sys.exit(f"usage: linecaster {head} {action} ...")
+            sys.exit(f"usage: linecaster {head} {action} ..." if head == "presets"
+                     else "usage: linecaster sample write|draw|estimate ...")
         argv = [head, *argv[2:]]
     ap = argparse.ArgumentParser(prog="linecaster", formatter_class=argparse.RawDescriptionHelpFormatter,
                                  description=OVERVIEW)
