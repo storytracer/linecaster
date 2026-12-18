@@ -30,7 +30,7 @@ the cell, so every system measured on the same record gets the same resamples.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -114,94 +114,134 @@ def _percentile(stats: list[float], level: float) -> tuple[float | None, float |
     return stats[lo], stats[hi]
 
 
+class Estimator:
+    """The fixed part of an estimate: the record's pages of ``target`` grouped by weighting cell and resampling group
+    (cluster or page), with each cell's resamples drawn once. ``resampled`` then gives, for any measured values, the
+    estimate and its ``resamples`` resampled values, in the same resamples for every system measured on the record:
+    what a difference between two systems on the same pages needs (``linecaster.evaluation.report``).
+    ``estimate`` is its value and interval."""
+
+    def __init__(self, rows: list[dict], manifest: dict, target: str = "population", weights: str = "design",
+                 via: str | None = None, seed: int = 0, resamples: int = 2000, page: str = "page_id",
+                 resample: str = "clusters"):
+        if resample not in RESAMPLE:
+            raise ValueError(f"resample is one of {RESAMPLE}, not {resample!r}")
+        if weights not in WEIGHTS:
+            raise ValueError(f"weights are one of {WEIGHTS}, not {weights!r}")
+        kind, name, via = plan(manifest, target, via)
+        self.target, self.weights, self.via, self.resamples = target, weights, via, resamples
+        self.speaks_for = speaks_for(manifest, kind, name, via, weights)
+        order = [s["name"] for s in _sets(manifest)]
+        before = set(order[:order.index(via)])
+
+        def in_domain(r: dict) -> bool:
+            return kind == "population" or kind == "set" or r["stratum"] == name
+
+        #: the pages of earlier sets counted once each: (page id, cluster, in the target)
+        self.fixed: list[tuple[str, str]] = []
+        cells: dict[str, list[dict]] = {}
+        for r in rows:
+            if r["set"] in before and kind != "set":
+                if in_domain(r):
+                    self.fixed.append((r[page], r["cluster"]))
+            elif r["set"] == via:
+                cells.setdefault(r["cell"], []).append(r)
+        #: per cell: its frame, whether it is a census, its groups' keys, and per page (id, cluster, group, in target)
+        self.parts: list[tuple[str, int, bool, list[str], list[tuple[str, str, int, bool]]]] = []
+        self.draws: list[np.ndarray | None] = []
+        for cell in sorted(cells):
+            rs = cells[cell]
+            frame, sampled = rs[0]["cell_frame"], rs[0]["cell_sampled"]
+            many = resample == "clusters" and len({r["cluster"] for r in rs}) > 1
+            keys = sorted({r["cluster"] if many else r[page] for r in rs})
+            at = {k: i for i, k in enumerate(keys)}
+            members = [(r[page], r["cluster"], at[r["cluster"] if many else r[page]], in_domain(r)) for r in rs]
+            census = frame == sampled
+            self.parts.append((cell, frame, census, keys, members))
+            if census or not keys or not resamples:
+                self.draws.append(None)
+            else:
+                rng = np.random.default_rng(_cell_seed(seed, via, cell))
+                self.draws.append(rng.integers(0, len(keys), size=(resamples, len(keys))))
+
+    def resampled(self, values: Mapping[str, tuple[float, float]], domain: Callable[[str], bool] | None = None
+                  ) -> tuple[float | None, np.ndarray, dict]:
+        """The estimate from ``values`` (page id -> numerator, denominator), its resampled values (``nan`` where a
+        resample has no denominator) and the counts (``pages``, ``clusters``, ``missing``). ``domain``: the pages
+        the rate is about (a page id -> whether it is in); a measured page outside it adds nothing but keeps its
+        place among its cell's measured pages, so the rate speaks for the target's pages in the domain."""
+        weighted = self.weights == "design"
+        fy = fx = 0.0
+        pages = missing = 0
+        clusters: set[str] = set()
+        for pid, cluster in self.fixed:
+            v = values.get(pid)
+            if v is None:
+                missing += 1
+                continue
+            if domain is None or domain(pid):
+                fy += v[0]
+                fx += v[1]
+                pages += 1
+                clusters.add(cluster)
+        sums = []
+        for (cell, frame, census, keys, members), _ in zip(self.parts, self.draws):
+            s = np.zeros((len(keys), 3))
+            for pid, cluster, g, inside in members:
+                v = values.get(pid)
+                if v is None:
+                    if inside:
+                        missing += 1
+                    continue
+                s[g, 2] += 1
+                if inside and (domain is None or domain(pid)):
+                    s[g, 0] += v[0]
+                    s[g, 1] += v[1]
+                    pages += 1
+                    clusters.add(cluster)
+            sums.append(s)
+
+        def total(arrays: list[np.ndarray]) -> tuple:
+            y, x = fy, fx
+            for (_, frame, *_rest), a in zip(self.parts, arrays):
+                m = a[..., 2].sum(axis=-1)
+                w = np.where(m > 0, frame / np.where(m > 0, m, 1), 0.0) if weighted else 1.0
+                y = y + w * a[..., 0].sum(axis=-1)
+                x = x + w * a[..., 1].sum(axis=-1)
+            return y, x
+
+        y, x = total(sums)
+        value = float(y / x) if x else None
+        stats = np.full(self.resamples, np.nan)
+        if self.resamples and value is not None:
+            arrays = [np.broadcast_to(s, (self.resamples, *s.shape)) if d is None else s[d]
+                      for s, d in zip(sums, self.draws)]
+            ys, xs = total(arrays)
+            ys, xs = np.broadcast_to(ys, (self.resamples,)), np.broadcast_to(xs, (self.resamples,))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                stats = np.where(xs != 0, ys / np.where(xs != 0, xs, 1), np.nan)
+        return value, stats, {"pages": pages, "clusters": len(clusters), "missing": missing}
+
+
+def interval(stats, level: float = 0.95) -> tuple[float | None, float | None]:
+    """The percentile interval of resampled values (``nan``, a resample without a denominator, left out)."""
+    return _percentile([float(v) for v in stats if v == v], level)
+
+
 def estimate(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]], target: str = "population",
              weights: str = "design", via: str | None = None, seed: int = 0, resamples: int = 2000,
-             level: float = 0.95, page: str = "page_id", resample: str = "clusters") -> Estimate:
+             level: float = 0.95, page: str = "page_id", resample: str = "clusters",
+             domain: Callable[[str], bool] | None = None) -> Estimate:
     """The rate over ``target`` from a draw record's ``rows`` and ``manifest`` (``linecaster.data.sampling.read_draw``)
     and each measured page's ``values`` (page id -> numerator, denominator), with its percentile bootstrap interval
     (module docstring). ``page``: the record's page column; ``resample``: ``clusters`` (within each cell, its
-    clusters, the default) or ``pages`` (its pages, as the draw took them)."""
-    if resample not in RESAMPLE:
-        raise ValueError(f"resample is one of {RESAMPLE}, not {resample!r}")
-    if weights not in WEIGHTS:
-        raise ValueError(f"weights are one of {WEIGHTS}, not {weights!r}")
-    kind, name, via = plan(manifest, target, via)
-    order = [s["name"] for s in _sets(manifest)]
-    before = set(order[:order.index(via)])
-
-    def in_domain(r: dict) -> bool:
-        return kind == "population" or kind == "set" or r["stratum"] == name
-
-    fixed_y = fixed_x = 0.0
-    fixed_n = missing = 0
-    clusters: set[str] = set()
-    cells: dict[str, list[dict]] = {}
-    for r in rows:
-        if r["set"] in before and kind != "set":
-            if in_domain(r):
-                v = values.get(r[page])
-                if v is None:
-                    missing += 1
-                    continue
-                fixed_y += v[0]
-                fixed_x += v[1]
-                fixed_n += 1
-                clusters.add(r["cluster"])
-        elif r["set"] == via:
-            cells.setdefault(r["cell"], []).append(r)
-    weighted = weights == "design"
-    # per cell: its frame, whether it is drawn, and its groups' sums (domain numerator, denominator, measured pages)
-    parts = []
-    measured = 0
-    for cell in sorted(cells):
-        rs = cells[cell]
-        frame, sampled = rs[0]["cell_frame"], rs[0]["cell_sampled"]
-        groups: dict[str, list[float]] = {}
-        many = resample == "clusters" and len({r["cluster"] for r in rs}) > 1
-        for r in rs:
-            g = groups.setdefault(r["cluster"] if many else r[page], [0.0, 0.0, 0])
-            v = values.get(r[page])
-            if v is None:
-                if in_domain(r):
-                    missing += 1
-                continue
-            g[2] += 1
-            if in_domain(r):
-                g[0] += v[0]
-                g[1] += v[1]
-                measured += 1
-                clusters.add(r["cluster"])
-        keys = sorted(groups)
-        sums = np.array([groups[k] for k in keys], dtype=float).reshape(-1, 3)
-        parts.append((cell, frame, frame == sampled, sums))
-
-    def total(arrays: list[np.ndarray]) -> tuple[float, float]:
-        y, x = fixed_y, fixed_x
-        for (cell, frame, census, _), s in zip(parts, arrays):
-            m = s[..., 2].sum(axis=-1)
-            w = np.where(m > 0, frame / np.where(m > 0, m, 1), 0.0) if weighted else 1.0
-            y = y + w * s[..., 0].sum(axis=-1)
-            x = x + w * s[..., 1].sum(axis=-1)
-        return y, x
-
-    y, x = total([p[3] for p in parts])
-    value = float(y / x) if x else None
-    lo = hi = None
-    if resamples and value is not None:
-        arrays = []
-        for cell, frame, census, sums in parts:
-            if census or len(sums) == 0:
-                arrays.append(np.broadcast_to(sums, (resamples, *sums.shape)))
-                continue
-            rng = np.random.default_rng(_cell_seed(seed, via, cell))
-            idx = rng.integers(0, len(sums), size=(resamples, len(sums)))
-            arrays.append(sums[idx])
-        ys, xs = total(arrays)
-        ys, xs = np.broadcast_to(ys, (resamples,)), np.broadcast_to(xs, (resamples,))
-        stats = [float(a / b) for a, b in zip(ys, xs) if b]
-        lo, hi = _percentile(stats, level)
-    return Estimate(target, weights, via, value, lo, hi, fixed_n + measured, len(clusters), missing,
-                    speaks_for(manifest, kind, name, via, weights), resamples, level)
+    clusters, the default) or ``pages`` (its pages, as the draw took them); ``domain``: only the pages it holds
+    (``Estimator.resampled``)."""
+    est = Estimator(rows, manifest, target, weights, via, seed, resamples, page, resample)
+    value, stats, counts = est.resampled(values, domain)
+    lo, hi = interval(stats, level) if resamples and value is not None else (None, None)
+    return Estimate(target, weights, est.via, value, lo, hi, counts["pages"], counts["clusters"], counts["missing"],
+                    est.speaks_for, resamples, level)
 
 
 def speaks_for(manifest: dict, kind: str, name: str | None, via: str, weights: str) -> str:
