@@ -391,6 +391,117 @@ def read_design(path: str | Path) -> Design:
         raise SamplingError(f"{path}: {e}") from None
 
 
+# ---------------------------------------------------------------------------------------- the draw's manifest
+class _Loose(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ExcludedCount(_Loose):
+    source: str = Field(description="the exclusion's file, or pages (listed in the design)")
+    listed: int = Field(description="the page ids it names")
+    in_population: int = Field(description="of them, pages of the population before any exclusion")
+    out: int = Field(description="pages it took out that no earlier exclusion had")
+    sha256: str | None = Field(None, description="the file's sha256")
+
+
+class TableFile(_Loose):
+    file: str
+    sha256: str
+
+
+class PopulationCounts(_Loose):
+    rows: int = Field(description="the table's rows")
+    columns: list[str] = Field(description="the columns the design reads")
+    sha256: str = Field(description="of those columns, one JSON array per page in page id order")
+    not_where: int = Field(description="rows that do not meet population.where")
+    excluded: list[ExcludedCount]
+    pages: int = Field(description="the population's pages")
+    clusters: int
+    table: TableFile | None = None
+
+
+class StratumCount(_Loose):
+    name: str
+    pages: int
+    clusters: int
+    sampled: int
+
+
+class CellCount(_Loose):
+    cell: str
+    frame: int
+    sampled: int
+
+
+class SetCount(_Loose):
+    name: str
+    from_: list[str] | Literal["all"] = Field(alias="from")
+    size: int = Field(description="the size the design gives it (give_to included)")
+    drawn: int
+    frame: int
+    short: int = Field(description="pages the set lacks")
+    census: bool = Field(description="the set holds its whole frame")
+    limit: int | None = Field(description="the cluster limit used")
+    limit_raised: bool
+    clusters: int
+    clusters_at_limit: int
+    largest_cluster: int
+    carried: int = Field(description="pages carried from the earlier draw")
+    unrepresented: int = Field(description="frame pages of cells without a page in the set")
+    cells: list[CellCount]
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class Given(_Loose):
+    to: str
+    pages: int
+
+
+class NestCounts(_Loose):
+    record: str
+    sha256: str | None
+    pages: int = Field(description="the earlier draw's pages")
+    carried: int
+    excluded: int = Field(description="its pages no longer in the population")
+    ineligible: int = Field(description="its pages whose stratum is no longer one of their set's")
+    moved: int = Field(description="carried pages an earlier set took")
+    missing: int = Field(description="carried pages not in the draw (always 0)")
+    out_of_order: int = Field(description="pages of the draw a fresh draw would not have taken")
+    displaced: int = Field(description="pages a fresh draw would have taken instead")
+
+
+class RecordFile(_Loose):
+    file: str
+    pages: int
+    clusters: int
+    sha256: str = Field(description="of the lines set<TAB>page id in the record's order")
+
+
+class DesignRef(_Loose):
+    id: str
+    sha256: str
+    file: str
+
+
+class DrawManifest(_Loose):
+    """A draw's manifest (``linecaster.draw/1``): ``draw.yaml``, and the record's Parquet metadata."""
+
+    schema_: Literal["linecaster.draw/1"] = Field(DRAW_SCHEMA, alias="schema")
+    linecaster: str = Field(description="the version that drew")
+    design: DesignRef
+    seed: int
+    total: int | None
+    population: PopulationCounts
+    strata: list[StratumCount]
+    sets: list[SetCount]
+    given: list[Given]
+    nest: NestCounts | None
+    record: RecordFile
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
 # -------------------------------------------------------------------------------------------------- the draw
 @dataclass
 class _Page:
@@ -483,13 +594,15 @@ class DrawResult:
                 "cells": [{"cell": c, "frame": f, "sampled": n} for c, (f, n) in sorted(
                     res.cells.items(), key=lambda kv: (kv[0] in (REST, ALL), kv[0]))],
             })
-        return {"schema": DRAW_SCHEMA, "linecaster": __version__,
+        out = {"schema": DRAW_SCHEMA, "linecaster": __version__,
                 "design": {"id": d.id, "sha256": d.sha256(), "file": DESIGN_FILE},
                 "seed": d.seed, "total": self.total, "population": self.population, "strata": self.strata,
                 "sets": sets, "given": self.given, "nest": self.nest,
                 "record": {"file": RECORD_FILE, "pages": len(rows),
                            "clusters": len({r["cluster"] for r in rows}),
                            "sha256": f"sha256:{listing}"}}
+        DrawManifest.model_validate(out)               # the writer writes its format
+        return out
 
 
 def _tag(p: _Page, rules: dict) -> float | None:
@@ -841,4 +954,8 @@ def read_draw(path: str | Path) -> tuple[list[dict], dict]:
     if manifest.get("schema") != DRAW_SCHEMA:
         raise SamplingError(f"{file}: unknown draw record format {manifest.get('schema')!r}; this linecaster reads "
                             f"{DRAW_SCHEMA}")
+    try:
+        DrawManifest.model_validate(manifest)
+    except ValueError as e:
+        raise SamplingError(f"{file}: {e}") from None
     return table.to_pylist(), manifest
