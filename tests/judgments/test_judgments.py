@@ -50,7 +50,8 @@ def test_task_entry_rules():
 
 def test_catalog_tasks_resolve_with_their_vocabulary_hash():
     c = catalog()
-    for tid in ("transcription-difference", "transcription-block-difference", "output-preference"):
+    for tid in ("transcription-difference", "transcription-block-difference", "output-preference",
+                "error-attribution", "ground-truth-check"):
         r = c.judgment(tid)
         assert r.content["scheme"]["sha256"] == c.vocabulary_sha256(c.judgments[tid][1].scheme)
     assert c._judgment_problems(c.dirs[0]) == []
@@ -120,6 +121,20 @@ def test_question_is_generated_from_the_task_and_vocabulary(tmp_path):
         assert f"{k}. {v}:" in q
     assert vocab.values["a_error"].definition in q and task.rubric[0] in q
     assert q.rstrip().endswith('one of 1, 2, 3, 4, 5, 6, 7, 8>"}')
+
+
+def test_tasks_of_named_roles_and_of_one_text(tmp_path):
+    """error-attribution names its sides by their roles and keeps them in place; ground-truth-check shows one text."""
+    task_entry = __import__("linecaster.judgments.run", fromlist=["task_entry"]).task_entry
+    task, _, vocab = task_entry("error-attribution")
+    assert task.order == "fixed" and not vocab.mirror and judging.order_of(task, "any") == "ab"
+    it = read_items(_items(tmp_path, 1))[0].model_copy(update={"task": "error-attribution"})
+    q = judging.question(task, vocab, it, "ab", "short", 300)
+    assert "Ground truth read here: «wurd0»" in q and "Output read here: «word0»" in q
+    task, _, vocab = task_entry("ground-truth-check")
+    one = it.model_copy(update={"task": "ground-truth-check", "texts": {"text": "the page's text"}})
+    q = judging.question(task, vocab, one, "ab", "none", 0)
+    assert "the page's text" in q and vocab.values["truth_partial"].definition in q
 
 
 def test_both_orders_mirror_back_and_inconsistency_is_cannot_tell(monkeypatch, tmp_path):
