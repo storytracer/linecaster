@@ -36,6 +36,9 @@ edition:
   `div`s, are read as text.
 - **Small capitals** are marked by class (`sc`, `smcap`) and printed in capitals by the style sheet's
   `text-transform`, which the HTML reader applies.
+- **Decorated initials** set as a picture or a large letter in a block of its own (`div.dropcap`) are read where
+  they stand, so the word reads divided ("O NE"); some editions repeat the letter in a span the style sheet hides
+  (`span.hidden`, `display: none`), which the HTML reader does not read. A rule cannot join the letter to its word.
 - **Illustration marks in brackets** ("[Illustration: ...]") appear only in plain-text editions.
 - Classes that some post-processors invent for a transcriber's note (`transcribernote`, `tnbox`, `mynote`) or page
   numbers (`pgmark`, `pgbrk`) are not matched: each edition's style sheet names its own.
