@@ -61,7 +61,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 #: the seed every seeded step uses unless given another (``--seed``, a design's ``seed``, ``--sample-seed``)
-DEFAULT_SEED = 0
+DEFAULT_SEED = 42
 #: the rule's id, recorded with every sample; a rule that selects differently gets a new number
 RULE = "linecaster.sample/1"
 #: the hashes, as the run record states them

@@ -462,7 +462,7 @@
       "type": "string"
     },
     "seed": {
-      "default": 0,
+      "default": 42,
       "title": "Seed",
       "type": "integer"
     },
