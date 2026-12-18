@@ -247,7 +247,7 @@ def input_options(ap: argparse.ArgumentParser) -> None:
                    help="at most the first K pages of each item (every item's first K pages without --sample)")
     g.add_argument("--sample-items", type=int, default=None, metavar="M", help="only the first M items")
     g.add_argument("--sample-seed", type=int, default=None, metavar="S",
-                   help="the seed of the sample order (default 0)")
+                   help="the seed of the sample order (default: linecaster's default seed, 0)")
 
 
 def uri_map(values: list[str]) -> dict[str, str]:
@@ -417,10 +417,10 @@ def sample_problem(a: argparse.Namespace) -> str | None:
 
 def sample_rule(a: argparse.Namespace):
     """The ``linecaster.data.sample.SampleRule`` of the sample options, or None without them."""
-    from linecaster.data.sample import SampleRule
+    from linecaster.data.sample import DEFAULT_SEED, SampleRule
 
     limits = [getattr(a, k, None) for k in ("sample", "sample_items", "sample_per_item")]
     if all(v is None for v in limits):
         return None
     seed = getattr(a, "sample_seed", None)
-    return SampleRule(pages=limits[0], items=limits[1], per_item=limits[2], seed=0 if seed is None else seed)
+    return SampleRule(pages=limits[0], items=limits[1], per_item=limits[2], seed=DEFAULT_SEED if seed is None else seed)

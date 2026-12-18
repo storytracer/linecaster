@@ -22,6 +22,7 @@ from typing import Any
 
 from linecaster.data.page import Page
 from linecaster.evaluation.truth import check_page, read_pages, summarize, supports
+from linecaster.data.sample import DEFAULT_SEED
 
 #: the columns, in order, as the Hub's dataset features
 FEATURES = {"id": {"dtype": "string", "_type": "Value"}, "item_id": {"dtype": "string", "_type": "Value"},
@@ -69,8 +70,9 @@ def _size(n: int) -> str:
 
 
 def publish(truth: str, out: str, transcription: str = "ground_truth", images: str | None = None,
-            read_image: Callable[[str], bytes] | None = None, splits: dict[str, float] | None = None, seed: int = 0,
-            license: str | None = None, name: str | None = None, shard_pages: int = 1000) -> dict[str, Any]:
+            read_image: Callable[[str], bytes] | None = None, splits: dict[str, float] | None = None,
+            seed: int = DEFAULT_SEED, license: str | None = None, name: str | None = None,
+            shard_pages: int = 1000) -> dict[str, Any]:
     """The ground truth's page records (a folder) as a Hub dataset in ``out`` (module docstring). ``splits``: named
     fractions of the items (default: every page in ``train``); ``license``: the card's license where the records
     record none (else ``other``); ``name`` the card's title. Returns the counts: ``pages``, ``images``, ``splits``

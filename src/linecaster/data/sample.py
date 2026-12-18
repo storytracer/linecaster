@@ -60,6 +60,8 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+#: the seed every seeded step uses unless given another (``--seed``, a design's ``seed``, ``--sample-seed``)
+DEFAULT_SEED = 0
 #: the rule's id, recorded with every sample; a rule that selects differently gets a new number
 RULE = "linecaster.sample/1"
 #: the hashes, as the run record states them
@@ -239,7 +241,7 @@ class SampleRule:
     pages: int | None = None
     items: int | None = None
     per_item: int | None = None
-    seed: int = 0
+    seed: int = DEFAULT_SEED
     stratify: str | None = None
     per_stratum: int | None = None
     splits: tuple[tuple[str, float], ...] | None = None

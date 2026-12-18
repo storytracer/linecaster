@@ -34,6 +34,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 
 import numpy as np
+from linecaster.data.sample import DEFAULT_SEED
 
 WEIGHTS = ("design", "none")
 RESAMPLE = ("clusters", "pages")
@@ -115,7 +116,7 @@ def _percentile(stats: list[float], level: float) -> tuple[float | None, float |
 
 
 def estimate(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]], target: str = "population",
-             weights: str = "design", via: str | None = None, seed: int = 0, resamples: int = 2000,
+             weights: str = "design", via: str | None = None, seed: int = DEFAULT_SEED, resamples: int = 2000,
              level: float = 0.95, page: str = "page_id", resample: str = "clusters") -> Estimate:
     """The rate over ``target`` from a draw record's ``rows`` and ``manifest`` (``linecaster.data.sampling.read_draw``)
     and each measured page's ``values`` (page id -> numerator, denominator), with its percentile bootstrap interval
@@ -249,7 +250,7 @@ def standard_targets(manifest: dict) -> list[tuple[str, str]]:
 
 
 def estimates(rows: list[dict], manifest: dict, values: Mapping[str, tuple[float, float]],
-              targets: list[tuple[str, str]] | None = None, seed: int = 0, resamples: int = 2000,
+              targets: list[tuple[str, str]] | None = None, seed: int = DEFAULT_SEED, resamples: int = 2000,
               level: float = 0.95, page: str = "page_id", resample: str = "clusters") -> list[Estimate]:
     """``estimate`` for each (target, weights) of ``targets`` (default ``standard_targets``)."""
     return [estimate(rows, manifest, values, t, w, None, seed, resamples, level, page, resample)

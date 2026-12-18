@@ -4,6 +4,7 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from typing import Any
+from linecaster.data.sample import DEFAULT_SEED
 
 
 def _sum(row: dict, fields) -> float:
@@ -20,7 +21,7 @@ def spec(scorer_id: str, rate: str) -> tuple[tuple[str, ...], tuple[str, ...] | 
     return tuple(found["numerator"]), (1 if den == 1 else tuple(den))
 
 
-def rates(records: list[dict[str, Any]], rate: tuple, seed: int = 0, resamples: int = 1000,
+def rates(records: list[dict[str, Any]], rate: tuple, seed: int = DEFAULT_SEED, resamples: int = 1000,
           level: float = 0.95) -> dict[str, Any]:
     """The corpus (micro) rate over ``records`` (one scorer's rows of one text and lane): the summed numerator
     values over the summed denominator values (``rate``: the two tuples of value names, ``spec``; a denominator of 1

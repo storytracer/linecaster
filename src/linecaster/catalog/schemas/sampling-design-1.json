@@ -462,6 +462,7 @@
       "type": "string"
     },
     "seed": {
+      "default": 0,
       "title": "Seed",
       "type": "integer"
     },
@@ -498,7 +499,6 @@
   },
   "required": [
     "id",
-    "seed",
     "population",
     "order",
     "strata",
