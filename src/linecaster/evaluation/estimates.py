@@ -402,7 +402,8 @@ def speaks_for(manifest: dict, kind: str, name: str | None, via: str, weights: s
     pop = manifest["population"]
     spec = sets[via]
     gone = sum(x["out"] for x in pop.get("excluded", []))
-    population = f"the population's {pop['pages']:,} pages" + (f" ({gone:,} pages excluded)" if gone else "")
+    population = (f"the population's {pop['pages']:,} pages" if pop.get("pages") is not None
+                  else "the pages the list was drawn from") + (f" ({gone:,} pages excluded)" if gone else "")
     limit = (f", at most {spec['limit']:,} pages of one cluster" if spec.get("limit") is not None
              and spec.get("clusters_at_limit") else "")
     order = [s["name"] for s in _sets(manifest)]

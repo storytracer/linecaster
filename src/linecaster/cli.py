@@ -832,7 +832,10 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("record", help="the draw record's folder (or its draw.parquet), or a page list read as a simple "
                                   "random sample: a text file of page ids, or a table with page_id (and cluster, "
                                   "item_id and any columns for variants)")
-    r.add_argument("--frame", type=int, help="with a page list: the pages it was drawn from (default: the list's)")
+    r.add_argument("--frame", type=int, help="with a page list: the pages it was drawn from (default: not known, "
+                                             "which changes no rate)")
+    r.add_argument("--census", action="store_true", help="with a page list: it is every page of its frame, so "
+                                                         "nothing is resampled (no sampling error)")
     r.add_argument("--cluster-column", metavar="COLUMN", help="the clusters resampled (and of --weighting clusters "
                    "and post): this column of the record or of --pages, instead of the record's cluster")
     r.add_argument("scores", nargs="*", help="scored folders (linecaster score's OUT), each SYSTEM=FOLDER or FOLDER "
@@ -968,8 +971,8 @@ def _report(a) -> None:
                   else [{"page_id": x} for x in rec_path.read_text(encoding="utf-8").split()])
         rows, manifest = [], {}
     else:
-        if a.frame:
-            raise ValueError("--frame is for a page list; a draw record names its frames")
+        if a.frame or a.census:
+            raise ValueError("--frame and --census are for a page list; a draw record names its frames")
         rows, manifest = read_draw(a.record)
     page = "page_id"
     out = Path(a.out)
@@ -1033,7 +1036,7 @@ def _report(a) -> None:
     if listed is not None:                                      # its clusters: a listed column, else the item
         items = {r[page]: r["item_id"] for r in measure_rows if r.get("item_id")}
         listed = [{**x, "item_id": x.get("item_id") or items.get(x[page])} for x in listed]
-        rows, manifest = R.page_list_record(listed, a.frame, rec_path.name, sha256_file(rec_path))
+        rows, manifest = R.page_list_record(listed, a.frame, rec_path.name, sha256_file(rec_path), census=a.census)
     if a.cluster_column:                                        # the clusters resampled: another column's values
         col = a.cluster_column
         got = [{**pages.get(r[page], {}), **r}.get(col) for r in rows]

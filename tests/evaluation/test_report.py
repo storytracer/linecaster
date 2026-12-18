@@ -467,6 +467,17 @@ def test_a_page_list_is_a_simple_random_sample_whose_rate_is_the_plain_pooled_on
           "--min-clusters", "1", "--target", "population"])
     got = pq.read_table(tmp / "vol" / "rates.parquet").to_pylist()
     assert got[0]["clusters"] == len({p["volume"] for p in listed})
+    # without --frame the list is resampled (its frame unknown); with --census it is not
+    main(["sample", "report", str(plist), *folders, "--out", str(tmp / "nf"), "--measure", "cer_full_alnum",
+          "--resample", "pages", "--resamples", "50", "--min-pages", "1", "--min-clusters", "1",
+          "--target", "population", "--weighting", "plain=design"])
+    nf = pq.read_table(tmp / "nf" / "rates.parquet").to_pylist()[0]
+    assert nf["lo"] < nf["value"] < nf["hi"] and "drawn from" in nf["speaks_for"]
+    main(["sample", "report", str(plist), *folders, "--out", str(tmp / "cen"), "--measure", "cer_full_alnum",
+          "--census", "--resamples", "50", "--min-pages", "1", "--min-clusters", "1", "--target", "population",
+          "--weighting", "census=design"])
+    cen = pq.read_table(tmp / "cen" / "rates.parquet").to_pylist()[0]
+    assert cen["lo"] == cen["hi"] == pytest.approx(cen["value"])
 
 
 def test_poststratify_pools_small_clusters_into_one_cell():

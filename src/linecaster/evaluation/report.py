@@ -496,11 +496,13 @@ def poststratify(rows: list[dict], set_name: str, counts: Mapping[str, int], min
 
 
 def page_list_record(pages: list[dict], frame: int | None = None, name: str = "page list",
-                     sha256: str | None = None, page: str = "page_id") -> tuple[list[dict], dict]:
+                     sha256: str | None = None, page: str = "page_id", census: bool = False
+                     ) -> tuple[list[dict], dict]:
     """A draw record for a list of pages read as a simple random sample (``pages``: dicts with ``page``, and
     ``cluster`` or ``item_id``; other columns are kept for variants): one set ``sample`` and one weighting cell, every
-    page of weight ``frame`` / n (``frame``: the pages the list was drawn from; default n, the list itself). Its
-    design weights are the plain pooled rate."""
+    page of weight ``frame`` / n (``frame``: the pages the list was drawn from; unknown when not given, which changes
+    no rate). Its design weights are the plain pooled rate, and its resamples draw from the list. ``census``: the list
+    is every page of its frame, so nothing is resampled (no sampling error)."""
     from linecaster.data.sampling import ALL
 
     n = len(pages)
@@ -508,19 +510,24 @@ def page_list_record(pages: list[dict], frame: int | None = None, name: str = "p
         raise ValueError("an empty page list")
     if len({p[page] for p in pages}) != n:
         raise ValueError("a page is listed twice")
-    frame = frame or n
-    if frame < n:
+    if census and frame not in (None, n):
+        raise ValueError(f"a census of {n:,} pages is its own frame, not {frame:,}")
+    if frame is not None and frame < n:
         raise ValueError(f"a frame of {frame:,} pages cannot hold {n:,}")
+    known = frame is not None or census
+    frame = n if census or frame is None else frame
+    sampled = n if known else -1                    # an unknown frame is never taken for a census
     rows = [{**p, "cluster": p.get("cluster") or p.get("item_id") or p[page], "set": "sample", "stratum": ALL,
-             "cell": ALL, "cell_frame": frame, "cell_sampled": n, "weight": frame / n, "probability": n / frame,
+             "cell": ALL, "cell_frame": frame, "cell_sampled": sampled, "weight": frame / n, "probability": n / frame,
              "position": i + 1} for i, p in enumerate(pages)]
     clusters = len({r["cluster"] for r in rows})
     manifest = {"schema": "linecaster.draw/1", "design": {"id": name, "sha256": sha256},
                 "seed": None, "total": n,
-                "population": {"pages": frame, "clusters": None, "sha256": sha256, "excluded": []},
+                "population": {"pages": frame if known else None, "clusters": None, "sha256": sha256,
+                               "excluded": []},
                 "strata": [{"name": ALL, "pages": frame, "clusters": clusters, "sampled": n}],
                 "sets": [{"name": "sample", "from": "all", "size": n, "drawn": n, "frame": frame, "short": 0,
-                          "census": frame == n, "limit": None, "clusters": clusters, "clusters_at_limit": 0,
+                          "census": census, "limit": None, "clusters": clusters, "clusters_at_limit": 0,
                           "cells": [{"cell": ALL, "frame": frame, "sampled": n}]}]}
     return rows, manifest
 

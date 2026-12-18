@@ -229,8 +229,9 @@ differences between systems; it runs no pipeline.
 
 RECORD may also be a **page list**: a text file of page ids, or a table with `page_id` (and `cluster`, `item_id` and
 any columns for variants). The pages are read as a simple random sample: one set, `sample`, and one weighting cell,
-so the design-weighted rate is the plain pooled rate. `--frame N` names the pages the list was drawn from (default:
-the list's own); a page's cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
+so the design-weighted rate is the plain pooled rate, and its resamples draw from the list. `--frame N` names the
+pages the list was drawn from (not known when not given, which changes no rate); `--census` says the list is every
+page of its frame, so nothing is resampled. A page's cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
 of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
 by): volumes of a periodical, for example, in place of its title.
 
