@@ -105,11 +105,17 @@ others from the same print, tested for being the same edition, their differences
 
 ### Changed outputs
 
-- **The lane `alnum` starts with the new normalization `markup-tags`** (lane hash
-  `sha256:8f2e7f4f…`, was `sha256:569a83c5…`): comments, tags of any name with any attributes (`<MERGE>`, `<del>`,
-  `<td colspan="2">`) and LaTeX `\begin{…}{spec}` / `\end{…}` leave no letters, on both sides; inline tags leave no
-  space. Before, letters of unknown tags, of tags inside a formula's dollars, and of environment names and column
-  specifications survived the lane in some outputs (up to 0.00045 of a row's words on a 4,000-page sample).
+- **The lane `alnum` starts with the new normalization `markup-tags`** (lane hash `sha256:0c6b2f7b…`, was
+  `sha256:569a83c5…`). On both sides it removes:
+  - comments;
+  - a bare tag of any name: `<MERGE>`, `</del>`, `<br/>`;
+  - a tag whose every attribute is `name=value` or a known HTML boolean attribute: `<td colspan="2">`;
+  - LaTeX `\begin{…}{spec}` / `\end{…}`.
+
+  Inline tags leave no space. Angle brackets around free words stay text, so a stray `<` … `>` in an output still
+  counts its words. Before, letters of unknown tags, of tags inside a formula's dollars, and of environment names
+  and column specifications survived the lane in some outputs (up to 0.00045 of a row's words on a 4,000-page
+  sample). Scores in the lane `alnum` change where a text holds such markup.
 
 ## 0.18.1 (2026-12-17)
 
