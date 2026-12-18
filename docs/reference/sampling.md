@@ -64,14 +64,14 @@ sets:                         # drawn in this order; a page is in one set at mos
   - name: formula
     from: [formula]
     size: equal
-    per_cluster: {limit: {share: 1/10}, raise_to_fill: true, why: A tenth of the set, or what fills it.}
+    per_cluster: {limit: {share: 1/10}, raise_to_fill: true, why: "A tenth of the set, or what fills it."}
     when_short: take-all
     halves: true
     why: Reported beside the core.
   - name: data table
     from: [data table]
     size: equal
-    per_cluster: {limit: {share: 1/10}, raise_to_fill: true, why: A tenth of the set, or what fills it.}
+    per_cluster: {limit: {share: 1/10}, raise_to_fill: true, why: "A tenth of the set, or what fills it."}
     when_short: take-all
     halves: true
     why: Reported beside the core.

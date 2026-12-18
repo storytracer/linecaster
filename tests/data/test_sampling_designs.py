@@ -373,3 +373,16 @@ def test_the_cli_draws(tmp_path, capsys):
     assert "core: 50 of 50" in capsys.readouterr().out
     rows, manifest = read_draw(tmp_path / "out")
     assert len(rows) == manifest["record"]["pages"] == 100
+
+
+def test_the_reference_page_s_example_is_a_valid_design():
+    import re
+    from pathlib import Path
+
+    from linecaster.catalog import yamlio
+
+    page = (Path(__file__).resolve().parents[2] / "docs" / "reference" / "sampling.md").read_text(encoding="utf-8")
+    block = re.search(r"```yaml\n(schema: linecaster.sampling-design/1\n.*?)```", page, re.S).group(1)
+    d = Design.model_validate(yamlio.load(block))
+    assert d.sizes(1000) == {"core": 500, "formula": 250, "data table": 250}
+    assert "data_table_cells" in d.columns()
