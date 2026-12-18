@@ -6,8 +6,22 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
-Two transcriptions of one edition compared word by word: a ground truth's pages against an HTML edition made by
-others from the same print, tested for being the same edition, their differences classified page by page.
+## 0.18.2 (2026-12-18)
+
+Samples of large collections declared as sampling designs, with draws, estimates and reports of scored runs on them;
+judgment tasks that a judge and people answer in one format, with a review tool, agreement and corrected rates;
+truth checks that find ground-truth pages to review; and two transcriptions of one edition compared word by word.
+Every seeded step shares one default seed.
+
+### Upgrade notes
+
+- **The default seed is 42, for every seeded step** (`linecaster.data.sample.DEFAULT_SEED`); it was 0. A sample
+  rule or a benchmark file without `seed`, `run --sample` without `--sample-seed`, `benchmark init`, the splits of
+  `ground-truth publish`, `scorers check` and the bootstrap of scored rates now draw with 42. To repeat an earlier
+  result, give the old seed: `--seed 0`, `--sample-seed 0`, or `seed: 0` in the file. A file or record that names
+  its seed is read as before.
+- **Scores in the lane `alnum` change** where a text holds markup tags (see Changed outputs). Score again to
+  compare with results of this release.
 
 ### Added
 
@@ -43,6 +57,8 @@ others from the same print, tested for being the same edition, their differences
   estimated by itself: a census once per page and never resampled, a sampled stratum post-stratified by its set's
   weighting cells where the set's other strata are censuses. `ClusterMean`: the mean over clusters of each
   cluster's rate.
+- One default seed, `linecaster.data.sample.DEFAULT_SEED`, and a `--seed` on every seeded command
+  (`sample draw --seed` replaces a design's seed; a design's `seed` is optional).
 - `linecaster.errors.SamplingError`.
 - Judgments ([judgments](docs/reference/judgments.md)): judgment tasks as catalog entries (`judgments/<id>.yaml`,
   `linecaster.judgment`: target `page`, `region`, `line`, `text`, `pair` or `difference`, a scheme, views, a rubric,
@@ -114,8 +130,9 @@ others from the same print, tested for being the same edition, their differences
 
   Inline tags leave no space. Angle brackets around free words stay text, so a stray `<` … `>` in an output still
   counts its words. Before, letters of unknown tags, of tags inside a formula's dollars, and of environment names
-  and column specifications survived the lane in some outputs (up to 0.00045 of a row's words on a 4,000-page
-  sample). Scores in the lane `alnum` change where a text holds such markup.
+  and column specifications survived the lane in some outputs. Scores in the lane `alnum` change where a text holds
+  such markup.
+- **Draws and resamples without a given seed use 42, not 0** (upgrade notes).
 
 ## 0.18.1 (2026-12-17)
 
