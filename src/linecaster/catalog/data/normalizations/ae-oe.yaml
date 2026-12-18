@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../schemas/normalization.json
+schema: linecaster.normalization
+id: ae-oe
+description: >-
+  The letters æ and œ as the two letters they join (æ ae, œ oe; Æ Ae, Œ Oe), for comparing a text that keeps them as
+  printed with one that writes them apart ("fœtus", "foetus"). For comparison only: æ and œ are letters of their own
+  (Danish, Norwegian, Icelandic, French, Old English), not typographic ligatures, and a text written for reading
+  keeps them; NFKC leaves them as they are.
+scripts:
+- Latn
+languages: []
+use:
+- comparison
+subsumes: []
+rule:
+  map:
+    æ: ae
+    Æ: Ae
+    œ: oe
+    Œ: Oe

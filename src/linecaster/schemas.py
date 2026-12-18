@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc, StrategyDoc,
-                                       ToolchainDoc, schema_file)
+                                       ToolchainDoc, schema_file, ComparisonDoc)
 from linecaster.catalog.checks import CheckSetDoc
 from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
@@ -30,6 +30,7 @@ FORMATS: dict[str, type[BaseModel]] = {
     "linecaster.conventions": ConventionsDoc,
     "linecaster.normalization": NormalizationDoc,
     "linecaster.strategy": StrategyDoc,
+    "linecaster.comparison": ComparisonDoc,
     "linecaster.vocabulary": VocabularyDoc,
     "linecaster.judgment": JudgmentDoc,
     "linecaster.scorer": ScorerDoc,

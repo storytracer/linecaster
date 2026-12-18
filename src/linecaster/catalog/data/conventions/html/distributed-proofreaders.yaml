@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=../../../schemas/conventions.json
+schema: linecaster.conventions
+id: distributed-proofreaders
+format: html
+extends: gutenberg
+description: >-
+  Distributed Proofreaders' HTML editions of printed books: the page numbers kept where the print's pages began,
+  footnotes with their anchors, sidenotes, line numbers, transcriber's notes, captions and the links added to the
+  table of contents, as post-processors mark them.
+source:
+  project: Distributed Proofreaders (www.pgdp.net), editions published through Project Gutenberg
+  practice: >-
+    Proofreading Guidelines 2.0e, Formatting Guidelines 2.0a, Post-Processing FAQ 3.13 (page numbering and page
+    rejoining, footnotes in the HTML version, illustrations, transcriber's note), and the classes of the HTML
+    editions post-processing tools write (guiguts, ppgen)
+# what the edition's text already is (Proofreading Guidelines: the long s typed as s unless a project asks for it,
+# words broken at a line's end rejoined, a word broken over two pages rejoined by the post-processor; Post-Processing
+# FAQ: typographic ligatures as their letters, æ and œ kept)
+transcription:
+- long-s
+- ligatures
+- divided-words
+rules:
+- id: page-numbers
+  match: {kind: tree, css: "[class*=pagenum], [class*=pageno], [class*=page-num], [class*=pgnum]"}
+  decision: page_break
+  params: {extract: "(?i)^[\\[\\{\\(\\s]*(?:(?:page|pg|p)\\b\\.?\\s*)?(.*?)[\\]\\}\\)\\s.]*$"}
+  why: >-
+    Post-processors keep the print's page numbers in the HTML edition where each page began, in an element of a
+    class named for them (pagenum, pageno), usually set in the margin: "[Pg 5]", "5". The element is no text of the
+    edition; its text without brackets and "Pg" is the page's label.
+  decided: 2026-12-18
+- id: page-anchors
+  match: {kind: tree, css: "a[id^=p], a[id^=P]"}
+  decision: page_break
+  params: {attr: id, extract: "(?i)^(?:page|pg|p)[_\\-]?([0-9ivxlc]+)$"}
+  why: >-
+    Some editions mark a page's beginning only with an empty anchor named for the page (id "Page_5", "pg5", "p5"),
+    with no number printed. An anchor whose id is not of that form is no page break.
+  decided: 2026-12-18
+- id: page-anchors-by-name
+  match: {kind: tree, css: "a[name^=p], a[name^=P]"}
+  decision: page_break
+  params: {attr: name, extract: "(?i)^(?:page|pg|p)[_\\-]?([0-9ivxlc]+)$"}
+  why: Older editions name the anchor with the name attribute instead of an id.
+  decided: 2026-12-18
+- id: footnotes
+  match: {kind: tree, css: "[class*=footnote]"}
+  decision: note
+  params: {role: footnote}
+  why: >-
+    The post-processor moves each footnote from the page's foot to the end of its paragraph, chapter or book and
+    renumbers it (Post-Processing FAQ, footnotes in the HTML version); the element of class footnote holds the
+    note's text, which is printed as a footnote.
+  decided: 2026-12-18
+- id: footnote-anchors
+  match:
+    kind: tree
+    css: >-
+      .fnanchor, sup > a[href^='#Footnote'], sup > a[href^='#fn'], sup > a[href^='#FN']
+  decision: remove
+  params: {reason: editorial}
+  by: rule
+  why: >-
+    The mark of a footnote in the text is the post-processor's renumbered link ("[12]"), not the mark the page prints
+    ("*", "1").
+  decided: 2026-12-18
+- id: sidenotes
+  match: {kind: tree, css: "[class*=sidenote]"}
+  decision: note
+  params: {role: marginalia}
+  why: >-
+    A sidenote printed in the margin beside the paragraph; the edition sets it in the paragraph where it stood, in
+    an element of class sidenote.
+  decided: 2026-12-18
+- id: line-numbers
+  match: {kind: tree, css: "[class*=linenum]"}
+  decision: note
+  params: {role: marginalia}
+  why: Line numbers of verse printed in the margin, set beside their line in an element of class linenum.
+  decided: 2026-12-18
+- id: transcribers-notes
+  match: {kind: tree, css: "[class*=transnote], [class*=tnote], [class~=tn]"}
+  decision: remove
+  params: {reason: editorial, keep_text: true}
+  by: rule
+  why: >-
+    The transcriber's note (the corrections made, the spellings kept, what was moved) is the post-processor's, not
+    the book's (Post-Processing FAQ, create a transcriber's note).
+  decided: 2026-12-18
+- id: toc-links
+  match: {kind: tree, css: "[class*=toclink], [class~=totoc], [class~=totoi]"}
+  decision: remove
+  params: {reason: editorial}
+  by: rule
+  why: >-
+    Links back to the table of contents or the list of illustrations that the post-processor adds after a heading
+    or a caption ("ToC", "ToList"); the book does not print them.
+  decided: 2026-12-18
+- id: captions
+  match: {kind: tree, css: ".caption", inside: "[class*=fig]"}
+  decision: caption
+  why: >-
+    An illustration's caption, proofread as printed, in an element of class caption inside the illustration's
+    block (figcenter, figleft, figright); the post-processor places the illustration at a paragraph break of their
+    choice.
+  decided: 2026-12-18

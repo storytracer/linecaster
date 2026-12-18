@@ -49,8 +49,8 @@ from linecaster.data.transcription import (
 from linecaster.data.writing import language_tag
 from linecaster.conventions.apply import Conventions, Coverage, embodied
 from linecaster.conventions.decisions import (
-    TextBlock, Break, Caption, Cell, Continues, Decision, Describe, Edit, Format, Invisible, Language, Note, Picture,
-    Remove, RunsOn, Text, Unwrap,
+    TextBlock, Break, Caption, Cell, Continues, Decision, Describe, Edit, Format, Invisible, Language, Note, PageBreak,
+    Picture, Remove, RunsOn, Text, Unwrap,
 )
 from linecaster.conventions.matchers import TreeMatcher
 from linecaster.conventions.resolve import ResolvedConventions
@@ -66,6 +66,9 @@ FORMATS = {"i": "italic", "em": "italic", "cite": "italic", "var": "italic", "b"
 #: characters that print nothing (zero-width spaces and joiners, soft hyphens, bidirectional marks)
 SILENT = re.compile("[­​-‏⁠-⁤⁦-⁩﻿]")
 PARTS = ("header", "body", "footer")
+#: the marks around a page break's label in a line's text, when the converter reads page breaks
+#: (``HtmlConverter(page_breaks=True)``; private use characters, which no source's text holds in their place)
+PAGE_BREAK = ("\ue000", "\ue001")
 #: CSS's ``writing-mode`` values (with SVG 1.1's, which CSS reads as these) -> the writing mode
 WRITING_MODES = {"horizontal-tb": "horizontal-tb", "vertical-rl": "vertical-rl", "vertical-lr": "vertical-lr",
                  "lr": "horizontal-tb", "lr-tb": "horizontal-tb", "rl": "horizontal-tb", "rl-tb": "horizontal-tb",
@@ -265,9 +268,12 @@ class HtmlConverter:
     """Reads an HTML tree into a transcription, by HTML's semantics and a source's resolved conventions."""
 
     DECISIONS = frozenset({"remove", "invisible", "unwrap", "text_block", "cell", "picture", "text", "caption", "note", "edit",
-                           "language", "format", "break", "continues", "runs_on", "describe"})
+                           "language", "format", "break", "continues", "runs_on", "describe", "page_break"})
 
-    def __init__(self, conventions: ResolvedConventions | None = None):
+    def __init__(self, conventions: ResolvedConventions | None = None, page_breaks: bool = False):
+        """``page_breaks``: a ``page_break`` decision writes its label between the marks ``PAGE_BREAK`` where it
+        stands, for an edition's reader to cut the text into pages (``linecaster.formats.edition``); without it,
+        a page break prints nothing."""
         if conventions is not None:
             unknown = sorted({r.decision for r in conventions.rules} - self.DECISIONS)
             if unknown:
@@ -275,6 +281,7 @@ class HtmlConverter:
                                  f"{unknown}")
         self.conventions = Conventions(conventions, TreeMatcher()) if conventions is not None else None
         self.resolved = conventions
+        self.page_breaks = page_breaks
 
     # ------------------------------------------------------------------------------------------------ reading
     def read(self, root, transcription: Transcription, people: int, rules: int) -> HtmlReading:
@@ -286,6 +293,7 @@ class HtmlConverter:
             transcription.source.normalized = list(self.resolved.transcription)
         decided, coverage = self.conventions.decide(root) if self.conventions else ({}, Coverage())
         walk = _Walk(decided, _Cascade(root))
+        walk.page_breaks = self.page_breaks
         page = walk.page(root)
         walk.ctx = page
         walk.element(root, frozenset(), None, "body", page)
@@ -365,12 +373,15 @@ class _Walk:
         self.continued: set[int] = set()       # blocks inside a continues decision's element (their indices)
         self.running: set[int] = set()         # blocks inside a runs_on decision's element
         self.removed: Counter = Counter()
+        self.page_breaks = False               # write a page break's label (PAGE_BREAK), else nothing
 
     # -- blocks
     def flush(self):
         if self.cur is not None:
             if "".join(r.text for r in self.cur.runs).strip():
                 self.blocks.append(self.cur)
+            elif self.page_breaks and self.blocks:       # an edition: its notes follow the block before, on its page
+                self.blocks[-1].notes += self.cur.notes
             else:                                        # an empty block: its notes stay, after the blocks
                 self.notes += self.cur.notes
         self.cur = None
@@ -635,6 +646,18 @@ class _Walk:
                     self.block(part).descriptions.append((kind, text))
                 if attr:
                     self.children(el, fmt, case, part, attrs)
+            case PageBreak(attr=attr, extract=extract):
+                label = el.get(attr) if attr else "".join(el.itertext())
+                label = " ".join((label or "").split())
+                if extract:
+                    m = re.search(extract, label)
+                    if m is None:
+                        return False
+                    label = (m.group(1) or "").strip()
+                if not label:                            # no label: read as HTML (an element inside may be one)
+                    return False
+                if self.page_breaks:                     # its own run, outside the text's case and spacing
+                    self.block(part).runs.append(Run(f" {PAGE_BREAK[0]}{label}{PAGE_BREAK[1]} "))
             case _:
                 return False
         return True
@@ -645,6 +668,7 @@ class _Walk:
         writing = {k: v for k, v in attrs.items() if k in WRITING}
         sub = _Walk(self.decided, self.case, writing)
         sub.ill_formed = self.ill_formed
+        sub.page_breaks = self.page_breaks
         sub.children(el, fmt, self.case.value(el, case), part, writing)
         sub.flush()
         runs: list[Run] = []

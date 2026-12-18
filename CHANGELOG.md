@@ -6,6 +6,9 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Two transcriptions of one edition compared word by word: a ground truth's pages against an HTML edition made by
+others from the same print, tested for being the same edition, their differences classified page by page.
+
 ### Added
 
 - `linecaster sample report`: `--p-value normal` (pairs' p-values from the bootstrap standard error), the margin test
@@ -77,8 +80,30 @@ the tags; the first is `v0.1.0`.
   state (faster; what the page holds is then asked with its transcription in view). `chat` (an OpenAI-compatible
   server) stays the default; existing presets are unchanged.
 - `linecaster.testing.chat.fake_chat_server(routes=...)`: the POST routes the fake server answers.
+- `linecaster transcriptions compare A B OUT` and `linecaster.evaluation.comparison.compare(a, b, policy)`: the
+  words of two sequences of pages (page records, or an HTML edition read with its conventions) aligned on unique
+  n-gram alignment anchors (their longest increasing chain) with Levenshtein between them; small differences
+  classified (`word_substitution`, `word_missing_or_extra` substantive; `page_divided`, `compound`, `join_split` and
+  others not), large differences kept apart; the edition test maps B's page breaks onto A's page starts. Writes
+  `comparison.json` (the record: policy, strategy and rendering policy with their hashes, each side's sources and
+  conventions), `pages.parquet`, `differences.parquet`, `large.parquet`. Needs the `rapidfuzz` extra.
+  ([comparison](docs/reference/comparison.md))
+- A catalog kind, the comparison policy (`comparisons/<id>.yaml`, schema `linecaster.comparison`), and its entry
+  `editions`: the `body` of the new rendering policy `running-text` (footnotes, sidenotes, tables and pictures
+  nowhere), the strategy `reading`, 6-word anchors, small differences up to 3 words a side, the edition test at 0.8
+  of A's words aligned and 0.7 of at least 5 tested page breaks landing within 2 words of a page start.
+- HTML editions with page breaks: the conventions decision `page_break` (a page of the print begins at the element;
+  its label from its text or an attribute, `extract` a regular expression whose group is the label; an element
+  without a label is read as HTML, so that an anchor inside it may be the page break) and
+  `linecaster.formats.edition.read_edition`, which reads a whole book's HTML into one page record per printed page.
+  Read as one page (`HtmlConverter`), a page break prints nothing.
+- Conventions entries `gutenberg` (a distributor's boilerplate around an ebook's text) and
+  `distributed-proofreaders` (extends it: page numbers as page breaks, footnotes and their marks, sidenotes, line
+  numbers, transcriber's notes, captions, links added to the table of contents).
+- Normalizations for comparison only: `ae-oe` (æ and œ as ae and oe) and `primes` (′ ‵ as ', ″ ‴ ‶ ‷ ⁗ as ").
+  `quotes` stays as it is: a prime is no quote, and `typography` already folds primes for its lane.
 
-### Changed
+### Changed outputs
 
 - **The lane `alnum` starts with the new normalization `markup-tags`** (lane hash
   `sha256:8f2e7f4f…`, was `sha256:569a83c5…`): comments, tags of any name with any attributes (`<MERGE>`, `<del>`,

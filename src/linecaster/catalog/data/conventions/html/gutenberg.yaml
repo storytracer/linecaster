@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../schemas/conventions.json
+schema: linecaster.conventions
+id: gutenberg
+format: html
+description: >-
+  Project Gutenberg's HTML ebooks: the distributor's header and footer (the licence, the ebook's record) around the
+  book's text, which are no part of the edition.
+source:
+  site: Project Gutenberg (www.gutenberg.org) and its mirrors
+  files: the HTML edition of an ebook (ebookmaker's output, with and without its boilerplate sections)
+rules:
+- id: boilerplate
+  match: {kind: tree, css: "#pg-header, #pg-footer, .pg-boilerplate"}
+  decision: remove
+  params: {reason: editorial}
+  by: rule
+  why: >-
+    The header and footer sections ebookmaker writes around the book (the licence, the title record, the credits
+    of the ebook) are the distributor's, not the printed book's.
+  decided: 2026-12-18
+- id: start-end-lines
+  match:
+    kind: tree
+    css: div, p
+    text: "^\\s*\\*\\*\\*\\s*(START|END) OF (THE|THIS) PROJECT GUTENBERG[^*]*\\*\\*\\*\\s*$"
+  decision: remove
+  params: {reason: editorial}
+  by: rule
+  why: >-
+    The lines "*** START OF THE PROJECT GUTENBERG EBOOK ... ***" and "*** END OF ... ***" mark where the book's
+    text begins and ends; they are the distributor's. Matched only where the element holds that line alone.
+  decided: 2026-12-18
+- id: licence-blocks
+  match:
+    kind: tree
+    css: pre
+    text: "\\*\\*\\*\\s*(START|END) OF (THE|THIS) PROJECT GUTENBERG"
+  decision: remove
+  params: {reason: editorial}
+  by: rule
+  why: >-
+    Files made before the boilerplate sections set the distributor's header (the licence, the ebook's record) and
+    footer (the licence in full) as preformatted text, each holding the line that marks where the book's text begins
+    or ends.
+  decided: 2026-12-18

@@ -1,4 +1,4 @@
-# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, vocabularies, scorers
+# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, comparison policies, vocabularies, scorers
 
 The catalog describes every model Linecaster can run, how it runs it, the tested combinations, and the scorers a
 benchmark can name. Its entries live in one folder, `src/linecaster/catalog/data/`, shipped with
@@ -13,6 +13,7 @@ src/linecaster/catalog/data/
   conventions/<format>/<id>.yaml, <id>.md # one folder per format; the prose is required
   normalizations/<id>.yaml                # one rule each
   strategies/<id>.yaml                    # named lists of normalizations
+  comparisons/<id>.yaml                   # how two transcriptions of one edition are compared
   vocabularies/<scheme>.yaml              # what a classification scheme's values mean
   scorers/<id>.yaml, <id>.md              # one measure, one implementation, its settings; the prose is required
   catalog.index                           # generated: every entry's hash
@@ -21,9 +22,9 @@ src/linecaster/catalog/schemas/<kind>.json        # generated from the Pydantic 
 
 ## What the catalog holds
 
-The catalog and its docs are organized by twelve kinds: engines and pipelines (code, by versioned id) and
-ten kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
-vocabularies, scorers, check sets; a YAML file each), besides the toolchains. The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
+The catalog and its docs are organized by fourteen kinds: engines and pipelines (code, by versioned id) and
+twelve kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies, comparison
+policies, vocabularies, judgment tasks, scorers, check sets; a YAML file each), besides the toolchains. The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
 format, id rule, index table and prose rule), so loading, the index and the checks of prose are the same for all.
 
 | Kind | Is | Named | Lives in |
@@ -37,7 +38,9 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
 | normalization | one named change of a text, applied when a text is written, never stored | slug: `long-s` | `normalizations/<id>.yaml` |
 | strategy | a transcription strategy: normalizations in order, to write texts or to compare them (a lane) | slug: `latin-historic`, `alnum` | `strategies/<id>.yaml` |
+| comparison | a comparison policy: how two transcriptions of one edition are compared word by word ([comparison](comparison.md)) | slug: `editions` | `comparisons/<id>.yaml` |
 | vocabulary | what the values of one classification scheme mean: each value's definition, what counts and what does not | the scheme: `role`, `degraded` | `vocabularies/<scheme>.yaml` |
+| judgment | a judgment task: one question a judge and people answer about many items, with its scheme and rubric ([judgments](judgments.md)) | slug: `ground-truth-check` | `judgments/<id>.yaml` |
 | scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | slug: `cer`, `teds-structure` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
 | check set | [truth checks](evaluation.md#truth-checks-linecaster-ground-truth-check-checks) of a ground truth's pages: each a test on the page's signals, the kind of defect it finds and the action for a page it finds | slug, what it reads: `ocr-decision-0.8b-reference` | `checks/<id>.yaml` |
 
@@ -173,7 +176,9 @@ A policy entry is a `linecaster.data.policy.RenderingPolicy` with a `schema` and
 [data model](data-model.md#rendering) says what it decides. The catalog ships `page-layers`, the policy a component
 renders with unless it is given another (`DEFAULT_POLICY_REF`; in code without the catalog,
 `linecaster.data.DEFAULT_POLICY`), `page-layers-described`, the same with descriptions in the body, and `page-layers-footnotes-last`, the same
-with footnotes in the notes layer, which a benchmark's texts hold after the body. Components and pipelines name a policy by `id` (`--policy`);
+with footnotes in the notes layer, which a benchmark's texts hold after the body, and `running-text`, the running text of
+a page in its body with footnotes, sidenotes, tables and pictures nowhere, which the comparison policy `editions`
+compares ([comparison](comparison.md)). Components and pipelines name a policy by `id` (`--policy`);
 `linecaster.catalog.registry.rendering_policy` resolves it. A policy decides layers, never text: what a text is
 written as is its strategy's.
 
@@ -194,7 +199,8 @@ record.
 The catalog ships the normalizations of the strategies below and of the lanes: `nfc`, `nfkc`, `long-s`, `ligatures`,
 `r-rotunda`, `superscript-e`, `quotes`, `dashes`, `invisible`, `whitespace`, `casefold`, `lowercase`, `latex-text`,
 `markup`, `html-tags`, `letters-digits`, `letters-marks-digits`, `ascii-letters-digits`, `editors-corrections`,
-`editors-expansions`, `editors-regularizations`, `divided-words`, `unicode-marks`, `flow`, and for other writing
+`editors-expansions`, `editors-regularizations`, `divided-words`, `unicode-marks`, `flow`, for comparing two
+transcriptions `ae-oe` (æ and œ as ae and oe) and `primes` (primes as apostrophes and double quotes), and for other writing
 traditions `arabic-tatweel`, `arabic-marks`, `arabic-letters`, `persian-arabic-letters` (Persian and Urdu),
 `hebrew-points`, `greek-monotonic`, `cyrillic-prereform` (Russian), `japanese-iteration-marks` and
 `romanian-comma-below` (Romanian). For comparing international typography (Omni Parse Bench's comparison fold,
@@ -219,6 +225,21 @@ joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normaliza
 `latin-historic` (`nfc`, `long-s`, `ligatures`, `r-rotunda`, `superscript-e`) for output and the lanes `diplomatic`,
 `reading`, `typographic`, `alnum`, `alnum-nonmark` and `ascii-alnum` for comparison, `diplomatic` the default lane
 ([evaluation](evaluation.md)).
+
+### Comparison policy (`comparisons/<id>.yaml`)
+
+| Field | Meaning |
+|---|---|
+| `id`, `description` | |
+| `rendering`, `layers` | the rendering policy (a policy entry's id) and the layers of each page compared (default `body`) |
+| `strategy` | the comparison strategy both texts go through (default `reading`) |
+| `ngram` | the alignment anchors' length in words (default 6) |
+| `small` | the most words a side a small difference has (default 3) |
+| `edition` | the edition test: `aligned` (0.8), `breaks_tested` (5), `breaks_land` (0.7), `tolerance` (2) |
+
+`Catalog.comparison(ref)` resolves it (its rendering policy and strategy must exist) with its hash, which covers
+every field but `description`. The catalog ships `editions`, whose rendering policy, `running-text`, puts footnotes,
+sidenotes, tables and pictures nowhere. [Comparison](comparison.md) says what each field does.
 
 ### Vocabulary (`vocabularies/<scheme>.yaml`)
 
@@ -436,7 +457,7 @@ Markdown sidecar is required, with the headings `## Source`, `## How the markup 
 | `format` | the format whose importer applies it (`html`, `xml`, `json`, `text`, ...); its folder |
 | `extends` | the parent entry, by id: the entry starts from the parent's resolved rules |
 | `description`, `source` | what it is for and what it was written against (prose, not functional) |
-| `rules` | each: `id`; `match` (`kind: tree` with a CSS selector and the conditions `text`, `style`, `inside`, `not_inside`; `kind: json` with a JSONPath, RFC 9535; `kind: text` with a regular expression); `decision` and its `params` (`linecaster.conventions.decisions`: `remove` with a reason, `invisible`, `unwrap`, `text_block` with a role, `cell`, `picture`, `text` (a picture that stands for text: its `alt`), `caption`, `note`, `edit`, `language`, `format`, `break`, `continues`, `runs_on`, `describe`); `by` (`people`, who marked it in the source, or `rule`); `before`/`after` a rule id; `why`, `decided`, `open` |
+| `rules` | each: `id`; `match` (`kind: tree` with a CSS selector and the conditions `text`, `style`, `inside`, `not_inside`; `kind: json` with a JSONPath, RFC 9535; `kind: text` with a regular expression); `decision` and its `params` (`linecaster.conventions.decisions`: `remove` with a reason, `invisible`, `unwrap`, `text_block` with a role, `cell`, `picture`, `text` (a picture that stands for text: its `alt`), `caption`, `note`, `edit`, `language`, `format`, `break`, `continues`, `runs_on`, `describe`, `page_break` (a page of the print begins here: its label from the text or `attr`, `extract` a regular expression whose group is the label; [comparison](comparison.md#html-editions-with-page-breaks))); `by` (`people`, who marked it in the source, or `rule`); `before`/`after` a rule id; `why`, `decided`, `open` |
 | `disable` | a parent's rule id → why this source does not use it |
 | `transcription` | the normalizations the source's transcription already embodies (normalization ids: `long-s` when it writes ſ as s); a child's list replaces its parent's. Importers copy it into `Source.normalized`; scoring warns where a lane does not apply one ([evaluation](evaluation.md#conventions)) |
 

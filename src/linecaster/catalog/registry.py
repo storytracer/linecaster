@@ -35,7 +35,7 @@ from linecaster.engines.importers import IMPORTERS
 from linecaster.conventions.model import SCHEMA as SCHEMA_CONVENTIONS, ConventionsDoc
 from linecaster.conventions.resolve import ConventionsError, ResolvedConventions, resolve
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc,
-                                       StrategyDoc, ToolchainDoc, schema_file)
+                                       StrategyDoc, ToolchainDoc, schema_file, ComparisonDoc)
 from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.catalog.checks import CheckSetDoc
@@ -172,6 +172,7 @@ KINDS: tuple[EntryKind, ...] = (
     EntryKind("normalization", "normalizations/*.yaml", NormalizationDoc, lambda path: path.stem, None,
               "normalizations"),
     EntryKind("strategy", "strategies/*.yaml", StrategyDoc, lambda path: path.stem, None, "strategies"),
+    EntryKind("comparison", "comparisons/*.yaml", ComparisonDoc, lambda path: path.stem, None, "comparisons"),
     EntryKind("vocabulary", "vocabularies/*.yaml", VocabularyDoc, lambda path: path.stem, None, "vocabularies"),
     EntryKind("judgment", "judgments/*.yaml", JudgmentDoc, lambda path: path.stem, None, "judgments"),
     EntryKind("toolchain", "toolchains/*.yaml", ToolchainDoc, lambda path: path.stem, None, "toolchains",
@@ -223,6 +224,10 @@ class Directory:
     @property
     def strategies(self) -> dict[str, StrategyDoc]:
         return self.entries["strategy"]
+
+    @property
+    def comparisons(self) -> dict[str, ComparisonDoc]:
+        return self.entries["comparison"]
 
     @property
     def vocabularies(self) -> dict[str, VocabularyDoc]:
@@ -328,6 +333,22 @@ class Catalog:
     @property
     def strategies(self) -> dict[str, tuple[Directory, StrategyDoc]]:
         return self.index["strategy"]
+
+    @property
+    def comparisons(self) -> dict[str, tuple[Directory, ComparisonDoc]]:
+        return self.index["comparison"]
+
+    def comparison(self, ref: str) -> "Resolved":
+        """The comparison policy ``ref`` (its id) as this release has it: its functional content
+        (``ComparisonDoc.functional``) and hash. Its rendering policy and strategy are checked to exist."""
+        cid = entry_id(ref)
+        if cid not in self.comparisons:
+            raise CatalogError(f"unknown comparison policy {cid!r}; known: {sorted(self.comparisons)}")
+        doc = self.comparisons[cid][1]
+        self.policy(doc.rendering)
+        self.strategy(doc.strategy, use="comparison")
+        content = doc.functional()
+        return Resolved(cid, content, canonical_sha256(content))
 
     @property
     def vocabularies(self) -> dict[str, tuple[Directory, VocabularyDoc]]:
@@ -616,6 +637,8 @@ class Catalog:
                     table[eid] = self.strategy(eid).sha256
                 elif kind.name == "scorer":
                     table[eid] = self.scorer(eid).sha256
+                elif kind.name == "comparison":
+                    table[eid] = self.comparison(eid).sha256
                 elif kind.name == "judgment":
                     table[eid] = self.judgment(eid).sha256
                 elif kind.name in ("vocabulary", "toolchain", "check set"):

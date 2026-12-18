@@ -8,6 +8,7 @@ a catalog entry may use only linecaster's and its packages'.
 """
 from __future__ import annotations
 
+import re
 from functools import cache
 from importlib import import_module
 from importlib.metadata import entry_points
@@ -189,10 +190,30 @@ class Describe(Decision):
     attr: str | None = None
 
 
+class PageBreak(Decision):
+    """A page of the print begins here (a page number an edition keeps where the print's page began): the element
+    is no text of the page. Its label is ``attr``'s value, else the element's text; ``extract``: a regular
+    expression whose first group is the label (searched). Without a match or a label the element is no page
+    break and is read as what HTML says it is (an element inside it may be one). Read as one page, the element prints nothing; an edition's reader
+    (``linecaster.formats.edition``) begins a new page at it."""
+
+    name: ClassVar[str] = "page_break"
+    attr: str | None = None
+    extract: str | None = None
+
+    @field_validator("extract")
+    @classmethod
+    def _compiles(cls, v: str | None) -> str | None:
+        if v is not None:
+            if re.compile(v).groups < 1:
+                raise ValueError(f"extract {v!r}: a regular expression with a group (the label)")
+        return v
+
+
 #: linecaster's own decisions, by name
 DECISIONS: dict[str, type[Decision]] = {c.name: c for c in (Remove, Invisible, Unwrap, TextBlock, Cell, Picture, Text, Caption,
                                                              Note, Edit, Language, Format, Break, Continues, RunsOn,
-                                                             Describe)}
+                                                             Describe, PageBreak)}
 
 
 @cache

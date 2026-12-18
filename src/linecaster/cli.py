@@ -672,6 +672,25 @@ def _ground_truth_parsers(sub) -> None:
     tc.add_argument("action", choices=["list", "install", "check", "path"])
     tc.add_argument("id", nargs="?", metavar="ID", help="a toolchain (linecaster toolchains list)")
     tc.set_defaults(handler=_toolchains)
+    tr2 = sub.add_parser("transcriptions", help="two transcriptions of one edition: compare them word by word "
+                                                 "(compare) (docs/reference/comparison.md)")
+    trsub = tr2.add_subparsers(dest="action", required=True)
+    cp = trsub.add_parser("compare", help="align A's and B's words, test whether they are the same edition (B's page "
+                                          "breaks landing on A's page starts), classify the differences; writes "
+                                          "OUT/comparison.json, pages.parquet, differences.parquet, large.parquet")
+    cp.add_argument("a", help="the pages counted: a folder of page records (in sequence order) or an HTML edition "
+                              "with page breaks (a file ending .htm or .html, read with --a-conventions)")
+    cp.add_argument("b", help="the other transcription: page records or an HTML edition, as A")
+    cp.add_argument("out", help="the folder the results go to")
+    cp.add_argument("--policy", default="editions", help="the comparison policy (a catalog entry; default editions)")
+    cp.add_argument("--strategy", help="a comparison strategy in place of the policy's (reading+ae-oe+primes)")
+    for side in ("a", "b"):
+        cp.add_argument(f"--{side}-conventions", help=f"{side.upper()}'s conventions when it is an HTML edition (a "
+                                                       "catalog entry; it decides the page breaks)")
+        cp.add_argument(f"--{side}-transcription", help=f"{side.upper()}'s transcription compared (page records; "
+                                                         "default: a page's only one, else ground_truth)")
+        cp.add_argument(f"--{side}-item", help=f"only the pages of this item of {side.upper()}'s page records")
+    cp.set_defaults(handler=_transcriptions_compare)
     bm = sub.add_parser("benchmark", help="benchmark definitions: one from a ground truth's data (init)")
     bsub = bm.add_subparsers(dest="action", required=True)
     bi = bsub.add_parser("init", help="a linecaster.benchmark/3 definition: the scorers named, supports from the data, the page set "
@@ -1298,12 +1317,41 @@ def main(argv: list[str] | None = None) -> None:
             _score(a)
         elif a.command == "evidence":
             _evidence(a)
-        elif a.command in ("ground-truth", "benchmark", "scorers", "toolchains"):
+        elif a.command in ("ground-truth", "benchmark", "scorers", "toolchains", "transcriptions"):
             a.handler(a)
     except LinecasterError as e:            # the exit code (2: a pipeline that cannot run)
         print(e, file=sys.stderr)
         sys.exit(exit_code(e))
 
+
+
+def _transcriptions_compare(a) -> None:
+    from pathlib import Path
+
+    from linecaster.evaluation.comparison import compare, write
+    from linecaster.errors import PipelineConfigError
+
+    def pages(path: str, conventions: str | None, item: str | None):
+        if path.lower().endswith((".htm", ".html")):
+            from linecaster.formats.edition import read_edition
+
+            if conventions is None:
+                raise PipelineConfigError(f"{path}: an HTML edition needs its conventions (--a-conventions, "
+                                          "--b-conventions), which say where its pages break")
+            return read_edition(Path(path).read_bytes(), conventions, item_id=Path(path).stem,
+                                uri=Path(path).name).pages
+        from linecaster.evaluation.truth import read_pages
+
+        found = [p for p in read_pages(path) if item is None or p.item_id == item]
+        return sorted(found, key=lambda p: (p.item_id or "", p.sequence if p.sequence is not None else 0, p.page_id))
+
+    r = compare(pages(a.a, a.a_conventions, a.a_item), pages(a.b, a.b_conventions, a.b_item), a.policy,
+                strategy=a.strategy, a_transcription=a.a_transcription, b_transcription=a.b_transcription)
+    write(r, a.out)
+    s = r.summary
+    print(f"{s['verdict']}: aligned {s['aligned']}, page breaks {s['breaks_tested']} tested, {s['breaks_land']} "
+          f"landing; {s['a_words']:,} words, {s['small']:,} small differences ({s['substantive']:,} substantive, "
+          f"{s['substantive_per_1k']} per 1,000 words), {s['large']:,} large differences; {a.out}")
 
 
 def _export(a) -> None:
