@@ -386,8 +386,10 @@ def split(rows: list[dict], column: str, values: Iterable[Any] | None = None) ->
 class Weighting:
     """A named weighting: ``none`` (pooled as drawn), ``design`` (the record's own design weights), ``strata`` (each
     stratum by itself, summed: ``linecaster.evaluation.estimates.Estimator``), ``clusters`` (the mean over clusters
-    of each cluster's rate: ``ClusterMean``) or ``cells`` (the weighting cells of another draw record, ``record``,
-    with each cell's pages in its frame, ``sizes`` ``frame``, or in its set, ``sampled``: ``reweight``)."""
+    of each cluster's rate: ``ClusterMean``), ``cells`` (the weighting cells of another draw record, ``record``,
+    with each cell's pages in its frame, ``sizes`` ``frame``, or in its set, ``sampled``: ``reweight``) or ``post``
+    (post-stratified by cluster to known page counts, a table ``record`` with columns ``cell`` and ``pages``:
+    ``poststratify``)."""
 
     name: str
     kind: str = "design"
@@ -396,8 +398,8 @@ class Weighting:
 
     @classmethod
     def parse(cls, text: str) -> "Weighting":
-        """``NAME=none``, ``NAME=design``, ``NAME=strata``, ``NAME=clusters``, ``NAME=cells:RECORD`` or
-        ``NAME=cells-sampled:RECORD``."""
+        """``NAME=none``, ``NAME=design``, ``NAME=strata``, ``NAME=clusters``, ``NAME=cells:RECORD``,
+        ``NAME=cells-sampled:RECORD`` or ``NAME=post:TABLE``."""
         name, sep, spec = text.partition("=")
         if not sep:
             name, spec = text, text
@@ -406,8 +408,10 @@ class Weighting:
             return cls(name.strip(), kind)
         if kind in ("cells", "cells-sampled") and record:
             return cls(name.strip(), "cells", record, "sampled" if kind == "cells-sampled" else "frame")
-        raise ValueError(f"weighting {text!r}: NAME=none, NAME=design, NAME=strata, NAME=clusters, NAME=cells:RECORD "
-                         "or NAME=cells-sampled:RECORD")
+        if kind == "post" and record:
+            return cls(name.strip(), "post", record)
+        raise ValueError(f"weighting {text!r}: NAME=none, NAME=design, NAME=strata, NAME=clusters, NAME=cells:RECORD, "
+                         "NAME=cells-sampled:RECORD or NAME=post:TABLE")
 
     def describe(self) -> str:
         if self.kind == "none":
@@ -419,6 +423,9 @@ class Weighting:
                     "weighting cells")
         if self.kind == "clusters":
             return "the mean over clusters of each cluster's rate, every cluster once (title-balanced)"
+        if self.kind == "post":
+            return (f"post-stratified by cluster to the page counts of {self.record} (clusters with fewer than "
+                    f"{POST_MIN} sampled pages pooled in one cell)")
         return (f"post-stratified to the weighting cells of {self.record}, each cell by its pages "
                 + ("in that draw's set" if self.sizes == "sampled" else "in that draw's frame"))
 
@@ -456,6 +463,66 @@ def reweight(rows: list[dict], manifest: dict, other_rows: list[dict], other_man
         out.append({**r, "cell": cell, "cell_frame": size[cell], "cell_sampled": -1})
     m = json.loads(json.dumps(manifest))
     return out, m
+
+
+#: a cluster with fewer sampled pages than this is pooled with the others like it in one cell (``poststratify``)
+POST_MIN = 5
+#: the cell of the pooled clusters
+OTHER = "other clusters"
+
+
+def poststratify(rows: list[dict], set_name: str, counts: Mapping[str, int], min_pages: int = POST_MIN
+                 ) -> list[dict]:
+    """The record ``rows`` with set ``set_name``'s pages post-stratified by cluster to known page counts (``counts``:
+    cluster -> its pages in the population): each cluster with at least ``min_pages`` pages in the set is a cell of
+    its known size; every other cluster of ``counts`` (fewer pages sampled, or none) goes to one cell, ``OTHER``,
+    whose size is their pages together. Weights are then taken over each cell's measured pages. A sampled page whose
+    cluster ``counts`` lacks is a ``ValueError``."""
+    inset = [r for r in rows if r["set"] == set_name]
+    n = Counter(r["cluster"] for r in inset)
+    missing = sorted(set(n) - set(counts))
+    if missing:
+        raise ValueError(f"post-stratification: no page count for cluster {missing[0]!r} ({len(missing)} such)")
+    own = {c for c, k in n.items() if k >= min_pages}
+    other = sum(v for c, v in counts.items() if c not in own)
+    out = []
+    for r in rows:
+        if r["set"] != set_name:
+            out.append(r)
+            continue
+        cell = r["cluster"] if r["cluster"] in own else OTHER
+        out.append({**r, "cell": cell, "cell_frame": counts[cell] if cell in own else other, "cell_sampled": -1})
+    return out
+
+
+def page_list_record(pages: list[dict], frame: int | None = None, name: str = "page list",
+                     sha256: str | None = None, page: str = "page_id") -> tuple[list[dict], dict]:
+    """A draw record for a list of pages read as a simple random sample (``pages``: dicts with ``page``, and
+    ``cluster`` or ``item_id``; other columns are kept for variants): one set ``sample`` and one weighting cell, every
+    page of weight ``frame`` / n (``frame``: the pages the list was drawn from; default n, the list itself). Its
+    design weights are the plain pooled rate."""
+    from linecaster.data.sampling import ALL
+
+    n = len(pages)
+    if not n:
+        raise ValueError("an empty page list")
+    if len({p[page] for p in pages}) != n:
+        raise ValueError("a page is listed twice")
+    frame = frame or n
+    if frame < n:
+        raise ValueError(f"a frame of {frame:,} pages cannot hold {n:,}")
+    rows = [{**p, "cluster": p.get("cluster") or p.get("item_id") or p[page], "set": "sample", "stratum": ALL,
+             "cell": ALL, "cell_frame": frame, "cell_sampled": n, "weight": frame / n, "probability": n / frame,
+             "position": i + 1} for i, p in enumerate(pages)]
+    clusters = len({r["cluster"] for r in rows})
+    manifest = {"schema": "linecaster.draw/1", "design": {"id": name, "sha256": sha256},
+                "seed": None, "total": n,
+                "population": {"pages": frame, "clusters": None, "sha256": sha256, "excluded": []},
+                "strata": [{"name": ALL, "pages": frame, "clusters": clusters, "sampled": n}],
+                "sets": [{"name": "sample", "from": "all", "size": n, "drawn": n, "frame": frame, "short": 0,
+                          "census": frame == n, "limit": None, "clusters": clusters, "clusters_at_limit": 0,
+                          "cells": [{"cell": ALL, "frame": frame, "sampled": n}]}]}
+    return rows, manifest
 
 
 # --- the report ---------------------------------------------------------------------------------------------------
@@ -543,6 +610,14 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
                 est = Estimator(rws, man, t, "design", via, plan.seed, plan.resamples, page, plan.resample)
                 descriptions[(w.name, t)] = (f"{est.speaks_for}; {w.describe()}" if w.sizes == "frame"
                                              else f"the pages of set {via} weighted to {w.describe()}")
+            elif w.kind == "post":
+                counts = (records or {}).get(w.record)
+                if counts is None:
+                    raise ValueError(f"weighting {w.name}: the page counts {w.record} were not given")
+                via = Estimator(rows, manifest, t, "design", None, plan.seed, 0, page, plan.resample).via
+                rws = poststratify(rows, via, counts)
+                est = Estimator(rws, manifest, t, "design", via, plan.seed, plan.resamples, page, plan.resample)
+                descriptions[(w.name, t)] = f"{est.speaks_for}; {w.describe()}"
             elif w.kind == "clusters":
                 est = ClusterMean(rows, manifest, t, plan.seed, plan.resamples, page)
                 descriptions[(w.name, t)] = est.speaks_for
@@ -812,6 +887,6 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
     return out
 
 
-__all__ = ["ALL_PAGES", "Condition", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
-           "furniture_lines", "groups", "holm", "markdown", "neutral", "page_measures", "read_measures", "report", "reweight",
+__all__ = ["ALL_PAGES", "Condition", "OTHER", "POST_MIN", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
+           "furniture_lines", "groups", "holm", "page_list_record", "poststratify", "markdown", "neutral", "page_measures", "read_measures", "report", "reweight",
            "scorer_measures", "set_aside", "split", "write", "write_measures"]

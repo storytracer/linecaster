@@ -227,6 +227,13 @@ folder `linecaster score` wrote) and reports every system's rates from the recor
 (`linecaster.evaluation.report`). It is `sample estimate` for many systems and measures at once, with variants and
 differences between systems; it runs no pipeline.
 
+RECORD may also be a **page list**: a text file of page ids, or a table with `page_id` (and `cluster`, `item_id` and
+any columns for variants). The pages are read as a simple random sample: one set, `sample`, and one weighting cell,
+so the design-weighted rate is the plain pooled rate. `--frame N` names the pages the list was drawn from (default:
+the list's own); a page's cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
+of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
+by): volumes of a periodical, for example, in place of its title.
+
 **Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/1`): a row per system and page, and per measure
 its numerator and denominator on that page (`<measure>.numerator`, `<measure>.denominator`). The measures are the
 scorers' rates as the evidence record pools them: `<rate>_<text>_<lane>` for the scorers of texts, elements and
@@ -257,6 +264,7 @@ under `--min-pages` (30) pages or `--min-clusters` (5) clusters.
 | `none` | once: the pages pooled as drawn |
 | `design` | by its weighting cell in this record |
 | `strata` | by its stratum, each estimated by itself and summed (targets `population` and `stratum:<name>`): a stratum the draw took whole (a census) counts each page once and is not resampled; a sampled stratum whose set's other strata are all censuses is post-stratified by that set's weighting cells, each page standing for the stratum's pages in its cell's frame over its measured pages there; any other sampled stratum is `stratum:<name>` with design weights |
+| `post:TABLE` | by its cluster's known size: post-stratified by cluster to the page counts of TABLE (columns `cell`, a cluster, and `pages`); a cluster with fewer than 5 pages in the set is pooled with every other such cluster, and with the clusters of TABLE not sampled, in one cell |
 | `clusters` | not by pages: the rate is the mean over the target's clusters of each cluster's rate over its measured pages, every cluster once (title-balanced); its interval draws clusters with replacement |
 | `cells:RECORD` | by the weighting cell its cluster has in the same set of another draw of the same population table, with that cell's pages in that draw's frame (post-stratification) |
 | `cells-sampled:RECORD` | the same, with that cell's pages in that draw's set: the make-up of the other draw's set |

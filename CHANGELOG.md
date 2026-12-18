@@ -26,8 +26,9 @@ the tags; the first is `v0.1.0`.
   SYSTEM=FOLDER... --out OUT`, [sampling designs](docs/reference/sampling.md#reports)): each page's measures
   (`linecaster.page-measures/1`: every scorer's rates per page as the evidence record pools them, and the
   furniture-neutral comparison from the scoring's texts export), rates per system with intervals under named
-  weightings (as drawn, design weights, strata summed with censuses counted once, title-balanced, or another draw's
-  weighting cells), page-mean rates (`<measure>@page`), variants as domains (conditions on the record's columns, a
+  weightings (as drawn, design weights, strata summed with censuses counted once, title-balanced, post-stratified
+  by cluster to known page counts, or another draw's weighting cells), a page list read as a simple random sample
+  in place of a draw record, another column as the clusters (`--cluster-column`), page-mean rates (`<measure>@page`), variants as domains (conditions on the record's columns, a
   page table, a findings table or each system's own flags), pages excluded, paired differences in the same
   resamples with bootstrap p-values and Holm's adjustment, groups of systems no pair separates, a too-few rule, and
   `report.yaml` (`linecaster.report/1`) with every input by `sha256`.

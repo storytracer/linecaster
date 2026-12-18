@@ -829,7 +829,12 @@ def _sampling(argv: list[str]) -> None:
     r = sub.add_parser("report", help="scored runs on a drawn sample: each page's measures, design-weighted rates "
                                       "per system with intervals, variants and paired differences; OUT/measures.parquet, "
                                       "rates, pairs (Parquet and CSV), report.md, report.yaml (every input by hash)")
-    r.add_argument("record", help="the draw record's folder (or its draw.parquet)")
+    r.add_argument("record", help="the draw record's folder (or its draw.parquet), or a page list read as a simple "
+                                  "random sample: a text file of page ids, or a table with page_id (and cluster, "
+                                  "item_id and any columns for variants)")
+    r.add_argument("--frame", type=int, help="with a page list: the pages it was drawn from (default: the list's)")
+    r.add_argument("--cluster-column", metavar="COLUMN", help="the clusters resampled (and of --weighting clusters "
+                   "and post): this column of the record or of --pages, instead of the record's cluster")
     r.add_argument("scores", nargs="*", help="scored folders (linecaster score's OUT), each SYSTEM=FOLDER or FOLDER "
                                              "(the system named after the folder)")
     r.add_argument("--out", required=True, help="the folder the report is written to")
@@ -956,9 +961,17 @@ def _report(a) -> None:
     from linecaster.data.sampling import read_draw
     from linecaster.evaluation import report as R
 
-    record = read_draw(a.record)
-    rows, manifest = record
-    page = next(iter(rows[0])) if rows else "page_id"
+    rec_path = Path(a.record)
+    listed = None
+    if rec_path.is_file() and rec_path.name != "draw.parquet":   # a page list, read as a simple random sample
+        listed = (_table_rows(a.record) if a.record.endswith((".parquet", ".csv"))
+                  else [{"page_id": x} for x in rec_path.read_text(encoding="utf-8").split()])
+        rows, manifest = [], {}
+    else:
+        if a.frame:
+            raise ValueError("--frame is for a page list; a draw record names its frames")
+        rows, manifest = read_draw(a.record)
+    page = "page_id"
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     lanes = a.lane or ["alnum"]
@@ -995,7 +1008,7 @@ def _report(a) -> None:
                 if r.get("action"):
                     p[f"flagged:{r['action']}"] = True
             names = {k for p in pages.values() for k in p}
-            for r in rows:
+            for r in rows or listed or []:
                 p = pages.setdefault(r[page], {})
                 for k in names:
                     p.setdefault(k, False)
@@ -1014,7 +1027,20 @@ def _report(a) -> None:
         else:
             exclude |= set(Path(f).read_text(encoding="utf-8").split())
     weightings = [R.Weighting.parse(w) for w in a.weighting] or None
-    records = {w.record: read_draw(w.record) for w in (weightings or []) if w.kind == "cells"}
+    records: dict = {w.record: read_draw(w.record) for w in (weightings or []) if w.kind == "cells"}
+    records.update({w.record: {str(r["cell"]): int(r["pages"]) for r in _table_rows(w.record)}
+                    for w in (weightings or []) if w.kind == "post"})
+    if listed is not None:                                      # its clusters: a listed column, else the item
+        items = {r[page]: r["item_id"] for r in measure_rows if r.get("item_id")}
+        listed = [{**x, "item_id": x.get("item_id") or items.get(x[page])} for x in listed]
+        rows, manifest = R.page_list_record(listed, a.frame, rec_path.name, sha256_file(rec_path))
+    if a.cluster_column:                                        # the clusters resampled: another column's values
+        col = a.cluster_column
+        got = [{**pages.get(r[page], {}), **r}.get(col) for r in rows]
+        if any(v is None for v in got):
+            raise ValueError(f"--cluster-column {col}: {sum(v is None for v in got):,} pages have no value")
+        rows = [{**r, "cluster": str(v)} for r, v in zip(rows, got)]
+    record = (rows, manifest)
     variants = [R.Variant.parse(v) for v in a.variant]
     columns = [{**r, **pages.get(r[page], {})} for r in rows]
     for col in a.split:
@@ -1027,21 +1053,24 @@ def _report(a) -> None:
     if weightings:
         plan.weightings = weightings
     result = R.report(measure_rows, record, plan, records, pages, flags, exclude, page)
-    rec = Path(a.record)
-    rec_dir = rec if rec.is_dir() else rec.parent
     files = lambda d: {f.name: sha256_file(f) for f in sorted(Path(d).iterdir()) if f.is_file()}   # noqa: E731
+    rec_files = files(rec_path if rec_path.is_dir() else rec_path.parent) if listed is None else {
+        rec_path.name: sha256_file(rec_path)}
     man = {"schema": R.REPORT_SCHEMA, "linecaster": __version__,
-           "draw": {"record": str(a.record), "files": files(rec_dir), "design": manifest["design"]["sha256"],
+           "draw": {"record": str(a.record), "files": rec_files, "design": manifest["design"]["sha256"],
                     "population": manifest["population"]["sha256"], "seed": manifest["seed"],
-                    "total": manifest.get("total")},
+                    "total": manifest.get("total"), "page_list": listed is not None,
+                    "frame": manifest["sets"][0]["frame"] if listed is not None else None},
+           "cluster_column": a.cluster_column,
            "ground_truth": a.ground_truth,
            "measures": {"file": str(measures_file), "sha256": sha256_file(measures_file),
                         "written_by": meta["linecaster"], "furniture": meta.get("furniture"),
                         "inputs": meta["inputs"]},
            "runs": {k: {"file": v, "sha256": sha256_file(v)} for k, v in (x.split("=", 1) for x in a.run)},
            "weightings": [{"name": w.name, "kind": w.kind, "record": w.record, "sizes": w.sizes,
-                           "files": files(Path(w.record) if Path(w.record).is_dir() else Path(w.record).parent)
-                           if w.record else None, "means": w.describe()} for w in plan.weightings],
+                           "files": (files(w.record) if Path(w.record).is_dir() else
+                                     {Path(w.record).name: sha256_file(w.record)}) if w.record else None,
+                           "means": w.describe()} for w in plan.weightings],
            "variants": [{"name": v.name, "domain": v.describe()} for v in variants],
            "pages": [{"file": f, "sha256": sha256_file(f)} for f in a.pages],
            "flags": [{"file": f, "sha256": sha256_file(f)} for f in a.flags],

@@ -3,6 +3,7 @@ page's measures from a scored folder, the furniture-neutral comparison, rates un
 differences in the same resamples, the too-few rule, and the files with every input by hash. Fixtures are written
 for these tests."""
 import random
+from collections import Counter
 from pathlib import Path
 
 import pyarrow as pa
@@ -430,3 +431,50 @@ def test_groups_are_the_largest_sets_no_pair_separates():
              for x, y in (("a", "b"), ("a", "c"), ("a", "d"), ("b", "c"), ("b", "d"), ("c", "d"))]
     got = {r["system"]: r["groups"] for r in groups(rates, pairs)}
     assert got == {"a": "a", "b": "ab", "c": "bc", "d": "c"}
+
+
+def test_a_page_list_is_a_simple_random_sample_whose_rate_is_the_plain_pooled_one(drawn, capsys):
+    tmp, _, _ = drawn
+    rows, _ = read_draw(tmp / "capped")
+    listed = [{"page_id": p["page_id"], "cluster": p["cluster"], "volume": p["page_id"][:-1]}
+              for p in rows if p["set"] == "core"]
+    r = random.Random(5)
+    folders, sums = [], {}
+    for s in ("a", "b"):
+        pages = {p["page_id"]: (r.randint(0, 5), 100, BODY) for p in listed}
+        sums[s] = sum(v[0] for v in pages.values()) / sum(v[1] for v in pages.values())
+        folders.append(f"{s}={scored_folder(tmp / ('list-' + s), pages)}")
+    plist = tmp / "pages.parquet"
+    pq.write_table(pa.Table.from_pylist(listed), plist)
+    counts = tmp / "counts.csv"
+    clusters = Counter(p["cluster"] for p in listed)
+    counts.write_text("cell,pages\n" + "".join(f"{c},{3 * n}\n" for c, n in clusters.items()))
+    out = tmp / "list-report"
+    main(["sample", "report", str(plist), *folders, "--out", str(out), "--measure", "cer_full_alnum",
+          "--frame", "100000", "--resample", "pages", "--weighting", "plain=design",
+          "--weighting", f"by title=post:{counts}", "--pairs", "cer_full_alnum", "--resamples", "100",
+          "--min-pages", "1", "--min-clusters", "1", "--target", "population"])
+    rates = {(x["system"], x["weighting"]): x for x in pq.read_table(out / "rates.parquet").to_pylist()}
+    for s in ("a", "b"):
+        assert rates[(s, "plain")]["value"] == pytest.approx(sums[s])
+        assert rates[(s, "plain")]["pages"] == len(listed)
+    assert "post-stratified" in rates[("a", "by title")]["speaks_for"]
+    man = yaml.safe_load((out / "report.yaml").read_text())
+    assert man["draw"]["page_list"] and man["draw"]["frame"] == 100000
+    # a cluster model from another column: the volumes, resampled as clusters
+    main(["sample", "report", str(plist), *folders, "--out", str(tmp / "vol"), "--measure", "cer_full_alnum",
+          "--cluster-column", "volume", "--weighting", "titles=clusters", "--resamples", "50", "--min-pages", "1",
+          "--min-clusters", "1", "--target", "population"])
+    got = pq.read_table(tmp / "vol" / "rates.parquet").to_pylist()
+    assert got[0]["clusters"] == len({p["volume"] for p in listed})
+
+
+def test_poststratify_pools_small_clusters_into_one_cell():
+    from linecaster.evaluation.report import OTHER, poststratify
+    rows = [{"page_id": f"p{i}", "set": "s", "cluster": "big" if i < 6 else "small"} for i in range(8)]
+    got = poststratify(rows, "s", {"big": 600, "small": 50, "unsampled": 25})
+    assert {r["cell"] for r in got} == {"big", OTHER}
+    assert next(r for r in got if r["cell"] == OTHER)["cell_frame"] == 75
+    assert next(r for r in got if r["cell"] == "big")["cell_frame"] == 600
+    with pytest.raises(ValueError, match="no page count"):
+        poststratify(rows, "s", {"big": 600})
