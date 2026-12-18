@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: truth_check
+description: Whether a page's ground truth is a transcription of that page, judged against its scan, for keeping it as ground truth or setting it aside.
+targets:
+- text
+values:
+  ok:
+    definition: The ground truth transcribes this page's text; a few wrong letters or words do not make it a defect.
+    counts:
+    - a few misread letters, words or punctuation marks
+    - furniture (a running head, a page number) left out or written
+    - a table, a formula or a caption written in another layout, with its text present
+  defect:
+    definition: The ground truth is not a transcription of this page as the review's criteria define one; the page leaves the ground truth.
+    counts:
+    - a block of the page's text left out (a paragraph, a column, a footnote block, an excerpt that starts or ends mid-page)
+    - text the page does not have (another page's text, a placeholder or a note in place of printed text)
+    - wiki markup, templates or links left unexpanded in the text
+    does_not_count:
+    - a few wrong letters or words
+    - a choice of how to write what is printed (a table's markup, a formula's notation, joined divided words)

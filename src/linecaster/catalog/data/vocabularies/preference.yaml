@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: preference
+description: Which of two outputs for the same page matches the page better.
+targets:
+- pair
+values:
+  a_better:
+    definition: Output A matches the printed page better than output B.
+    counts:
+    - B misses, adds or misreads more of the printed text than A
+  b_better:
+    definition: Output B matches the printed page better than output A.
+    counts:
+    - A misses, adds or misreads more of the printed text than B
+  equal:
+    definition: Both match the page equally well; their differences do not make either better.
+  both_bad:
+    definition: Neither output is usable as a reading of the page.
+mirror:
+  a_better: b_better
+  b_better: a_better
+provenance:
+- the verdicts of pairwise comparisons of model outputs (a better, b better, a tie, both bad)

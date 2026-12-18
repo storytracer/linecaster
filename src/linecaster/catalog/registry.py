@@ -36,6 +36,7 @@ from linecaster.conventions.model import SCHEMA as SCHEMA_CONVENTIONS, Conventio
 from linecaster.conventions.resolve import ConventionsError, ResolvedConventions, resolve
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc,
                                        StrategyDoc, ToolchainDoc, schema_file)
+from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
 
 CORE = Path(__file__).resolve().parent / "data"
@@ -171,6 +172,7 @@ KINDS: tuple[EntryKind, ...] = (
               "normalizations"),
     EntryKind("strategy", "strategies/*.yaml", StrategyDoc, lambda path: path.stem, None, "strategies"),
     EntryKind("vocabulary", "vocabularies/*.yaml", VocabularyDoc, lambda path: path.stem, None, "vocabularies"),
+    EntryKind("judgment", "judgments/*.yaml", JudgmentDoc, lambda path: path.stem, None, "judgments"),
     EntryKind("toolchain", "toolchains/*.yaml", ToolchainDoc, lambda path: path.stem, None, "toolchains",
               lambda doc: True),
     EntryKind("scorer", "scorers/*.yaml", ScorerDoc, lambda path: path.stem, None, "scorers", lambda doc: True),
@@ -227,6 +229,10 @@ class Directory:
     @property
     def scorers(self) -> dict[str, ScorerDoc]:
         return self.entries["scorer"]
+
+    @property
+    def judgments(self) -> dict[str, JudgmentDoc]:
+        return self.entries["judgment"]
 
     @property
     def toolchains(self) -> dict[str, ToolchainDoc]:
@@ -364,6 +370,20 @@ class Catalog:
         if scheme not in self.vocabularies:
             raise CatalogError(f"no vocabulary for scheme {scheme!r}; vocabularies: {sorted(self.vocabularies)}")
         return self.vocabularies[scheme][1]
+
+    @property
+    def judgments(self) -> dict[str, tuple[Directory, JudgmentDoc]]:
+        return self.index["judgment"]
+
+    def judgment(self, tid: str) -> "Resolved":
+        """The judgment task ``tid`` (``judgments/<id>.yaml``) as this release has it: its functional content with
+        its scheme's vocabulary hash (a changed definition is a changed task) and hash."""
+        if tid not in self.judgments:
+            raise CatalogError(f"unknown judgment task {tid!r}; known: {', '.join(sorted(self.judgments)) or 'none'}")
+        doc = self.judgments[tid][1]
+        content = doc.functional()
+        content["scheme"] = {"id": doc.scheme, "sha256": self.vocabulary_sha256(doc.scheme)}
+        return Resolved(tid, content, canonical_sha256(content))
 
     def vocabulary_sha256(self, scheme: str) -> str:
         """The hash of vocabulary ``scheme``'s functional content (``VocabularyDoc.functional``), as the index lists
@@ -583,6 +603,8 @@ class Catalog:
                     table[eid] = self.strategy(eid).sha256
                 elif kind.name == "scorer":
                     table[eid] = self.scorer(eid).sha256
+                elif kind.name == "judgment":
+                    table[eid] = self.judgment(eid).sha256
                 elif kind.name in ("vocabulary", "toolchain"):
                     table[eid] = canonical_sha256(doc.functional())
                 else:
@@ -610,6 +632,20 @@ class Catalog:
                          if fresh.get(t, {}).get(k) != committed.get(t, {}).get(k))
         return [f"{INDEX} is stale ({', '.join(changed[:8])}{' ...' if len(changed) > 8 else ''}): run "
                 f"`linecaster catalog index` and name the changed outputs in CHANGELOG.md"] if changed else []
+
+    def _judgment_problems(self, d: Directory) -> list[str]:
+        """Judgment tasks against their schemes: a closed vocabulary that lists the task's target."""
+        problems = []
+        for tid, doc in sorted(d.judgments.items()):
+            if doc.scheme not in self.vocabularies:
+                problems.append(f"judgment {tid}: no vocabulary for its scheme {doc.scheme!r}")
+                continue
+            v = self.vocabulary(doc.scheme)
+            if v.open:
+                problems.append(f"judgment {tid}: {doc.scheme} is an open scheme; a task's verdicts are listed")
+            elif doc.target not in v.targets:
+                problems.append(f"judgment {tid}: {doc.scheme} classifies {', '.join(v.targets)}, not a {doc.target}")
+        return problems
 
     def _conventions_problems(self, d: Directory) -> list[str]:
         """Conventions entries: resolvable, their decisions applied by their format's importer; across a parent's
@@ -764,6 +800,7 @@ class Catalog:
                 if unknown:
                     problems.append(f"normalization {nid}: subsumes unknown normalizations {unknown}")
             problems += vocabulary_problems(d)
+            problems += self._judgment_problems(d)
             problems += self._scorer_problems(d)
             if not problems:
                 problems += self._index_problems(d, pipelines)
@@ -982,6 +1019,7 @@ BUILTIN_ENGINES = {
     "tagging.geometry.v1": "linecaster.engines:GeometryTaggingEngine",
     "tagging.chat.v1": "linecaster.engines:ChatTaggingEngine",
     "tagging.decision.v1": "linecaster.engines:DecisionTaggingEngine",
+    "tagging.judge.v1": "linecaster.engines:ChatJudgeEngine",
     **{eid: f"linecaster.engines:{cls.__name__}" for eid, cls in IMPORTERS.items()},
 }
 SERVED_ONLY = {"chat.v1"}

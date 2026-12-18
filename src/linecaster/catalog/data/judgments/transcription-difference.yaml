@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/judgment.json
+schema: linecaster.judgment
+id: transcription-difference
+description: Which of two transcriptions of a printed page matches the print where they differ by a few words.
+target: difference
+scheme: difference
+views:
+- crop
+- texts
+- context
+rubric:
+- Judge by the print only, letter by letter; do not guess which side is usually right.
+- A misprint is something the printer got wrong (a turned letter, a dropped letter, a misspelling unusual for the book); old or variant spellings the author uses consistently are not misprints.
+- The crop is cut around the estimated height of the place and can be off by a few lines; look above and below.
+- Answer not_found only if you did not see the words on the image.
+order: both
+seed: 0
+provenance:
+  created: 2026-12-18

@@ -269,6 +269,11 @@ in the same scheme (the layout model and the hierarchy rules); none overwrites a
 | `extra` | a property of a page's transcription, `yes` or `no`: it contains text that is not printed on the page | a decision model |
 | `omission` | a property of a page's transcription, `yes` or `no`: a block of the page's printed text is missing from it | a decision model |
 | `loop` | a property of a page's transcription, `yes` or `no`: it is stuck in a loop, repeating a pattern | a decision model |
+| `difference` | which of two transcriptions matches the print where they differ by a few words: `a_error`, `b_error`, `a_faithful`, `b_faithful`, `both_wrong`, `convention`, `not_found` | a judge, people ([judgments](judgments.md)) |
+| `block_difference` | what the print has where two transcriptions differ by more than a few words: `a_omits`, `a_adds`, `b_omits`, `b_adds`, `both_wrong`, `convention`, `other_page`, `not_found` | a judge, people ([judgments](judgments.md)) |
+| `preference` | which of two outputs for a page matches it better: `a_better`, `b_better`, `equal`, `both_bad` | a judge, people ([judgments](judgments.md)) |
+| `error_attribution` | whose error a difference between a ground truth and an output is: `ocr_error`, `truth_error`, `convention` | a judge, people ([judgments](judgments.md)) |
+| `truth_check` | whether a page's ground truth transcribes that page: `ok`, `defect` | people, a rule that flags pages ([judgments](judgments.md)) |
 
 The annotator's own label is the region's `label`, not a classification; the mapping from it to a role is catalog
 data per engine (each engine's label map), applied by the annotator that made the region.

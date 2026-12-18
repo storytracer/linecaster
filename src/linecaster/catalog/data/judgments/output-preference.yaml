@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/judgment.json
+schema: linecaster.judgment
+id: output-preference
+description: Which of two outputs for the same page matches the printed page better.
+target: pair
+scheme: preference
+views:
+- page
+- texts
+rubric:
+- Judge what the page prints, not formatting a reader would not see.
+- Missing, added and misread words weigh more than punctuation and spacing.
+order: both
+sides:
+  a: output A
+  b: output B
+seed: 0
+provenance:
+  created: 2026-12-18
