@@ -4,6 +4,27 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+### Added
+
+- **Truth checks**: `linecaster ground-truth check TRUTH --checks ID|FILE.yaml [--reference NAME] [--findings
+  OUT.parquet] [--signals OUT.parquet]` applies a check set to a ground truth's pages and reports what each check
+  found (`linecaster.evaluation.checks`). A check is data: bounds on the page's signals (a decision tagger's
+  probabilities, what the ground truth records, a comparison with a reference transcription such as the delivered
+  OCR, patterns, the page's place in its item), the kind of defect it finds (`non_corresponding`, `partial`,
+  `structure`, `markup`) and an action (`review` or `exclude`). Findings and signals are written as
+  `linecaster.truth-findings/1` and `linecaster.truth-signals/1`, naming the check set and each check by hash.
+- A new kind of catalog entry, the check set (`checks/<id>.yaml`, `linecaster.check-set`), and the check set
+  `ocr-decision-0.8b-reference` (sixteen checks, all for review).
+- Preset `ocr-decision-0.8b-truth`: ocr-decision-0.8b's questions about a ground truth's page (`blank`, `has_table`,
+  `has_equation`, `has_figure`; `extra`, `omission` with the transcription), asked of flide.
+- Property scheme `has_figure` (a page holds a figure, an illustration or a photograph), with its vocabulary.
+- `tagging.decision.v1` takes `api: systemone`: a decision server's own route (flide's `/v1/systemone`), the
+  questions about the page in one request and those about the transcription in another, with the probability the
+  server calibrates. `chat` (an OpenAI-compatible server) stays the default; existing presets are unchanged.
+- `linecaster.testing.chat.fake_chat_server(routes=...)`: the POST routes the fake server answers.
+
 ## 0.18.1 (2026-12-17)
 
 0.18.0 left the engine and scorer packages at `linecaster>=0.17,<0.18`, so its environments did not resolve and

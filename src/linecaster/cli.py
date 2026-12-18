@@ -441,10 +441,23 @@ def _truth_check(a) -> None:
     from linecaster.evaluation.truth import check, render
 
     ids = set(Path(a.ids).read_text(encoding="utf-8").split()) if a.ids else None
+    if (a.findings or a.signals or a.reference) and not a.checks:
+        raise PipelineConfigError("ground-truth check: --findings, --signals and --reference need --checks")
     report = check(a.truth, a.transcription, ids)
     if a.json:
         Path(a.json).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(render(report))
+    if a.checks:
+        from linecaster.evaluation import checks
+        from linecaster.evaluation.truth import read_pages
+
+        result = checks.run_checks(read_pages(a.truth), a.checks, a.transcription, a.reference, ids=ids)
+        if a.findings:
+            checks.write_findings(result, a.findings)
+        if a.signals:
+            checks.write_signals(result, a.signals)
+        print()
+        print(checks.render(result))
 
 
 def _truth_profile(a) -> None:
@@ -584,11 +597,21 @@ def _ground_truth_parsers(sub) -> None:
     tsub = tr.add_subparsers(dest="action", required=True)
     tc = tsub.add_parser("check", help="per page and in total: lines, boxes outside the image, reading order, "
                                        "conventions' coverage, illegible characters, languages, scripts, directions, "
-                                       "duplicates, roles, tables, formulas")
+                                       "duplicates, roles, tables, formulas; with --checks, the truth checks of a "
+                                       "check set")
     tc.add_argument("truth", help="the ground truth's page records (a folder: local or fsspec URI)")
     tc.add_argument("--transcription", default="ground_truth", help="the ground truth's transcription")
     tc.add_argument("--ids", help="a file of page ids (one per line): only these pages")
     tc.add_argument("--json", metavar="OUT", help="also write the report as JSON to OUT")
+    tc.add_argument("--checks", metavar="ID|FILE.yaml", help="also run the truth checks of this check set (a catalog "
+                                                             "entry, or a check set file of one's own) and report "
+                                                             "what each found")
+    tc.add_argument("--reference", metavar="NAME", help="with --checks: the transcription the reference signals "
+                                                         "compare with (default: the check set's)")
+    tc.add_argument("--findings", metavar="FILE.parquet", help="with --checks: write the findings, one row each "
+                                                               "(linecaster.truth-findings/1)")
+    tc.add_argument("--signals", metavar="FILE.parquet", help="with --checks: write every page's signals "
+                                                              "(linecaster.truth-signals/1)")
     tc.set_defaults(handler=_truth_check)
     pf = tsub.add_parser("profile", help="each page's profile (blank, picture only, data tables, formulas, footnotes, "
                                          "share of digits, letters of other scripts, letters outside the "

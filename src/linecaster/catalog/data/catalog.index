@@ -208,3 +208,5 @@ scorers:
   recall: sha256:9a833cd461e68de9f23081cfebf6a14e25d1de53707cb54a14fccfd03b7d1cfa
   teds: sha256:dcc613ec667d9e0dea2b1ae3da05a3500bd6a3f81a5f40eee313bb6976acb754
   teds-structure: sha256:e182ea2e10d134572067379a3836b13b976920222e688408989285f05105bdff
+checks:
+  ocr-decision-0.8b-reference: sha256:d6151ebc20b0698bdfc98b84b2246a7e2100f1bff357ad0c4c834b752bcae025
