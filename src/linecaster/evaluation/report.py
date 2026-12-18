@@ -815,7 +815,7 @@ def markdown(result: dict[str, list[dict]], manifest: dict[str, Any], plan: Plan
             dom = next(r["domain"] for r in rates if r["variant"] == v)
             out += [f"### {v} ({dom})", "", "| system | " + " | ".join(f"{t}, {w}" for t, w in cols) + " |",
                     "|---|" + "---:|" * len(cols)]
-            first = (targets[0], weights[-1])
+            first = (targets[0], weights[0])
             order = sorted(systems, key=lambda s: (index.get((s, m, *first, v)) or {}).get("value") or float("inf"))
             for s in order:
                 out.append(f"| {s} | " + " | ".join(_cell(index.get((s, m, t, w, v))) for t, w in cols) + " |")
