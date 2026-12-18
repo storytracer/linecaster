@@ -58,7 +58,7 @@ def _export(a) -> None:
     from linecaster.judgments.export import export
 
     out = export(a.items, a.verdicts, a.task, a.out, sample=a.sample, mode=a.mode, formats=a.format or None,
-                 title=a.title, images=a.images, reveal=a.reveal, limit=a.limit)
+                 title=a.title, images=a.images, reveal=a.reveal, limit=a.limit, priority=a.first or None)
     for k, v in out.items():
         print(f"{k}: {v}")
 
@@ -142,6 +142,8 @@ def main(argv: list[str]) -> None:
                    help="the images copied into the folder (default) or referenced where they are")
     e.add_argument("--title", help="the review's title")
     e.add_argument("--limit", type=int, help="the first N items only")
+    e.add_argument("--first", action="append", help="blind mode: a set reviewed first (repeatable; default: the "
+                                                    "draw's first set)")
     i = sub.add_parser("import", help="people's verdict files (the review tool's download, or a Label Studio JSON "
                                       "export) as linecaster.verdict/1 records of annotators of kind human")
     i.add_argument("files", nargs="+")

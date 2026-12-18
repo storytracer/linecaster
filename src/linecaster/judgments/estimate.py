@@ -35,7 +35,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from linecaster.judgments.records import CANNOT_TELL, Item, Verdict, by_annotator
+from linecaster.judgments.records import CANNOT_TELL, JudgmentItem, Verdict, by_annotator
 
 
 def _load(sample: str):
@@ -114,7 +114,7 @@ def _weights(reviewed: list[str], stratum_items: list[str], cell: dict, frames: 
     return np.array([frames[(h, cell[i])] / counts[cell[i]] * scale for i in reviewed], dtype=float)
 
 
-def estimate_rates(items: list[Item], verdicts: list[Verdict], task: str, judge: str, humans: list[str],
+def estimate_rates(items: list[JudgmentItem], verdicts: list[Verdict], task: str, judge: str, humans: list[str],
                    sample: str, values: list[str] | None = None, score: str = "value", also: list[str] | None = None,
                    seed: int = 0, resamples: int = 2000, level: float = 0.95) -> dict:
     """Each value's rate (judge only, people only, corrected) and each annotator's accuracy, with intervals."""

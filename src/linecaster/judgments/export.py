@@ -33,7 +33,7 @@ import json
 import shutil
 from pathlib import Path
 
-from linecaster.judgments.records import (CANNOT_TELL, AnnotatorRef, Item, Sample, Verdict, by_annotator, read_items,
+from linecaster.judgments.records import (CANNOT_TELL, AnnotatorRef, JudgmentItem, Sample, Verdict, by_annotator, read_items,
                                           read_verdicts, resolve_path, write_lines)
 
 FORMATS = ("review", "web-annotation", "label-studio", "argilla")
@@ -71,9 +71,14 @@ def _image(ref: str, base: Path, out: Path, mode: str, rename: str) -> str:
 
 def export(items_path: str, verdict_paths: list[str], task_id: str, out: str, sample: str | None = None,
            mode: str = "blind", formats: list[str] | None = None, title: str | None = None, images: str = "copy",
-           reveal: bool = False, limit: int | None = None) -> dict[str, str]:
+           reveal: bool = False, limit: int | None = None, priority: list[str] | None = None) -> dict[str, str]:
     """Write the review folder and the standard formats of a task's items (those of the draw record ``sample``, in
-    its review order) with their verdicts into ``out``; returns what was written."""
+    its review order) with their verdicts into ``out``; returns what was written.
+
+    The review order: check mode by set, each set in the draw's order; blind mode the sets of ``priority`` (default:
+    the draw's first set, the disagreements) first, then the rest, each part in the order of the draw's keys, so that
+    no run of one stratum tells the judge's verdict and any prefix of a part holds a random sample of each of its
+    strata. Blind mode shows neither the set nor the stratum (``import_verdicts`` takes them from the draw)."""
     from linecaster.data.transcription import producer
     from linecaster.engines.judging import keyed, order_of
     from linecaster.judgments.run import task_entry
@@ -85,7 +90,11 @@ def export(items_path: str, verdict_paths: list[str], task_id: str, out: str, sa
     rows, manifest = _sample_rows(sample)
     if rows:
         set_order = [s["name"] for s in manifest["sets"]]
-        rows = sorted(rows, key=lambda r: (set_order.index(r["set"]), r["position"]))
+        if mode == "blind":            # a run of one stratum would tell the judge's verdict: the priority sets first
+            first = set(priority or set_order[:1])        # (the disagreements), interleaved by the draw's keys
+            rows = sorted(rows, key=lambda r: (r["set"] not in first, r["order_key"], r["item_id"]))
+        else:
+            rows = sorted(rows, key=lambda r: (set_order.index(r["set"]), r["position"]))
         missing = [r["item_id"] for r in rows if r["item_id"] not in items]
         if missing:
             raise ValueError(f"the draw names items the items file lacks: {missing[:5]}")
@@ -111,8 +120,8 @@ def export(items_path: str, verdict_paths: list[str], task_id: str, out: str, sa
         e = {"id": it.id, "sha256": it.sha256, "cluster": it.cluster, "images": imgs, "texts": it.texts,
              "context": it.context.model_dump() if it.context else None, "order": order_of(task, it.id),
              "box": it.box}
-        if row is not None:
-            e.update(set=row["set"], stratum=row["stratum"], pi=round(row["probability"], 6))
+        if row is not None and mode == "check":     # blind: the stratum would tell the judge's verdict; the
+            e.update(set=row["set"], stratum=row["stratum"], pi=round(row["probability"], 6))   # import adds it
         if mode == "check" or reveal:
             e.update(verdicts=its_verdicts, disagree=len(vals) > 1)
         entries.append(e)

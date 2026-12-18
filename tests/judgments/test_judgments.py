@@ -17,7 +17,7 @@ from linecaster.catalog.registry import catalog
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.engines import judging
 from linecaster.judgments import agreement, estimate, export, records, sample
-from linecaster.judgments.records import AnnotatorRef, Item, Verdict, read_items, read_verdicts, write_lines
+from linecaster.judgments.records import AnnotatorRef, JudgmentItem, Verdict, read_items, read_verdicts, write_lines
 
 TASK = "transcription-difference"
 
@@ -310,7 +310,7 @@ def test_export_and_import_round_trip(tmp_path):
     w = export.export(str(items_path), [str(tmp_path / "judge.jsonl")], TASK, str(out), sample=str(tmp_path / "draw"),
                       mode="blind")
     data = json.loads((out / "data.js").read_text().removeprefix("window.REVIEW = ").rstrip().rstrip(";"))
-    assert len(data["items"]) == 10 and all("verdicts" not in e for e in data["items"])   # blind: none shown
+    assert len(data["items"]) == 10 and all("verdicts" not in e and "stratum" not in e for e in data["items"])
     assert all((out / e["images"]["crop"]).exists() for e in data["items"])
     assert [v["key"] for v in data["scheme"]["values"]][-1] == "0"
     assert (out / "index.html").read_text().count("linecaster.verdict/1") == 1

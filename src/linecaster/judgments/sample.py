@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from linecaster.judgments.records import CANNOT_TELL, Item, Verdict, by_annotator
+from linecaster.judgments.records import CANNOT_TELL, JudgmentItem, Verdict, by_annotator
 
 DISAGREE, NO_ANSWER = "disagree", "no-answer"
 
@@ -34,7 +34,7 @@ def stratum_name(value: str | None) -> str:
     return NO_ANSWER if value is None else f"value-{value.replace('_', '-')}"
 
 
-def population(items: list[Item], verdicts: list[Verdict], task: str, judge: str,
+def population(items: list[JudgmentItem], verdicts: list[Verdict], task: str, judge: str,
                versus: str | None = None) -> list[dict]:
     """One row per item of ``task`` the judge has a verdict on: id, cluster, the judge's value and confidence, and
     a boolean column per stratum."""
@@ -142,7 +142,7 @@ def review_design(rows: list[dict], total: int, seed: int, per_cluster: int = 3,
             "sets": sets}
 
 
-def draw_review(items: list[Item], verdicts: list[Verdict], task: str, judge: str, out: str | Path, total: int,
+def draw_review(items: list[JudgmentItem], verdicts: list[Verdict], task: str, judge: str, out: str | Path, total: int,
                 seed: int = 0, versus: str | None = None, per_cluster: int = 3, min_per_stratum: int = 30,
                 first: list[str] | None = None) -> dict:
     """Draw a review sample and write its record into ``out``; returns the manifest."""

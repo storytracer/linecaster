@@ -55,7 +55,7 @@ class Context(_Model):
     after: str = ""
 
 
-class Item(_Model):
+class JudgmentItem(_Model):
     """One thing a judgment task asks about (``linecaster.judgment-item/1``)."""
 
     schema_: Literal["linecaster.judgment-item/1"] = Field(ITEM_SCHEMA, alias="schema")
@@ -146,7 +146,7 @@ def resolve_path(ref: str, base: Path) -> Path | None:
     return p if p.is_absolute() else base / p
 
 
-def item_sha256(item: Item, base: Path | None = None) -> str:
+def item_sha256(item: JudgmentItem, base: Path | None = None) -> str:
     """``sha256:<hex>`` of what an item shows: its task, texts, context, box and its images (their bytes where they
     are local files, else their reference)."""
     images = {}
@@ -168,7 +168,7 @@ def _lines(path: str | Path) -> Iterator[dict]:
                     raise ValueError(f"{path}:{n}: no JSON: {e}") from None
 
 
-def read_items(path: str | Path) -> list[Item]:
+def read_items(path: str | Path) -> list[JudgmentItem]:
     """The items of a JSON Lines file, each with its hash (computed where the line has none)."""
     base = Path(path).resolve().parent
     out = []
@@ -176,7 +176,7 @@ def read_items(path: str | Path) -> list[Item]:
     for d in _lines(path):
         if d.get("schema") != ITEM_SCHEMA:
             raise ValueError(f"{path}: a line of format {d.get('schema')!r}, not {ITEM_SCHEMA}")
-        it = Item.model_validate(d)
+        it = JudgmentItem.model_validate(d)
         if (it.task, it.id) in seen:
             raise ValueError(f"{path}: item {it.id} of task {it.task} twice")
         seen.add((it.task, it.id))

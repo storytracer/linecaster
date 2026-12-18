@@ -6,7 +6,7 @@ import datetime as dt
 from pathlib import Path
 
 from linecaster.errors import PipelineConfigError
-from linecaster.judgments.records import AnnotatorRef, Item, Verdict
+from linecaster.judgments.records import AnnotatorRef, JudgmentItem, Verdict
 
 
 def task_entry(task_id: str):
@@ -50,7 +50,7 @@ def judge_from_preset(preset: str, **overrides):
     return engine, who
 
 
-def run(items: list[Item], base: Path, task_id: str, preset: str, progress=None, **overrides) -> list[Verdict]:
+def run(items: list[JudgmentItem], base: Path, task_id: str, preset: str, progress=None, **overrides) -> list[Verdict]:
     """The judge of ``preset`` over ``items`` of task ``task_id`` (items of other tasks are a configuration
     error)."""
     task, task_sha, vocabulary = task_entry(task_id)

@@ -90,18 +90,23 @@
 "use strict";
 const R = window.REVIEW;
 const store = "linecaster-review:" + R.id;
-let state = JSON.parse(localStorage.getItem(store) || "null") || {reviewer: null, verdicts: {}, pos: 0};
+// the browser's storage keeps the progress; where a browser gives a file none, the progress lives as long as the tab
+const disk = (() => { try { const k = "linecaster-review-probe"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return localStorage; }
+  catch (e) { const m = {}; return {getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }}; } })();
+let state = JSON.parse(disk.getItem(store) || "null") || {reviewer: null, verdicts: {}, pos: 0};
 let shownAt = performance.now();
 let page = false, zoom = false, filterOn = false;
 const CANNOT = "cannot_tell";
 const values = R.scheme.values;                 // [{value, key, definition, counts, does_not_count}]
 const mirror = R.scheme.mirror || {};
 const byKey = Object.fromEntries(values.map(v => [v.key, v.value]));
-function save() { localStorage.setItem(store, JSON.stringify(state)); }
+function save() { disk.setItem(store, JSON.stringify(state)); }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function mirrored(v, order) { return order === "ba" ? (mirror[v] || v) : v; }
 function visible() { return R.items.map((it, i) => i).filter(i => !filterOn || R.items[i].disagree); }
 function reviewer() {
+  const given = new URLSearchParams(location.search).get("reviewer");
+  if (given && !state.reviewer) { state.reviewer = given.trim(); save(); }
   while (!state.reviewer) {
     const name = prompt("Your name or a pseudonym (it is written into your verdicts):", "");
     if (name === null) break;
@@ -187,7 +192,7 @@ function download() {
   });
   const blob = new Blob([lines.join("\n") + "\n"], {type: "application/jsonl"});
   const a = document.createElement("a");
-  const day = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "");
+  const day = new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "");
   a.href = URL.createObjectURL(blob);
   a.download = `verdicts-${R.task.id}-${(state.reviewer || "anonymous").replace(/[^A-Za-z0-9_-]+/g, "_")}-${day}.jsonl`;
   a.click();
