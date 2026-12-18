@@ -66,14 +66,16 @@ def load_check_set(ref: str):
 
 
 #: what ``Transcription.text`` writes around the words of tables and formulas: HTML tags, LaTeX commands
-_MARKUP = re.compile(r"<[^<>]+>|\\[A-Za-z]+")
+_MARKUP = re.compile(r"</?[A-Za-z][A-Za-z0-9]*(?:\s[^<>]*)?/?>|\\[A-Za-z]+")
 
 
-def words(text: str) -> collections.Counter:
-    """The words of a text as a multiset: maximal runs of letters and digits, casefolded, outside HTML tags and
-    LaTeX commands (the markup ``Transcription.text`` writes for tables and formulas; the cells' and the formulas'
-    letters and digits stay words)."""
-    return collections.Counter(w.casefold() for w in _WORD.findall(_MARKUP.sub(" ", text or "")))
+def words(text: str, markup: bool = False) -> collections.Counter:
+    """The words of a text as a multiset: maximal runs of letters and digits, casefolded. With ``markup``, outside
+    HTML tags and LaTeX commands (the markup ``Transcription.text`` writes for tables and formulas; the cells' and
+    the formulas' letters and digits stay words): a ground truth's text, not an OCR's, whose ``<`` and ``>`` are
+    misread characters."""
+    text = _MARKUP.sub(" ", text or "") if markup else text or ""
+    return collections.Counter(w.casefold() for w in _WORD.findall(text))
 
 
 def model_signals(t: Transcription, engine: str = "tagging.decision.v1", revision: str | None = None) -> dict[str, float]:
@@ -104,7 +106,7 @@ def truth_signals(t: Transcription) -> dict[str, float]:
     profile = page_profile(t)
     text = t.text
     pictures = sum(1 for r in t.regions if t.role(r.id) in PICTURE_ROLES and DEFAULT_POLICY.layer_of(t, r.id) != "none")
-    return {"truth.words": float(sum(words(text).values())), "truth.characters": float(len(text)),
+    return {"truth.words": float(sum(words(text, markup=True).values())), "truth.characters": float(len(text)),
             "truth.pictures": float(pictures), "truth.tables": float(sum(1 for tb in t.tables if tb.cells)),
             "truth.data_tables": float(profile["data_tables"]), "truth.formulas": float(profile["formulas"]),
             "truth.picture_only": float(profile["picture_only"]), "truth.blank": float(profile["blank"])}
@@ -112,7 +114,7 @@ def truth_signals(t: Transcription) -> dict[str, float]:
 
 def reference_signals(truth: str, reference: str, real_word: str) -> dict[str, float]:
     """``reference.<name>``: the ground truth's text ``truth`` against the reference's text ``reference``."""
-    a, b = words(truth), words(reference)
+    a, b = words(truth, markup=True), words(reference)
     shared = sum((a & b).values())
     ref_words, truth_words = sum(b.values()), sum(a.values())
     missing = b - a

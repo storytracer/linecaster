@@ -747,8 +747,9 @@ of a **check set** ([catalog](catalog.md#check-set-checksidyaml)) find such page
 | `removed.<name>` | the matches of the set's pattern in the text of the lines a rendering leaves out (what the source's conventions removed) |
 | `item.first`, `item.last`, `item.edge` | the page is the first, the last, either of its item's ground-truth pages by sequence (1 or 0) |
 
-Words are maximal runs of letters and digits (Unicode), casefolded, outside HTML tags and LaTeX commands (the
-markup the text writes for tables and formulas; their cells' and symbols' letters and digits stay words). The reference is another reading of the same
+Words are maximal runs of letters and digits (Unicode), casefolded; the ground truth's outside HTML tags and LaTeX
+commands (the markup its text writes for tables and formulas; their cells' and symbols' letters and digits stay
+words), the reference's all of them. The reference is another reading of the same
 page, the check set's `reference` (`--reference` names another): the OCR delivered with the page reads a page it
 transcribed well with most of the ground truth's words, so a block of its words missing from the ground truth is
 text the ground truth lacks, and a ground truth that shares few of its words is likely of another page. An item's

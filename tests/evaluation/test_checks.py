@@ -78,7 +78,9 @@ def set_file(tmp_path):
 
 def test_words_are_runs_of_letters_and_digits_casefolded():
     assert checks.words("The cat, the CAT's 2 hats_x") == {"the": 2, "cat": 2, "s": 1, "2": 1, "hats": 1, "x": 1}
-    assert checks.words("<table><tr><td>Ox</td></tr></table> $\\frac {a}{2}$") == {"ox": 1, "a": 1, "2": 1}
+    assert checks.words("<table><tr><td>Ox</td></tr></table> $\\frac {a}{2}$", markup=True) == {"ox": 1, "a": 1, "2": 1}
+    assert sum(checks.words("a < b and c > d", markup=True).values()) == 5
+    assert sum(checks.words("<td>x</td> \\frac").values()) == 4
 
 
 def test_reference_signals_compare_multisets_of_words():
