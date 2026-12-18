@@ -9,20 +9,20 @@ What is compared, and how, is a comparison policy (a catalog entry, ``comparison
 - **the words**: each page's text in the policy's layers under its rendering policy (``linecaster.evaluation.render``:
   the running text, without footnotes, sidenotes and tables, for ``editions``), through the comparison strategy
   (``reading`` by default), cut into words (``WORD``: letters and digits, with apostrophes inside a word);
-- **the alignment**: the n-grams of ``ngram`` words that occur once on each side and on both are anchors; the longest
+- **the alignment**: the n-grams of ``ngram`` words that occur once on each side and on both are alignment anchors; the longest
   chain of them increasing on both sides is kept (a longest increasing subsequence), and the words between two
   anchors are aligned by Levenshtein's edit operations (rapidfuzz). Pages one side lacks become one gap instead of
   scattered matches;
-- **the differences**: a difference of at most ``small`` words a side is classified (``CLASSES``), a larger one is a
-  **large block**, kept apart. Words of ``b`` before ``a``'s first word or after its last are not differences;
+- **the differences**: a difference of at most ``small`` words a side is a **small difference**, classified
+  (``CLASSES``), a larger one a **large difference**, kept apart. Words of ``b`` before ``a``'s first word or after its last are not differences;
 - **the edition test**: each page break of ``b`` (where each of its pages but the first begins) is mapped through the
   alignment to ``a``: it is tested where one of the three words after it is aligned, and it lands where that word is
-  at most ``tolerance`` words from a page start of ``a``. ``a`` and ``b`` are the same edition where the alignment
-  covers at least ``coverage`` of ``a``'s words and at least ``breaks_land`` of at least ``breaks_tested`` tested
+  at most ``tolerance`` words from a page start of ``a``. ``a`` and ``b`` are the same edition where at least
+  ``aligned`` of ``a``'s words are aligned as equal and at least ``breaks_land`` of at least ``breaks_tested`` tested
   breaks land (``VERDICTS``).
 
 The result (``Comparison``) holds a summary, a row per page of ``a`` (its words, equal words, small differences by
-substantive and other, words in large blocks), the small differences and the large blocks; ``write`` stores them as
+substantive and other, words in large differences), the small differences and the large ones; ``write`` stores them as
 Parquet with a record (``comparison.json``) that names the policy, the strategy and the rendering policy with their
 hashes, each side's source and conventions, and the linecaster that wrote it.
 """
@@ -71,7 +71,7 @@ def page_words(t: Transcription, policy, layers: Sequence[str], strategy) -> lis
 
 
 # ------------------------------------------------------------------------------------------------ alignment
-def anchors(a: Sequence[str], b: Sequence[str], n: int) -> list[tuple[int, int]]:
+def alignment_anchors(a: Sequence[str], b: Sequence[str], n: int) -> list[tuple[int, int]]:
     """The n-grams of ``n`` words unique on each side and common to both, as (position in ``a``, position in ``b``):
     the longest chain increasing on both sides."""
     def unique(s):
@@ -109,7 +109,7 @@ def anchors(a: Sequence[str], b: Sequence[str], n: int) -> list[tuple[int, int]]
 
 def opcodes(a: Sequence[str], b: Sequence[str], n: int) -> list[tuple[str, int, int, int, int]]:
     """The edit operations (tag, a's start, a's end, b's start, b's end) that turn ``a`` into ``b``, anchored
-    (``anchors``): ``equal`` for each anchor, Levenshtein's operations between two (``replace``, ``insert``,
+    (``alignment_anchors``): ``equal`` for each anchor, Levenshtein's operations between two (``replace``, ``insert``,
     ``delete``, ``equal``)."""
     from rapidfuzz.distance import Levenshtein
 
@@ -126,7 +126,7 @@ def opcodes(a: Sequence[str], b: Sequence[str], n: int) -> list[tuple[str, int, 
                 for op in Levenshtein.opcodes(list(a[pa:i]), list(b[pb:j])):
                     ops.append((op.tag, op.src_start + pa, op.src_end + pa, op.dest_start + pb, op.dest_end + pb))
 
-    for i, j in anchors(a, b, n):
+    for i, j in alignment_anchors(a, b, n):
         if i < pa or j < pb:                           # overlaps the anchor before
             continue
         between(i, j)
@@ -196,14 +196,14 @@ class Side:
 
 @dataclass
 class Comparison:
-    """What ``compare`` found: ``summary`` (one row: sizes, coverage, differences, the edition test and its
-    verdict), ``pages`` (a row per page of ``a``), ``differences`` (the small ones, classified), ``blocks`` (the large
-    ones), and ``record`` (what was compared and how, with hashes)."""
+    """What ``compare`` found: ``summary`` (one row: sizes, the share of ``a``'s words aligned, differences, the
+    edition test and its verdict), ``pages`` (a row per page of ``a``), ``differences`` (the small ones, classified),
+    ``large`` (the large ones), and ``record`` (what was compared and how, with hashes)."""
 
     summary: dict[str, Any]
     pages: list[dict[str, Any]]
     differences: list[dict[str, Any]]
-    blocks: list[dict[str, Any]]
+    large: list[dict[str, Any]]
     record: dict[str, Any]
 
 
@@ -295,7 +295,7 @@ def compare(a: Sequence[Page], b: Sequence[Page], policy="editions", *, strategy
     eq_a = [False] * len(wa)
     b2a: dict[int, int] = {}
     stats = [dict(equal=0, substantive=0, other=0, large=0) for _ in sa.words]
-    differences, blocks = [], []
+    differences, large = [], []
 
     def where(i1: int) -> dict:
         k = apage[min(i1, len(apage) - 1)]
@@ -316,7 +316,7 @@ def compare(a: Sequence[Page], b: Sequence[Page], policy="editions", *, strategy
                 stats[apage[i]]["large"] += 1
             if xa or 0 < i1 < len(wa):
                 loc, _ = where(i1)
-                blocks.append(dict(**loc, pages=len({apage[i] for i in range(i1, i2)}), a_words=len(xa),
+                large.append(dict(**loc, pages=len({apage[i] for i in range(i1, i2)}), a_words=len(xa),
                                    b_words=len(xb), a=" ".join(xa[:80]), b=" ".join(xb[:80]),
                                    context=" ".join(wa[max(0, i1 - 6):i1]) + " [[…]] " + " ".join(wa[i2:i2 + 6])))
             continue
@@ -342,9 +342,9 @@ def compare(a: Sequence[Page], b: Sequence[Page], policy="editions", *, strategy
         tested += 1
         k = apage[ai]
         land += (ai - firsts[k]) <= test.tolerance or (k + 1 < len(firsts) and firsts[k + 1] - ai <= test.tolerance)
-    coverage = sum(eq_a) / len(wa) if wa else None
+    aligned = sum(eq_a) / len(wa) if wa else None
     landed = land / tested if tested else None
-    if coverage is None or coverage < test.coverage:
+    if aligned is None or aligned < test.aligned:
         verdict = "other text"
     elif tested >= test.breaks_tested and landed >= test.breaks_land:
         verdict = "same edition"
@@ -354,10 +354,10 @@ def compare(a: Sequence[Page], b: Sequence[Page], policy="editions", *, strategy
         verdict = "same text, other setting"
     substantive = sum(d["substantive"] for d in differences)
     summary = dict(a_pages=len(sa.words), b_pages=len(sb.words), a_words=len(wa), b_words=len(wb),
-                   coverage=round(coverage, 4) if coverage is not None else None, small=len(differences),
+                   aligned=round(aligned, 4) if aligned is not None else None, small=len(differences),
                    substantive=substantive,
                    substantive_per_1k=round(1000 * substantive / len(wa), 3) if wa else None,
-                   blocks=len(blocks), large_words=sum(s["large"] for s in stats), breaks=len(breaks),
+                   large=len(large), large_words=sum(s["large"] for s in stats), breaks=len(breaks),
                    breaks_tested=tested, breaks_land=round(landed, 3) if landed is not None else None,
                    verdict=verdict)
     pages = [dict(page_id=pid, page_label=label, position=pos, words=len(ws), **s)
@@ -370,12 +370,12 @@ def compare(a: Sequence[Page], b: Sequence[Page], policy="editions", *, strategy
                   rendering=dict(id=doc.rendering, sha256=rendering_sha),
                   a=dict(pages=len(sa.words), sources=sa.sources), b=dict(pages=len(sb.words), sources=sb.sources),
                   markers=sorted(marks), summary=summary)
-    return Comparison(summary, pages, differences, blocks, record)
+    return Comparison(summary, pages, differences, large, record)
 
 
 def write(result: Comparison, out: str | Path) -> list[Path]:
     """Writes ``result`` to the folder ``out``: ``comparison.json`` (the record, with the summary),
-    ``pages.parquet``, ``differences.parquet`` and ``blocks.parquet`` (each with the linecaster that wrote it in its
+    ``pages.parquet``, ``differences.parquet`` and ``large.parquet`` (each with the linecaster that wrote it in its
     metadata)."""
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -393,7 +393,7 @@ def write(result: Comparison, out: str | Path) -> list[Path]:
         "differences": dict(page_id=pa.string(), page_label=pa.string(), position=pa.int64(), pos=pa.float64(),
                             cls=pa.string(), substantive=pa.bool_(), a=pa.string(), b=pa.string(),
                             context=pa.string()),
-        "blocks": dict(page_id=pa.string(), page_label=pa.string(), position=pa.int64(), pos=pa.float64(),
+        "large": dict(page_id=pa.string(), page_label=pa.string(), position=pa.int64(), pos=pa.float64(),
                        pages=pa.int64(), a_words=pa.int64(), b_words=pa.int64(), a=pa.string(), b=pa.string(),
                        context=pa.string())}
     for name, fields in schemas.items():
@@ -406,5 +406,5 @@ def write(result: Comparison, out: str | Path) -> list[Path]:
     return written
 
 
-__all__ = ["CLASSES", "Comparison", "SUBSTANTIVE", "VERDICTS", "WORD", "anchors", "classify", "compare", "opcodes",
+__all__ = ["CLASSES", "Comparison", "SUBSTANTIVE", "VERDICTS", "WORD", "alignment_anchors", "classify", "compare", "opcodes",
            "page_words", "side", "words", "write"]

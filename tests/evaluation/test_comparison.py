@@ -1,5 +1,5 @@
 """Two transcriptions of one edition compared word by word (``linecaster.evaluation.comparison``): the alignment, the
-classes of small differences, the edition test, large blocks, the record, and the normalizations ``ae-oe`` and
+classes of small differences, the edition test, large differences, the record, and the normalizations ``ae-oe`` and
 ``primes``, on texts written for these tests."""
 import json
 
@@ -9,7 +9,7 @@ import pytest
 from linecaster.catalog.registry import catalog
 from linecaster.data import Annotator, Transcription
 from linecaster.data.page import Page
-from linecaster.evaluation.comparison import anchors, classify, compare, opcodes, words, write
+from linecaster.evaluation.comparison import alignment_anchors, classify, compare, opcodes, words, write
 
 WORDS = ("the quick brown fox jumps over a lazy dog while seven bright stars rise above the quiet hills of an old "
          "country where rivers run slowly to the wide grey sea and every evening birds sing their long songs").split()
@@ -44,10 +44,10 @@ def test_words_and_anchors():
     assert words("It's a dog's life—don't stop. 1,234!") == ["It's", "a", "dog's", "life", "don't", "stop", "1", "234"]
     a = "a b c d e f g h".split()
     b = "x a b c d e f g h".split()
-    assert anchors(a, b, 3) == [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]
+    assert alignment_anchors(a, b, 3) == [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]
     assert ("insert", 0, 0, 0, 1) in opcodes(a, b, 3)
     # an n-gram twice on one side is no anchor
-    assert anchors("a b a b".split(), "a b".split(), 2) == []
+    assert alignment_anchors("a b a b".split(), "a b".split(), 2) == []
 
 
 @pytest.mark.parametrize("a, b, before, after, cls", [
@@ -83,7 +83,7 @@ def test_the_same_edition_and_its_differences():
     r = compare(a, b, strategy="reading")
     s = r.summary
     assert s["verdict"] == "same edition" and s["breaks"] == 9 and s["breaks_land"] == 1.0
-    assert s["substantive"] == 2 and s["blocks"] == 0
+    assert s["substantive"] == 2 and s["large"] == 0
     subs = {(d["page_id"], d["cls"], d["a"], d["b"]) for d in r.differences}
     assert ("a2", "word_substitution", ws[30].casefold(), "elephant") in subs
     assert ("a5", "word_missing_or_extra", ws[60].casefold(), "") in subs
@@ -105,13 +105,13 @@ def test_another_setting_and_too_few_pages():
     assert compare(a, unrelated).summary["verdict"] == "other text"
 
 
-def test_a_large_block_and_text_outside_a():
+def test_a_large_difference_and_text_outside_a():
     ws = [f"{w}{k}" for k, w in enumerate(WORDS * 3)]
     a = pages(split(ws, [12] * 10), "a")
-    b_words = ["licence"] * 20 + ws[:50] + ws[58:] + ["more"] * 10      # 8 words missing: a large block
+    b_words = ["licence"] * 20 + ws[:50] + ws[58:] + ["more"] * 10      # 8 words missing: a large difference
     b = pages([b_words], "b")
     r = compare(a, b)
-    assert len(r.blocks) == 1 and r.blocks[0]["a_words"] == 8 and r.blocks[0]["b_words"] == 0
+    assert len(r.large) == 1 and r.large[0]["a_words"] == 8 and r.large[0]["b_words"] == 0
     assert r.summary["small"] == 0                         # b's words before a's first and after its last are none
     assert sum(p["large"] for p in r.pages) == 8
 
@@ -137,12 +137,12 @@ def test_written_as_parquet_with_its_record(tmp_path):
     a = pages(split(ws, [20] * 4), "a")
     b = pages(split(ws[:30] + ["odd"] + ws[31:], [20] * 4), "b")
     written = write(compare(a, b), tmp_path)
-    assert {p.name for p in written} == {"comparison.json", "pages.parquet", "differences.parquet", "blocks.parquet"}
+    assert {p.name for p in written} == {"comparison.json", "pages.parquet", "differences.parquet", "large.parquet"}
     rec = json.loads((tmp_path / "comparison.json").read_text())
     assert rec["schema"] == "linecaster.comparison-record/1" and rec["summary"]["substantive"] == 1
     t = pq.read_table(tmp_path / "differences.parquet")
     assert t.num_rows == 1 and b"linecaster" in t.schema.metadata
-    assert pq.read_table(tmp_path / "blocks.parquet").num_rows == 0
+    assert pq.read_table(tmp_path / "large.parquet").num_rows == 0
 
 
 def test_the_command_compares_page_records_with_an_html_edition(tmp_path, capsys):

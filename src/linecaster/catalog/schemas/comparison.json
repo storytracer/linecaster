@@ -3,14 +3,14 @@
   "$defs": {
     "EditionTest": {
       "additionalProperties": false,
-      "description": "When two transcriptions are of the same edition: the alignment covers at least ``coverage`` of the first's\nwords, and of the second's page breaks at least ``breaks_tested`` can be tested (the word after the break is\naligned) and at least ``breaks_land`` of those land within ``tolerance`` words of a page start of the first.",
+      "description": "When two transcriptions are of the same edition: at least ``aligned`` of the first's words are aligned as\nequal, and of the second's page breaks at least ``breaks_tested`` can be tested (the word after the break is\naligned) and at least ``breaks_land`` of those land within ``tolerance`` words of a page start of the first.",
       "properties": {
-        "coverage": {
+        "aligned": {
           "default": 0.8,
           "description": "the share of the first text's words aligned as equal",
           "maximum": 1,
           "minimum": 0,
-          "title": "Coverage",
+          "title": "Aligned",
           "type": "number"
         },
         "breaks_tested": {
@@ -41,7 +41,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "A comparison policy (``comparisons/<id>.yaml``): how two transcriptions of one edition are compared word by\nword (``linecaster.evaluation.comparison``): what of each page is compared (a rendering policy and its layers),\nthe comparison strategy both go through, the alignment's anchors, the size up to which a difference is small,\nand the edition test. Its functional content is everything but ``description``.",
+  "description": "A comparison policy (``comparisons/<id>.yaml``): how two transcriptions of one edition are compared word by\nword (``linecaster.evaluation.comparison``): what of each page is compared (a rendering policy and its layers),\nthe comparison strategy both go through, the alignment anchors' length, the size up to which a difference is small,\nand the edition test. Its functional content is everything but ``description``.",
   "properties": {
     "schema": {
       "const": "linecaster.comparison",
@@ -85,7 +85,7 @@
     },
     "small": {
       "default": 3,
-      "description": "the most words a side a difference has to be small (classified); a larger one is a large block",
+      "description": "the most words a side a small difference has (it is classified); a larger one is a large difference",
       "minimum": 1,
       "title": "Small",
       "type": "integer"

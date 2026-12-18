@@ -654,7 +654,7 @@ def _ground_truth_parsers(sub) -> None:
     trsub = tr2.add_subparsers(dest="action", required=True)
     cp = trsub.add_parser("compare", help="align A's and B's words, test whether they are the same edition (B's page "
                                           "breaks landing on A's page starts), classify the differences; writes "
-                                          "OUT/comparison.json, pages.parquet, differences.parquet, blocks.parquet")
+                                          "OUT/comparison.json, pages.parquet, differences.parquet, large.parquet")
     cp.add_argument("a", help="the pages counted: a folder of page records (in sequence order) or an HTML edition "
                               "with page breaks (a file ending .htm or .html, read with --a-conventions)")
     cp.add_argument("b", help="the other transcription: page records or an HTML edition, as A")
@@ -994,9 +994,9 @@ def _transcriptions_compare(a) -> None:
                 strategy=a.strategy, a_transcription=a.a_transcription, b_transcription=a.b_transcription)
     write(r, a.out)
     s = r.summary
-    print(f"{s['verdict']}: coverage {s['coverage']}, page breaks {s['breaks_tested']} tested, {s['breaks_land']} "
+    print(f"{s['verdict']}: aligned {s['aligned']}, page breaks {s['breaks_tested']} tested, {s['breaks_land']} "
           f"landing; {s['a_words']:,} words, {s['small']:,} small differences ({s['substantive']:,} substantive, "
-          f"{s['substantive_per_1k']} per 1,000 words), {s['blocks']:,} large blocks; {a.out}")
+          f"{s['substantive_per_1k']} per 1,000 words), {s['large']:,} large differences; {a.out}")
 
 
 def _export(a) -> None:

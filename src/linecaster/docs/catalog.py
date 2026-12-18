@@ -228,9 +228,9 @@ def comparison_page(c: Catalog, cid: str) -> str:
         ("rendering policy", f"[`{doc.rendering}`](../policies/{doc.rendering}.md)"),
         ("layers", ", ".join(f"`{x}`" for x in doc.layers)),
         ("comparison strategy", f"`{doc.strategy}`"),
-        ("anchors", f"unique {doc.ngram}-word n-grams"),
+        ("alignment anchors", f"unique {doc.ngram}-word n-grams"),
         ("small difference", f"at most {doc.small} words a side"),
-        ("edition test", f"coverage ≥ {e.coverage}; ≥ {e.breaks_tested} page breaks tested, ≥ {e.breaks_land} of "
+        ("edition test", f"aligned ≥ {e.aligned}; ≥ {e.breaks_tested} page breaks tested, ≥ {e.breaks_land} of "
                          f"them within {e.tolerance} words of a page start")])]
     return "\n".join(lines)
 

@@ -176,7 +176,7 @@ strategies:
   reading: sha256:476779c47d59d16d4a31ef9ea4b6d901d9bc8e413ff65e82a5307b4519713fb9
   typographic: sha256:7b11d91a2b7c7e16e5a56be1e600979be69c013b9c79d9f34fd0c18dea7bf9e8
 comparisons:
-  editions: sha256:e78936d912c4e36b09bcc3aab377f5e8f547d0786a02dfd9333119b7b6045077
+  editions: sha256:b640d671e95ef5d801ad50c3b1a3b6d7570db6871adfa49a4fe86d93949bcf06
 vocabularies:
   blank: sha256:25e1393ca42b372a0ed7058be6e1b1ed1b90ba96274f1cd01d5b6bf51b8d9679
   degraded: sha256:ada35eed0e815af0d82cdd9d0fbde3dea0bc88be38c4c4bf8f08786797a0eedc
