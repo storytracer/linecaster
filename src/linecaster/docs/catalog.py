@@ -1,6 +1,6 @@
 """The catalog's generated pages (``linecaster docs``, ``docs/catalog/``), one folder per kind: ``engines/``,
 ``models/``, ``presets/<step>/``, ``pipelines/``, ``recipes/``, ``policies/``, ``conventions/``,
-``normalizations/``, ``strategies/``, ``vocabularies/``, and an index (``README.md``).
+``normalizations/``, ``strategies/``, ``comparisons/``, ``vocabularies/``, and an index (``README.md``).
 
 Nothing here is written by hand twice: facts come from the model, preset and recipe entries and from the
 engines' and pipelines' source (``catalog.code``), prose from the documents' bodies. The pages quote no
@@ -24,7 +24,7 @@ STEP_TITLES = {"layout": "🗺️ Layout", "lines": "📏 Lines", "recognition":
 #: the preset sections of the index: one per step, page presets (VLMs reading whole pages) last
 SECTIONS = (*((STEP_TITLES[s], s, False) for s in STEPS), ("🤖 Vision-language models, whole pages", "recognition", True))
 KINDS = ("engines", "models", "presets", "pipelines", "recipes", "policies", "conventions", "normalizations",
-         "strategies", "vocabularies", "scorers", "toolchains")
+         "strategies", "comparisons", "vocabularies", "scorers", "toolchains")
 
 
 def preset_path(c: Catalog, pid: str) -> str:
@@ -216,6 +216,22 @@ def policy_page(c: Catalog, pid: str) -> str:
     lines = [f"# {pid}", "", "*Rendering policy*", "", _md(doc.description), ""]
     lines += ["## Rules", "", *_table(("Role", "Production", "Status", "Layer"), [
         (r.role or "any", r.production or "any", r.status or "any", f"`{r.to}`") for r in doc.rules])]
+    return "\n".join(lines)
+
+
+def comparison_page(c: Catalog, cid: str) -> str:
+    """A comparison policy: what is compared and how, its edition test."""
+    _, doc = c.comparisons[cid]
+    e = doc.edition
+    lines = [f"# {cid}", "", "*Comparison policy*", "", _md(doc.description), ""]
+    lines += ["## Settings", "", *_table(("Setting", "Value"), [
+        ("rendering policy", f"[`{doc.rendering}`](../policies/{doc.rendering}.md)"),
+        ("layers", ", ".join(f"`{x}`" for x in doc.layers)),
+        ("comparison strategy", f"`{doc.strategy}`"),
+        ("anchors", f"unique {doc.ngram}-word n-grams"),
+        ("small difference", f"at most {doc.small} words a side"),
+        ("edition test", f"coverage ≥ {e.coverage}; ≥ {e.breaks_tested} page breaks tested, ≥ {e.breaks_land} of "
+                         f"them within {e.tolerance} words of a page start")])]
     return "\n".join(lines)
 
 
@@ -441,6 +457,11 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
                   *_table(("Strategy", "For", "Normalizations"), [
                       (f"[`{sid}`](strategies/{sid}.md)", doc.use, ", ".join(f"`{n}`" for n in doc.normalizations))
                       for sid, (_, doc) in sorted(c.strategies.items())])]
+    if c.comparisons:
+        lines += ["## ⚖️ Comparison policies", "", "How two transcriptions of one edition are compared word by word "
+                  "(`linecaster transcriptions compare`).", "", *_table(("Policy", "Strategy", "Rendering policy"), [
+                      (f"[`{cid}`](comparisons/{cid}.md)", f"`{doc.strategy}`", f"`{doc.rendering}`")
+                      for cid, (_, doc) in sorted(c.comparisons.items())])]
     if c.scorers:
         lines += ["## 🎯 Scorers", "", "A benchmark names its scorers or a scoring recipe: linecaster prescribes no "
                   "metric. Each scorer computes one published measure in one slot.", "",
@@ -493,6 +514,8 @@ def pages(c: Catalog, out: str | Path, links: Links | None = None, repo: Path | 
         found[f"normalizations/{nid}.md"] = normalization_page(c, nid)
     for sid in c.strategies:
         found[f"strategies/{sid}.md"] = strategy_page(c, sid)
+    for cid in c.comparisons:
+        found[f"comparisons/{cid}.md"] = comparison_page(c, cid)
     for sid in c.vocabularies:
         found[f"vocabularies/{sid}.md"] = vocabulary_page(c, sid)
     for sid in c.scorers:

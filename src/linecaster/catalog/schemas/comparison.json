@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "EditionTest": {
+      "additionalProperties": false,
+      "description": "When two transcriptions are of the same edition: the alignment covers at least ``coverage`` of the first's\nwords, and of the second's page breaks at least ``breaks_tested`` can be tested (the word after the break is\naligned) and at least ``breaks_land`` of those land within ``tolerance`` words of a page start of the first.",
+      "properties": {
+        "coverage": {
+          "default": 0.8,
+          "description": "the share of the first text's words aligned as equal",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Coverage",
+          "type": "number"
+        },
+        "breaks_tested": {
+          "default": 5,
+          "description": "the page breaks of the second text that must be testable",
+          "minimum": 1,
+          "title": "Breaks Tested",
+          "type": "integer"
+        },
+        "breaks_land": {
+          "default": 0.7,
+          "description": "the share of the tested breaks that must land on a page start of the first text",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Breaks Land",
+          "type": "number"
+        },
+        "tolerance": {
+          "default": 2,
+          "description": "how many words from a page start a break may land",
+          "minimum": 0,
+          "title": "Tolerance",
+          "type": "integer"
+        }
+      },
+      "title": "EditionTest",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A comparison policy (``comparisons/<id>.yaml``): how two transcriptions of one edition are compared word by\nword (``linecaster.evaluation.comparison``): what of each page is compared (a rendering policy and its layers),\nthe comparison strategy both go through, the alignment's anchors, the size up to which a difference is small,\nand the edition test. Its functional content is everything but ``description``.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.comparison",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "rendering": {
+      "description": "the rendering policy whose layers are compared (a policy entry's id)",
+      "title": "Rendering",
+      "type": "string"
+    },
+    "layers": {
+      "description": "the layers of each page compared",
+      "items": {
+        "type": "string"
+      },
+      "title": "Layers",
+      "type": "array"
+    },
+    "strategy": {
+      "default": "reading",
+      "description": "the comparison strategy both texts go through: a strategy's id or normalizations joined by +",
+      "title": "Strategy",
+      "type": "string"
+    },
+    "ngram": {
+      "default": 6,
+      "description": "the length of the word n-grams that anchor the alignment (each unique on both sides)",
+      "minimum": 2,
+      "title": "Ngram",
+      "type": "integer"
+    },
+    "small": {
+      "default": 3,
+      "description": "the most words a side a difference has to be small (classified); a larger one is a large block",
+      "minimum": 1,
+      "title": "Small",
+      "type": "integer"
+    },
+    "edition": {
+      "$ref": "#/$defs/EditionTest",
+      "description": "the edition test"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "description",
+    "rendering"
+  ],
+  "title": "ComparisonDoc",
+  "type": "object"
+}

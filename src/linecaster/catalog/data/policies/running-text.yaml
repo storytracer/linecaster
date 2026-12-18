@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../schemas/policy.json
+schema: linecaster.policy
+id: running-text
+description: >-
+  The running text of a page in its body, for comparing two transcriptions of one edition: footnotes, sidenotes,
+  tables, pictures and what is suppressed, duplicate or removed nowhere, so that what transcriptions move (notes to a
+  chapter's end, a sidenote into its paragraph) or write in markup of their own (tables) is not compared with the
+  text. Running heads, feet and page numbers in the furniture; captions, headings and the rest in the body.
+rules:
+- status: suppressed
+  to: none
+- status: duplicate
+  to: none
+- status: removed
+  to: none
+- role: footnote
+  to: none
+- role: footnote_continued
+  to: none
+- role: endnote
+  to: none
+- role: marginalia
+  to: none
+- role: table
+  to: none
+- role: picture
+  to: none

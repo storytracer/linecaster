@@ -830,6 +830,53 @@ class StrategyDoc(_Doc):
         return v
 
 
+# ------------------------------------------------------------------------------------- comparison policies
+
+class EditionTest(_Doc):
+    """When two transcriptions are of the same edition: the alignment covers at least ``coverage`` of the first's
+    words, and of the second's page breaks at least ``breaks_tested`` can be tested (the word after the break is
+    aligned) and at least ``breaks_land`` of those land within ``tolerance`` words of a page start of the first."""
+
+    coverage: float = Field(0.8, ge=0, le=1, description="the share of the first text's words aligned as equal")
+    breaks_tested: int = Field(5, ge=1, description="the page breaks of the second text that must be testable")
+    breaks_land: float = Field(0.7, ge=0, le=1, description="the share of the tested breaks that must land on a "
+                                                            "page start of the first text")
+    tolerance: int = Field(2, ge=0, description="how many words from a page start a break may land")
+
+
+class ComparisonDoc(_Doc):
+    """A comparison policy (``comparisons/<id>.yaml``): how two transcriptions of one edition are compared word by
+    word (``linecaster.evaluation.comparison``): what of each page is compared (a rendering policy and its layers),
+    the comparison strategy both go through, the alignment's anchors, the size up to which a difference is small,
+    and the edition test. Its functional content is everything but ``description``."""
+
+    schema_: Literal["linecaster.comparison"] = Field(alias="schema")
+    id: str
+    description: str = Field(min_length=1)
+    rendering: str = Field(description="the rendering policy whose layers are compared (a policy entry's id)")
+    layers: list[str] = Field(default_factory=lambda: ["body"], description="the layers of each page compared")
+    strategy: str = Field("reading", description="the comparison strategy both texts go through: a strategy's id "
+                                                 "or normalizations joined by +")
+    ngram: int = Field(6, ge=2, description="the length of the word n-grams that anchor the alignment (each "
+                                            "unique on both sides)")
+    small: int = Field(3, ge=1, description="the most words a side a difference has to be small (classified); a "
+                                            "larger one is a large block")
+    edition: EditionTest = Field(default_factory=EditionTest, description="the edition test")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v):
+        if not SLUG.match(v):
+            raise ValueError(f"comparison policy ids are lowercase slugs: {v!r}")
+        return v
+
+    def functional(self) -> dict:
+        """What decides the comparison: every field but the schema, the id and the description."""
+        return self.model_dump(mode="json", exclude={"schema_", "id", "description"})
+
+
 # ---------------------------------------------------------------------------------------------- schemas
 
 #: the JSON Schemas' folder, shipped with the package

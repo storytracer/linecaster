@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../../schemas/normalization.json
+schema: linecaster.normalization
+id: primes
+description: >-
+  The prime and the reversed prime ′ ‵ as ', the double and triple primes ″ ‴ ‶ ‷ and the quadruple prime ⁗ as ",
+  for comparing a text that sets an apostrophe or a mark of feet or minutes as a prime with one that
+  types it as an apostrophe. For comparison only: a prime is no quote, and a text written for reading keeps it. NFKC
+  writes ″ as two primes, which this makes two apostrophes;
+  `typography` folds primes too, a run of them as one double quote.
+scripts:
+- '*'
+languages: []
+use:
+- comparison
+subsumes: []
+rule:
+  map:
+    ′: "'"
+    ‵: "'"
+    ″: '"'
+    ‶: '"'
+    ‴: '"'
+    ‷: '"'
+    ⁗: '"'

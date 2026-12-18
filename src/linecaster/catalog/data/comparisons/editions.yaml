@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/comparison.json
+schema: linecaster.comparison
+id: editions
+description: >-
+  Two transcriptions of one edition (a ground truth's pages and an edition made from the same print by others),
+  compared word by word in their running text: aligned on unique 6-word anchors, small differences of up to 3 words
+  a side classified, larger ones kept as blocks; the same edition when the alignment covers 0.8 of the first's words
+  and at least 0.7 of at least 5 tested page breaks of the second land within 2 words of a page start of the first.
+rendering: running-text
+layers:
+- body
+strategy: reading
+ngram: 6
+small: 3
+edition:
+  coverage: 0.8
+  breaks_tested: 5
+  breaks_land: 0.7
+  tolerance: 2
