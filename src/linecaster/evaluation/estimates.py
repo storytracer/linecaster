@@ -173,7 +173,7 @@ class Estimator:
                 self.draws.append(None)
             else:
                 rng = np.random.default_rng(_cell_seed(seed, via, cell))
-                self.draws.append(rng.integers(0, len(keys), size=(resamples, len(keys))))
+                self.draws.append(_counts(rng.integers(0, len(keys), size=(resamples, len(keys))), len(keys)))
 
     def _strata(self, rows, manifest, target, seed, resamples, page, resample) -> None:
         kind, _, name = target.partition(":")
@@ -253,20 +253,21 @@ class Estimator:
                     clusters.add(cluster)
             sums.append(s)
 
-        def total(arrays: list[np.ndarray]) -> tuple:
+        def total(cells: list[np.ndarray]) -> tuple:
+            """Each cell's (…, 3) sums of numerator, denominator and measured pages, weighted and added up."""
             y, x = fy, fx
-            for (_, frame, *_rest), a in zip(self.parts, arrays):
-                m = a[..., 2].sum(axis=-1)
+            for (_, frame, *_rest), a in zip(self.parts, cells):
+                m = a[..., 2]
                 w = np.where(m > 0, frame / np.where(m > 0, m, 1), 0.0) if weighted else 1.0
-                y = y + w * a[..., 0].sum(axis=-1)
-                x = x + w * a[..., 1].sum(axis=-1)
+                y = y + w * a[..., 0]
+                x = x + w * a[..., 1]
             return y, x
 
-        y, x = total(sums)
+        y, x = total([s.sum(axis=0) for s in sums])
         n = self.resamples
-        if n:
-            arrays = [np.broadcast_to(s, (n, *s.shape)) if d is None else s[d] for s, d in zip(sums, self.draws)]
-            ys, xs = total(arrays)
+        if n:                       # a resample's sums: how often it drew each group, times the group's sums
+            ys, xs = total([np.broadcast_to(s.sum(axis=0), (n, 3)) if c is None else _times(c, s)
+                            for s, c in zip(sums, self.draws)])
             ys, xs = np.broadcast_to(ys, (n,)).copy(), np.broadcast_to(xs, (n,)).copy()
         else:
             ys = xs = np.zeros(0)
@@ -295,6 +296,21 @@ class Estimator:
             with np.errstate(divide="ignore", invalid="ignore"):
                 stats = np.where(xs != 0, ys / np.where(xs != 0, xs, 1), np.nan)
         return value, stats, counts
+
+
+def _counts(draws: np.ndarray, k: int) -> np.ndarray:
+    """Resampled indices (resamples × k) as counts: how often each resample drew each of the k groups."""
+    b = draws.shape[0]
+    flat = (draws + (np.arange(b)[:, None] * k)).ravel()
+    return np.bincount(flat, minlength=b * k).reshape(b, k).astype(np.float32)
+
+
+def _times(counts: np.ndarray, sums: np.ndarray, block: int = 2048) -> np.ndarray:
+    """counts (resamples × k) times sums (k × 3), in blocks of resamples, in float64."""
+    out = np.empty((counts.shape[0], sums.shape[1]))
+    for i in range(0, counts.shape[0], block):
+        out[i:i + block] = counts[i:i + block].astype(np.float64) @ sums
+    return out
 
 
 def _post_frames(rows: list[dict], manifest: dict, via: str, stratum: str) -> dict[str, int]:
