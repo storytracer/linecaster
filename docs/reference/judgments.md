@@ -48,7 +48,7 @@ The catalog has three tasks: `transcription-difference` (scheme `difference`: `a
 `output-preference` (scheme `preference`: `a_better`, `b_better`, `equal`, `both_bad`) and `error-attribution`
 (scheme `error_attribution`: `ocr_error`, `truth_error`, `convention`; a difference between a page's ground truth and
 an output, shown in a fixed order under the names `ground truth` and `output`, since the verdicts name the sides'
-roles) and `ground-truth-check` (scheme `truth_check`: `truth_ok`, `truth_partial`, `truth_wrong_other`; target `text`, a page's
+roles) and `ground-truth-check` (scheme `truth_check`: `ok`, `defect`; target `text`, a page's
 ground truth against its scan, for setting defective pages aside). A new task is a new entry, not new code.
 
 ## Items and verdicts
@@ -131,6 +131,8 @@ tuned on the reviewed items would be measured on its own training data.
     the other verdicts after one's own is given.
   - **Check mode** shows every verdict with its confidence and reason, and filters the items where they disagree
     (`f`). Its verdicts are triage: the estimate reads blind ones.
+  - `--guide FILE` shows a text of the review's criteria beside the task's rubric (its hash is recorded in the
+    folder's data).
   - Progress is kept in the browser; **Download verdicts** saves a `linecaster.verdict/1` file. `?reviewer=NAME`
     in the address fills the reviewer's name.
 - **`web-annotation.jsonld`**: every verdict as a W3C Web Annotation in an `AnnotationPage` (motivation

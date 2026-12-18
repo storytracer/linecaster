@@ -5,21 +5,18 @@ description: Whether a page's ground truth is a transcription of that page, judg
 targets:
 - text
 values:
-  truth_ok:
-    definition: The ground truth transcribes this page's text, all of it that is the page's body; a few wrong letters or words do not change that.
+  ok:
+    definition: The ground truth transcribes this page's text; a few wrong letters or words do not make it a defect.
     counts:
     - a few misread letters, words or punctuation marks
-    - furniture (a running head, a page number) left out
-    - a picture's caption or a table written in another layout but present
-  truth_partial:
-    definition: The ground truth transcribes part of this page's text and leaves out a block of it.
+    - furniture (a running head, a page number) left out or written
+    - a table, a formula or a caption written in another layout, with its text present
+  defect:
+    definition: The ground truth is not a transcription of this page as the review's criteria define one; the page leaves the ground truth.
     counts:
-    - a paragraph, a column, a table, a footnote block or a caption left out
-    - an excerpt that starts or ends in the middle of the page with the rest not transcribed
-    - a placeholder or a note in place of printed text
-  truth_wrong_other:
-    definition: The ground truth holds text or structure that this page does not have.
-    counts:
-    - another page's text, in whole or in part
-    - a table or a formula the page does not have, or a printed table written as plain text with its structure lost
+    - a block of the page's text left out (a paragraph, a column, a footnote block, an excerpt that starts or ends mid-page)
+    - text the page does not have (another page's text, a placeholder or a note in place of printed text)
     - wiki markup, templates or links left unexpanded in the text
+    does_not_count:
+    - a few wrong letters or words
+    - a choice of how to write what is printed (a table's markup, a formula's notation, joined divided words)

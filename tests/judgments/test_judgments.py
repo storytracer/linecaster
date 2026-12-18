@@ -134,7 +134,7 @@ def test_tasks_of_named_roles_and_of_one_text(tmp_path):
     task, _, vocab = task_entry("ground-truth-check")
     one = it.model_copy(update={"task": "ground-truth-check", "texts": {"text": "the page's text"}})
     q = judging.question(task, vocab, one, "ab", "none", 0)
-    assert "the page's text" in q and vocab.values["truth_partial"].definition in q
+    assert "the page's text" in q and vocab.values["defect"].definition in q
 
 
 def test_both_orders_mirror_back_and_inconsistency_is_cannot_tell(monkeypatch, tmp_path):
@@ -357,3 +357,20 @@ def test_export_and_import_round_trip(tmp_path):
     with pytest.raises(ValueError, match="other content"):
         export.import_verdicts([str(tmp_path / "bad.jsonl")], str(tmp_path / "x.jsonl"), items=str(items_path))
     assert w["review"].endswith("index.html")
+
+
+def test_export_shows_a_guide_and_one_text_items(tmp_path):
+    """A one-text task's review folder carries the review's criteria (with their hash) and no check of the items."""
+    crop = _image(tmp_path / "p.png")
+    item = {"schema": records.ITEM_SCHEMA, "id": "p1", "task": "ground-truth-check", "cluster": "t",
+            "images": {"page": crop}, "texts": {"text": "the page's text"}, "meta": {"check": "omission"}}
+    (tmp_path / "items.jsonl").write_text(json.dumps(item) + "\n")
+    (tmp_path / "criteria.md").write_text("A defect is a block of text missing.\n")
+    from linecaster.judgments.export import export
+
+    export(str(tmp_path / "items.jsonl"), [], "ground-truth-check", str(tmp_path / "out"), mode="blind",
+           formats=["review"], guide=str(tmp_path / "criteria.md"))
+    js = (tmp_path / "out" / "data.js").read_text()
+    data = json.loads(js[js.index("{"):js.rindex("}") + 1])
+    assert data["guide"]["text"].startswith("A defect") and data["guide"]["sha256"].startswith("sha256:")
+    assert "omission" not in js and data["items"][0]["texts"] == {"text": "the page's text"}

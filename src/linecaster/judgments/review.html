@@ -49,6 +49,7 @@
   .help { font-size:13px; color:var(--muted); margin-top:10px; }
   .meta { font-size:12px; color:var(--muted); margin-top:6px; }
   dialog { border:1px solid var(--line); border-radius:8px; max-width:640px; }
+  .guide { white-space:pre-wrap; font-size:13px; max-height:40vh; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin-top:4px; }
   .rubric { font-size:13px; margin:6px 0 0; padding-left:18px; }
 </style>
 </head>
@@ -236,7 +237,8 @@ document.getElementById("modehelp").textContent = R.mode === "blind"
   ? "Blind review: no model's verdict is shown, so that your verdicts can measure the models. The two sides are shown in an order drawn per item; the verdicts' A and B are the sides as shown."
   : "Check review: the models' verdicts are shown; confirm or change them.";
 document.getElementById("taskhelp").innerHTML = `<b>${esc(R.task.description)}</b>` + (R.task.rubric && R.task.rubric.length ? `<ul class="rubric">${R.task.rubric.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "") +
-  `<details style="margin-top:6px"><summary>what counts</summary>${values.filter(v => (v.counts||[]).length || (v.does_not_count||[]).length).map(v => `<p><b>${esc(v.value)}</b>${(v.counts||[]).length ? "<br>counts: " + v.counts.map(esc).join("; ") : ""}${(v.does_not_count||[]).length ? "<br>does not count: " + v.does_not_count.map(esc).join("; ") : ""}</p>`).join("")}</details>`;
+  `<details style="margin-top:6px"><summary>what counts</summary>${values.filter(v => (v.counts||[]).length || (v.does_not_count||[]).length).map(v => `<p><b>${esc(v.value)}</b>${(v.counts||[]).length ? "<br>counts: " + v.counts.map(esc).join("; ") : ""}${(v.does_not_count||[]).length ? "<br>does not count: " + v.does_not_count.map(esc).join("; ") : ""}</p>`).join("")}</details>` +
+  (R.guide ? `<details open style="margin-top:6px"><summary>the review's criteria${R.guide.name ? " (" + esc(R.guide.name) + ")" : ""}</summary><div class="guide">${esc(R.guide.text)}</div></details>` : "");
 reviewer();
 render();
 </script>

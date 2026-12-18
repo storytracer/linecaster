@@ -9,8 +9,7 @@ views:
 - texts
 rubric:
 - The scan decides; compare the ground truth's blocks with the page's blocks, top to bottom, before its words.
-- A few wrong words are truth_ok; this check is about whole blocks, not letters.
-- If the ground truth both lacks a block and holds text the page does not have, answer truth_wrong_other.
-- Answer cannot_tell if the scan is unreadable or does not show a whole page.
+- A few wrong words are ok; this check is about whole blocks and text that is not the page's, not about letters.
+- Answer cannot_tell if the scan is unreadable or does not show a whole page; cannot_tell keeps the page.
 provenance:
   created: 2026-12-18

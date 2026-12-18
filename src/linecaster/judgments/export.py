@@ -69,16 +69,25 @@ def _image(ref: str, base: Path, out: Path, mode: str, rename: str) -> str:
     return f"images/{target.name}"
 
 
+def _guide(path: str | None) -> dict | None:
+    if not path:
+        return None
+    raw = Path(path).read_bytes()
+    return {"name": Path(path).name, "sha256": "sha256:" + hashlib.sha256(raw).hexdigest(), "text": raw.decode("utf-8")}
+
+
 def export(items_path: str, verdict_paths: list[str], task_id: str, out: str, sample: str | None = None,
            mode: str = "blind", formats: list[str] | None = None, title: str | None = None, images: str = "copy",
-           reveal: bool = False, limit: int | None = None, priority: list[str] | None = None) -> dict[str, str]:
+           reveal: bool = False, limit: int | None = None, priority: list[str] | None = None,
+           guide: str | None = None) -> dict[str, str]:
     """Write the review folder and the standard formats of a task's items (those of the draw record ``sample``, in
     its review order) with their verdicts into ``out``; returns what was written.
 
     The review order: check mode by set, each set in the draw's order; blind mode the sets of ``priority`` (default:
     the draw's first set, the disagreements) first, then the rest, each part in the order of the draw's keys, so that
     no run of one stratum tells the judge's verdict and any prefix of a part holds a random sample of each of its
-    strata. Blind mode shows neither the set nor the stratum (``import_verdicts`` takes them from the draw)."""
+    strata. Blind mode shows neither the set nor the stratum (``import_verdicts`` takes them from the draw).
+    ``guide``: a text file (the review's criteria) the tool shows beside the task's rubric, its hash recorded."""
     from linecaster.data.transcription import producer
     from linecaster.engines.judging import keyed, order_of
     from linecaster.judgments.run import task_entry
@@ -135,6 +144,7 @@ def export(items_path: str, verdict_paths: list[str], task_id: str, out: str, sa
     data = {"schema": "linecaster.review/1", "id": content_id, "linecaster": producer(),
             "title": title or f"{task.description} ({len(entries)} items, {mode})", "mode": mode, "reveal": reveal,
             "sample": draw_id,
+            "guide": _guide(guide),
             "task": {"id": task_id, "sha256": task_sha, "description": task.description, "target": task.target,
                      "sided": task.sided, "sides": task.sides.model_dump(), "views": task.views,
                      "rubric": task.rubric, "order": task.order, "seed": task.seed},
