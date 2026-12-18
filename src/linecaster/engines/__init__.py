@@ -13,6 +13,7 @@ from linecaster.engines.importers import (
 )
 from linecaster.engines.layout import SingleRegionLayoutEngine
 from linecaster.engines.paragraphs import ByScriptParagraphsEngine, UnicodeParagraphsEngine
+from linecaster.engines.judging import ChatJudgeEngine
 from linecaster.engines.tagging import ChatTaggingEngine, DecisionTaggingEngine, GeometryTaggingEngine
 from linecaster.engines.hierarchy import RatiosHierarchyEngine
 
@@ -20,6 +21,6 @@ __all__ = [
     "AltoImporter", "AutoImporter", "DoclingImporter", "HocrImporter", "HtmlImporter", "IiifImporter", "Importer",
     "OmniDocBenchImporter", "PageXmlImporter",
     "TeiImporter", "TextImporter", "ByScriptParagraphsEngine", "LinkedDocumentEngine", "ImageConvertEngine",
-    "ChatTaggingEngine", "DecisionTaggingEngine", "GeometryTaggingEngine", "RatiosHierarchyEngine", "RuleEngine", "ScriptDispatch",
+    "ChatJudgeEngine", "ChatTaggingEngine", "DecisionTaggingEngine", "GeometryTaggingEngine", "RatiosHierarchyEngine", "RuleEngine", "ScriptDispatch",
     "SingleRegionLayoutEngine", "Strategy", "UnicodeParagraphsEngine", "WebpLosslessImageEngine",
 ]
