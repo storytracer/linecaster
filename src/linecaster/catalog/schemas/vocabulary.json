@@ -53,14 +53,17 @@
       "type": "string"
     },
     "targets": {
-      "description": "what the scheme classifies, narrowest first: span, word, line, region, page",
+      "description": "what the scheme classifies, narrowest first: span, word, line, region, page; or what a judgment task judges against its page: text, pair, difference",
       "items": {
         "enum": [
           "span",
           "word",
           "line",
           "region",
-          "page"
+          "page",
+          "text",
+          "pair",
+          "difference"
         ],
         "type": "string"
       },
@@ -109,6 +112,14 @@
       },
       "description": "status only: the values of a classification's reason, why something present in a source is no text of the page",
       "title": "Reasons",
+      "type": "object"
+    },
+    "mirror": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "a scheme of two sides (targets pair, difference): the value each value becomes when A and B change places (a_error: b_error); values not named stay as they are",
+      "title": "Mirror",
       "type": "object"
     },
     "provenance": {

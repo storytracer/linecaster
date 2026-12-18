@@ -20,8 +20,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 #: the values of a property scheme, in this order
 YES_NO = ("yes", "no")
-#: what a scheme classifies, narrowest first (``targets``)
-TARGETS = ("span", "word", "line", "region", "page")
+#: what a scheme classifies, narrowest first (``targets``): zones of a page, and what a judgment task judges against
+#: its page (``linecaster.catalog.judgment``): one text, two texts side by side, a place where two texts differ
+ZONE_TARGETS = ("span", "word", "line", "region", "page")
+TEXT_TARGETS = ("text", "pair", "difference")
+TARGETS = (*ZONE_TARGETS, *TEXT_TARGETS)
+#: the targets with two sides, A and B, whose order a judgment task may swap (``mirror``)
+SIDED_TARGETS = ("pair", "difference")
 #: the answers every question of the model tagger also takes, besides the scheme's: the image does not let the model
 #: decide; the marked place holds no content (empty, or the wrong place)
 NO_ANSWERS = ("cannot_tell", "not_here")
@@ -50,8 +55,9 @@ class VocabularyDoc(_Doc):
     schema_: Literal["linecaster.vocabulary"] = Field(alias="schema")
     scheme: str = Field(description="the classification scheme it defines (linecaster.data.SCHEMES), also its id")
     description: str = Field(description="what the scheme classifies, in a sentence (not functional)")
-    targets: list[Literal["span", "word", "line", "region", "page"]] = Field(
-        min_length=1, description="what the scheme classifies, narrowest first: span, word, line, region, page")
+    targets: list[Literal["span", "word", "line", "region", "page", "text", "pair", "difference"]] = Field(
+        min_length=1, description="what the scheme classifies, narrowest first: span, word, line, region, page; or "
+                                  "what a judgment task judges against its page: text, pair, difference")
     values: dict[str, Term] = Field(default_factory=dict, description="the closed list of values, by value")
     open: bool = Field(False, description="the values are not listed: each matches pattern (language, script)")
     pattern: str | None = Field(None, description="an open scheme's values, as a regular expression")
@@ -61,6 +67,10 @@ class VocabularyDoc(_Doc):
     reasons: dict[str, Term] = Field(default_factory=dict,
                                      description="status only: the values of a classification's reason, why "
                                                  "something present in a source is no text of the page")
+    mirror: dict[str, str] = Field(default_factory=dict,
+                                   description="a scheme of two sides (targets pair, difference): the value each "
+                                               "value becomes when A and B change places (a_error: b_error); "
+                                               "values not named stay as they are")
     provenance: list[str] = Field(default_factory=list,
                                   description="where the definitions come from or what they are adapted from "
                                               "(not functional)")
@@ -97,6 +107,14 @@ class VocabularyDoc(_Doc):
             if wrong or len(set(names)) != 2:
                 raise ValueError(f"answers are two distinct names after the property, not yes, no, "
                                  f"{' or '.join(NO_ANSWERS)}: {names}")
+        if self.mirror:
+            unknown = sorted({*self.mirror, *self.mirror.values()} - set(self.values))
+            if unknown:
+                raise ValueError(f"mirror names values the scheme does not list: {unknown}")
+            if any(self.mirror.get(b) != a for a, b in self.mirror.items()):
+                raise ValueError("mirror pairs values both ways (a_error: b_error and b_error: a_error)")
+            if not set(self.targets) & set(SIDED_TARGETS):
+                raise ValueError(f"mirror belongs to a scheme of two sides (targets {', '.join(SIDED_TARGETS)})")
         if self.reasons and self.scheme != "status":
             raise ValueError("only status has reasons (Classification.reason)")
         targets = [TARGETS.index(t) for t in self.targets]
@@ -122,6 +140,10 @@ class VocabularyDoc(_Doc):
         if self.answers:
             return {a: v for v, a in self.answers.items()}
         return {v: v for v in self.values}
+
+    def mirrored(self, value: str) -> str:
+        """``value`` with A and B changing places (``mirror``; a value not named stays)."""
+        return self.mirror.get(value, value)
 
     def functional(self) -> dict:
         """What it does: everything but its description and provenance, as the index hashes it."""

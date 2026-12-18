@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "JudgmentProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "derived_from": {
+          "description": "where the task's wording comes from",
+          "items": {
+            "type": "string"
+          },
+          "title": "Derived From",
+          "type": "array"
+        },
+        "created": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created"
+        }
+      },
+      "title": "JudgmentProvenance",
+      "type": "object"
+    },
+    "Sides": {
+      "additionalProperties": false,
+      "description": "How the two sides of a ``pair`` or ``difference`` are named where they are shown.",
+      "properties": {
+        "a": {
+          "default": "transcription A",
+          "description": "the first side's name as shown (never its source)",
+          "title": "A",
+          "type": "string"
+        },
+        "b": {
+          "default": "transcription B",
+          "description": "the second side's name as shown (never its source)",
+          "title": "B",
+          "type": "string"
+        }
+      },
+      "title": "Sides",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A judgment task. Its functional content (hashed in ``catalog.index``) is everything but ``description`` and\n``provenance``: what a judge is asked and what people see.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.judgment",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "description": "what the task decides, in a sentence (not functional)",
+      "title": "Description",
+      "type": "string"
+    },
+    "target": {
+      "description": "what is judged against its page: a zone (page, region, line), one text (text), two texts side by side (pair), a place where two texts differ with its context (difference)",
+      "enum": [
+        "page",
+        "region",
+        "line",
+        "text",
+        "pair",
+        "difference"
+      ],
+      "title": "Target",
+      "type": "string"
+    },
+    "scheme": {
+      "description": "the vocabulary of the verdicts (vocabularies/<scheme>.yaml), closed, with the target among its targets",
+      "title": "Scheme",
+      "type": "string"
+    },
+    "views": {
+      "description": "what is shown, in this order: the page, a crop around the target, the texts (of a difference: each side's words there), the context (the words around a difference, the place marked)",
+      "items": {
+        "enum": [
+          "page",
+          "crop",
+          "texts",
+          "context"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Views",
+      "type": "array"
+    },
+    "rubric": {
+      "description": "further rules, each a sentence in the scheme's terms, shown after the definitions",
+      "items": {
+        "type": "string"
+      },
+      "title": "Rubric",
+      "type": "array"
+    },
+    "order": {
+      "default": "fixed",
+      "description": "a target with two sides: fixed (A first), random (one order per item, from seed), both (the judge asked in both orders, its answers read back through the scheme's mirror; people see one order per item, from seed)",
+      "enum": [
+        "fixed",
+        "random",
+        "both"
+      ],
+      "title": "Order",
+      "type": "string"
+    },
+    "sides": {
+      "$ref": "#/$defs/Sides"
+    },
+    "seed": {
+      "default": 0,
+      "description": "the seed of the order per item (random, both)",
+      "title": "Seed",
+      "type": "integer"
+    },
+    "provenance": {
+      "$ref": "#/$defs/JudgmentProvenance"
+    },
+    "support": {
+      "default": "experimental",
+      "enum": [
+        "core",
+        "experimental",
+        "legacy"
+      ],
+      "title": "Support",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "description",
+    "target",
+    "scheme",
+    "views"
+  ],
+  "title": "JudgmentDoc",
+  "type": "object"
+}

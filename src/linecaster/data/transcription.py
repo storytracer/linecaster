@@ -298,8 +298,10 @@ PROPERTIES = ("degraded", "tiny", "rotated", "multi_column", "form",
               # of a page: what it holds, and what a transcription of it does (a decision model's questions)
               "blank", "has_table", "has_equation", "extra", "omission", "loop")
 #: classification schemes
+#: the schemes of judgment tasks (``linecaster.catalog.judgment``): verdicts about texts against their page
+JUDGMENT_SCHEMES = ("difference", "block_difference", "preference")
 SCHEMES = ("role", "production", "heading_level", "language", "script", "direction", "status", "picture_class",
-           "code_language", *PROPERTIES)
+           "code_language", *PROPERTIES, *JUDGMENT_SCHEMES)
 STATUSES = ("illegible", "gap", "suppressed", "duplicate", "removed")
 #: why something present in a source is not text of the page (a ``status`` classification's ``reason``)
 REASONS: dict[str, str] = {

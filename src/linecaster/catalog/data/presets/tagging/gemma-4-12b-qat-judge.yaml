@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: gemma-4-12b-qat-judge
+step: tagging
+model:
+  id: gemma-4-12b-it-qat-w4a16
+  revision: 1d2c2d7f2466070e69d6fb3fd5ce9a7d75f2f6ee
+engine: tagging.judge.v1
+options:
+  reasoning: short
+  reason_chars: 300
+  max_tokens: 256
+  temperature: 0.0
+  top_p: 1.0
+  top_k: -1
+  seed: 0
+  top_logprobs: 20
+  image_longest: 1600
+serve:
+  server: vllm
+  flags:
+  - --max-model-len
+  - '8192'
+  - --limit-mm-per-prompt
+  - '{"image": 1, "audio": 0, "video": 0}'
+  - --mm-processor-kwargs
+  - '{"max_soft_tokens": 1120}'
+capabilities:
+  unit: page
+  produces:
+  - tags
+provenance:
+  derived_from:
+  - google/gemma-4-12B-it-qat-w4a16-ct@1d2c2d7f2466070e69d6fb3fd5ce9a7d75f2f6ee:README.md
+  created: 2026-12-18
+support: experimental

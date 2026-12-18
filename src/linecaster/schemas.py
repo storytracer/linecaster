@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc, StrategyDoc,
                                        ToolchainDoc, schema_file)
+from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.conventions.model import ConventionsDoc
 from linecaster.data.page import PAGE_SCHEMA, Page
@@ -29,6 +30,7 @@ FORMATS: dict[str, type[BaseModel]] = {
     "linecaster.normalization": NormalizationDoc,
     "linecaster.strategy": StrategyDoc,
     "linecaster.vocabulary": VocabularyDoc,
+    "linecaster.judgment": JudgmentDoc,
     "linecaster.scorer": ScorerDoc,
     "linecaster.toolchain": ToolchainDoc,
     "linecaster.evidence/1": Evidence,

@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: block_difference
+description: What the print has at a place where two transcriptions of a printed page differ by more than a few words.
+targets:
+- difference
+values:
+  a_omits:
+    definition: The print has these words here, in the main text, and transcription A lacks them.
+    counts:
+    - a skipped line, sentence or paragraph
+  a_adds:
+    definition: Transcription A has words that the print does not have here.
+    counts:
+    - a repeated line
+    - text from another page
+    - an editor's addition
+  b_omits:
+    definition: The print has these words here and transcription B lacks them, not explained by B's conventions.
+    counts:
+    - a skipped line, sentence or paragraph
+  b_adds:
+    definition: Transcription B has words that the print does not have here, not explained by B's conventions.
+    counts:
+    - a repeated line
+    - text from another page
+  both_wrong:
+    definition: Neither transcription matches the print here.
+  convention:
+    definition: Both are acceptable; one side placed or set the printed text differently.
+    counts:
+    - a caption, a footnote, a running head, a table, an index or an illustration label moved by one side
+    - a transcriber's note or an illustration mark added by one side
+    - a table, verse or a formula set differently by each side
+  other_page:
+    definition: The words are text of another page than the one shown; this page cannot decide.
+  not_found:
+    definition: The place cannot be found on the page image, or the print is unreadable there.
+mirror:
+  a_omits: b_omits
+  b_omits: a_omits
+  a_adds: b_adds
+  b_adds: a_adds
+provenance:
+- adapted from the verdicts of a review of larger differences between two volunteer transcriptions of the same printed books

@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../schemas/vocabulary.json
+schema: linecaster.vocabulary
+scheme: difference
+description: Which of two transcriptions of a printed page matches the print at a place where they differ by a few words.
+targets:
+- difference
+values:
+  a_error:
+    definition: The print reads as transcription B; transcription A differs from the print.
+    counts:
+    - a letter, a word or a punctuation mark of A that the print does not have
+    - a word the print has and A lacks
+  b_error:
+    definition: The print reads as transcription A; transcription B differs from the print, and not by correcting a misprint.
+    counts:
+    - a letter, a word or a punctuation mark of B that the print does not have
+    - a word the print has and B lacks
+  a_faithful:
+    definition: The print has a misprint here; transcription A keeps it and transcription B corrects it.
+    counts:
+    - a turned, dropped or doubled letter that A keeps as printed
+    - a misspelling unusual for the book that A keeps as printed
+    does_not_count:
+    - an old or variant spelling the book uses consistently (no misprint; the side that differs from the print is in error)
+  b_faithful:
+    definition: The print has a misprint here; transcription B keeps it and transcription A corrects it.
+    counts:
+    - a turned, dropped or doubled letter that B keeps as printed
+    - a misspelling unusual for the book that B keeps as printed
+    does_not_count:
+    - an old or variant spelling the book uses consistently (no misprint; the side that differs from the print is in error)
+  both_wrong:
+    definition: Neither transcription matches the print here.
+  convention:
+    definition: Both are acceptable renderings of the print; they differ by how they write what is printed, not by what they read.
+    counts:
+    - a ligature, an abbreviation or a special letter written in two ways
+    - a word divided or joined differently
+    - a difference of punctuation or spacing only, where the print is ambiguous
+    - an editor's insertion such as [sic]
+    - printed text one side moved to another place (a caption, a footnote, a running head)
+  not_found:
+    definition: The place cannot be found on the page image, or the print is unreadable there.
+    counts:
+    - the image shows another part of the page
+    - the print is damaged, blurred or cut off at the place
+mirror:
+  a_error: b_error
+  b_error: a_error
+  a_faithful: b_faithful
+  b_faithful: a_faithful
+provenance:
+- adapted from the verdicts of a review of differences between two volunteer transcriptions of the same printed books

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../schemas/model.json
+schema: linecaster.model
+id: gemma-4-12b-it-qat-w4a16
+version: null
+source:
+  kind: hf
+  ref: google/gemma-4-12B-it-qat-w4a16-ct
+pins:
+- revision: 1d2c2d7f2466070e69d6fb3fd5ce9a7d75f2f6ee
+  pinned: 2026-12-18
+  files:
+    model.safetensors: sha256:60b6e3989502969d8ae04185d72ecbbc7db63978d5af747a493d53895aa6bfa3
+    tokenizer.json: sha256:cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f
+  card: upstream/1d2c2d7f2466070e69d6fb3fd5ce9a7d75f2f6ee/README.md
+  card_sha256: sha256:68c5824b37ace62bab0bc556ab593cd6a949f1e6d4b80eb9ceb27ca85cbf6cd2
+license: Apache-2.0
+languages: []
+scripts: []
+derived_from: []

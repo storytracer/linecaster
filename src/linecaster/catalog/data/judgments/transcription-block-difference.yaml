@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schemas/judgment.json
+schema: linecaster.judgment
+id: transcription-block-difference
+description: What the print has where two transcriptions of a printed page differ by more than a few words.
+target: difference
+scheme: block_difference
+views:
+- crop
+- texts
+- context
+rubric:
+- Judge by the print only; do not guess which side is usually right.
+- Running heads, page numbers, footnotes, side notes and tables may be left out by both sides; text of those kinds missing on both sides is no omission.
+- The crop is cut around the estimated height of the place and can be off; look above and below.
+- Answer not_found only if you did not see the place on the image.
+order: both
+seed: 0
+provenance:
+  created: 2026-12-18

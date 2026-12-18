@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../schemas/preset.json
+schema: linecaster.preset
+id: qwen3-vl-8b-judge
+step: tagging
+model:
+  id: qwen3-vl-8b-instruct
+  revision: 0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+engine: tagging.judge.v1
+options:
+  reasoning: short
+  reason_chars: 300
+  max_tokens: 256
+  temperature: 0.0
+  top_p: 1.0
+  top_k: -1
+  seed: 0
+  top_logprobs: 20
+  image_longest: 1600
+serve:
+  server: vllm
+  flags:
+  - --max-model-len
+  - '8192'
+  - --limit-mm-per-prompt
+  - '{"image": 1, "video": 0}'
+  - --generation-config
+  - vllm
+capabilities:
+  unit: page
+  produces:
+  - tags
+provenance:
+  derived_from:
+  - Qwen/Qwen3-VL-8B-Instruct@0c351dd01ed87e9c1b53cbc748cba10e6187ff3b:README.md
+  created: 2026-12-18
+support: experimental
