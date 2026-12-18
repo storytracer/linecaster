@@ -220,3 +220,16 @@ def test_the_command_reports_and_writes_the_findings(tmp_path, set_file, capsys)
     assert [r["check"] for r in pq.read_table(out).to_pylist()] == ["extra"]
     with pytest.raises(SystemExit):
         main(["ground-truth", "check", str(truth_dir), "--findings", str(out)])
+
+
+def test_patterns_do_not_read_formulas():
+    s = checks.pattern_signals("a {{sc|Name}} and $e^{{\\frac {a}{b}}}$ costs $5 or $6", {"t": r"\{\{|\}\}"})
+    assert s == {"pattern.t": 2.0}
+
+
+def test_removed_signals_read_the_lines_a_rendering_leaves_out():
+    t = truth(("p", "paragraph", ["a {{template}} here"]), ("x", "paragraph", ["Lua execution error in a module"]))
+    t.classify(0, "x", "status", "removed")
+    doc = check_set(patterns={"template": r"\{\{|\}\}", "error": r"(?i)lua (?:execution )?error"})
+    s = checks.page_signals(page("p1", t), doc)
+    assert (s["pattern.template"], s["pattern.error"], s["removed.template"], s["removed.error"]) == (2, 0, 0, 1)

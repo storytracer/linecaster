@@ -73,11 +73,11 @@ checks:
 - id: reference-page-not-transcribed
   finds: partial
   when:
-    truth.words: {below: 5}
+    truth.words: {below: 10}
     reference.missing_real: {min: 50}
   score: reference.missing_real
   action: review
-  reason: The transcription is a word or two, but the page's OCR reads a page of text.
+  reason: The transcription is a few words, but the page's OCR reads a page of text.
   why: Fifty real words are a page of text, not the lettering of a picture; text-in-picture finds these pages too,
     under a reason that does not fit them.
 - id: reference-edge
@@ -170,6 +170,13 @@ checks:
     pattern.error_message: {min: 1}
   action: review
   reason: The text holds an error message of the wiki's software instead of the page's text.
+- id: error-message-removed
+  finds: partial
+  when:
+    removed.error_message: {min: 1}
+  action: review
+  reason: An error message of the wiki's software stands where a template's text should be, and the import removed
+    it, so the text it should have shown is missing.
 - id: html-left
   finds: markup
   when:

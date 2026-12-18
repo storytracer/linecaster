@@ -208,7 +208,7 @@
       "additionalProperties": {
         "type": "string"
       },
-      "description": "name -> a regular expression whose matches in the ground truth's text are the signal pattern.<name>",
+      "description": "name -> a regular expression whose matches in the ground truth's text are the signal pattern.<name>, in the text of the lines it leaves out removed.<name>",
       "title": "Patterns",
       "type": "object"
     },

@@ -743,7 +743,8 @@ of a **check set** ([catalog](catalog.md#check-set-checksidyaml)) find such page
 | `reference.words`, `reference.shared` | the reference transcription's words; the words both share (multisets) |
 | `reference.coverage`, `reference.precision` | shared over the reference's words; shared over the ground truth's words |
 | `reference.missing`, `reference.missing_real` | the reference's words the ground truth lacks; those of them that match the set's `real_word` |
-| `pattern.<name>` | the matches of the set's pattern in the ground truth's text |
+| `pattern.<name>` | the matches of the set's pattern in the ground truth's text outside its formulas (`$LaTeX$`, whose braces are not markup) |
+| `removed.<name>` | the matches of the set's pattern in the text of the lines a rendering leaves out (what the source's conventions removed) |
 | `item.first`, `item.last`, `item.edge` | the page is the first, the last, either of its item's ground-truth pages by sequence (1 or 0) |
 
 Words are maximal runs of letters and digits (Unicode), casefolded. The reference is another reading of the same

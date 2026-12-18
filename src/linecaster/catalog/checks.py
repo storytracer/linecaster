@@ -26,10 +26,11 @@ SIGNALS: dict[str, tuple[str, ...] | None] = {
     "truth": ("words", "characters", "pictures", "tables", "data_tables", "formulas", "picture_only", "blank"),
     "reference": ("words", "shared", "coverage", "precision", "missing", "missing_real"),
     "pattern": None,                     # the matches of the check set's patterns, by pattern
+    "removed": None,                     # the same in the text of lines a rendering leaves out
     "item": ("first", "last", "edge"),
 }
 _NAME = re.compile(r"^[a-z][a-z0-9_.-]*$")
-_SIGNAL = re.compile(r"^(model|truth|reference|pattern|item)\.([a-z][a-z0-9_]*)$")
+_SIGNAL = re.compile(r"^(model|truth|reference|pattern|removed|item)\.([a-z][a-z0-9_]*)$")
 
 
 class _Doc(BaseModel):
@@ -122,7 +123,8 @@ class CheckSetDoc(_Doc):
                                                         "a picture)")
     patterns: dict[str, str] = Field(default_factory=dict, description="name -> a regular expression whose matches "
                                                                        "in the ground truth's text are the signal "
-                                                                       "pattern.<name>")
+                                                                       "pattern.<name>, in the text of the lines "
+                                                                       "it leaves out removed.<name>")
     checks: list[Check] = Field(min_length=1, description="the checks, in the order they are reported")
     provenance: list[str] = Field(default_factory=list, description="where the checks come from (not functional)")
 
@@ -142,7 +144,7 @@ class CheckSetDoc(_Doc):
             raise ValueError(f"pattern names are lowercase names with underscores: {bad}")
         for c in self.checks:
             for name in [*c.when, c.scored_by()]:
-                if name.startswith("pattern.") and name.split(".", 1)[1] not in self.patterns:
+                if name.startswith(("pattern.", "removed.")) and name.split(".", 1)[1] not in self.patterns:
                     raise ValueError(f"check {c.id}: {name} names no pattern of the set ({sorted(self.patterns)})")
         return self
 

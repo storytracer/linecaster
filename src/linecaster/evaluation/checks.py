@@ -14,7 +14,10 @@ A signal is one number about a page, by family:
   casefolded): the reference's ``words``, the words both share (``shared``), ``coverage`` (shared over the
   reference's words), ``precision`` (shared over the ground truth's words), the reference's words the ground truth
   lacks (``missing``) and those of them that match the set's ``real_word`` (``missing_real``);
-* ``pattern.<name>``: the matches of the set's pattern in the ground truth's text;
+* ``pattern.<name>``: the matches of the set's pattern in the ground truth's text outside its formulas (LaTeX
+  between dollar signs, as ``Transcription.text`` writes a formula);
+* ``removed.<name>``: the matches of the set's pattern in the text of the lines a rendering leaves out (lines of
+  regions the default rendering policy puts nowhere: what the source's conventions removed);
 * ``item.<name>``: where the page lies among its item's ground-truth pages by sequence (``first``, ``last``,
   ``edge`` = either; 1 or 0). The item's extent is that of the pages read, or the one given.
 
@@ -41,6 +44,8 @@ from linecaster.data.transcription import Transcription
 FINDINGS_SCHEMA = "linecaster.truth-findings/1"
 SIGNALS_SCHEMA = "linecaster.truth-signals/1"
 _WORD = re.compile(r"[^\W_]+")
+#: a formula as ``Transcription.text`` writes it (``$LaTeX$``, ``$$LaTeX$$``): its braces are not markup
+_FORMULA = re.compile(r"\$\$.+?\$\$|\$[^$\n]*[\\{}^_][^$\n]*\$", re.S)
 
 
 def load_check_set(ref: str):
@@ -117,8 +122,18 @@ def reference_signals(truth: str, reference: str, real_word: str) -> dict[str, f
 
 
 def pattern_signals(text: str, patterns: dict[str, str]) -> dict[str, float]:
-    """``pattern.<name>``: the matches of each pattern in ``text``."""
-    return {f"pattern.{name}": float(len(re.findall(expr, text or ""))) for name, expr in patterns.items()}
+    """``pattern.<name>``: the matches of each pattern in ``text`` outside its formulas (``$LaTeX$``, whose braces
+    are not markup)."""
+    text = _FORMULA.sub(" ", text or "")
+    return {f"pattern.{name}": float(len(re.findall(expr, text))) for name, expr in patterns.items()}
+
+
+def removed_text(t: Transcription) -> str:
+    """The text of the lines the default rendering policy leaves out (their region's layer is ``none``)."""
+    from linecaster.data.policy import DEFAULT_POLICY
+
+    hidden = {r.id for r in t.regions if DEFAULT_POLICY.layer_of(t, r.id) == "none"}
+    return "\n".join(t.text_of(ln) or "" for ln in t.lines if ln.region in hidden)
 
 
 def item_signals(sequence: int | None, extent: tuple[int, int] | None) -> dict[str, float]:
@@ -138,7 +153,8 @@ def page_signals(page: Page, doc, transcription: str = "ground_truth", reference
         return None
     text = t.text
     out = {**model_signals(t, doc.tagger.engine, doc.tagger.revision), **truth_signals(t),
-           **pattern_signals(text, doc.patterns), **item_signals(page.sequence, extent)}
+           **pattern_signals(text, doc.patterns), **item_signals(page.sequence, extent),
+           **{f"removed.{k.split('.', 1)[1]}": v for k, v in pattern_signals(removed_text(t), doc.patterns).items()}}
     ref = page.transcriptions.get(reference or doc.reference)
     if ref is not None:
         out.update(reference_signals(text, ref.text, doc.real_word))

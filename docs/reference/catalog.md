@@ -249,7 +249,7 @@ stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows 
 | `tagger` | whose answers the `model.*` signals are: the tagging engine (`tagging.decision.v1`) and, optionally, the model revision its annotator must record |
 | `reference` | the transcription the `reference.*` signals compare the ground truth with (default `ocr_original`) |
 | `real_word` | a regular expression: the reference's missing words that match it in full are `reference.missing_real` |
-| `patterns` | name -> a regular expression; its matches in the ground truth's text are the signal `pattern.<name>` |
+| `patterns` | name -> a regular expression; its matches in the ground truth's text are the signal `pattern.<name>`, in the text of the lines a rendering leaves out `removed.<name>` |
 | `checks` | the truth checks, in order, each: `id`; `finds` (`non_corresponding`, `partial`, `structure`, `markup`); `when` (signal -> bounds `min`, `above`, `max`, `below`, all of which must hold); `score` (the signal reported, default the first of `when`); `action` (`review` or `exclude`); `reason` (one sentence a reviewer reads); `why` (not functional) |
 | `provenance` | where the checks come from |
 
