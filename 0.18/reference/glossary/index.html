@@ -14,7 +14,7 @@
       
       
       
-        <link rel="prev" href="../evaluation/">
+        <link rel="prev" href="../comparison/">
       
       
         <link rel="next" href="../running/">
@@ -706,6 +706,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -952,6 +958,87 @@
                   
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
     
   
   
@@ -1079,6 +1166,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Running at scale
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sampling-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sampling designs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#judgments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Judgments
       </span>
     </span>
   </a>
@@ -1607,6 +1716,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Running at scale
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sampling-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sampling designs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#judgments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Judgments
       </span>
     </span>
   </a>
@@ -2155,7 +2286,7 @@ one subject each and link to the page that explains it.</p>
 </tr>
 <tr>
 <td><strong>stratum</strong></td>
-<td>The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample. Rates are reported per stratum.</td>
+<td>The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample or a sampling design. Rates are reported per stratum.</td>
 </tr>
 <tr>
 <td><strong>page profile</strong></td>
@@ -2174,8 +2305,56 @@ one subject each and link to the page that explains it.</p>
 <td>A named share of a ground truth's items (<code>test</code>, <code>train</code>). Every page of an item is in the same split.</td>
 </tr>
 <tr>
+<td><strong>comparison of transcriptions</strong></td>
+<td>Two transcriptions of one edition aligned word by word, tested for being the same edition, and their differences listed by page (<code>linecaster transcriptions compare</code>, <a href="../comparison/">comparison</a>).</td>
+</tr>
+<tr>
+<td><strong>comparison policy</strong></td>
+<td>A catalog entry that says how two transcriptions are compared: the rendering policy and layers, the comparison strategy, the alignment anchors' length, the size of a small difference, the edition test.</td>
+</tr>
+<tr>
+<td><strong>alignment anchor</strong></td>
+<td>An n-gram of words that occurs once in each of two transcriptions; the longest chain of them increasing on both sides anchors their alignment. Not a zone's anchor.</td>
+</tr>
+<tr>
+<td><strong>edition test</strong></td>
+<td>Whether two transcriptions are of the same edition: enough of the first's words aligned, and enough of the second's page breaks landing on the first's page starts.</td>
+</tr>
+<tr>
+<td><strong>small difference</strong></td>
+<td>Where two aligned transcriptions differ by at most a few words a side (the policy's <code>small</code>), classified (<code>word_substitution</code>, <code>page_divided</code>, ...).</td>
+</tr>
+<tr>
+<td><strong>large difference</strong></td>
+<td>Where two aligned transcriptions differ by more words than a small difference has: skipped or repeated lines, a moved caption, a page one side lacks.</td>
+</tr>
+<tr>
+<td><strong>substantive</strong> (difference)</td>
+<td>A small difference that changes what the text says: a word substituted, missing or extra.</td>
+</tr>
+<tr>
 <td><strong>export</strong></td>
 <td>A ground truth and a run written as another project's benchmark files (<code>linecaster ground-truth export omnidocbench</code>).</td>
+</tr>
+<tr>
+<td><strong>truth check</strong></td>
+<td>One declared test of a ground-truth page for a defect of the ground truth: a transcription of another page, one that covers only part of the page, one whose structure differs from the page's, markup left in the text. Its bounds on the page's signals, its action and its reason are data in a check set. A truth check only finds pages: whether a found page's ground truth is defective is a verdict, of a person or a judge, in the judgment task <code>ground-truth-check</code> (scheme <code>truth_check</code>).</td>
+</tr>
+<tr>
+<td><strong>check set</strong></td>
+<td>A catalog entry, or a downstream project's file of the same format, that declares truth checks (<code>checks/&lt;id&gt;.yaml</code>). It is recorded by its hash with every finding.</td>
+</tr>
+<tr>
+<td><strong>signal</strong></td>
+<td>One number about a ground-truth page that a truth check reads: a decision tagger's probability of yes, a count of what the ground truth records, a comparison with a reference transcription, a pattern's matches, the page's place in its item.</td>
+</tr>
+<tr>
+<td><strong>reference transcription</strong></td>
+<td>Another transcription of the same page that a truth check compares the ground truth with, such as the OCR delivered with the page (<code>ocr_original</code>).</td>
+</tr>
+<tr>
+<td><strong>finding</strong></td>
+<td>A page a truth check found: the check, the kind of defect, the action (<code>review</code> or <code>exclude</code>), the reason, the score and the check's hash. A finding changes nothing in the ground truth.</td>
 </tr>
 </tbody>
 </table>
@@ -2236,6 +2415,158 @@ one subject each and link to the page that explains it.</p>
 <tr>
 <td><strong>resource</strong></td>
 <td>A remote file of an item or a page (a catalogue record, a manifest, OCR, an image), fetched and kept as a raw copy with a fetch record.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sampling-designs">Sampling designs<a class="headerlink" href="#sampling-designs" title="Permanent link">&para;</a></h2>
+<p>Explained in <a href="../sampling/">sampling designs</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>sampling design</strong></td>
+<td>A YAML file (<code>linecaster.sampling-design/1</code>) that declares every decision of a sample drawn from a large collection, each with its <code>why</code>: the population, the order, the strata, the sample sets and their sizes, cluster limits, what a short set does, an earlier draw to contain.</td>
+</tr>
+<tr>
+<td><strong>draw</strong></td>
+<td>One application of a sampling design to a population table, for one total. The same design and table always give the same draw.</td>
+</tr>
+<tr>
+<td><strong>draw record</strong></td>
+<td>What a draw writes: <code>draw.parquet</code> (a row per page with its set, stratum, weighting cell and design weight), <code>draw.yaml</code> (the manifest, <code>linecaster.draw/1</code>) and the design as it was read.</td>
+</tr>
+<tr>
+<td><strong>sample set</strong></td>
+<td>One part of a draw, taken from its frame in the design's order: a core set that pictures the collection, a targeted set of one stratum. A page is in one sample set at most.</td>
+</tr>
+<tr>
+<td><strong>frame</strong></td>
+<td>The pages a sample set is drawn from: the population's pages of its strata that no earlier sample set took.</td>
+</tr>
+<tr>
+<td><strong>cluster</strong></td>
+<td>The pages that share one value of the design's cluster column (a title). Cluster limits and the bootstrap of estimates go by cluster.</td>
+</tr>
+<tr>
+<td><strong>cluster limit</strong></td>
+<td>The most pages of one cluster a sample set takes (<code>per_cluster</code>).</td>
+</tr>
+<tr>
+<td><strong>weighting cell</strong></td>
+<td>Within a sample set, a cluster that reached the cluster limit, or the set's other pages (<code>rest</code>), or the whole set (<code>all</code>).</td>
+</tr>
+<tr>
+<td><strong>design weight</strong></td>
+<td>A page's weighting cell's pages in the frame over its pages in the sample set: how many pages of the frame it stands for. Its inverse is the page's inclusion probability.</td>
+</tr>
+<tr>
+<td><strong>carried page</strong></td>
+<td>A page of an earlier draw that a nested draw takes first into the same sample set.</td>
+</tr>
+<tr>
+<td><strong>target</strong> (of an estimate)</td>
+<td>The pages an estimate speaks for: the population, the population's pages of one stratum, or one sample set's frame.</td>
+</tr>
+<tr>
+<td><strong>page measures</strong></td>
+<td>A table of a run's measures per page: for each system and page, every measure's numerator and denominator (<code>linecaster.page-measures/1</code>).</td>
+</tr>
+<tr>
+<td><strong>furniture-neutral</strong> (comparison)</td>
+<td>The ground truth's body text against the output with the page's furniture lines set aside at its ends: running heads, page numbers and the like neither cost nor count.</td>
+</tr>
+<tr>
+<td><strong>weighting</strong> (of a report)</td>
+<td>How a report weighs the pages of a rate: not at all (as drawn), by the record's design weights, or by another draw's weighting cells (post-stratification).</td>
+</tr>
+<tr>
+<td><strong>post-stratification</strong></td>
+<td>Weighting a draw's pages by the weighting cells of another draw of the same population, so that both speak for the same pages.</td>
+</tr>
+<tr>
+<td><strong>variant</strong> (of a report)</td>
+<td>A domain: the pages where the variant's conditions hold. A page outside it adds nothing to a rate but keeps its place in its weighting cell.</td>
+</tr>
+<tr>
+<td><strong>paired difference</strong></td>
+<td>Two systems' rates on the same pages, subtracted in each of the same resamples: a sharper test than two separate intervals.</td>
+</tr>
+<tr>
+<td><strong>too few</strong></td>
+<td>A rate without a value, because fewer pages or clusters than the report's minimum were measured.</td>
+</tr>
+<tr>
+<td><strong>group</strong> (of a report)</td>
+<td>A largest set of systems no pair of which a paired difference separates after Holm's adjustment.</td>
+</tr>
+<tr>
+<td><strong>title-balanced rate</strong></td>
+<td>The mean over clusters of each cluster's rate, every cluster counting once (weighting <code>clusters</code>).</td>
+</tr>
+<tr>
+<td><strong>page-mean rate</strong></td>
+<td>The mean of the pages' rates, each page counting once (<code>&lt;measure&gt;@page</code>), where a rate otherwise pools.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="judgments">Judgments<a class="headerlink" href="#judgments" title="Permanent link">&para;</a></h2>
+<p>Explained in <a href="../judgments/">judgments</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>judgment task</strong></td>
+<td>A catalog entry (<code>judgments/&lt;id&gt;.yaml</code>, <code>linecaster.judgment</code>) that asks one question about many items: its target, its scheme, the views shown, a rubric and, for two sides, the order.</td>
+</tr>
+<tr>
+<td><strong>item</strong> (of a judgment task)</td>
+<td>One thing a judgment task asks about (<code>linecaster.judgment-item/1</code>): its images, texts, context and cluster. Not an item of a collection (a book): always "judgment item" where both could be meant.</td>
+</tr>
+<tr>
+<td><strong>verdict</strong></td>
+<td>One annotator's answer about one judgment item (<code>linecaster.verdict/1</code>): a value of the task's scheme or <code>cannot_tell</code>, by a model, a rule or a person, with what the annotator saw.</td>
+</tr>
+<tr>
+<td><strong>judge</strong></td>
+<td>A model that answers a judgment task, as a preset of <code>tagging.judge.v1</code>.</td>
+</tr>
+<tr>
+<td><strong>sides</strong></td>
+<td>The two texts of a <code>pair</code> or <code>difference</code> target, A and B, shown in an order per item.</td>
+</tr>
+<tr>
+<td><strong>mirror</strong></td>
+<td>A scheme's map from each value to the value it becomes when A and B change places.</td>
+</tr>
+<tr>
+<td><strong>review sample</strong></td>
+<td>The judgment items people review, drawn by a sampling design generated from the judge's verdicts, each with its inclusion probability.</td>
+</tr>
+<tr>
+<td><strong>blind mode</strong>, <strong>check mode</strong></td>
+<td>How the review tool shows an item: without any other verdict (blind, for estimates), or with every verdict (check, for triage).</td>
+</tr>
+<tr>
+<td><strong>review folder</strong></td>
+<td>What <code>linecaster judgments export</code> writes: the review tool (<code>index.html</code>, no server), its data and images, and the standard exports.</td>
+</tr>
+<tr>
+<td><strong>agreement</strong></td>
+<td>How often annotators give the same verdict, as raw agreement, Cohen's kappa, Gwet's AC1, Krippendorff's alpha and Fleiss' kappa.</td>
+</tr>
+<tr>
+<td><strong>corrected rate</strong></td>
+<td>A verdict's rate over all judgment items from the judge's verdicts corrected by people's on the review sample (prediction-powered inference, PPI++ per stratum).</td>
 </tr>
 </tbody>
 </table>
@@ -2307,7 +2638,7 @@ one subject each and link to the page that explains it.</p>
 </tr>
 <tr>
 <td><strong>decision</strong></td>
-<td>What a conventions rule says the matched thing is: <code>remove</code>, <code>text_block</code>, <code>note</code>, <code>edit</code>, <code>cell</code>. Also: one choice the <code>ParagraphBuilder</code> made at a row end, always written "paragraph decision".</td>
+<td>What a conventions rule says the matched thing is: <code>remove</code>, <code>text_block</code>, <code>note</code>, <code>edit</code>, <code>cell</code>, <code>page_break</code>. Also: one choice the <code>ParagraphBuilder</code> made at a row end, always written "paragraph decision".</td>
 </tr>
 <tr>
 <td><strong>coverage</strong></td>
@@ -2316,6 +2647,14 @@ one subject each and link to the page that explains it.</p>
 <tr>
 <td><strong>anchor</strong></td>
 <td>Where a zone's text comes from in the source text: a character range.</td>
+</tr>
+<tr>
+<td><strong>HTML edition</strong></td>
+<td>A book's text as one HTML file, made from a printed book, that keeps where each printed page began; read into one page record per printed page (<code>linecaster.formats.edition</code>).</td>
+</tr>
+<tr>
+<td><strong>page break</strong></td>
+<td>Where a printed page begins in a text that runs on: an element of an HTML edition that a conventions rule decides is one (<code>page_break</code>), with the page's label.</td>
 </tr>
 <tr>
 <td><strong>line image</strong></td>

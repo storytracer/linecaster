@@ -704,6 +704,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -934,6 +940,87 @@
     
   
   Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
 
     
   </span>
@@ -2029,8 +2116,9 @@ The page records in <code>OUT/pages</code> are the ones read, with the paragraph
 <p>Without <code>--paragraphs</code>, <code>--document</code> composes a page as laid out: nothing is a wrap, and <code>flow</code> and
 <code>unicode-marks</code> then change nothing. Character rules (<code>latin-historic</code>, <code>nfc</code>) apply in every case.</p>
 <h2 id="samples">Samples<a class="headerlink" href="#samples" title="Permanent link">&para;</a></h2>
-<p>A run reads a <strong>sample</strong> of its input with a sample rule: <code>--sample N</code> (at most N pages in all), <code>--sample-per-item K</code>
-(at most K pages of each item), <code>--sample-items M</code> (at most M items), <code>--sample-seed S</code> (default 0); any of the first
+<p>A run reads a <strong>sample</strong> of its input with a sample rule (a sample drawn by a declared design, with sample sets, cluster
+limits and weights, is a <a href="../sampling/">sampling design</a>'s draw): <code>--sample N</code> (at most N pages in all), <code>--sample-per-item K</code>
+(at most K pages of each item), <code>--sample-items M</code> (at most M items), <code>--sample-seed S</code> (default: linecaster's default seed, 42); any of the first
 three alone or together. The sample is chosen by the ids of the input's listing alone, before any image is read or
 fetched, and is the same whatever <code>--tasks</code>, executor or machine: an evaluation then scores every system on the same
 pages, and others can recompute them from the list of ids without linecaster.</p>

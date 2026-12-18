@@ -17,7 +17,7 @@
         <link rel="prev" href="../catalog/">
       
       
-        <link rel="next" href="../glossary/">
+        <link rel="next" href="../sampling/">
       
       
         
@@ -706,6 +706,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1280,6 +1286,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#truth-checks-linecaster-ground-truth-check-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Truth checks (<code>linecaster ground-truth check --checks</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#benchmark-definitions-from-the-data-linecaster-benchmark-init" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1338,6 +1355,87 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2027,6 +2125,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Checking a ground truth (<code>linecaster ground-truth check</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#truth-checks-linecaster-ground-truth-check-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Truth checks (<code>linecaster ground-truth check --checks</code>)
       </span>
     </span>
   </a>
@@ -3384,6 +3493,90 @@ per page and in total (<code>linecaster.evaluation.truth</code>: <code>check_pag
 <p>In total also the pages whose texts are the same (whitespace aside: <code>duplicates</code>) and what the ground truth supports
 (below). The text report names at most ten pages of each problem; <code>--json</code> writes everything
 (<code>linecaster.truth-check/1</code>). A check changes nothing: what it finds is fixed in the source or its import.</p>
+<h2 id="truth-checks-linecaster-ground-truth-check-checks">Truth checks (<code>linecaster ground-truth check --checks</code>)<a class="headerlink" href="#truth-checks-linecaster-ground-truth-check-checks" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>linecaster ground-truth check TRUTH --checks ID|FILE.yaml [--reference NAME] [--findings OUT.parquet]
+    [--signals OUT.parquet] [--transcription ground_truth] [--ids FILE]
+</code></pre></div>
+<p>A ground truth made by people can be wrong where no scorer sees it: the transcription of a neighbouring page, a page
+whose transcription covers only part of what is printed (an article transcribed alone, text inside a picture left
+in the picture), a table or formula on one side only, a template the import did not expand. The <strong>truth checks</strong>
+of a <strong>check set</strong> (<a href="../catalog/#check-set-checksidyaml">catalog</a>) find such pages
+(<code>linecaster.evaluation.checks</code>). They run in two stages:</p>
+<ol>
+<li><strong>The model stage</strong> (a pipeline): the <code>Tagger</code> with a decision tagger's preset on the ground truth's
+   transcription, such as <code>ocr-decision-0.8b-truth</code> (<code>Tagger("ocr-decision-0.8b-truth", transcription="ground_truth",
+   options={"endpoint": ...})</code>), which records the decision model's classifications and, in its raw output, each
+   probability of yes. The ground truth's text is not changed: the tags are a model's annotations beside the
+   people's.</li>
+<li><strong>The checks</strong> (this command, no model): each page's <strong>signals</strong> computed once, and every check's bounds tested
+   on them.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model.&lt;scheme&gt;</code></td>
+<td>the decision tagger's probability of yes for the scheme (the raw output of the last annotator of the set's <code>tagger.engine</code>, at its <code>revision</code> if the set names one)</td>
+</tr>
+<tr>
+<td><code>truth.words</code>, <code>truth.characters</code></td>
+<td>the ground truth's text (<code>Transcription.text</code>): its words (below) and characters</td>
+</tr>
+<tr>
+<td><code>truth.pictures</code>, <code>truth.tables</code></td>
+<td>picture and chart regions a rendering shows; tables with cells</td>
+</tr>
+<tr>
+<td><code>truth.data_tables</code>, <code>truth.formulas</code>, <code>truth.picture_only</code>, <code>truth.blank</code></td>
+<td>as the <a href="#the-page-profile">page profile</a> counts them (the last two 1 or 0)</td>
+</tr>
+<tr>
+<td><code>reference.words</code>, <code>reference.shared</code></td>
+<td>the reference transcription's words; the words both share (multisets)</td>
+</tr>
+<tr>
+<td><code>reference.coverage</code>, <code>reference.precision</code></td>
+<td>shared over the reference's words; shared over the ground truth's words</td>
+</tr>
+<tr>
+<td><code>reference.missing</code>, <code>reference.missing_real</code></td>
+<td>the reference's words the ground truth lacks; those of them that match the set's <code>real_word</code></td>
+</tr>
+<tr>
+<td><code>pattern.&lt;name&gt;</code></td>
+<td>the matches of the set's pattern in the ground truth's text outside its formulas (<code>$LaTeX$</code>, whose braces are not markup)</td>
+</tr>
+<tr>
+<td><code>removed.&lt;name&gt;</code></td>
+<td>the matches of the set's pattern in the text of the lines a rendering leaves out (what the source's conventions removed)</td>
+</tr>
+<tr>
+<td><code>item.first</code>, <code>item.last</code>, <code>item.edge</code></td>
+<td>the page is the first, the last, either of its item's ground-truth pages by sequence (1 or 0)</td>
+</tr>
+</tbody>
+</table>
+<p>Words are maximal runs of letters and digits (Unicode), casefolded; the ground truth's outside HTML tags and LaTeX
+commands (the markup its text writes for tables and formulas; their cells' and symbols' letters and digits stay
+words), the reference's all of them. The reference is another reading of the same
+page, the check set's <code>reference</code> (<code>--reference</code> names another): the OCR delivered with the page reads a page it
+transcribed well with most of the ground truth's words, so a block of its words missing from the ground truth is
+text the ground truth lacks, and a ground truth that shares few of its words is likely of another page. An item's
+extent is that of the pages read (all of them, also with <code>--ids</code>); <code>run_checks(..., item_extents=)</code> takes another.</p>
+<p>A page lacking a signal a check names (no tagger's answer, no reference) is not checked by it and counted as
+unchecked. A check whose bounds all hold gives a <strong>finding</strong>: the page and its item, the check, what it finds
+(<code>non_corresponding</code>, <code>partial</code>, <code>structure</code>, <code>markup</code>), the action (<code>review</code>: flag for a person; <code>exclude</code>: leave
+out of what is built on the ground truth), the reason, the score (the check's <code>score</code> signal) and the check's hash.
+The command prints, per check, the pages checked, unchecked and found, and the pages found by any check; with
+<code>--findings</code> it writes them, one row each (<code>linecaster.truth-findings/1</code>), with <code>--signals</code> every page's signals
+(<code>linecaster.truth-signals/1</code>), for setting thresholds. Both files' metadata name the check set, its hash, each
+check's hash and the linecaster that wrote them. A check changes nothing: a downstream project decides what its
+findings do, by the actions of its own check set.</p>
 <h2 id="benchmark-definitions-from-the-data-linecaster-benchmark-init">Benchmark definitions from the data (<code>linecaster benchmark init</code>)<a class="headerlink" href="#benchmark-definitions-from-the-data-linecaster-benchmark-init" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>linecaster benchmark init TRUTH OUT.yaml (--scoring RECIPE | --scorer ID ...) [--id ID]
     [--transcription ground_truth] [--dataset REPO@REVISION] [--importer IMPORTER] [--sample N] [--sample-items M] [--sample-per-item K] [--seed S]
@@ -3428,7 +3621,7 @@ number in every row, and no rate's denominator is zero on the sample. It returns
 <code>scorer</code> it builds the entry's class, which runs in the scoring process; a scorer package's test passes its own class built with the
 entry's settings.</p>
 <p><strong>The behavior on a ground truth:</strong></p>
-<div class="highlight"><pre><span></span><code>linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 0] [--json OUT]
+<div class="highlight"><pre><span></span><code>linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 42] [--json OUT]
 </code></pre></div>
 <p>scores at most <code>--pages</code> pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
 under its texts, lanes, policy and matching (<code>linecaster.testing.scorers.behavior</code>). The run is made from the ground

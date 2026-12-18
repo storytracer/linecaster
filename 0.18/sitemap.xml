@@ -10,7 +10,19 @@
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/checks/ocr-decision-0.8b-reference/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/comparisons/editions/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/conventions/distributed-proofreaders/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/conventions/enwikisource/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/conventions/gutenberg/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/conventions/mediawiki/</loc>
@@ -130,10 +142,28 @@
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/engines/tagging.geometry.v1/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/engines/tagging.judge.v1/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/engines/tesseract.recognition.page.v1/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/engines/tesseract.recognition.v1/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/judgments/error-attribution/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/judgments/ground-truth-check/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/judgments/output-preference/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/judgments/transcription-block-difference/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/judgments/transcription-difference/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/chandra-ocr-2/</loc>
@@ -152,6 +182,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/falcon-ocr/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/gemma-4-12b-it-qat-w4a16/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/glm-ocr/</loc>
@@ -262,6 +295,9 @@
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/qianfan-ocr/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/qwen3-vl-8b-instruct/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/qwen3.5-9b/</loc>
       </url>
       <url>
@@ -293,6 +329,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/models/unlimited-ocr/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/ae-oe/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/arabic-letters/</loc>
@@ -385,6 +424,9 @@
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/lowercase/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/markup-tags/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/markup/</loc>
       </url>
       <url>
@@ -395,6 +437,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/persian-arabic-letters/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/primes/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/normalizations/quotes/</loc>
@@ -446,6 +491,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/policies/page-layers/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/policies/running-text/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/document/linked-document/</loc>
@@ -715,13 +763,22 @@
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tables/slanet-plus/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tagging/gemma-4-12b-qat-judge/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tagging/geometry-tags/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tagging/ocr-decision-0.8b-check/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tagging/ocr-decision-0.8b-truth/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tagging/ocr-decision-0.8b/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/presets/tagging/qwen3-vl-8b-judge/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/recipes/cer-wer-bow-teds-order/</loc>
@@ -826,7 +883,16 @@
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/blank/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/block_difference/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/degraded/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/difference/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/error_attribution/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/extra/</loc>
@@ -836,6 +902,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/has_equation/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/has_figure/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/has_table/</loc>
@@ -848,6 +917,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/omission/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/preference/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/production/</loc>
@@ -863,6 +935,9 @@
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/tiny/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/catalog/vocabularies/truth_check/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/changelog/</loc>
@@ -1018,6 +1093,9 @@
         <loc>https://storytracer.github.io/linecaster/0.18/reference/catalog/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/reference/comparison/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/reference/compatibility/</loc>
       </url>
       <url>
@@ -1036,10 +1114,16 @@
         <loc>https://storytracer.github.io/linecaster/0.18/reference/http/</loc>
       </url>
       <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/reference/judgments/</loc>
+      </url>
+      <url>
         <loc>https://storytracer.github.io/linecaster/0.18/reference/pipelines/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/reference/running/</loc>
+      </url>
+      <url>
+        <loc>https://storytracer.github.io/linecaster/0.18/reference/sampling/</loc>
       </url>
       <url>
         <loc>https://storytracer.github.io/linecaster/0.18/reference/serialization/</loc>

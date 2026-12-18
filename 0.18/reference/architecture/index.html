@@ -706,6 +706,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1104,6 +1110,87 @@
     
   
   Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
 
     
   </span>
@@ -1681,7 +1768,7 @@ built on top of it.</p>
 <tbody>
 <tr>
 <td><code>linecaster.data</code></td>
-<td>the data model: <code>Item</code>, <code>Page</code>, <code>PageImage</code>, annotation sets (<code>AnnotationSet</code>, <code>Transcription</code>) with their annotators (<code>Annotator</code>), raw outputs (<code>RawOutput</code>) and annotations, <code>Text</code>, rendering policies (<code>RenderingPolicy</code>), the measurements vocabulary</td>
+<td>the data model: <code>Item</code>, <code>Page</code>, <code>PageImage</code>, annotation sets (<code>AnnotationSet</code>, <code>Transcription</code>) with their annotators (<code>Annotator</code>), raw outputs (<code>RawOutput</code>) and annotations, <code>Text</code>, rendering policies (<code>RenderingPolicy</code>), the measurements vocabulary, samples: the sample rule (<code>linecaster.data.sample</code>) and sampling designs with their draws (<code>linecaster.data.sampling</code>)</td>
 </tr>
 <tr>
 <td><code>linecaster.formats</code></td>
@@ -1729,7 +1816,7 @@ built on top of it.</p>
 </tr>
 <tr>
 <td><code>linecaster.evaluation</code></td>
-<td>scoring: lanes, the scorer API (<code>linecaster.evaluation.api</code>: the slots and their comparisons) and linecaster's own scorers (<code>linecaster.evaluation.scorers</code>), elements, benchmarks, score records, evidence records, ground-truth tools</td>
+<td>scoring: lanes, the scorer API (<code>linecaster.evaluation.api</code>: the slots and their comparisons) and linecaster's own scorers (<code>linecaster.evaluation.scorers</code>), elements, benchmarks, score records, evidence records, ground-truth tools, estimates from a draw record (<code>linecaster.evaluation.estimates</code>)</td>
 </tr>
 <tr>
 <td><code>linecaster.serving</code></td>
@@ -1940,7 +2027,7 @@ line-recognizer presets.</p>
 <td>page records scored against a ground truth under a benchmark: in this process, or with <code>--on</code>, <code>--tasks</code> or <code>--workers</code> as a pipeline over tasks (<code>score.v1</code>)</td>
 </tr>
 <tr>
-<td><code>linecaster presets list</code>, <code>catalog</code>, <code>ground-truth</code>, <code>benchmark</code>, <code>evidence</code>, <code>traces</code>, <code>broker</code>, <code>images</code>, <code>docs</code>, <code>sample write</code></td>
+<td><code>linecaster presets list</code>, <code>catalog</code>, <code>ground-truth</code>, <code>benchmark</code>, <code>evidence</code>, <code>traces</code>, <code>broker</code>, <code>images</code>, <code>docs</code>, <code>sample write</code>, <code>sample draw</code>, <code>sample estimate</code></td>
 <td>what the catalog, a ground truth, a run or a broker holds</td>
 </tr>
 <tr>

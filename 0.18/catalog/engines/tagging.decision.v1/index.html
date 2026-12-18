@@ -700,6 +700,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -930,6 +936,87 @@
     
   
   Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
 
     
   </span>
@@ -1469,6 +1556,18 @@ log-probabilities, the scheme is undecided for the page: nothing is recorded. A 
 <td>a probability of yes at or above it is yes</td>
 </tr>
 <tr>
+<td><code>api</code></td>
+<td><code>Literal['chat', 'systemone']</code></td>
+<td><code>'chat'</code></td>
+<td>how the server is asked: chat, an OpenAI-compatible server's chat completions (one token, its log-probabilities); systemone, a decision server's own route (flide's /v1/systemone: the page's questions in one request, the probability of yes calibrated by the server)</td>
+</tr>
+<tr>
+<td><code>states</code></td>
+<td><code>Literal['apart', 'shared']</code></td>
+<td><code>'apart'</code></td>
+<td>api systemone: apart, the questions about the page asked of the page alone and those about the transcription with its text (two requests); shared, all in one request with the text in the state (the page encoded once: faster, but what the page holds is then asked with its transcription in view)</td>
+</tr>
+<tr>
 <td><code>max_side</code></td>
 <td><code>int</code></td>
 <td><code>1024</code></td>
@@ -1540,6 +1639,7 @@ log-probabilities, the scheme is undecided for the page: nothing is recorded. A 
 <ul>
 <li><a href="../../presets/tagging/ocr-decision-0.8b/"><code>ocr-decision-0.8b</code></a></li>
 <li><a href="../../presets/tagging/ocr-decision-0.8b-check/"><code>ocr-decision-0.8b-check</code></a></li>
+<li><a href="../../presets/tagging/ocr-decision-0.8b-truth/"><code>ocr-decision-0.8b-truth</code></a></li>
 </ul>
 
 

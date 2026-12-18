@@ -706,6 +706,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1060,10 +1066,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#comparison-policy-comparisonsidyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparison policy (<code>comparisons/&lt;id&gt;.yaml</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#vocabulary-vocabulariesschemeyaml" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Vocabulary (<code>vocabularies/&lt;scheme&gt;.yaml</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-set-checksidyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check set (<code>checks/&lt;id&gt;.yaml</code>)
       </span>
     </span>
   </a>
@@ -1287,6 +1315,87 @@
     
   
   Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
 
     
   </span>
@@ -1797,10 +1906,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#comparison-policy-comparisonsidyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparison policy (<code>comparisons/&lt;id&gt;.yaml</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#vocabulary-vocabulariesschemeyaml" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Vocabulary (<code>vocabularies/&lt;scheme&gt;.yaml</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-set-checksidyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check set (<code>checks/&lt;id&gt;.yaml</code>)
       </span>
     </span>
   </a>
@@ -2020,7 +2151,7 @@
   
 
 
-<h1 id="the-catalog-models-presets-recipes-policies-conventions-normalizations-strategies-vocabularies-scorers">The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, vocabularies, scorers<a class="headerlink" href="#the-catalog-models-presets-recipes-policies-conventions-normalizations-strategies-vocabularies-scorers" title="Permanent link">&para;</a></h1>
+<h1 id="the-catalog-models-presets-recipes-policies-conventions-normalizations-strategies-comparison-policies-vocabularies-scorers">The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, comparison policies, vocabularies, scorers<a class="headerlink" href="#the-catalog-models-presets-recipes-policies-conventions-normalizations-strategies-comparison-policies-vocabularies-scorers" title="Permanent link">&para;</a></h1>
 <p>The catalog describes every model Linecaster can run, how it runs it, the tested combinations, and the scorers a
 benchmark can name. Its entries live in one folder, <code>src/linecaster/catalog/data/</code>, shipped with
 linecaster; <code>linecaster.catalog</code> reads, validates and resolves them.</p>
@@ -2032,15 +2163,16 @@ linecaster; <code>linecaster.catalog</code> reads, validates and resolves them.<
   conventions/&lt;format&gt;/&lt;id&gt;.yaml, &lt;id&gt;.md # one folder per format; the prose is required
   normalizations/&lt;id&gt;.yaml                # one rule each
   strategies/&lt;id&gt;.yaml                    # named lists of normalizations
+  comparisons/&lt;id&gt;.yaml                   # how two transcriptions of one edition are compared
   vocabularies/&lt;scheme&gt;.yaml              # what a classification scheme's values mean
   scorers/&lt;id&gt;.yaml, &lt;id&gt;.md              # one measure, one implementation, its settings; the prose is required
   catalog.index                           # generated: every entry's hash
 src/linecaster/catalog/schemas/&lt;kind&gt;.json        # generated from the Pydantic models
 </code></pre></div>
 <h2 id="what-the-catalog-holds">What the catalog holds<a class="headerlink" href="#what-the-catalog-holds" title="Permanent link">&para;</a></h2>
-<p>The catalog and its docs are organized by eleven kinds: engines and pipelines (code, by versioned id) and
-nine kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
-vocabularies, scorers; a YAML file each). The kinds of entry are one table in the code (<code>linecaster.catalog.registry.KINDS</code>: each kind's files,
+<p>The catalog and its docs are organized by fourteen kinds: engines and pipelines (code, by versioned id) and
+twelve kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies, comparison
+policies, vocabularies, judgment tasks, scorers, check sets; a YAML file each), besides the toolchains. The kinds of entry are one table in the code (<code>linecaster.catalog.registry.KINDS</code>: each kind's files,
 format, id rule, index table and prose rule), so loading, the index and the checks of prose are the same for all.</p>
 <table>
 <thead>
@@ -2107,16 +2239,34 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 <td><code>strategies/&lt;id&gt;.yaml</code></td>
 </tr>
 <tr>
+<td>comparison</td>
+<td>a comparison policy: how two transcriptions of one edition are compared word by word (<a href="../comparison/">comparison</a>)</td>
+<td>slug: <code>editions</code></td>
+<td><code>comparisons/&lt;id&gt;.yaml</code></td>
+</tr>
+<tr>
 <td>vocabulary</td>
 <td>what the values of one classification scheme mean: each value's definition, what counts and what does not</td>
 <td>the scheme: <code>role</code>, <code>degraded</code></td>
 <td><code>vocabularies/&lt;scheme&gt;.yaml</code></td>
 </tr>
 <tr>
+<td>judgment</td>
+<td>a judgment task: one question a judge and people answer about many items, with its scheme and rubric (<a href="../judgments/">judgments</a>)</td>
+<td>slug: <code>ground-truth-check</code></td>
+<td><code>judgments/&lt;id&gt;.yaml</code></td>
+</tr>
+<tr>
 <td>scorer</td>
 <td>one published measure computed by one implementation with fixed settings, in one slot of a scoring</td>
 <td>slug: <code>cer</code>, <code>teds-structure</code></td>
 <td><code>scorers/&lt;id&gt;.yaml</code>; a reference scorer's adapter in <code>scorers/&lt;name&gt;/</code> (a scorer package)</td>
+</tr>
+<tr>
+<td>check set</td>
+<td><a href="../evaluation/#truth-checks-linecaster-ground-truth-check-checks">truth checks</a> of a ground truth's pages: each a test on the page's signals, the kind of defect it finds and the action for a page it finds</td>
+<td>slug, what it reads: <code>ocr-decision-0.8b-reference</code></td>
+<td><code>checks/&lt;id&gt;.yaml</code></td>
 </tr>
 </tbody>
 </table>
@@ -2451,7 +2601,9 @@ its scorers (<code>cer-wer-bow-teds-order</code>).</p>
 <a href="../data-model/#rendering">data model</a> says what it decides. The catalog ships <code>page-layers</code>, the policy a component
 renders with unless it is given another (<code>DEFAULT_POLICY_REF</code>; in code without the catalog,
 <code>linecaster.data.DEFAULT_POLICY</code>), <code>page-layers-described</code>, the same with descriptions in the body, and <code>page-layers-footnotes-last</code>, the same
-with footnotes in the notes layer, which a benchmark's texts hold after the body. Components and pipelines name a policy by <code>id</code> (<code>--policy</code>);
+with footnotes in the notes layer, which a benchmark's texts hold after the body, and <code>running-text</code>, the running text of
+a page in its body with footnotes, sidenotes, tables and pictures nowhere, which the comparison policy <code>editions</code>
+compares (<a href="../comparison/">comparison</a>). Components and pipelines name a policy by <code>id</code> (<code>--policy</code>);
 <code>linecaster.catalog.registry.rendering_policy</code> resolves it. A policy decides layers, never text: what a text is
 written as is its strategy's.</p>
 <h3 id="normalization-normalizationsidyaml">Normalization (<code>normalizations/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#normalization-normalizationsidyaml" title="Permanent link">&para;</a></h3>
@@ -2491,7 +2643,8 @@ record.</p>
 <p>The catalog ships the normalizations of the strategies below and of the lanes: <code>nfc</code>, <code>nfkc</code>, <code>long-s</code>, <code>ligatures</code>,
 <code>r-rotunda</code>, <code>superscript-e</code>, <code>quotes</code>, <code>dashes</code>, <code>invisible</code>, <code>whitespace</code>, <code>casefold</code>, <code>lowercase</code>, <code>latex-text</code>,
 <code>markup</code>, <code>html-tags</code>, <code>letters-digits</code>, <code>letters-marks-digits</code>, <code>ascii-letters-digits</code>, <code>editors-corrections</code>,
-<code>editors-expansions</code>, <code>editors-regularizations</code>, <code>divided-words</code>, <code>unicode-marks</code>, <code>flow</code>, and for other writing
+<code>editors-expansions</code>, <code>editors-regularizations</code>, <code>divided-words</code>, <code>unicode-marks</code>, <code>flow</code>, for comparing two
+transcriptions <code>ae-oe</code> (æ and œ as ae and oe) and <code>primes</code> (primes as apostrophes and double quotes), and for other writing
 traditions <code>arabic-tatweel</code>, <code>arabic-marks</code>, <code>arabic-letters</code>, <code>persian-arabic-letters</code> (Persian and Urdu),
 <code>hebrew-points</code>, <code>greek-monotonic</code>, <code>cyrillic-prereform</code> (Russian), <code>japanese-iteration-marks</code> and
 <code>romanian-comma-below</code> (Romanian). For comparing international typography (Omni Parse Bench's comparison fold,
@@ -2530,6 +2683,44 @@ joined by <code>+</code> (<code>latin-historic+unicode-marks+flow</code>), each 
 <code>latin-historic</code> (<code>nfc</code>, <code>long-s</code>, <code>ligatures</code>, <code>r-rotunda</code>, <code>superscript-e</code>) for output and the lanes <code>diplomatic</code>,
 <code>reading</code>, <code>typographic</code>, <code>alnum</code>, <code>alnum-nonmark</code> and <code>ascii-alnum</code> for comparison, <code>diplomatic</code> the default lane
 (<a href="../evaluation/">evaluation</a>).</p>
+<h3 id="comparison-policy-comparisonsidyaml">Comparison policy (<code>comparisons/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#comparison-policy-comparisonsidyaml" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code>, <code>description</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>rendering</code>, <code>layers</code></td>
+<td>the rendering policy (a policy entry's id) and the layers of each page compared (default <code>body</code>)</td>
+</tr>
+<tr>
+<td><code>strategy</code></td>
+<td>the comparison strategy both texts go through (default <code>reading</code>)</td>
+</tr>
+<tr>
+<td><code>ngram</code></td>
+<td>the alignment anchors' length in words (default 6)</td>
+</tr>
+<tr>
+<td><code>small</code></td>
+<td>the most words a side a small difference has (default 3)</td>
+</tr>
+<tr>
+<td><code>edition</code></td>
+<td>the edition test: <code>aligned</code> (0.8), <code>breaks_tested</code> (5), <code>breaks_land</code> (0.7), <code>tolerance</code> (2)</td>
+</tr>
+</tbody>
+</table>
+<p><code>Catalog.comparison(ref)</code> resolves it (its rendering policy and strategy must exist) with its hash, which covers
+every field but <code>description</code>. The catalog ships <code>editions</code>, whose rendering policy, <code>running-text</code>, puts footnotes,
+sidenotes, tables and pictures nowhere. <a href="../comparison/">Comparison</a> says what each field does.</p>
 <h3 id="vocabulary-vocabulariesschemeyaml">Vocabulary (<code>vocabularies/&lt;scheme&gt;.yaml</code>)<a class="headerlink" href="#vocabulary-vocabulariesschemeyaml" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2580,6 +2771,49 @@ to the definition. The catalog ships the vocabularies of <code>role</code> (ever
 each defines a scheme of the data model and that <code>role</code>, <code>status</code> and the property schemes list exactly its values
 (<a href="../data-model/#classifications">data model</a>). The content roles' PAGE-XML types, region labels and default layers
 stay in code (<code>linecaster.data.policy.ROLES</code>); the role vocabulary's page shows them.</p>
+<h3 id="check-set-checksidyaml">Check set (<code>checks/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#check-set-checksidyaml" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code>, <code>description</code></td>
+<td>its id and file name; what the checks look for, in a sentence</td>
+</tr>
+<tr>
+<td><code>tagger</code></td>
+<td>whose answers the <code>model.*</code> signals are: the tagging engine (<code>tagging.decision.v1</code>) and, optionally, the model revision its annotator must record</td>
+</tr>
+<tr>
+<td><code>reference</code></td>
+<td>the transcription the <code>reference.*</code> signals compare the ground truth with (default <code>ocr_original</code>)</td>
+</tr>
+<tr>
+<td><code>real_word</code></td>
+<td>a regular expression: the reference's missing words that match it in full are <code>reference.missing_real</code></td>
+</tr>
+<tr>
+<td><code>patterns</code></td>
+<td>name -&gt; a regular expression; its matches in the ground truth's text are the signal <code>pattern.&lt;name&gt;</code>, in the text of the lines a rendering leaves out <code>removed.&lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>checks</code></td>
+<td>the truth checks, in order, each: <code>id</code>; <code>finds</code> (<code>non_corresponding</code>, <code>partial</code>, <code>structure</code>, <code>markup</code>); <code>when</code> (signal -&gt; bounds <code>min</code>, <code>above</code>, <code>max</code>, <code>below</code>, all of which must hold); <code>score</code> (the signal reported, default the first of <code>when</code>); <code>action</code> (<code>review</code> or <code>exclude</code>); <code>reason</code> (one sentence a reviewer reads); <code>why</code> (not functional)</td>
+</tr>
+<tr>
+<td><code>provenance</code></td>
+<td>where the checks come from</td>
+</tr>
+</tbody>
+</table>
+<p>The hash of a check set is that of everything but <code>description</code>, the checks' <code>why</code> and <code>provenance</code>; each check also
+has a hash of its own (the check and the settings its signals depend on), which every finding names. A check set
+outside the catalog (a downstream project's, with its own thresholds and actions) is the same file, validated and
+hashed the same way. The catalog's check sets flag for review only: what a dataset excludes is its own policy.</p>
 <h3 id="toolchain-toolchainsidyaml">Toolchain (<code>toolchains/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#toolchain-toolchainsidyaml" title="Permanent link">&para;</a></h3>
 <p>A toolchain is a set of programs or shared libraries a machine may lack, pinned so that every machine installs the same ones
 (<code>ToolchainDoc</code>): its <code>platforms</code>; its <code>parts</code>, each of a <code>kind</code> linecaster implements (<code>conda</code>: the explicit list
@@ -2819,7 +3053,7 @@ Markdown sidecar is required, with the headings <code>## Source</code>, <code>##
 </tr>
 <tr>
 <td><code>rules</code></td>
-<td>each: <code>id</code>; <code>match</code> (<code>kind: tree</code> with a CSS selector and the conditions <code>text</code>, <code>style</code>, <code>inside</code>, <code>not_inside</code>; <code>kind: json</code> with a JSONPath, RFC 9535; <code>kind: text</code> with a regular expression); <code>decision</code> and its <code>params</code> (<code>linecaster.conventions.decisions</code>: <code>remove</code> with a reason, <code>invisible</code>, <code>unwrap</code>, <code>text_block</code> with a role, <code>cell</code>, <code>picture</code>, <code>text</code> (a picture that stands for text: its <code>alt</code>), <code>caption</code>, <code>note</code>, <code>edit</code>, <code>language</code>, <code>format</code>, <code>break</code>, <code>continues</code>, <code>runs_on</code>, <code>describe</code>); <code>by</code> (<code>people</code>, who marked it in the source, or <code>rule</code>); <code>before</code>/<code>after</code> a rule id; <code>why</code>, <code>decided</code>, <code>open</code></td>
+<td>each: <code>id</code>; <code>match</code> (<code>kind: tree</code> with a CSS selector and the conditions <code>text</code>, <code>style</code>, <code>inside</code>, <code>not_inside</code>; <code>kind: json</code> with a JSONPath, RFC 9535; <code>kind: text</code> with a regular expression); <code>decision</code> and its <code>params</code> (<code>linecaster.conventions.decisions</code>: <code>remove</code> with a reason, <code>invisible</code>, <code>unwrap</code>, <code>text_block</code> with a role, <code>cell</code>, <code>picture</code>, <code>text</code> (a picture that stands for text: its <code>alt</code>), <code>caption</code>, <code>note</code>, <code>edit</code>, <code>language</code>, <code>format</code>, <code>break</code>, <code>continues</code>, <code>runs_on</code>, <code>describe</code>, <code>page_break</code> (a page of the print begins here: its label from the text or <code>attr</code>, <code>extract</code> a regular expression whose group is the label; <a href="../comparison/#html-editions-with-page-breaks">comparison</a>)); <code>by</code> (<code>people</code>, who marked it in the source, or <code>rule</code>); <code>before</code>/<code>after</code> a rule id; <code>why</code>, <code>decided</code>, <code>open</code></td>
 </tr>
 <tr>
 <td><code>disable</code></td>
@@ -2982,7 +3216,8 @@ output that holds the evidence.</p>
   presets, revisions and sampling (never a server's address or key), the rules and each vocabulary's hash. The
   catalog ships no preset of it: which models make a panel, and in which order, is for a review of their answers to
   decide.</li>
-<li><code>tagging.decision.v1</code> (<code>DecisionTaggingEngine</code>, presets <code>ocr-decision-0.8b</code> and <code>ocr-decision-0.8b-check</code>): a
+<li><code>tagging.decision.v1</code> (<code>DecisionTaggingEngine</code>, presets <code>ocr-decision-0.8b</code>, <code>ocr-decision-0.8b-check</code> and
+  <code>ocr-decision-0.8b-truth</code>): a
   decision model behind an OpenAI-compatible chat server, annotator kind <code>model</code>. A decision model chooses between
   listed options in one token: each scheme's question (the preset's <code>questions</code>, worded as the model's card words
   them) is put to it with the page image, and for a question about a transcription with the page's text, and the
@@ -2992,7 +3227,11 @@ output that holds the evidence.</p>
   every scheme's probability of yes, the two log-probabilities and the question. <code>ocr-decision-0.8b</code> asks about
   the page before anything reads it (<code>blank</code>, <code>has_table</code>, <code>has_equation</code>), <code>ocr-decision-0.8b-check</code> about a
   transcription of it (<code>extra</code>, <code>omission</code>, <code>loop</code>). The engine is the server's client (<code>endpoint</code>, operational);
-  the run starts the server itself (vLLM serves the model as it is).</li>
+  the run starts the server itself (vLLM serves the model as it is). With <code>api: systemone</code> it asks a decision
+  server's own route instead (flide's <code>/v1/systemone</code>): the questions about the page in one request with the page
+  alone, those about the transcription in another with its text (<code>states: shared</code>: all in one request, with the
+  text), and the probability of yes as the server calibrates it. <code>ocr-decision-0.8b-truth</code> asks a ground truth's page both kinds (<code>blank</code>, <code>has_table</code>,
+  <code>has_equation</code>, <code>has_figure</code>; <code>extra</code>, <code>omission</code>) for the truth checks.</li>
 </ul>
 <h3 id="scripts-and-dispatch">Scripts and dispatch<a class="headerlink" href="#scripts-and-dispatch" title="Permanent link">&para;</a></h3>
 <p>A preset whose engine is a by-script engine names its strategies in <code>by_script</code>: an ISO 15924 code per script that

@@ -706,6 +706,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1321,6 +1327,87 @@
     
   
   Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
 
     
   </span>
@@ -2788,6 +2875,11 @@ in the same scheme (the layout model and the hierarchy rules); none overwrites a
 <td>a decision model</td>
 </tr>
 <tr>
+<td><code>has_figure</code></td>
+<td>a property of a page, <code>yes</code> or <code>no</code>: it contains a figure, an illustration or a photograph</td>
+<td>a decision model</td>
+</tr>
+<tr>
 <td><code>extra</code></td>
 <td>a property of a page's transcription, <code>yes</code> or <code>no</code>: it contains text that is not printed on the page</td>
 <td>a decision model</td>
@@ -2801,6 +2893,31 @@ in the same scheme (the layout model and the hierarchy rules); none overwrites a
 <td><code>loop</code></td>
 <td>a property of a page's transcription, <code>yes</code> or <code>no</code>: it is stuck in a loop, repeating a pattern</td>
 <td>a decision model</td>
+</tr>
+<tr>
+<td><code>difference</code></td>
+<td>which of two transcriptions matches the print where they differ by a few words: <code>a_error</code>, <code>b_error</code>, <code>a_faithful</code>, <code>b_faithful</code>, <code>both_wrong</code>, <code>convention</code>, <code>not_found</code></td>
+<td>a judge, people (<a href="../judgments/">judgments</a>)</td>
+</tr>
+<tr>
+<td><code>block_difference</code></td>
+<td>what the print has where two transcriptions differ by more than a few words: <code>a_omits</code>, <code>a_adds</code>, <code>b_omits</code>, <code>b_adds</code>, <code>both_wrong</code>, <code>convention</code>, <code>other_page</code>, <code>not_found</code></td>
+<td>a judge, people (<a href="../judgments/">judgments</a>)</td>
+</tr>
+<tr>
+<td><code>preference</code></td>
+<td>which of two outputs for a page matches it better: <code>a_better</code>, <code>b_better</code>, <code>equal</code>, <code>both_bad</code></td>
+<td>a judge, people (<a href="../judgments/">judgments</a>)</td>
+</tr>
+<tr>
+<td><code>error_attribution</code></td>
+<td>whose error a difference between a ground truth and an output is: <code>ocr_error</code>, <code>truth_error</code>, <code>convention</code></td>
+<td>a judge, people (<a href="../judgments/">judgments</a>)</td>
+</tr>
+<tr>
+<td><code>truth_check</code></td>
+<td>whether a page's ground truth transcribes that page: <code>ok</code>, <code>defect</code></td>
+<td>people, a rule that flags pages (<a href="../judgments/">judgments</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -2816,8 +2933,8 @@ their answers share: a model tagger's questions are generated from them.</p>
 <p><strong>Property schemes</strong> (<code>linecaster.data.PROPERTIES</code>: <a href="../../catalog/vocabularies/degraded/"><code>degraded</code></a>,
 <a href="../../catalog/vocabularies/tiny/"><code>tiny</code></a>, <a href="../../catalog/vocabularies/rotated/"><code>rotated</code></a>,
 <a href="../../catalog/vocabularies/multi_column/"><code>multi_column</code></a>, <a href="../../catalog/vocabularies/form/"><code>form</code></a>; of a page
-<a href="../../catalog/vocabularies/blank/"><code>blank</code></a>, <a href="../../catalog/vocabularies/has_table/"><code>has_table</code></a> and
-<a href="../../catalog/vocabularies/has_equation/"><code>has_equation</code></a>, of a page's transcription
+<a href="../../catalog/vocabularies/blank/"><code>blank</code></a>, <a href="../../catalog/vocabularies/has_table/"><code>has_table</code></a>,
+<a href="../../catalog/vocabularies/has_equation/"><code>has_equation</code></a> and <a href="../../catalog/vocabularies/has_figure/"><code>has_figure</code></a>, of a page's transcription
 <a href="../../catalog/vocabularies/extra/"><code>extra</code></a>, <a href="../../catalog/vocabularies/omission/"><code>omission</code></a> and
 <a href="../../catalog/vocabularies/loop/"><code>loop</code></a>) say what
 content is like, as <code>yes</code> or <code>no</code> (<code>Transcription.classify</code> refuses another value); a vocabulary's <code>answers</code> name the

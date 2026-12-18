@@ -1,0 +1,1938 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modular OCR pipelines you can run anywhere">
+      
+      
+      
+        <link rel="canonical" href="https://storytracer.github.io/linecaster/0.18/reference/judgments/">
+      
+      
+      
+        <link rel="prev" href="../sampling/">
+      
+      
+        <link rel="next" href="../comparison/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.1">
+    
+    
+      
+        <title>Judgments - Linecaster</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.ebb7f775.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/layout.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Linecaster" class="md-header__button md-logo" aria-label="Linecaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Linecaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Judgments
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/storytracer/linecaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    storytracer/linecaster
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Linecaster" class="md-nav__button md-logo" aria-label="Linecaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    Linecaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/storytracer/linecaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    storytracer/linecaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/vlm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a vision-language model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Combine models step by step
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A pipeline in Python
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/score/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Score a run
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Components and pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models, engines and presets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/page-records/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Page records
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Text and normalization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../components/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catalog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Serialization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catalog files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sampling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-judgment-task-judgmentsidyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The judgment task (<code>judgments/&lt;id&gt;.yaml</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#items-and-verdicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Items and verdicts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-judge-taggingjudgev1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The judge (<code>tagging.judge.v1</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-review-sample" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The review sample
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-review-folder-and-the-standard-exports" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The review folder and the standard exports
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agreement" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agreement
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Estimates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproducibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproducibility
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Operations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running at scale
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fetching over HTTP
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Broker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Contributing
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conventions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility and releases
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-judgment-task-judgmentsidyaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The judgment task (<code>judgments/&lt;id&gt;.yaml</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#items-and-verdicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Items and verdicts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-judge-taggingjudgev1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The judge (<code>tagging.judge.v1</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-review-sample" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The review sample
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-review-folder-and-the-standard-exports" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The review folder and the standard exports
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agreement" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Agreement
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Estimates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproducibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reproducibility
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="judgments">Judgments<a class="headerlink" href="#judgments" title="Permanent link">&para;</a></h1>
+<p>A <strong>judgment task</strong> asks the same question about many <strong>items</strong>: which of two transcriptions matches the print where
+they differ, whether a transcription is faithful to its page, which of two outputs is better. A <strong>judge</strong>, a small
+open vision-language model served locally, answers it about every item; people answer it about a <strong>review sample</strong>
+drawn with known inclusion probabilities; <strong>agreement</strong> says how often the judge and the people (and people among
+themselves) give the same verdict; the <strong>estimate</strong> gives the rate of each verdict over all items, the judge's
+verdicts corrected by the people's. Models and people write the same records, so every step reads both alike and
+nothing overwrites anything.</p>
+<p>Nothing in this is agentic: a judge is one request per item and order, with a question generated from the catalog,
+an answer held to the scheme's verdicts, and its probabilities kept.</p>
+<div class="highlight"><pre><span></span><code>items.jsonl ──linecaster judgments run──▶ judge.jsonl (verdicts of kind model)
+                         │
+   linecaster judgments sample ──▶ draw record (strata by the judge's verdict, inclusion probabilities)
+                         │
+   linecaster judgments export ──▶ review folder (index.html), Web Annotation, Label Studio, Argilla
+                         │                            │
+                         │               a person reviews, downloads verdicts-….jsonl
+                         ▼                            ▼
+   linecaster judgments import ──▶ people.jsonl (verdicts of kind human, with the sample's inclusion probabilities)
+                         │
+   linecaster judgments agree / estimate ──▶ agreement; rates (judge only, people only, corrected)
+</code></pre></div>
+<h2 id="the-judgment-task-judgmentsidyaml">The judgment task (<code>judgments/&lt;id&gt;.yaml</code>)<a class="headerlink" href="#the-judgment-task-judgmentsidyaml" title="Permanent link">&para;</a></h2>
+<p>A catalog entry, <code>linecaster.judgment</code>, hashed like every entry (its hash covers its scheme's vocabulary):</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>target</code></td>
+<td>what is judged against its page: <code>page</code>, <code>region</code>, <code>line</code> (a zone), <code>text</code> (one text), <code>pair</code> (two texts side by side: A and B), <code>difference</code> (a place where two texts differ, with the words around it)</td>
+</tr>
+<tr>
+<td><code>scheme</code></td>
+<td>a closed vocabulary (<code>vocabularies/&lt;scheme&gt;.yaml</code>) with the target among its <code>targets</code>: the verdicts, each with its definition, what counts and what does not</td>
+</tr>
+<tr>
+<td><code>views</code></td>
+<td>what the judge and the people see, in order: <code>page</code>, <code>crop</code> (the target enlarged), <code>texts</code>, <code>context</code> (a difference's words around it)</td>
+</tr>
+<tr>
+<td><code>rubric</code></td>
+<td>further rules, each a sentence in the scheme's terms</td>
+</tr>
+<tr>
+<td><code>order</code></td>
+<td>a target with two sides: <code>fixed</code> (A first), <code>random</code> (one order per item, from <code>seed</code>), <code>both</code> (the judge is asked in both orders)</td>
+</tr>
+<tr>
+<td><code>sides</code></td>
+<td>how the two sides are named where they are shown (<code>transcription A</code>, <code>output A</code>); never their sources</td>
+</tr>
+</tbody>
+</table>
+<p>A scheme of two sides names its <strong>mirror</strong>: the value each verdict becomes when A and B change places (<code>a_error</code>
+and <code>b_error</code>). Every answer given with B shown first is read back through it, the judge's and the people's alike.
+Every judgment also takes <code>cannot_tell</code>.</p>
+<p>The catalog has three tasks: <code>transcription-difference</code> (scheme <code>difference</code>: <code>a_error</code>, <code>b_error</code>, <code>a_faithful</code>,
+<code>b_faithful</code>, <code>both_wrong</code>, <code>convention</code>, <code>not_found</code>), <code>transcription-block-difference</code> (scheme <code>block_difference</code>:
+<code>a_omits</code>, <code>a_adds</code>, <code>b_omits</code>, <code>b_adds</code>, <code>both_wrong</code>, <code>convention</code>, <code>other_page</code>, <code>not_found</code>) and
+<code>output-preference</code> (scheme <code>preference</code>: <code>a_better</code>, <code>b_better</code>, <code>equal</code>, <code>both_bad</code>) and <code>error-attribution</code>
+(scheme <code>error_attribution</code>: <code>ocr_error</code>, <code>truth_error</code>, <code>convention</code>; a difference between a page's ground truth and
+an output, shown in a fixed order under the names <code>ground truth</code> and <code>output</code>, since the verdicts name the sides'
+roles) and <code>ground-truth-check</code> (scheme <code>truth_check</code>: <code>ok</code>, <code>defect</code>; target <code>text</code>, a page's
+ground truth against its scan, for setting defective pages aside: the verdict on a page that a
+<a href="../evaluation/#truth-checks-linecaster-ground-truth-check-checks">truth check</a> found, or on any other page; a truth
+check finds pages, this task decides about them). A new task is a new entry, not new code.</p>
+<h2 id="items-and-verdicts">Items and verdicts<a class="headerlink" href="#items-and-verdicts" title="Permanent link">&para;</a></h2>
+<p><strong>Items</strong> (<code>linecaster.judgment-item/1</code>, JSON Lines) hold what is shown: <code>id</code>, <code>task</code>, <code>cluster</code> (the title: limits
+and resampling go by it), <code>page</code>, <code>images</code> (<code>page</code>, <code>crop</code>; paths relative to the items file, or URLs), <code>box</code>,
+<code>texts</code> (<code>text</code>, or <code>a</code> and <code>b</code>), <code>context</code> (<code>before</code>, <code>after</code>), and <code>meta</code>, carried but never shown in blind mode
+(the sources of the two sides belong there). An item's <code>sha256</code> is the hash of what is shown, images' bytes included.</p>
+<p><strong>Verdicts</strong> (<code>linecaster.verdict/1</code>, JSON Lines) are one annotator's answer about one item: the item and its hash,
+the task and its hash, the annotator (<code>kind</code> <code>model</code>, <code>rule</code> or <code>human</code>, the data model's annotator kinds; its name,
+preset and the preset's hash, revision, the linecaster that recorded it), the <code>value</code> (a verdict, <code>cannot_tell</code>, or
+none where a model gave no usable answer). A model's verdict adds <code>confidence</code>, <code>probabilities</code>, <code>consistent</code> and
+per order shown the answer, the value it means, the probabilities, the completion verbatim, the request's hash and
+whether it came from the cache. A person's adds <code>mode</code> (<code>blind</code>, <code>check</code>), <code>shown_order</code>, <code>note</code>, <code>created</code>,
+<code>lead_time_s</code>, <code>based_on</code> (the verdicts shown in check mode) and <code>sample</code> (the draw, set, stratum and inclusion
+probability).</p>
+<h2 id="the-judge-taggingjudgev1">The judge (<code>tagging.judge.v1</code>)<a class="headerlink" href="#the-judge-taggingjudgev1" title="Permanent link">&para;</a></h2>
+<p>A judge is a preset of the engine <code>tagging.judge.v1</code>: the model and its revision, and how it answers. Switching
+judges is naming another preset: <code>gemma-4-12b-qat-judge</code> (Gemma 4 12B, quantization-aware 4-bit) and
+<code>qwen3-vl-8b-judge</code> (Qwen3-VL 8B Instruct), two families, so that one can check the other. The model is served by an
+OpenAI-compatible server that runs already (<code>--endpoint</code>, vLLM; the preset's <code>serve</code> flags say how it was started).</p>
+<ul>
+<li><strong>The question</strong> is generated from the task and its vocabulary: what the images show, the item's texts and
+  context in the order shown, each verdict numbered with its definition, what counts and what does not, the rubric,
+  and the reply asked for as one JSON object, a short reason first (<code>reasoning: short</code>) or the answer alone
+  (<code>none</code>).</li>
+<li><strong>Constrained output</strong>: the reply is held by the server's structured outputs to a JSON Schema whose answer is an
+  enum of the verdicts' numbers.</li>
+<li><strong>Probabilities</strong>: the answer token's log-probabilities (<code>top_logprobs</code>) are read for every number and
+  renormalized over them; what the numbers missing from the top ones would hold is recorded (<code>uncovered</code>). The
+  server reports them before the constraint applies, so they are the model's own preference.</li>
+<li><strong>Decoding</strong>: temperature 0, top-p 1, no top-k, a seed, a cap, sent with every request, so the model's default
+  sampling never applies.</li>
+<li><strong>Order</strong>: under <code>both</code> each item is asked twice, A first and B first; the two values read back through the
+  mirror must agree, else the verdict is <code>cannot_tell</code> (<code>consistent: false</code>), and the probabilities are the two
+  orders' mean. A position bias then shows as inconsistency instead of hiding in the rates.</li>
+<li><strong>The cache</strong>: every answer is kept under the hash of its request (the images, the question, the decoding) and
+  the model's revision (<code>$LINECASTER_CACHE/judgments</code>); a rerun with the same inputs asks nothing. Without the cache
+  a rerun is as deterministic as the server: vLLM at temperature 0 is not batch-invariant unless started with
+  <code>VLLM_BATCH_INVARIANT=1</code>.</li>
+<li><strong>One item per request</strong>: an item's answer depends on the item only.</li>
+</ul>
+<div class="highlight"><pre><span></span><code>linecaster<span class="w"> </span>judgments<span class="w"> </span>run<span class="w"> </span>items.jsonl<span class="w"> </span>judge.jsonl<span class="w"> </span>--task<span class="w"> </span>transcription-difference<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--judge<span class="w"> </span>gemma-4-12b-qat-judge<span class="w"> </span>--endpoint<span class="w"> </span>http://127.0.0.1:8000/v1
+</code></pre></div>
+<h2 id="the-review-sample">The review sample<a class="headerlink" href="#the-review-sample" title="Permanent link">&para;</a></h2>
+<p><code>linecaster judgments sample</code> generates a <a href="../sampling/">sampling design</a> from the judge's verdicts and draws it,
+so every reviewed item has a declared inclusion probability:</p>
+<ul>
+<li><strong>strata</strong>: <code>disagree</code> (the judge and another annotator, <code>--versus</code>, gave different values), then one stratum per
+  verdict of the judge (<code>value-&lt;verdict&gt;</code>; <code>value-cannot-tell</code> holds the items whose two orders disagreed);</li>
+<li><strong>sizes</strong>: half of <code>--total</code> proportional to the strata's items, half by Neyman allocation with each stratum's
+  spread estimated from the judge's confidence (<code>sqrt(mean(c (1 - c)))</code>, 1/2 for <code>disagree</code>), each stratum at least
+  <code>--min-per-stratum</code> or all it has (a census; the floors can make the sample larger than the total);</li>
+<li><strong>sets</strong>: one per stratum, at most <code>--per-cluster</code> items of one title (raised where a stratum cannot be filled
+  otherwise), in the order of <code>sha256</code> of the seed and the item's id.</li>
+</ul>
+<p>The draw record (<code>draw.parquet</code>, <code>draw.yaml</code>, <code>design.yaml</code>) and the population it was drawn from
+(<code>population.parquet</code>) are written to <code>--out</code>. The judge is fixed before the draw: a judge changed after it was
+tuned on the reviewed items would be measured on its own training data.</p>
+<h2 id="the-review-folder-and-the-standard-exports">The review folder and the standard exports<a class="headerlink" href="#the-review-folder-and-the-standard-exports" title="Permanent link">&para;</a></h2>
+<p><code>linecaster judgments export ITEMS VERDICTS... --task T --sample DRAW --out DIR --mode blind|check</code> writes:</p>
+<ul>
+<li><strong><code>index.html</code></strong> with <code>data.js</code> and <code>images/</code>: the review tool. It opens from the disk in a browser, needs no
+  server and uploads nothing. One card per item with the task's views; the verdicts as buttons with their
+  definitions, keys <code>1</code>–<code>9</code>, <code>0</code> for <code>cannot_tell</code>; arrows to move, <code>Space</code> to the next open item, <code>n</code> a note,
+  <code>p</code> the page or the crop, <code>z</code> zoom, <code>d</code> download. The two sides are shown side by side in the order drawn for the
+  item; the verdict is read back through the mirror before it is stored.</li>
+<li><strong>Blind mode</strong> shows no other verdict, no stratum and no set (verdicts that will measure the judge must not be
+    anchored on it); items come in two parts, the priority sets first (<code>--first</code>, by default the disagreements),
+    each part in the order of the draw's keys, so no run of one stratum tells the judge's verdict. <code>--reveal</code> shows
+    the other verdicts after one's own is given.</li>
+<li><strong>Check mode</strong> shows every verdict with its confidence and reason, and filters the items where they disagree
+    (<code>f</code>). Its verdicts are triage: the estimate reads blind ones.</li>
+<li><code>--guide FILE</code> shows a text of the review's criteria beside the task's rubric (its hash is recorded in the
+    folder's data).</li>
+<li>Progress is kept in the browser; <strong>Download verdicts</strong> saves a <code>linecaster.verdict/1</code> file. <code>?reviewer=NAME</code>
+    in the address fills the reviewer's name.</li>
+<li><strong><code>web-annotation.jsonld</code></strong>: every verdict as a W3C Web Annotation in an <code>AnnotationPage</code> (motivation
+  <code>assessing</code>; the verdict a <code>TextualBody</code> with purpose <code>classifying</code>, a reason or note one with purpose
+  <code>commenting</code>; the target the item's image, its box a media fragment; <code>creator</code> the person or the software,
+  <code>generator</code> linecaster), with a small context for the item, the task, confidence, mode and order shown.</li>
+<li><strong><code>label-studio/</code></strong>: <code>config.xml</code> (the image, the two sides, the verdicts as <code>Choices</code>, a note) and <code>tasks.json</code>
+  (model verdicts as <code>predictions</code> in check mode, none in blind mode; the order shown and the hashes in the task's
+  data, so that an export reads back).</li>
+<li><strong><code>argilla/</code></strong>: <code>settings.json</code> (fields, a label question with the verdicts, a text question for the note,
+  metadata) and <code>records.jsonl</code> (one model verdict as the suggestion in check mode: Argilla keeps one per question).</li>
+</ul>
+<p><code>linecaster judgments import FILES... --out people.jsonl --items ITEMS --sample DRAW</code> reads the tool's files and
+Label Studio JSON exports as verdicts of kind <code>human</code>, checks each item's hash against the items (a verdict given on
+other content is refused), and takes each verdict's set, stratum and inclusion probability from the draw.</p>
+<h2 id="agreement">Agreement<a class="headerlink" href="#agreement" title="Permanent link">&para;</a></h2>
+<p><code>linecaster judgments agree VERDICTS... --task T --items ITEMS</code> reports, for every pair of annotators on the items
+both answered: the number of items and clusters, raw agreement, <strong>Cohen's kappa</strong>, <strong>Gwet's AC1</strong> (whose chance term
+stays meaningful where one verdict is rare and kappa is not), the confusion table and per verdict the specific
+agreement and the first annotator's precision and recall against the second; over all annotators
+<strong>Krippendorff's alpha</strong> (nominal; any number of annotators, missing verdicts allowed) and <strong>Fleiss' kappa</strong> on the
+items all answered. Intervals are percentile bootstraps over the items' clusters. These describe the items as
+judged; on a sample drawn with unequal probabilities they are the sample's, not the population's.</p>
+<h2 id="estimates">Estimates<a class="headerlink" href="#estimates" title="Permanent link">&para;</a></h2>
+<p><code>linecaster judgments estimate ITEMS VERDICTS... --task T --judge NAME --human NAME --sample DRAW</code> gives, for each
+verdict <code>v</code>, the share of all judged items people would give <code>v</code>:</p>
+<ul>
+<li><strong>judge only</strong>: the share of the judge's verdicts that are <code>v</code>; uncorrected, with no interval;</li>
+<li><strong>people only</strong>: the design-weighted share of the reviewed items' people's verdicts that are <code>v</code>, stratum by
+  stratum;</li>
+<li><strong>corrected</strong>: prediction-powered inference, PPI++ per stratum (Angelopoulos, Duchi and Zrnic 2023; stratified
+  by Fisch et al. 2024): per stratum <code>h</code>, <code>lambda_h * sum over its items of f + sum over its reviewed items of
+  w_i (Y_i - lambda_h f_i)</code>, divided by all items; <code>f</code> is 1 where the judge said <code>v</code> (or its probability of <code>v</code>,
+  <code>--score probability</code>), <code>Y</code> the share of the item's people who said <code>v</code>, <code>w</code> the design weight, <code>lambda_h</code> the
+  plug-in <code>Cov(Y, f) / ((1 + n_h / N_h) Var(f))</code> held to [0, 1]. With strata by the judge's verdict, <code>f</code> is the same
+  on a stratum's items and the corrected rate is the people-only one; the correction matters where <code>f</code> varies
+  within strata (the disagreements, or probabilities as <code>f</code>).</li>
+</ul>
+<p>Each comes with a percentile bootstrap that draws the reviewed items' clusters within strata and recomputes
+<code>lambda</code> (<code>ci</code>), and the normal interval of the design-based variance of a stratified sample (<code>ci_normal</code>). The
+report also gives the reviewed items and clusters, <code>cannot_tell</code> (an outcome, never dropped), sampled items not yet
+reviewed, the correlation of <code>Y</code> and <code>f</code> and the effective number of reviewed items. <strong>Accuracy</strong> of the judge and
+of any other annotator (<code>--also</code>) is the design-weighted share of all items where people give its verdict.</p>
+<h2 id="reproducibility">Reproducibility<a class="headerlink" href="#reproducibility" title="Permanent link">&para;</a></h2>
+<p>A verdict names the task's hash (its scheme's vocabulary included), the judge preset's hash, the item's hash and,
+per order, the request's hash: a rerun with the same judge, items and server returns the same verdicts from the
+cache. The review sample is a draw record of a sampling design, the same inputs giving the same bytes. A person's
+verdict names the task's and the item's hashes, the order shown, the mode and the time.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.sections","navigation.indexes","navigation.top","content.code.copy","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.3cb411a8.min.js"></script>
+      
+    
+  </body>
+</html>

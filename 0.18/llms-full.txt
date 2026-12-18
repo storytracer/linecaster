@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.18.1`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.18.2`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -1206,12 +1206,24 @@ one subject each and link to the page that explains it.
 | **element** | A part of a page that is scored on its own: a region's text, a table or a formula. |
 | **match group** | Elements of the ground truth and of the output that were matched to each other and are compared as wholes. |
 | **lane** | A strategy both sides of a comparison go through before they are counted (`diplomatic`, `reading`, `alnum`). |
-| **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample. Rates are reported per stratum. |
+| **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample or a sampling design. Rates are reported per stratum. |
 | **page profile** | The values computed from one page's ground truth, by dimension: whether it is blank or holds only a picture, its data tables, formulas and footnotes, its share of digits, its letters in scripts other than its language's and its long-tail characters. Computed when asked, never stored in a page record. |
 | **long-tail character** | A letter of a language's own script that is not among the language's exemplar characters in Unicode's CLDR (a historic letterform, a rare ideograph). |
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
 | **split** | A named share of a ground truth's items (`test`, `train`). Every page of an item is in the same split. |
+| **comparison of transcriptions** | Two transcriptions of one edition aligned word by word, tested for being the same edition, and their differences listed by page (`linecaster transcriptions compare`, [comparison](comparison.md)). |
+| **comparison policy** | A catalog entry that says how two transcriptions are compared: the rendering policy and layers, the comparison strategy, the alignment anchors' length, the size of a small difference, the edition test. |
+| **alignment anchor** | An n-gram of words that occurs once in each of two transcriptions; the longest chain of them increasing on both sides anchors their alignment. Not a zone's anchor. |
+| **edition test** | Whether two transcriptions are of the same edition: enough of the first's words aligned, and enough of the second's page breaks landing on the first's page starts. |
+| **small difference** | Where two aligned transcriptions differ by at most a few words a side (the policy's `small`), classified (`word_substitution`, `page_divided`, ...). |
+| **large difference** | Where two aligned transcriptions differ by more words than a small difference has: skipped or repeated lines, a moved caption, a page one side lacks. |
+| **substantive** (difference) | A small difference that changes what the text says: a word substituted, missing or extra. |
 | **export** | A ground truth and a run written as another project's benchmark files (`linecaster ground-truth export omnidocbench`). |
+| **truth check** | One declared test of a ground-truth page for a defect of the ground truth: a transcription of another page, one that covers only part of the page, one whose structure differs from the page's, markup left in the text. Its bounds on the page's signals, its action and its reason are data in a check set. A truth check only finds pages: whether a found page's ground truth is defective is a verdict, of a person or a judge, in the judgment task `ground-truth-check` (scheme `truth_check`). |
+| **check set** | A catalog entry, or a downstream project's file of the same format, that declares truth checks (`checks/<id>.yaml`). It is recorded by its hash with every finding. |
+| **signal** | One number about a ground-truth page that a truth check reads: a decision tagger's probability of yes, a count of what the ground truth records, a comparison with a reference transcription, a pattern's matches, the page's place in its item. |
+| **reference transcription** | Another transcription of the same page that a truth check compares the ground truth with, such as the OCR delivered with the page (`ocr_original`). |
+| **finding** | A page a truth check found: the check, the kind of defect, the action (`review` or `exclude`), the reason, the score and the check's hash. A finding changes nothing in the ground truth. |
 
 ## Running at scale
 
@@ -1231,6 +1243,52 @@ Explained in [pipelines](pipelines.md).
 | **working image** | The image preset `working-image`: lossless WebP at full resolution, 8-bit sRGB. |
 | **manifest** | An item's list of its pages and their files: a IIIF Presentation manifest or a METS document. |
 | **resource** | A remote file of an item or a page (a catalogue record, a manifest, OCR, an image), fetched and kept as a raw copy with a fetch record. |
+
+## Sampling designs
+
+Explained in [sampling designs](sampling.md).
+
+| Term | Meaning |
+|---|---|
+| **sampling design** | A YAML file (`linecaster.sampling-design/1`) that declares every decision of a sample drawn from a large collection, each with its `why`: the population, the order, the strata, the sample sets and their sizes, cluster limits, what a short set does, an earlier draw to contain. |
+| **draw** | One application of a sampling design to a population table, for one total. The same design and table always give the same draw. |
+| **draw record** | What a draw writes: `draw.parquet` (a row per page with its set, stratum, weighting cell and design weight), `draw.yaml` (the manifest, `linecaster.draw/1`) and the design as it was read. |
+| **sample set** | One part of a draw, taken from its frame in the design's order: a core set that pictures the collection, a targeted set of one stratum. A page is in one sample set at most. |
+| **frame** | The pages a sample set is drawn from: the population's pages of its strata that no earlier sample set took. |
+| **cluster** | The pages that share one value of the design's cluster column (a title). Cluster limits and the bootstrap of estimates go by cluster. |
+| **cluster limit** | The most pages of one cluster a sample set takes (`per_cluster`). |
+| **weighting cell** | Within a sample set, a cluster that reached the cluster limit, or the set's other pages (`rest`), or the whole set (`all`). |
+| **design weight** | A page's weighting cell's pages in the frame over its pages in the sample set: how many pages of the frame it stands for. Its inverse is the page's inclusion probability. |
+| **carried page** | A page of an earlier draw that a nested draw takes first into the same sample set. |
+| **target** (of an estimate) | The pages an estimate speaks for: the population, the population's pages of one stratum, or one sample set's frame. |
+| **page measures** | A table of a run's measures per page: for each system and page, every measure's numerator and denominator (`linecaster.page-measures/1`). |
+| **furniture-neutral** (comparison) | The ground truth's body text against the output with the page's furniture lines set aside at its ends: running heads, page numbers and the like neither cost nor count. |
+| **weighting** (of a report) | How a report weighs the pages of a rate: not at all (as drawn), by the record's design weights, or by another draw's weighting cells (post-stratification). |
+| **post-stratification** | Weighting a draw's pages by the weighting cells of another draw of the same population, so that both speak for the same pages. |
+| **variant** (of a report) | A domain: the pages where the variant's conditions hold. A page outside it adds nothing to a rate but keeps its place in its weighting cell. |
+| **paired difference** | Two systems' rates on the same pages, subtracted in each of the same resamples: a sharper test than two separate intervals. |
+| **too few** | A rate without a value, because fewer pages or clusters than the report's minimum were measured. |
+| **group** (of a report) | A largest set of systems no pair of which a paired difference separates after Holm's adjustment. |
+| **title-balanced rate** | The mean over clusters of each cluster's rate, every cluster counting once (weighting `clusters`). |
+| **page-mean rate** | The mean of the pages' rates, each page counting once (`<measure>@page`), where a rate otherwise pools. |
+
+## Judgments
+
+Explained in [judgments](judgments.md).
+
+| Term | Meaning |
+|---|---|
+| **judgment task** | A catalog entry (`judgments/<id>.yaml`, `linecaster.judgment`) that asks one question about many items: its target, its scheme, the views shown, a rubric and, for two sides, the order. |
+| **item** (of a judgment task) | One thing a judgment task asks about (`linecaster.judgment-item/1`): its images, texts, context and cluster. Not an item of a collection (a book): always "judgment item" where both could be meant. |
+| **verdict** | One annotator's answer about one judgment item (`linecaster.verdict/1`): a value of the task's scheme or `cannot_tell`, by a model, a rule or a person, with what the annotator saw. |
+| **judge** | A model that answers a judgment task, as a preset of `tagging.judge.v1`. |
+| **sides** | The two texts of a `pair` or `difference` target, A and B, shown in an order per item. |
+| **mirror** | A scheme's map from each value to the value it becomes when A and B change places. |
+| **review sample** | The judgment items people review, drawn by a sampling design generated from the judge's verdicts, each with its inclusion probability. |
+| **blind mode**, **check mode** | How the review tool shows an item: without any other verdict (blind, for estimates), or with every verdict (check, for triage). |
+| **review folder** | What `linecaster judgments export` writes: the review tool (`index.html`, no server), its data and images, and the standard exports. |
+| **agreement** | How often annotators give the same verdict, as raw agreement, Cohen's kappa, Gwet's AC1, Krippendorff's alpha and Fleiss' kappa. |
+| **corrected rate** | A verdict's rate over all judgment items from the judge's verdicts corrected by people's on the review sample (prediction-powered inference, PPI++ per stratum). |
 
 ## Vision-language models
 
@@ -1256,9 +1314,11 @@ Explained in the [catalog](catalog.md) and in [evaluation](evaluation.md).
 | **source file** | The file, record or wiki page an importer reads (`SourceFile`). |
 | **conventions** | A catalog entry that says what one public source's markup means, as rules an importer applies. |
 | **match** | Where a conventions rule points: a CSS selector, a JSONPath or a regular expression. |
-| **decision** | What a conventions rule says the matched thing is: `remove`, `text_block`, `note`, `edit`, `cell`. Also: one choice the `ParagraphBuilder` made at a row end, always written "paragraph decision". |
+| **decision** | What a conventions rule says the matched thing is: `remove`, `text_block`, `note`, `edit`, `cell`, `page_break`. Also: one choice the `ParagraphBuilder` made at a row end, always written "paragraph decision". |
 | **coverage** | What an importer's conventions handled on a page: the matches per rule and what no rule matched. |
 | **anchor** | Where a zone's text comes from in the source text: a character range. |
+| **HTML edition** | A book's text as one HTML file, made from a printed book, that keeps where each printed page began; read into one page record per printed page (`linecaster.formats.edition`). |
+| **page break** | Where a printed page begins in a text that runs on: an element of an HTML edition that a conventions rule decides is one (`page_break`), with the page's label. |
 | **line image** | An image of one line with its text, as line-level ground-truth datasets give them. |
 | **tokenizer** | How a text is cut into words for a scorer of words or a page's role words (`uax29`, `whitespace`, `characters`). A model's tokenizer is always written "the model's tokenizer". |
 
@@ -1410,7 +1470,7 @@ Reason: one spelling for everything typed, matching Python and its ecosystem.
   part of it; git keeps their history.
 
 Schemas: the catalog's kinds without a version (`preset`, `recipe`, `model`, `policy`, `conventions`,
-`normalization`, `strategy`: the release versions them), the data formats with theirs (`benchmark-2`, `evidence-3`,
+`normalization`, `strategy`, `comparison`: the release versions them), the data formats with theirs (`benchmark-2`, `evidence-3`,
 and the older evidence formats readers upgrade, `run-record-2`, `page-6`, `document-2`). Stored page records name
 their format in a `schema` field of their row (`linecaster.page/6`).
 
@@ -1528,7 +1588,7 @@ built on top of it.
 
 | Package | Holds |
 |---|---|
-| `linecaster.data` | the data model: `Item`, `Page`, `PageImage`, annotation sets (`AnnotationSet`, `Transcription`) with their annotators (`Annotator`), raw outputs (`RawOutput`) and annotations, `Text`, rendering policies (`RenderingPolicy`), the measurements vocabulary |
+| `linecaster.data` | the data model: `Item`, `Page`, `PageImage`, annotation sets (`AnnotationSet`, `Transcription`) with their annotators (`Annotator`), raw outputs (`RawOutput`) and annotations, `Text`, rendering policies (`RenderingPolicy`), the measurements vocabulary, samples: the sample rule (`linecaster.data.sample`) and sampling designs with their draws (`linecaster.data.sampling`) |
 | `linecaster.formats` | ALTO, PAGE-XML and hOCR out and in; HTML in (`HtmlConverter`, by HTML's semantics and a source's conventions); plain text in; DoclingDocuments in (the `docling` extra); the IIIF annotation page |
 | `linecaster.document` | a page's or an item's document (`Document`, its blocks and their origins), built from transcriptions (`DocumentBuilder`) and written as HTML, Markdown, text and JSON |
 | `linecaster.conventions` | conventions: their format (`linecaster.conventions`), layering, decisions, matchers (CSS selectors, JSONPath, regular expressions), coverage, and anchors into a source text by alignment |
@@ -1540,7 +1600,7 @@ built on top of it.
 | `linecaster.components` | the components, one package per step or kind ([components](../components/README.md)) |
 | `linecaster.backends` | `InProcess`, `Served`, `Chat` |
 | `linecaster.engines.chat` | one adapter per VLM family, `ADAPTERS` |
-| `linecaster.evaluation` | scoring: lanes, the scorer API (`linecaster.evaluation.api`: the slots and their comparisons) and linecaster's own scorers (`linecaster.evaluation.scorers`), elements, benchmarks, score records, evidence records, ground-truth tools |
+| `linecaster.evaluation` | scoring: lanes, the scorer API (`linecaster.evaluation.api`: the slots and their comparisons) and linecaster's own scorers (`linecaster.evaluation.scorers`), elements, benchmarks, score records, evidence records, ground-truth tools, estimates from a draw record (`linecaster.evaluation.estimates`) |
 | `linecaster.serving` | `linecaster serve` |
 | `linecaster.net` | http(s) fetching (`linecaster.net.http`), the HTTP policy, the proxy pools ([http](http.md)) |
 | `linecaster.net.broker` | the [broker](broker.md): leases, marks and worker slots in a shared folder; `linecaster broker` |
@@ -1708,7 +1768,7 @@ line-recognizer presets.
 | `linecaster convert` | page images converted to JPEG, JPEG 2000, PNG or WebP by an image preset, on NVIDIA GPUs where the machine has them (`convert.v1`) |
 | `linecaster import` | transcriptions in any format read into page records by an importer, a ground truth by default (`import_transcriptions.v1`) |
 | `linecaster score` | page records scored against a ground truth under a benchmark: in this process, or with `--on`, `--tasks` or `--workers` as a pipeline over tasks (`score.v1`) |
-| `linecaster presets list`, `catalog`, `ground-truth`, `benchmark`, `evidence`, `traces`, `broker`, `images`, `docs`, `sample write` | what the catalog, a ground truth, a run or a broker holds |
+| `linecaster presets list`, `catalog`, `ground-truth`, `benchmark`, `evidence`, `traces`, `broker`, `images`, `docs`, `sample write`, `sample draw`, `sample estimate` | what the catalog, a ground truth, a run or a broker holds |
 | `linecaster scorers list`, `show`, `run`, `check` | the catalog's scorers and scoring recipes, one scorer's entry with its hash, the reference scorers of a scorer package on a scoring's prepared comparisons (what a scoring starts in the package's environment), and how scorers behave on a ground truth ([evaluation](evaluation.md#scorers)) |
 | `linecaster ray ...` | Ray's own command line with the pipelines' packages |
 | `linecaster server start` | `linecaster serve` in the environment of the engine package its presets are in |
@@ -2489,8 +2549,9 @@ Without `--paragraphs`, `--document` composes a page as laid out: nothing is a w
 
 ## Samples
 
-A run reads a **sample** of its input with a sample rule: `--sample N` (at most N pages in all), `--sample-per-item K`
-(at most K pages of each item), `--sample-items M` (at most M items), `--sample-seed S` (default 0); any of the first
+A run reads a **sample** of its input with a sample rule (a sample drawn by a declared design, with sample sets, cluster
+limits and weights, is a [sampling design](sampling.md)'s draw): `--sample N` (at most N pages in all), `--sample-per-item K`
+(at most K pages of each item), `--sample-items M` (at most M items), `--sample-seed S` (default: linecaster's default seed, 42); any of the first
 three alone or together. The sample is chosen by the ids of the input's listing alone, before any image is read or
 fetched, and is the same whatever `--tasks`, executor or machine: an evaluation then scores every system on the same
 pages, and others can recompute them from the list of ids without linecaster.
@@ -3034,9 +3095,15 @@ in the same scheme (the layout model and the hierarchy rules); none overwrites a
 | `blank` | a property of a page, `yes` or `no`: there is no printed text on it | a decision model |
 | `has_table` | a property of a page, `yes` or `no`: it contains a table | a decision model |
 | `has_equation` | a property of a page, `yes` or `no`: it contains mathematical or chemical equations | a decision model |
+| `has_figure` | a property of a page, `yes` or `no`: it contains a figure, an illustration or a photograph | a decision model |
 | `extra` | a property of a page's transcription, `yes` or `no`: it contains text that is not printed on the page | a decision model |
 | `omission` | a property of a page's transcription, `yes` or `no`: a block of the page's printed text is missing from it | a decision model |
 | `loop` | a property of a page's transcription, `yes` or `no`: it is stuck in a loop, repeating a pattern | a decision model |
+| `difference` | which of two transcriptions matches the print where they differ by a few words: `a_error`, `b_error`, `a_faithful`, `b_faithful`, `both_wrong`, `convention`, `not_found` | a judge, people ([judgments](judgments.md)) |
+| `block_difference` | what the print has where two transcriptions differ by more than a few words: `a_omits`, `a_adds`, `b_omits`, `b_adds`, `both_wrong`, `convention`, `other_page`, `not_found` | a judge, people ([judgments](judgments.md)) |
+| `preference` | which of two outputs for a page matches it better: `a_better`, `b_better`, `equal`, `both_bad` | a judge, people ([judgments](judgments.md)) |
+| `error_attribution` | whose error a difference between a ground truth and an output is: `ocr_error`, `truth_error`, `convention` | a judge, people ([judgments](judgments.md)) |
+| `truth_check` | whether a page's ground truth transcribes that page: `ok`, `defect` | people, a rule that flags pages ([judgments](judgments.md)) |
 
 The annotator's own label is the region's `label`, not a classification; the mapping from it to a role is catalog
 data per engine (each engine's label map), applied by the annotator that made the region.
@@ -3052,8 +3119,8 @@ their answers share: a model tagger's questions are generated from them.
 **Property schemes** (`linecaster.data.PROPERTIES`: [`degraded`](../catalog/vocabularies/degraded.md),
 [`tiny`](../catalog/vocabularies/tiny.md), [`rotated`](../catalog/vocabularies/rotated.md),
 [`multi_column`](../catalog/vocabularies/multi_column.md), [`form`](../catalog/vocabularies/form.md); of a page
-[`blank`](../catalog/vocabularies/blank.md), [`has_table`](../catalog/vocabularies/has_table.md) and
-[`has_equation`](../catalog/vocabularies/has_equation.md), of a page's transcription
+[`blank`](../catalog/vocabularies/blank.md), [`has_table`](../catalog/vocabularies/has_table.md),
+[`has_equation`](../catalog/vocabularies/has_equation.md) and [`has_figure`](../catalog/vocabularies/has_figure.md), of a page's transcription
 [`extra`](../catalog/vocabularies/extra.md), [`omission`](../catalog/vocabularies/omission.md) and
 [`loop`](../catalog/vocabularies/loop.md)) say what
 content is like, as `yes` or `no` (`Transcription.classify` refuses another value); a vocabulary's `answers` name the
@@ -3908,7 +3975,7 @@ resolution, 8-bit sRGB, with the working image's size limit, colour handling and
 
 <!-- docs/reference/catalog.md -->
 
-# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, vocabularies, scorers
+# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, comparison policies, vocabularies, scorers
 
 The catalog describes every model Linecaster can run, how it runs it, the tested combinations, and the scorers a
 benchmark can name. Its entries live in one folder, `src/linecaster/catalog/data/`, shipped with
@@ -3923,6 +3990,7 @@ src/linecaster/catalog/data/
   conventions/<format>/<id>.yaml, <id>.md # one folder per format; the prose is required
   normalizations/<id>.yaml                # one rule each
   strategies/<id>.yaml                    # named lists of normalizations
+  comparisons/<id>.yaml                   # how two transcriptions of one edition are compared
   vocabularies/<scheme>.yaml              # what a classification scheme's values mean
   scorers/<id>.yaml, <id>.md              # one measure, one implementation, its settings; the prose is required
   catalog.index                           # generated: every entry's hash
@@ -3931,9 +3999,9 @@ src/linecaster/catalog/schemas/<kind>.json        # generated from the Pydantic 
 
 ## What the catalog holds
 
-The catalog and its docs are organized by eleven kinds: engines and pipelines (code, by versioned id) and
-nine kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
-vocabularies, scorers; a YAML file each). The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
+The catalog and its docs are organized by fourteen kinds: engines and pipelines (code, by versioned id) and
+twelve kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies, comparison
+policies, vocabularies, judgment tasks, scorers, check sets; a YAML file each), besides the toolchains. The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
 format, id rule, index table and prose rule), so loading, the index and the checks of prose are the same for all.
 
 | Kind | Is | Named | Lives in |
@@ -3947,8 +4015,11 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
 | normalization | one named change of a text, applied when a text is written, never stored | slug: `long-s` | `normalizations/<id>.yaml` |
 | strategy | a transcription strategy: normalizations in order, to write texts or to compare them (a lane) | slug: `latin-historic`, `alnum` | `strategies/<id>.yaml` |
+| comparison | a comparison policy: how two transcriptions of one edition are compared word by word ([comparison](comparison.md)) | slug: `editions` | `comparisons/<id>.yaml` |
 | vocabulary | what the values of one classification scheme mean: each value's definition, what counts and what does not | the scheme: `role`, `degraded` | `vocabularies/<scheme>.yaml` |
+| judgment | a judgment task: one question a judge and people answer about many items, with its scheme and rubric ([judgments](judgments.md)) | slug: `ground-truth-check` | `judgments/<id>.yaml` |
 | scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | slug: `cer`, `teds-structure` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
+| check set | [truth checks](evaluation.md#truth-checks-linecaster-ground-truth-check-checks) of a ground truth's pages: each a test on the page's signals, the kind of defect it finds and the action for a page it finds | slug, what it reads: `ocr-decision-0.8b-reference` | `checks/<id>.yaml` |
 
 Besides these: the **index** (`catalog.index`: every entry's hash) and the **run record** (`OUT/run.yaml`, and per
 page each `Annotator` of the page record: what a run resolved).
@@ -4082,7 +4153,9 @@ A policy entry is a `linecaster.data.policy.RenderingPolicy` with a `schema` and
 [data model](data-model.md#rendering) says what it decides. The catalog ships `page-layers`, the policy a component
 renders with unless it is given another (`DEFAULT_POLICY_REF`; in code without the catalog,
 `linecaster.data.DEFAULT_POLICY`), `page-layers-described`, the same with descriptions in the body, and `page-layers-footnotes-last`, the same
-with footnotes in the notes layer, which a benchmark's texts hold after the body. Components and pipelines name a policy by `id` (`--policy`);
+with footnotes in the notes layer, which a benchmark's texts hold after the body, and `running-text`, the running text of
+a page in its body with footnotes, sidenotes, tables and pictures nowhere, which the comparison policy `editions`
+compares ([comparison](comparison.md)). Components and pipelines name a policy by `id` (`--policy`);
 `linecaster.catalog.registry.rendering_policy` resolves it. A policy decides layers, never text: what a text is
 written as is its strategy's.
 
@@ -4103,7 +4176,8 @@ record.
 The catalog ships the normalizations of the strategies below and of the lanes: `nfc`, `nfkc`, `long-s`, `ligatures`,
 `r-rotunda`, `superscript-e`, `quotes`, `dashes`, `invisible`, `whitespace`, `casefold`, `lowercase`, `latex-text`,
 `markup`, `html-tags`, `letters-digits`, `letters-marks-digits`, `ascii-letters-digits`, `editors-corrections`,
-`editors-expansions`, `editors-regularizations`, `divided-words`, `unicode-marks`, `flow`, and for other writing
+`editors-expansions`, `editors-regularizations`, `divided-words`, `unicode-marks`, `flow`, for comparing two
+transcriptions `ae-oe` (æ and œ as ae and oe) and `primes` (primes as apostrophes and double quotes), and for other writing
 traditions `arabic-tatweel`, `arabic-marks`, `arabic-letters`, `persian-arabic-letters` (Persian and Urdu),
 `hebrew-points`, `greek-monotonic`, `cyrillic-prereform` (Russian), `japanese-iteration-marks` and
 `romanian-comma-below` (Romanian). For comparing international typography (Omni Parse Bench's comparison fold,
@@ -4129,6 +4203,21 @@ joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normaliza
 `reading`, `typographic`, `alnum`, `alnum-nonmark` and `ascii-alnum` for comparison, `diplomatic` the default lane
 ([evaluation](evaluation.md)).
 
+### Comparison policy (`comparisons/<id>.yaml`)
+
+| Field | Meaning |
+|---|---|
+| `id`, `description` | |
+| `rendering`, `layers` | the rendering policy (a policy entry's id) and the layers of each page compared (default `body`) |
+| `strategy` | the comparison strategy both texts go through (default `reading`) |
+| `ngram` | the alignment anchors' length in words (default 6) |
+| `small` | the most words a side a small difference has (default 3) |
+| `edition` | the edition test: `aligned` (0.8), `breaks_tested` (5), `breaks_land` (0.7), `tolerance` (2) |
+
+`Catalog.comparison(ref)` resolves it (its rendering policy and strategy must exist) with its hash, which covers
+every field but `description`. The catalog ships `editions`, whose rendering policy, `running-text`, puts footnotes,
+sidenotes, tables and pictures nowhere. [Comparison](comparison.md) says what each field does.
+
 ### Vocabulary (`vocabularies/<scheme>.yaml`)
 
 | Field | Meaning |
@@ -4149,6 +4238,23 @@ to the definition. The catalog ships the vocabularies of `role` (every content r
 each defines a scheme of the data model and that `role`, `status` and the property schemes list exactly its values
 ([data model](data-model.md#classifications)). The content roles' PAGE-XML types, region labels and default layers
 stay in code (`linecaster.data.policy.ROLES`); the role vocabulary's page shows them.
+
+### Check set (`checks/<id>.yaml`)
+
+| Field | Meaning |
+|---|---|
+| `id`, `description` | its id and file name; what the checks look for, in a sentence |
+| `tagger` | whose answers the `model.*` signals are: the tagging engine (`tagging.decision.v1`) and, optionally, the model revision its annotator must record |
+| `reference` | the transcription the `reference.*` signals compare the ground truth with (default `ocr_original`) |
+| `real_word` | a regular expression: the reference's missing words that match it in full are `reference.missing_real` |
+| `patterns` | name -> a regular expression; its matches in the ground truth's text are the signal `pattern.<name>`, in the text of the lines a rendering leaves out `removed.<name>` |
+| `checks` | the truth checks, in order, each: `id`; `finds` (`non_corresponding`, `partial`, `structure`, `markup`); `when` (signal -> bounds `min`, `above`, `max`, `below`, all of which must hold); `score` (the signal reported, default the first of `when`); `action` (`review` or `exclude`); `reason` (one sentence a reviewer reads); `why` (not functional) |
+| `provenance` | where the checks come from |
+
+The hash of a check set is that of everything but `description`, the checks' `why` and `provenance`; each check also
+has a hash of its own (the check and the settings its signals depend on), which every finding names. A check set
+outside the catalog (a downstream project's, with its own thresholds and actions) is the same file, validated and
+hashed the same way. The catalog's check sets flag for review only: what a dataset excludes is its own policy.
 
 ### Toolchain (`toolchains/<id>.yaml`)
 
@@ -4328,7 +4434,7 @@ Markdown sidecar is required, with the headings `## Source`, `## How the markup 
 | `format` | the format whose importer applies it (`html`, `xml`, `json`, `text`, ...); its folder |
 | `extends` | the parent entry, by id: the entry starts from the parent's resolved rules |
 | `description`, `source` | what it is for and what it was written against (prose, not functional) |
-| `rules` | each: `id`; `match` (`kind: tree` with a CSS selector and the conditions `text`, `style`, `inside`, `not_inside`; `kind: json` with a JSONPath, RFC 9535; `kind: text` with a regular expression); `decision` and its `params` (`linecaster.conventions.decisions`: `remove` with a reason, `invisible`, `unwrap`, `text_block` with a role, `cell`, `picture`, `text` (a picture that stands for text: its `alt`), `caption`, `note`, `edit`, `language`, `format`, `break`, `continues`, `runs_on`, `describe`); `by` (`people`, who marked it in the source, or `rule`); `before`/`after` a rule id; `why`, `decided`, `open` |
+| `rules` | each: `id`; `match` (`kind: tree` with a CSS selector and the conditions `text`, `style`, `inside`, `not_inside`; `kind: json` with a JSONPath, RFC 9535; `kind: text` with a regular expression); `decision` and its `params` (`linecaster.conventions.decisions`: `remove` with a reason, `invisible`, `unwrap`, `text_block` with a role, `cell`, `picture`, `text` (a picture that stands for text: its `alt`), `caption`, `note`, `edit`, `language`, `format`, `break`, `continues`, `runs_on`, `describe`, `page_break` (a page of the print begins here: its label from the text or `attr`, `extract` a regular expression whose group is the label; [comparison](comparison.md#html-editions-with-page-breaks))); `by` (`people`, who marked it in the source, or `rule`); `before`/`after` a rule id; `why`, `decided`, `open` |
 | `disable` | a parent's rule id → why this source does not use it |
 | `transcription` | the normalizations the source's transcription already embodies (normalization ids: `long-s` when it writes ſ as s); a child's list replaces its parent's. Importers copy it into `Source.normalized`; scoring warns where a lane does not apply one ([evaluation](evaluation.md#conventions)) |
 
@@ -4489,7 +4595,8 @@ output that holds the evidence.
   presets, revisions and sampling (never a server's address or key), the rules and each vocabulary's hash. The
   catalog ships no preset of it: which models make a panel, and in which order, is for a review of their answers to
   decide.
-- `tagging.decision.v1` (`DecisionTaggingEngine`, presets `ocr-decision-0.8b` and `ocr-decision-0.8b-check`): a
+- `tagging.decision.v1` (`DecisionTaggingEngine`, presets `ocr-decision-0.8b`, `ocr-decision-0.8b-check` and
+  `ocr-decision-0.8b-truth`): a
   decision model behind an OpenAI-compatible chat server, annotator kind `model`. A decision model chooses between
   listed options in one token: each scheme's question (the preset's `questions`, worded as the model's card words
   them) is put to it with the page image, and for a question about a transcription with the page's text, and the
@@ -4499,7 +4606,11 @@ output that holds the evidence.
   every scheme's probability of yes, the two log-probabilities and the question. `ocr-decision-0.8b` asks about
   the page before anything reads it (`blank`, `has_table`, `has_equation`), `ocr-decision-0.8b-check` about a
   transcription of it (`extra`, `omission`, `loop`). The engine is the server's client (`endpoint`, operational);
-  the run starts the server itself (vLLM serves the model as it is).
+  the run starts the server itself (vLLM serves the model as it is). With `api: systemone` it asks a decision
+  server's own route instead (flide's `/v1/systemone`): the questions about the page in one request with the page
+  alone, those about the transcription in another with its text (`states: shared`: all in one request, with the
+  text), and the probability of yes as the server calibrates it. `ocr-decision-0.8b-truth` asks a ground truth's page both kinds (`blank`, `has_table`,
+  `has_equation`, `has_figure`; `extra`, `omission`) for the truth checks.
 
 ### Scripts and dispatch
 
@@ -5049,6 +5160,148 @@ The same protocol fits other shared resources; these are examples, none of them 
 - `servers/<endpoint>`: a model server's capacity, leased by the workers that send it requests.
 - `quotas/<host>`: a host's request budget for a day, divided among workers.
 - `items/<item id>`: an item's work claimed by one worker at a time.
+
+<!-- docs/reference/comparison.md -->
+
+# Comparing two transcriptions of one edition
+
+Two transcriptions of the same printed book, made independently (a ground truth's pages and an
+[HTML edition](#html-editions-with-page-breaks) made by others from the same print), say where each went wrong: where
+they differ, at least one of them is not the print. `linecaster transcriptions compare` aligns their words, tests
+whether they are of the same edition, and lists their differences, page by page. Terms are the
+[glossary](glossary.md)'s.
+
+    linecaster transcriptions compare TRUTH book.html OUT --b-conventions example-conventions
+
+prints the verdict, the share of `TRUTH`'s words aligned, the page breaks tested and landing, and the counts of
+differences, and writes them to `OUT`. It needs the `rapidfuzz` extra.
+
+## The command
+
+    linecaster transcriptions compare A B OUT [--policy editions] [--strategy STRATEGY]
+        [--a-conventions ID] [--b-conventions ID] [--a-transcription NAME] [--b-transcription NAME]
+        [--a-item ID] [--b-item ID]
+
+| Argument | Meaning |
+|---|---|
+| `A` | the pages counted: every difference is on one of them. A folder of page records (sorted by item and sequence) or an HTML edition (a file ending `.htm` or `.html`) |
+| `B` | the other transcription, as `A`. Where each of its pages but the first begins is a page break the edition test maps onto `A` |
+| `OUT` | the folder the results go to |
+| `--policy` | the [comparison policy](#the-comparison-policy) (default `editions`) |
+| `--strategy` | a comparison strategy in place of the policy's (`reading+ae-oe+primes`) |
+| `--a-conventions`, `--b-conventions` | an HTML edition's conventions entry, which says where its pages break; required for an HTML edition |
+| `--a-transcription`, `--b-transcription` | the transcription of each page record compared (default: a page's only one, else `ground_truth`) |
+| `--a-item`, `--b-item` | only the pages of this item |
+
+The Python API is `linecaster.evaluation.comparison.compare(a, b, policy)`, on two sequences of `Page`s, and
+`write(result, out)`; `linecaster.formats.edition.read_edition(html, conventions)` reads an HTML edition into pages.
+
+## HTML editions with page breaks
+
+An **HTML edition** is a book's text as one HTML file, made from a printed book, that keeps where each printed page
+began: a **page break**, usually an element holding the page's number set in the margin. Which elements are page
+breaks is a convention of the edition's producer: a rule of its [conventions entry](catalog.md#conventions-conventionsformatidyaml)
+with the decision `page_break` (its label from the element's text, or an attribute's value; `extract`, a regular
+expression whose first group is the label, and without a match, or without a label, the element is no page break and is read as
+HTML, so that an element inside it may be one).
+
+`read_edition` reads the HTML as the HTML importer reads any page (HTML's semantics and the entry's decisions:
+notes, removed editorial text, captions), then cuts the text at the page breaks into one page record per printed
+page, in order:
+
+- the text before the first page break is a page of its own without a label (the pages a book does not number);
+- a line a page break divides becomes two lines, one on each page; a region with lines on several pages is on each
+  of them, with the lines it has there;
+- a page holds its regions with their classifications, its lines and readings, the links between its regions, its
+  descriptions, and the tables, formulas, edits and formatting of the lines it holds whole (a divided line keeps its
+  text, not the annotations of spans of it);
+- a note set between two blocks follows the block before it, on that block's page;
+- every page's annotators name the conventions with their hash; its `metadata["page_label"]` is its label.
+
+Read as one page (the HTML importer), a page break prints nothing.
+
+## What is compared
+
+Each page's text is rendered in the policy's layers under its [rendering policy](data-model.md#rendering) (the
+`body` of `running-text`: the running text, without footnotes, sidenotes, tables and pictures, which transcriptions
+move or write in markup of their own), goes through the comparison strategy (`reading` by default: markup removed,
+NFKC, quotes and dashes folded, casefolded), and is cut into words (letters, combining marks and digits of any
+script, with apostrophes inside a word). The words of all pages of a side are one sequence, each word knowing its page.
+
+## The alignment
+
+1. **Alignment anchors**: the n-grams of `ngram` words (6) that occur once in `A`, once in `B`, and in both.
+2. The longest chain of them that increases on both sides (a longest increasing subsequence) is kept; an anchor
+   that overlaps the one before is skipped.
+3. Between two anchors, the words are aligned by Levenshtein's edit operations (rapidfuzz).
+
+Pages one side lacks (front matter, pages a ground truth has not checked) become one gap instead of scattered
+matches.
+
+## Differences
+
+A difference of at most `small` words a side (3) is a **small difference** and is classified, the first class that
+fits, case-insensitively and with apostrophes ignored where words are joined:
+
+| Class | When |
+|---|---|
+| `numbers_math` | a word on either side is a number (`1834`, `3.5`) or a TeX name a formula left as a word |
+| `letters` | every word on both sides is one letter other than a, i, o |
+| `join_split` | the words joined are the same (`to day`, `today`) |
+| `page_divided` | one side's words and the word after them are the other's (a word divided at a page's end) |
+| `compound` | the words with their neighbors joined are the same on both sides |
+| `markers` | every word is one of the marks a call names (`markers=`); none by default |
+| `diacritics` | the same without combining marks |
+| `apostrophe_plural` | the same without a final s |
+| `word_missing_or_extra` | words on one side only |
+| `word_substitution` | other words |
+
+The last two are **substantive**: they change what the text says. A larger difference is a **large difference**,
+kept apart with its context (skipped or repeated lines, a moved caption, a page one side lacks). `B`'s words before
+`A`'s first word or after its last are no difference.
+
+## The edition test
+
+Each page break of `B` is mapped through the alignment onto `A`: it is tested where one of the three words after it
+is aligned, and it lands where that word of `A` is at most `tolerance` words (2) from a page start of `A` (after it,
+or before the next). Then:
+
+| Verdict | When |
+|---|---|
+| `same edition` | at least `aligned` (0.8) of `A`'s words are aligned as equal, at least `breaks_tested` (5) page breaks are tested and at least `breaks_land` (0.7) of those land |
+| `same text, no page test` | aligned as above, fewer page breaks tested |
+| `same text, other setting` | aligned as above, too few page breaks land: the same text on other pages (another printing) |
+| `other text` | fewer of `A`'s words aligned |
+
+## The comparison policy
+
+A comparison policy is a catalog entry (`comparisons/<id>.yaml`, `linecaster.comparison`): what is compared and how.
+Its hash covers every field but its description.
+
+| Field | Meaning |
+|---|---|
+| `rendering`, `layers` | the rendering policy and the layers of each page compared |
+| `strategy` | the comparison strategy both sides go through |
+| `ngram` | the alignment anchors' length in words |
+| `small` | the most words a side a small difference has |
+| `edition` | the edition test: `aligned`, `breaks_tested`, `breaks_land`, `tolerance` |
+
+The catalog ships `editions` (`running-text`, `body`, `reading`, 6, 3; 0.8, 5, 0.7, 2). Two texts that write æ and œ
+differently, or a prime for an apostrophe, differ there under `reading`: `--strategy reading+ae-oe+primes` folds
+both (the normalizations `ae-oe` and `primes`, for comparison only).
+
+## What is written
+
+| File | Holds |
+|---|---|
+| `comparison.json` | the record (`linecaster.comparison-record/1`): the policy with its content and hash, the strategy and the rendering policy with their hashes, each side's pages and sources (format, file hash, conventions with their hash), the marks named, the summary, and the linecaster that wrote it |
+| `pages.parquet` | a row per page of `A`: `page_id`, `page_label`, `position`, `words`, `equal` (words aligned as equal), `substantive` and `other` (small differences), `large` (words in large differences) |
+| `differences.parquet` | a row per small difference: its page (`page_id`, `page_label`, `position`) and where on it (`pos`, a share of its words), `cls`, `substantive`, `a` and `b` (the words, as compared), `context` (`A`'s six words before and after) |
+| `large.parquet` | a row per large difference: its page and place, `pages` (of `A` it spans), `a_words`, `b_words`, `a` and `b` (the first 80 words), `context` |
+
+The summary (in the record) holds the pages and words of each side, `aligned`, the counts of small, substantive
+and large differences, `substantive_per_1k`, `large_words`, `breaks`, `breaks_tested`, `breaks_land` and the
+`verdict`. The words are those the strategy wrote, not the texts as read.
 
 <!-- docs/reference/evaluation.md -->
 
@@ -5769,6 +6022,56 @@ In total also the pages whose texts are the same (whitespace aside: `duplicates`
 (below). The text report names at most ten pages of each problem; `--json` writes everything
 (`linecaster.truth-check/1`). A check changes nothing: what it finds is fixed in the source or its import.
 
+## Truth checks (`linecaster ground-truth check --checks`)
+
+    linecaster ground-truth check TRUTH --checks ID|FILE.yaml [--reference NAME] [--findings OUT.parquet]
+        [--signals OUT.parquet] [--transcription ground_truth] [--ids FILE]
+
+A ground truth made by people can be wrong where no scorer sees it: the transcription of a neighbouring page, a page
+whose transcription covers only part of what is printed (an article transcribed alone, text inside a picture left
+in the picture), a table or formula on one side only, a template the import did not expand. The **truth checks**
+of a **check set** ([catalog](catalog.md#check-set-checksidyaml)) find such pages
+(`linecaster.evaluation.checks`). They run in two stages:
+
+1. **The model stage** (a pipeline): the `Tagger` with a decision tagger's preset on the ground truth's
+   transcription, such as `ocr-decision-0.8b-truth` (`Tagger("ocr-decision-0.8b-truth", transcription="ground_truth",
+   options={"endpoint": ...})`), which records the decision model's classifications and, in its raw output, each
+   probability of yes. The ground truth's text is not changed: the tags are a model's annotations beside the
+   people's.
+2. **The checks** (this command, no model): each page's **signals** computed once, and every check's bounds tested
+   on them.
+
+| Signal | Is |
+|---|---|
+| `model.<scheme>` | the decision tagger's probability of yes for the scheme (the raw output of the last annotator of the set's `tagger.engine`, at its `revision` if the set names one) |
+| `truth.words`, `truth.characters` | the ground truth's text (`Transcription.text`): its words (below) and characters |
+| `truth.pictures`, `truth.tables` | picture and chart regions a rendering shows; tables with cells |
+| `truth.data_tables`, `truth.formulas`, `truth.picture_only`, `truth.blank` | as the [page profile](#the-page-profile) counts them (the last two 1 or 0) |
+| `reference.words`, `reference.shared` | the reference transcription's words; the words both share (multisets) |
+| `reference.coverage`, `reference.precision` | shared over the reference's words; shared over the ground truth's words |
+| `reference.missing`, `reference.missing_real` | the reference's words the ground truth lacks; those of them that match the set's `real_word` |
+| `pattern.<name>` | the matches of the set's pattern in the ground truth's text outside its formulas (`$LaTeX$`, whose braces are not markup) |
+| `removed.<name>` | the matches of the set's pattern in the text of the lines a rendering leaves out (what the source's conventions removed) |
+| `item.first`, `item.last`, `item.edge` | the page is the first, the last, either of its item's ground-truth pages by sequence (1 or 0) |
+
+Words are maximal runs of letters and digits (Unicode), casefolded; the ground truth's outside HTML tags and LaTeX
+commands (the markup its text writes for tables and formulas; their cells' and symbols' letters and digits stay
+words), the reference's all of them. The reference is another reading of the same
+page, the check set's `reference` (`--reference` names another): the OCR delivered with the page reads a page it
+transcribed well with most of the ground truth's words, so a block of its words missing from the ground truth is
+text the ground truth lacks, and a ground truth that shares few of its words is likely of another page. An item's
+extent is that of the pages read (all of them, also with `--ids`); `run_checks(..., item_extents=)` takes another.
+
+A page lacking a signal a check names (no tagger's answer, no reference) is not checked by it and counted as
+unchecked. A check whose bounds all hold gives a **finding**: the page and its item, the check, what it finds
+(`non_corresponding`, `partial`, `structure`, `markup`), the action (`review`: flag for a person; `exclude`: leave
+out of what is built on the ground truth), the reason, the score (the check's `score` signal) and the check's hash.
+The command prints, per check, the pages checked, unchecked and found, and the pages found by any check; with
+`--findings` it writes them, one row each (`linecaster.truth-findings/1`), with `--signals` every page's signals
+(`linecaster.truth-signals/1`), for setting thresholds. Both files' metadata name the check set, its hash, each
+check's hash and the linecaster that wrote them. A check changes nothing: a downstream project decides what its
+findings do, by the actions of its own check set.
+
 ## Benchmark definitions from the data (`linecaster benchmark init`)
 
     linecaster benchmark init TRUTH OUT.yaml (--scoring RECIPE | --scorer ID ...) [--id ID]
@@ -5819,7 +6122,7 @@ entry's settings.
 
 **The behavior on a ground truth:**
 
-    linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 0] [--json OUT]
+    linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 42] [--json OUT]
 
 scores at most `--pages` pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
 under its texts, lanes, policy and matching (`linecaster.testing.scorers.behavior`). The run is made from the ground
@@ -6148,6 +6451,515 @@ hosts:
 Direct, the same `block_on: [429, html]` makes the worker wait on a challenge page as on a 429, or stop when the
 wait would be too long.
 
+<!-- docs/reference/judgments.md -->
+
+# Judgments
+
+A **judgment task** asks the same question about many **items**: which of two transcriptions matches the print where
+they differ, whether a transcription is faithful to its page, which of two outputs is better. A **judge**, a small
+open vision-language model served locally, answers it about every item; people answer it about a **review sample**
+drawn with known inclusion probabilities; **agreement** says how often the judge and the people (and people among
+themselves) give the same verdict; the **estimate** gives the rate of each verdict over all items, the judge's
+verdicts corrected by the people's. Models and people write the same records, so every step reads both alike and
+nothing overwrites anything.
+
+Nothing in this is agentic: a judge is one request per item and order, with a question generated from the catalog,
+an answer held to the scheme's verdicts, and its probabilities kept.
+
+```text
+items.jsonl ──linecaster judgments run──▶ judge.jsonl (verdicts of kind model)
+                         │
+   linecaster judgments sample ──▶ draw record (strata by the judge's verdict, inclusion probabilities)
+                         │
+   linecaster judgments export ──▶ review folder (index.html), Web Annotation, Label Studio, Argilla
+                         │                            │
+                         │               a person reviews, downloads verdicts-….jsonl
+                         ▼                            ▼
+   linecaster judgments import ──▶ people.jsonl (verdicts of kind human, with the sample's inclusion probabilities)
+                         │
+   linecaster judgments agree / estimate ──▶ agreement; rates (judge only, people only, corrected)
+```
+
+## The judgment task (`judgments/<id>.yaml`)
+
+A catalog entry, `linecaster.judgment`, hashed like every entry (its hash covers its scheme's vocabulary):
+
+| Field | What |
+|---|---|
+| `target` | what is judged against its page: `page`, `region`, `line` (a zone), `text` (one text), `pair` (two texts side by side: A and B), `difference` (a place where two texts differ, with the words around it) |
+| `scheme` | a closed vocabulary (`vocabularies/<scheme>.yaml`) with the target among its `targets`: the verdicts, each with its definition, what counts and what does not |
+| `views` | what the judge and the people see, in order: `page`, `crop` (the target enlarged), `texts`, `context` (a difference's words around it) |
+| `rubric` | further rules, each a sentence in the scheme's terms |
+| `order` | a target with two sides: `fixed` (A first), `random` (one order per item, from `seed`), `both` (the judge is asked in both orders) |
+| `sides` | how the two sides are named where they are shown (`transcription A`, `output A`); never their sources |
+
+A scheme of two sides names its **mirror**: the value each verdict becomes when A and B change places (`a_error`
+and `b_error`). Every answer given with B shown first is read back through it, the judge's and the people's alike.
+Every judgment also takes `cannot_tell`.
+
+The catalog has three tasks: `transcription-difference` (scheme `difference`: `a_error`, `b_error`, `a_faithful`,
+`b_faithful`, `both_wrong`, `convention`, `not_found`), `transcription-block-difference` (scheme `block_difference`:
+`a_omits`, `a_adds`, `b_omits`, `b_adds`, `both_wrong`, `convention`, `other_page`, `not_found`) and
+`output-preference` (scheme `preference`: `a_better`, `b_better`, `equal`, `both_bad`) and `error-attribution`
+(scheme `error_attribution`: `ocr_error`, `truth_error`, `convention`; a difference between a page's ground truth and
+an output, shown in a fixed order under the names `ground truth` and `output`, since the verdicts name the sides'
+roles) and `ground-truth-check` (scheme `truth_check`: `ok`, `defect`; target `text`, a page's
+ground truth against its scan, for setting defective pages aside: the verdict on a page that a
+[truth check](evaluation.md#truth-checks-linecaster-ground-truth-check-checks) found, or on any other page; a truth
+check finds pages, this task decides about them). A new task is a new entry, not new code.
+
+## Items and verdicts
+
+**Items** (`linecaster.judgment-item/1`, JSON Lines) hold what is shown: `id`, `task`, `cluster` (the title: limits
+and resampling go by it), `page`, `images` (`page`, `crop`; paths relative to the items file, or URLs), `box`,
+`texts` (`text`, or `a` and `b`), `context` (`before`, `after`), and `meta`, carried but never shown in blind mode
+(the sources of the two sides belong there). An item's `sha256` is the hash of what is shown, images' bytes included.
+
+**Verdicts** (`linecaster.verdict/1`, JSON Lines) are one annotator's answer about one item: the item and its hash,
+the task and its hash, the annotator (`kind` `model`, `rule` or `human`, the data model's annotator kinds; its name,
+preset and the preset's hash, revision, the linecaster that recorded it), the `value` (a verdict, `cannot_tell`, or
+none where a model gave no usable answer). A model's verdict adds `confidence`, `probabilities`, `consistent` and
+per order shown the answer, the value it means, the probabilities, the completion verbatim, the request's hash and
+whether it came from the cache. A person's adds `mode` (`blind`, `check`), `shown_order`, `note`, `created`,
+`lead_time_s`, `based_on` (the verdicts shown in check mode) and `sample` (the draw, set, stratum and inclusion
+probability).
+
+## The judge (`tagging.judge.v1`)
+
+A judge is a preset of the engine `tagging.judge.v1`: the model and its revision, and how it answers. Switching
+judges is naming another preset: `gemma-4-12b-qat-judge` (Gemma 4 12B, quantization-aware 4-bit) and
+`qwen3-vl-8b-judge` (Qwen3-VL 8B Instruct), two families, so that one can check the other. The model is served by an
+OpenAI-compatible server that runs already (`--endpoint`, vLLM; the preset's `serve` flags say how it was started).
+
+- **The question** is generated from the task and its vocabulary: what the images show, the item's texts and
+  context in the order shown, each verdict numbered with its definition, what counts and what does not, the rubric,
+  and the reply asked for as one JSON object, a short reason first (`reasoning: short`) or the answer alone
+  (`none`).
+- **Constrained output**: the reply is held by the server's structured outputs to a JSON Schema whose answer is an
+  enum of the verdicts' numbers.
+- **Probabilities**: the answer token's log-probabilities (`top_logprobs`) are read for every number and
+  renormalized over them; what the numbers missing from the top ones would hold is recorded (`uncovered`). The
+  server reports them before the constraint applies, so they are the model's own preference.
+- **Decoding**: temperature 0, top-p 1, no top-k, a seed, a cap, sent with every request, so the model's default
+  sampling never applies.
+- **Order**: under `both` each item is asked twice, A first and B first; the two values read back through the
+  mirror must agree, else the verdict is `cannot_tell` (`consistent: false`), and the probabilities are the two
+  orders' mean. A position bias then shows as inconsistency instead of hiding in the rates.
+- **The cache**: every answer is kept under the hash of its request (the images, the question, the decoding) and
+  the model's revision (`$LINECASTER_CACHE/judgments`); a rerun with the same inputs asks nothing. Without the cache
+  a rerun is as deterministic as the server: vLLM at temperature 0 is not batch-invariant unless started with
+  `VLLM_BATCH_INVARIANT=1`.
+- **One item per request**: an item's answer depends on the item only.
+
+```sh
+linecaster judgments run items.jsonl judge.jsonl --task transcription-difference \
+  --judge gemma-4-12b-qat-judge --endpoint http://127.0.0.1:8000/v1
+```
+
+## The review sample
+
+`linecaster judgments sample` generates a [sampling design](sampling.md) from the judge's verdicts and draws it,
+so every reviewed item has a declared inclusion probability:
+
+- **strata**: `disagree` (the judge and another annotator, `--versus`, gave different values), then one stratum per
+  verdict of the judge (`value-<verdict>`; `value-cannot-tell` holds the items whose two orders disagreed);
+- **sizes**: half of `--total` proportional to the strata's items, half by Neyman allocation with each stratum's
+  spread estimated from the judge's confidence (`sqrt(mean(c (1 - c)))`, 1/2 for `disagree`), each stratum at least
+  `--min-per-stratum` or all it has (a census; the floors can make the sample larger than the total);
+- **sets**: one per stratum, at most `--per-cluster` items of one title (raised where a stratum cannot be filled
+  otherwise), in the order of `sha256` of the seed and the item's id.
+
+The draw record (`draw.parquet`, `draw.yaml`, `design.yaml`) and the population it was drawn from
+(`population.parquet`) are written to `--out`. The judge is fixed before the draw: a judge changed after it was
+tuned on the reviewed items would be measured on its own training data.
+
+## The review folder and the standard exports
+
+`linecaster judgments export ITEMS VERDICTS... --task T --sample DRAW --out DIR --mode blind|check` writes:
+
+- **`index.html`** with `data.js` and `images/`: the review tool. It opens from the disk in a browser, needs no
+  server and uploads nothing. One card per item with the task's views; the verdicts as buttons with their
+  definitions, keys `1`–`9`, `0` for `cannot_tell`; arrows to move, `Space` to the next open item, `n` a note,
+  `p` the page or the crop, `z` zoom, `d` download. The two sides are shown side by side in the order drawn for the
+  item; the verdict is read back through the mirror before it is stored.
+  - **Blind mode** shows no other verdict, no stratum and no set (verdicts that will measure the judge must not be
+    anchored on it); items come in two parts, the priority sets first (`--first`, by default the disagreements),
+    each part in the order of the draw's keys, so no run of one stratum tells the judge's verdict. `--reveal` shows
+    the other verdicts after one's own is given.
+  - **Check mode** shows every verdict with its confidence and reason, and filters the items where they disagree
+    (`f`). Its verdicts are triage: the estimate reads blind ones.
+  - `--guide FILE` shows a text of the review's criteria beside the task's rubric (its hash is recorded in the
+    folder's data).
+  - Progress is kept in the browser; **Download verdicts** saves a `linecaster.verdict/1` file. `?reviewer=NAME`
+    in the address fills the reviewer's name.
+- **`web-annotation.jsonld`**: every verdict as a W3C Web Annotation in an `AnnotationPage` (motivation
+  `assessing`; the verdict a `TextualBody` with purpose `classifying`, a reason or note one with purpose
+  `commenting`; the target the item's image, its box a media fragment; `creator` the person or the software,
+  `generator` linecaster), with a small context for the item, the task, confidence, mode and order shown.
+- **`label-studio/`**: `config.xml` (the image, the two sides, the verdicts as `Choices`, a note) and `tasks.json`
+  (model verdicts as `predictions` in check mode, none in blind mode; the order shown and the hashes in the task's
+  data, so that an export reads back).
+- **`argilla/`**: `settings.json` (fields, a label question with the verdicts, a text question for the note,
+  metadata) and `records.jsonl` (one model verdict as the suggestion in check mode: Argilla keeps one per question).
+
+`linecaster judgments import FILES... --out people.jsonl --items ITEMS --sample DRAW` reads the tool's files and
+Label Studio JSON exports as verdicts of kind `human`, checks each item's hash against the items (a verdict given on
+other content is refused), and takes each verdict's set, stratum and inclusion probability from the draw.
+
+## Agreement
+
+`linecaster judgments agree VERDICTS... --task T --items ITEMS` reports, for every pair of annotators on the items
+both answered: the number of items and clusters, raw agreement, **Cohen's kappa**, **Gwet's AC1** (whose chance term
+stays meaningful where one verdict is rare and kappa is not), the confusion table and per verdict the specific
+agreement and the first annotator's precision and recall against the second; over all annotators
+**Krippendorff's alpha** (nominal; any number of annotators, missing verdicts allowed) and **Fleiss' kappa** on the
+items all answered. Intervals are percentile bootstraps over the items' clusters. These describe the items as
+judged; on a sample drawn with unequal probabilities they are the sample's, not the population's.
+
+## Estimates
+
+`linecaster judgments estimate ITEMS VERDICTS... --task T --judge NAME --human NAME --sample DRAW` gives, for each
+verdict `v`, the share of all judged items people would give `v`:
+
+- **judge only**: the share of the judge's verdicts that are `v`; uncorrected, with no interval;
+- **people only**: the design-weighted share of the reviewed items' people's verdicts that are `v`, stratum by
+  stratum;
+- **corrected**: prediction-powered inference, PPI++ per stratum (Angelopoulos, Duchi and Zrnic 2023; stratified
+  by Fisch et al. 2024): per stratum `h`, `lambda_h * sum over its items of f + sum over its reviewed items of
+  w_i (Y_i - lambda_h f_i)`, divided by all items; `f` is 1 where the judge said `v` (or its probability of `v`,
+  `--score probability`), `Y` the share of the item's people who said `v`, `w` the design weight, `lambda_h` the
+  plug-in `Cov(Y, f) / ((1 + n_h / N_h) Var(f))` held to [0, 1]. With strata by the judge's verdict, `f` is the same
+  on a stratum's items and the corrected rate is the people-only one; the correction matters where `f` varies
+  within strata (the disagreements, or probabilities as `f`).
+
+Each comes with a percentile bootstrap that draws the reviewed items' clusters within strata and recomputes
+`lambda` (`ci`), and the normal interval of the design-based variance of a stratified sample (`ci_normal`). The
+report also gives the reviewed items and clusters, `cannot_tell` (an outcome, never dropped), sampled items not yet
+reviewed, the correlation of `Y` and `f` and the effective number of reviewed items. **Accuracy** of the judge and
+of any other annotator (`--also`) is the design-weighted share of all items where people give its verdict.
+
+## Reproducibility
+
+A verdict names the task's hash (its scheme's vocabulary included), the judge preset's hash, the item's hash and,
+per order, the request's hash: a rerun with the same judge, items and server returns the same verdicts from the
+cache. The review sample is a draw record of a sampling design, the same inputs giving the same bytes. A person's
+verdict names the task's and the item's hashes, the order shown, the mode and the time.
+
+<!-- docs/reference/sampling.md -->
+
+# Sampling designs
+
+How linecaster draws a sample from a large collection by a declared design, records what it drew, and reads a rate
+measured on the sample as a statement about a stated population. Terms are the [glossary](glossary.md)'s. The run
+option `--sample` is something else: it picks the pages one run reads ([running](running.md#samples)).
+
+    linecaster sample draw DESIGN POPULATION OUT [--total T] [--seed S]
+    linecaster sample estimate OUT VALUES --numerator COL [--denominator COL] [--by COL]
+        [--target population|stratum:<name>|set:<name> ...] [--weights design|none|strata] [--via SET]
+        [--resample clusters|pages] [--seed S] [--resamples B] [--level L] [--json]
+
+`draw` applies a sampling design (`DESIGN`, YAML) to a population table (`POPULATION`, Parquet or CSV, one row per
+page) and writes a draw record into `OUT`. `estimate` reads the record and a table of values measured on its pages
+(errors and characters per page and system, say) and prints each rate with its interval and the pages it speaks
+for. The library calls are `linecaster.data.sampling.draw_files` (and `read_design`, `draw`, `write_draw`,
+`read_draw`) and `linecaster.evaluation.estimates.estimate` (and `estimates`).
+
+## A design
+
+A **sampling design** (`linecaster.sampling-design/1`) is a YAML file that declares every decision of a sample, each
+with its `why`. A design without a `why` for a decision is refused. An example: a core set of half the total, the
+first pages in one random order with at most 160 pages of one title, and two targeted sets that share the other half.
+
+```yaml
+schema: linecaster.sampling-design/1
+id: core-and-targeted
+description: Pages of the collections at example.org, a core and two targeted sets.
+seed: 20240101
+population:
+  page: page_id               # the table's page id column (unique)
+  item: item_id               # carried into the record
+  cluster: title              # pages of one title are a cluster: limits and resampling go by it
+  where: {blank: false}
+  exclude:
+    - file: partial.parquet   # relative to the design: Parquet or CSV with the page column, or text, one id a line
+      where: {partial: true}
+      why: The ground truth covers only part of these pages.
+  keep: [characters]          # more columns carried into the record
+  why: The pages with text; blank pages are out.
+order:
+  key: "{seed}:{page}"        # the text hashed per page; also {item}, {cluster}
+  why: One fixed random order, so that a smaller sample's core is the first part of a larger one's.
+strata:
+  rules:                      # the first rule that holds is a page's stratum
+    - name: formula
+      where: {formulas: {min: 1}}
+      tag: {column: formulas, counts: formulas}
+      why: Pages with a formula.
+    - name: data table
+      where: {data_tables: {min: 1}}
+      tag: {column: data_table_cells, counts: cells of the page's data tables}
+      why: Pages with a data table.
+  otherwise: none
+  why: One stratum per page, its rarest feature.
+allocation:
+  remainder: core             # the pages rounding leaves
+  why: The total exactly.
+sets:                         # drawn in this order; a page is in one set at most
+  - name: core
+    from: all
+    size: {share: 1/2}
+    per_cluster: {limit: 160, why: No title holds more than 160 core pages.}
+    why: The headline, a picture of the collection.
+  - name: formula
+    from: [formula]
+    size: equal
+    per_cluster: {limit: {share: 1/10}, raise_to_fill: true, why: "A tenth of the set, or what fills it."}
+    when_short: take-all
+    halves: true
+    why: Reported beside the core.
+  - name: data table
+    from: [data table]
+    size: equal
+    per_cluster: {limit: {share: 1/10}, raise_to_fill: true, why: "A tenth of the set, or what fills it."}
+    when_short: take-all
+    halves: true
+    why: Reported beside the core.
+```
+
+| Field | Holds |
+|---|---|
+| `schema`, `id`, `description`, `seed` | the format, the design's name, prose, and the seed of the order (a whole number; default linecaster's default seed, 42; `draw --seed` replaces it, and the record states the seed used) |
+| `population` | `page`, `item` and `cluster` (column names), `where` (conditions a page meets to be in it), `exclude` (each `file` with `where`, or `pages` listed, with its `why`), `keep` (more columns for the record), `why` |
+| `order` | `key` (default `{seed}\t{page}`), `hash` (`sha256`), `why` |
+| `strata` | `rules` (each `name`, `where`, an optional `tag` with `column` and `counts`, `why`), `otherwise` (the stratum of a page no rule holds for; default `none`), `why` |
+| `allocation` | `total` (unless the draw is given one), `remainder` (the set that takes what rounding leaves), `why` |
+| `sets` | each `name`, `from` (`all` or strata), `size`, `per_cluster` (`limit`, `raise_to_fill`, `why`), `when_short` (`take-all`, `error` (the default) or `{give_to: <set>}`), `halves`, `why` |
+| `nest` | `record` (an earlier draw record, relative to the design), `sets` (an earlier set's name to this design's, where they differ), `why` |
+
+A condition is the strata rules' ([evaluation](evaluation.md#samples-strata-and-splits-linecasterdatasample)): `true`
+or `false`, or `{min, max}` (from `min`, inclusive, to under `max`); every condition of a rule must hold, and a value
+that is missing meets none. A share is a number or a fraction (`1/2`, `0.1`), above 0 and at most 1.
+
+The design's hash (`Design.sha256()`, in the manifest) is the `sha256` of its rules as canonical JSON, without
+`description` and the `why`s: rewording a reason keeps it, changing a rule does not.
+
+## The draw
+
+1. **Population**: the table's rows whose columns meet `population.where`, less the pages any exclusion names.
+2. **Strata**: a page's stratum is the first rule whose conditions all hold, else `strata.otherwise`.
+3. **Order**: pages are ranked by the hexadecimal `sha256` of `order.key` with the seed and the page's ids filled
+   in, lowest first; ties by the page id. A page's place depends on its ids and the seed alone: the table's row order
+   and its other pages do not move it.
+4. **Sizes** from the total T: `size` is a whole number, `{share: s}` (`floor(s * T)`) or `equal` (the pages the
+   other sets leave, shared equally among the `equal` sets, each rounded down); the pages rounding leaves go to
+   `allocation.remainder`. With a core of `{share: 1/2}`, five `equal` sets and the remainder to the core, T gives a
+   core of `floor(T / 2)` plus 0 to 4 pages and five sets of `floor((T - floor(T / 2)) / 5)`.
+5. **Sets**, in their order. A set's **frame** is the population's pages of its strata (`from`) that no earlier set
+   took. The set takes the frame's pages in order, skipping a page while its cluster has the set's **cluster
+   limit**, until it is full. The limit is a number, or `{share: s}` of the set's size (rounded down, at least 1);
+   `raise_to_fill` raises it to the lowest limit that fills the set, or, where no limit can, to the largest
+   cluster's pages, so that the whole frame is taken. A set its frame cannot fill follows `when_short`:
+   - `take-all`: the set takes every page the limit allows, and the manifest reports the shortfall;
+   - `error`: the draw stops;
+   - `{give_to: <set>}`: that set grows by the shortfall and the draw is repeated until the sizes add up again or
+     the receiving set runs short itself. A larger core can take pages of a short set, so it may take several
+     rounds; the manifest lists them (`given`).
+6. **Weighting cells and weights**: within a set with a cluster limit, every cluster that reached the limit is a
+   **weighting cell** of its own, and the set's other pages are the cell `rest`. A set without a limit, and a set
+   that took its whole frame (a census), is the one cell `all`. A page's **design weight** is its cell's pages in
+   the frame over its cell's pages in the set, and its inclusion probability the inverse. Given where the set
+   stopped, the pages of a cell are a random sample of the cell's pages in the frame: a cluster at the limit gave
+   its first pages in the order, and every other page of the frame up to the last one taken is in the set.
+7. **Tags and halves**: a page of a stratum with a `tag` carries the tag column's value and what it counts. A set
+   with `halves` is ranked by the tag, ties in the order of rule 3; its first `floor(n / 2)` pages are `less`, the
+   rest `more`. Nothing is selected by a tag.
+
+## Nesting, top-ups and pages excluded later
+
+A design with `nest` contains an earlier draw. Each page of the earlier record that is still in the population is
+**carried**: it goes first into the set of the same name (or the one `nest.sets` maps it to), counts toward its
+cluster's limit, and the set is then filled in order as rule 5 says. An earlier set's frame may reach a carried page
+before its own set does (a larger core reaching a page of a targeted set): the page is then in the earlier set, and
+the manifest counts it as `moved`. A carried page whose stratum is no longer one of its set's is not carried
+(`ineligible`). A set smaller than the earlier draw's pages of it is an error: a nested draw is at least as large in
+every set.
+
+This makes two things safe:
+
+- **A top-up**: a larger total with `nest` on the smaller draw contains it. Without `nest` a larger draw need not
+  contain a smaller one: a cluster limit that is a share of the set grows with it, and a page taken at the smaller
+  size can fall behind pages the higher limit lets in.
+- **Pages excluded after the fact**: a new version of the design adds the exclusion and nests on the earlier
+  record. The excluded pages leave; each set takes the next pages of its frame in order to fill up again; every
+  other page stays in its set.
+
+The manifest's `nest` section says what happened: the earlier draw's pages, how many were carried, excluded,
+ineligible and moved, how many carried pages are missing (always 0), and how many pages of the draw a fresh draw of
+the same design would not have taken (`out_of_order`) or would have taken instead (`displaced`). Where both are 0,
+the nested draw is the fresh draw and its weights are exact; otherwise they are those of the fresh draw's rule
+applied to the pages taken.
+
+## The draw record
+
+`OUT/draw.parquet` holds one row per page of the sample, in the order of the sets, each set's pages in the draw's
+order:
+
+| Column | Holds |
+|---|---|
+| the page column, the item column | the page's ids, under the population's names |
+| `cluster` | the page's cluster |
+| `set`, `position` | its set, and its place in the set (1-based) |
+| `stratum` | its stratum |
+| `order_key` | the hexadecimal `sha256` of its order key |
+| `carried` | whether it was carried from the earlier draw |
+| `cell`, `cell_frame`, `cell_sampled` | its weighting cell, the cell's pages in the frame and in the set |
+| `weight`, `probability` | its design weight and inclusion probability |
+| `tag`, `tag_counts`, `half` | its stratum's tag value, what the tag counts, its half |
+| the `keep` columns | as in the population |
+
+The file's metadata holds the manifest (`linecaster.draw`). `OUT/draw.yaml` is the **manifest**
+(`linecaster.draw/1`): `linecaster` (the version that drew), `design` (`id`, `sha256`, `file`), `seed`, `total`,
+`population` (`rows`, the `columns` read, their `sha256`, `not_where`, each exclusion's `source`, `sha256`, `listed`,
+`in_population` and `out`, `pages`, `clusters`, the table's file and `sha256`), `strata` (per stratum: `pages`,
+`clusters`, `sampled`), `sets` (per set: `from`, `size`, `drawn`, `frame`, `short`, `census`, `limit`,
+`limit_raised`, `clusters`, `clusters_at_limit`, `largest_cluster`, `carried`, `unrepresented` (frame pages of a
+cell with no page in the set) and its `cells`), `given`, `nest` and `record` (`file`, `pages`, `clusters`, `sha256` of
+the lines `set<TAB>page id` in the record's order). `OUT/design.yaml` is the design as it was read. The population's
+`sha256` covers the columns the design reads, one JSON array per page in page id order: the same pages and values
+give the same hash, whatever else the table holds.
+
+Nothing in a record depends on the clock or the machine: the same design and inputs give the same rows, the same
+manifest and, with the same pyarrow, the same bytes.
+
+## Estimates
+
+A rate is a ratio of sums over pages (errors over characters). `linecaster sample estimate` and
+`linecaster.evaluation.estimates.estimate` read it from the record for a **target**, with or without **design
+weights**:
+
+| Target | The pages it is about | Estimated from |
+|---|---|---|
+| `population` | every page of the population | a set drawn from all strata (`--via`; default the first) |
+| `stratum:<name>` | the population's pages of the stratum | the last set whose strata hold it (or `--via`); its pages that earlier sets took count once each |
+| `set:<name>` | the set's frame | the set |
+
+- **`--weights design`** (the default): each measured page is weighted by its weighting cell, the cell's pages in the frame
+  over its measured pages in the set. The rate speaks for the target's pages.
+- **`--weights none`**: the pages are pooled as drawn. The rate describes the sample's make-up: with a
+  cluster limit, a collection in which no cluster has more pages than the limit, not the collection itself.
+- **`--weights strata`** (targets `population` and `stratum:<name>`): each stratum is estimated by itself and the
+  strata are summed. A stratum the draw took whole (a census) counts each page once and has no sampling error. A
+  sampled stratum is drawn by the last set whose strata hold it; where that set's other strata are all censuses,
+  its pages are post-stratified by the set's weighting cells (a page stands for the stratum's pages in its cell's
+  frame, the census strata's pages left out, over the stratum's measured pages in the cell), otherwise it is
+  `stratum:<name>` with design weights. Only the sampled strata are resampled. A design with a census of each rare
+  feature and one sampled set over all strata reads this way.
+
+Each estimate carries a sentence (`speaks_for`) that names the pages it is about, the exclusions and the weights.
+Weights are taken again over the pages measured, cell by cell: a page without a value leaves the other pages of its
+cell to stand for it, and the estimate counts it as `missing`.
+
+**Intervals** are percentile bootstrap intervals (`--resamples`, default 2,000; `--level`, default 0.95), the ends
+taken as in a benchmark's rates. Within each cell of the set an estimate comes from, its clusters are drawn with
+replacement, as many as it has; a cell of one cluster (a cluster held at its limit) draws its pages instead. With
+`--resample pages`, every cell draws its pages. The two answer different questions: the draw takes pages, so
+drawing pages follows the design's own randomness; drawing clusters also counts how much titles differ, as if
+the collection's titles were themselves a sample of titles, and gives wider intervals. A
+census cell and the pages of earlier sets are not drawn: they hold no sampling error, given what was taken before.
+The weights are taken again in every resample. A cell's draws depend only on the seed, the set and the cell's name,
+so every system measured on one record gets the same resamples.
+
+## Reports
+
+`linecaster sample report RECORD SCORES... --out OUT` reads scored runs on a drawn sample (each `SYSTEM=FOLDER`, a
+folder `linecaster score` wrote) and reports every system's rates from the record
+(`linecaster.evaluation.report`). It is `sample estimate` for many systems and measures at once, with variants and
+differences between systems; it runs no pipeline.
+
+RECORD may also be a **page list**: a text file of page ids, or a table with `page_id` (and `cluster`, `item_id` and
+any columns for variants). The pages are read as a simple random sample: one set, `sample`, and one weighting cell,
+so the design-weighted rate is the plain pooled rate, and its resamples draw from the list. `--frame N` names the
+pages the list was drawn from (not known when not given, which changes no rate); `--census` says the list is every
+page of its frame, so nothing is resampled. `--fpc` (with `--frame` and `--resample pages`) applies the
+finite-population correction: every resampled value's distance from the estimate is shrunk by √(1 − n/N). A page's
+cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another column
+of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
+by): volumes of a periodical, for example, in place of its title.
+
+**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/1`): a row per system and page, and per measure
+its numerator and denominator on that page (`<measure>.numerator`, `<measure>.denominator`). The measures are the
+scorers' rates as the evidence record pools them: `<rate>_<text>_<lane>` for the scorers of texts, elements and
+tables, `<rate>` for the others, each the sum of the rate's numerator values over the page's rows of that scorer
+over the sum of its denominator values (a denominator of 1 counts the rows). A page without a scorer's rows has
+nothing measured (0 and 0). `--measures FILE` reads such a table instead of scored folders. The table's metadata
+names each measure's scorer and values, and each folder's files with their `sha256`, the benchmark and the
+linecaster that scored.
+
+**Furniture-neutral comparison** (`cer_neutral_<lane>`, `furniture_written_<lane>`, for each `--lane`, default
+`alnum`), from the scoring's `texts` export (`prepared/texts/texts.parquet`). It changes what is compared, not the
+measure: the ground truth's `body` text (its furniture layer left out by the rendering policy) against the output
+with the page's furniture set aside. The truth's furniture lines are its `full` lines that are not `body` lines.
+From the top of the output and from its bottom, at most 4 lines at each end are set aside while a line is blank or at
+least two thirds of its words (in the lane) are furniture words not yet used. The edit counts are the CER scorer's.
+A system that writes the running head and the page number and one that leaves them out are then measured alike.
+`furniture_written` is the share of the truth's furniture words found anywhere in the output. The comparison is made by the linecaster that writes the report, in its lanes, whose
+hashes the table's metadata names; the scorers' measures are the scoring's.
+
+**Rates** (`OUT/rates.parquet`, `.csv`): for each system, measure (`--measure`, default all; `<measure>@page` is the
+mean of the pages' rates, each page with a denominator once, where the measure itself pools), target (`--target`,
+default the population and every set), weighting and variant, an estimate as above, with `pages` and `clusters`
+measured (pages with a denominator), `missing`, `too_few` and `speaks_for`. A rate is **too few**, without a value,
+under `--min-pages` (30) pages or `--min-clusters` (5) clusters.
+
+| Weighting (`--weighting NAME=…`) | Each page counts |
+|---|---|
+| `none` | once: the pages pooled as drawn |
+| `design` | by its weighting cell in this record |
+| `strata` | by its stratum, each estimated by itself and summed (targets `population` and `stratum:<name>`): a stratum the draw took whole (a census) counts each page once and is not resampled; a sampled stratum whose set's other strata are all censuses is post-stratified by that set's weighting cells, each page standing for the stratum's pages in its cell's frame over its measured pages there; any other sampled stratum is `stratum:<name>` with design weights |
+| `post-expected:TABLE` | as `post:TABLE`, but a cluster has its own cell where its expected pages in the set (the set's size times its share of TABLE's pages) are at least 10 and at least one was sampled: the cells follow from the counts, not from the draw |
+| `post:TABLE` | by its cluster's known size: post-stratified by cluster to the page counts of TABLE (columns `cell`, a cluster, and `pages`); a cluster with fewer than 5 pages in the set is pooled with every other such cluster, and with the clusters of TABLE not sampled, in one cell |
+| `clusters` | not by pages: the rate is the mean over the target's clusters of each cluster's rate over its measured pages, every cluster once (title-balanced); its interval draws clusters with replacement |
+| `cells:RECORD` | by the weighting cell its cluster has in the same set of another draw of the same population table, with that cell's pages in that draw's frame (post-stratification) |
+| `cells-sampled:RECORD` | the same, with that cell's pages in that draw's set: the make-up of the other draw's set |
+
+The default is `as drawn=none` and `design=design`. `cells:` makes two draws comparable: the earlier, smaller
+draw's pages weighted to the later draw's cells speak for the same population as the later draw's.
+
+**Variants** are domains. `--variant "NAME: COND; COND"` keeps the pages where every condition holds, on the
+record's columns, a page table's (`--pages`) or a system's own flags (`--flags`, a table with a `system` column:
+checks of each system's output); `--split COLUMN` makes one variant per value. A condition is `column` (true),
+`!column` (false or missing), `column==value`, `column!=value`, or `column>=n` (also `<=`, `>`, `<`). A page outside
+the domain adds nothing but keeps its place in its cell, so the rate speaks for the target's pages in the domain.
+A findings table given to `--pages` (a page column and `check`) becomes a column `check:<id>` per check,
+`flagged` and `flagged:<action>`. `--exclude FILE` is different: the pages it lists have no value in any rate, and
+their cells' other pages stand for them.
+
+**Paired differences** (`--pairs MEASURE`; `OUT/pairs.parquet`, `.csv`): for each pair of systems (`--pairs-system`,
+default all) and, as a family of its own, each system against `--reference`, the difference of the two rates on the
+same pages in the same resamples (with a system's flags, the pages where neither is flagged), its percentile
+interval, the bootstrap p-value `min(1, 2·min((#{d ≤ 0} + 1)/(B + 1), (#{d ≥ 0} + 1)/(B + 1)))`, and Holm's
+adjustment within the family. A pair **separates** where its interval leaves out 0, after Holm where the adjusted
+p-value is under 1 − level, and is **beyond the noise** where its interval leaves out `[−noise, noise]`
+(`--noise`, the ground truth's own error rate, measured elsewhere). With B resamples no p-value is under
+1/(B + 1): Holm over k pairs needs B well above k/(1 − level).
+`--p-value normal` takes the p-values from the bootstrap standard error instead (`2Φ(−|d|/se)`), which has no such
+floor. With `--noise`, **beyond the noise after Holm** is the normal test that the difference lies beyond
+`[−noise, noise]` (`2Φ(−(|d| − noise)/se)`, 1 inside it), Holm-adjusted within the family: the margin as an
+a-priori equivalence bound.
+
+**The furniture rule's parameters** (`--furniture-lines N`, default 4; `--furniture-share F`, default `2/3`) set the
+lines set aside at each end at most and the share of a line's words that must be furniture words. They are recorded
+in the measures table's metadata; a grid of them is one measures table per setting.
+
+**Groups** (`OUT/groups.parquet`, `.csv`): for each measure, target, weighting and variant with pairs among the
+systems, every largest set of systems of which no two separate after Holm is a group, lettered from the group whose
+best system has the lowest rate. A system can be in several groups, and within a group the rates' order says nothing.
+
+`OUT/report.md` holds the tables; `OUT/report.yaml` (`linecaster.report/1`) every input by `sha256`: the record's
+files, the design's and the population's hashes, the measures table and each scored folder's files, the other
+records of the weightings, the page tables, flags and exclusions, the run manifests given (`--run SYSTEM=FILE`),
+the ground truth's revision as given (`--ground-truth`), the options, and the linecaster that wrote it.
+
 <!-- docs/components/README.md -->
 
 # Components
@@ -6403,6 +7215,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 | [`tagging.chat.v1`](engines/tagging.chat.v1.md) | tagging | `linecaster` |
 | [`tagging.decision.v1`](engines/tagging.decision.v1.md) | tagging | `linecaster` |
 | [`tagging.geometry.v1`](engines/tagging.geometry.v1.md) | tagging | `linecaster` |
+| [`tagging.judge.v1`](engines/tagging.judge.v1.md) | tagging | `linecaster` |
 | [`tesseract.recognition.page.v1`](engines/tesseract.recognition.page.v1.md) | recognition | `linecaster-tesseract` |
 | [`tesseract.recognition.v1`](engines/tesseract.recognition.v1.md) | recognition | `linecaster-tesseract` |
 
@@ -6515,9 +7328,12 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 
 | Preset | Engine | License |
 |---|---|---|
+| [`gemma-4-12b-qat-judge`](presets/tagging/gemma-4-12b-qat-judge.md) | `tagging.judge.v1` | Apache-2.0 |
 | [`geometry-tags`](presets/tagging/geometry-tags.md) | `tagging.geometry.v1` | - |
 | [`ocr-decision-0.8b`](presets/tagging/ocr-decision-0.8b.md) | `tagging.decision.v1` | Apache-2.0 |
 | [`ocr-decision-0.8b-check`](presets/tagging/ocr-decision-0.8b-check.md) | `tagging.decision.v1` | Apache-2.0 |
+| [`ocr-decision-0.8b-truth`](presets/tagging/ocr-decision-0.8b-truth.md) | `tagging.decision.v1` | Apache-2.0 |
+| [`qwen3-vl-8b-judge`](presets/tagging/qwen3-vl-8b-judge.md) | `tagging.judge.v1` | Apache-2.0 |
 
 ### 🤖 Vision-language models, whole pages
 
@@ -6564,7 +7380,9 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 
 | Conventions | Format | Extends |
 |---|---|---|
+| [`distributed-proofreaders`](conventions/distributed-proofreaders.md) | `html` | `gutenberg` |
 | [`enwikisource`](conventions/enwikisource.md) | `html` | `mediawiki` |
+| [`gutenberg`](conventions/gutenberg.md) | `html` | - |
 | [`mediawiki`](conventions/mediawiki.md) | `html` | - |
 
 ## 🗂️ Rendering policies
@@ -6574,6 +7392,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 | [`page-layers`](policies/page-layers.md) | Every content role in its default layer: body, furniture for running heads, running feet, page numbers, catchwords and signature marks, nowhere for separators and noise |
 | [`page-layers-described`](policies/page-layers-described.md) | page-layers, with what an annotator wrote about a figure (a description, alt text) in the body, after its region: for scoring outputs that describe pictures against a ground truth that does, and for documents that read them |
 | [`page-layers-footnotes-last`](policies/page-layers-footnotes-last.md) | page-layers, with footnotes and their continuations in the notes layer: a benchmark's texts and elements then hold them after the body's last line, where a page prints them, wherever the reading order has them |
+| [`running-text`](policies/running-text.md) | The running text of a page in its body, for comparing two transcriptions of one edition: footnotes, sidenotes, tables, pictures and what is suppressed, duplicate or removed nowhere, so that what transcriptions move (notes to a chapter's end, a sidenote into its paragraph) or write in markup of their own (tables) is not compared with the text |
 
 ## ✍️ Strategies
 
@@ -6581,13 +7400,21 @@ Texts are written `literal` (the readings as given) or by a strategy of normaliz
 
 | Strategy | For | Normalizations |
 |---|---|---|
-| [`alnum`](strategies/alnum.md) | comparison | `latex-text`, `markup`, `html-entities`, `nfkc`, `invisible`, `casefold`, `nfkc`, `letters-marks-digits`, `whitespace` |
+| [`alnum`](strategies/alnum.md) | comparison | `markup-tags`, `latex-text`, `markup`, `html-entities`, `nfkc`, `invisible`, `casefold`, `nfkc`, `letters-marks-digits`, `whitespace` |
 | [`alnum-nonmark`](strategies/alnum-nonmark.md) | comparison | `nfc`, `casefold`, `letters-digits`, `whitespace` |
 | [`ascii-alnum`](strategies/ascii-alnum.md) | comparison | `html-tags`, `html-entities`, `lowercase`, `ascii-letters-digits`, `whitespace` |
 | [`diplomatic`](strategies/diplomatic.md) | comparison | `nfc`, `whitespace` |
 | [`latin-historic`](strategies/latin-historic.md) | output | `nfc`, `superscript-e`, `long-s`, `ligatures`, `r-rotunda`, `nfc` |
 | [`reading`](strategies/reading.md) | comparison | `latex-text`, `markup`, `html-entities`, `nfkc`, `invisible`, `quotes`, `dashes`, `casefold`, `whitespace` |
 | [`typographic`](strategies/typographic.md) | comparison | `latex-text`, `superscript-digits`, `markup`, `html-entities`, `nfkc`, `invisible`, `checkboxes`, `footnote-markers`, `bullets`, `leaders`, `quotes`, `dashes`, `typography`, `cjk-punctuation`, `casefold`, `whitespace` |
+
+## ⚖️ Comparison policies
+
+How two transcriptions of one edition are compared word by word (`linecaster transcriptions compare`).
+
+| Policy | Strategy | Rendering policy |
+|---|---|---|
+| [`editions`](comparisons/editions.md) | `reading` | `running-text` |
 
 ## 🎯 Scorers
 
@@ -6629,24 +7456,51 @@ What the values of a classification scheme mean; the taggers' questions are gene
 | Scheme | Values | Classifies |
 |---|---|---|
 | [`blank`](vocabularies/blank.md) | `yes`, `no` | page |
+| [`block_difference`](vocabularies/block_difference.md) | `a_omits`, `a_adds`, `b_omits`, `b_adds`, `both_wrong`, `convention`, `other_page`, `not_found` | difference |
 | [`degraded`](vocabularies/degraded.md) | `yes`, `no` | line, region, page |
+| [`difference`](vocabularies/difference.md) | `a_error`, `b_error`, `a_faithful`, `b_faithful`, `both_wrong`, `convention`, `not_found` | difference |
+| [`error_attribution`](vocabularies/error_attribution.md) | `ocr_error`, `truth_error`, `convention` | difference |
 | [`extra`](vocabularies/extra.md) | `yes`, `no` | page |
 | [`form`](vocabularies/form.md) | `yes`, `no` | line, region |
 | [`has_equation`](vocabularies/has_equation.md) | `yes`, `no` | page |
+| [`has_figure`](vocabularies/has_figure.md) | `yes`, `no` | page |
 | [`has_table`](vocabularies/has_table.md) | `yes`, `no` | page |
 | [`loop`](vocabularies/loop.md) | `yes`, `no` | page |
 | [`multi_column`](vocabularies/multi_column.md) | `yes`, `no` | region |
 | [`omission`](vocabularies/omission.md) | `yes`, `no` | page |
+| [`preference`](vocabularies/preference.md) | `a_better`, `b_better`, `equal`, `both_bad` | pair |
 | [`production`](vocabularies/production.md) | `printed`, `typewritten`, `handwritten`, `stamped`, `born_digital` | word, line, region, page |
 | [`role`](vocabularies/role.md) | `paragraph`, `heading`, `title`, `caption`, `list_item`, `list_label`, `toc_entry`, `footnote`, `footnote_continued`, `endnote`, `marginalia`, `drop_capital`, `credit`, `floating`, `reference`, `code`, `table`, `formula`, `chemistry`, `music`, `picture`, `chart`, `map`, `advert`, `form`, `key_value`, `header`, `footer`, `page_number`, `catch_word`, `signature_mark`, `separator`, `noise`, `other` | line, region |
 | [`rotated`](vocabularies/rotated.md) | `yes`, `no` | line, region, page |
 | [`status`](vocabularies/status.md) | `illegible`, `gap`, `suppressed`, `duplicate`, `removed` | span, word, line, region |
 | [`tiny`](vocabularies/tiny.md) | `yes`, `no` | line, region |
+| [`truth_check`](vocabularies/truth_check.md) | `ok`, `defect` | text |
+
+## ⚖️ Judgment tasks
+
+Questions a judge and people answer about many items ([judgments](../reference/judgments.md)).
+
+| Task | Target | Scheme |
+|---|---|---|
+| [`error-attribution`](judgments/error-attribution.md) | difference | `error_attribution` |
+| [`ground-truth-check`](judgments/ground-truth-check.md) | text | `truth_check` |
+| [`output-preference`](judgments/output-preference.md) | pair | `preference` |
+| [`transcription-block-difference`](judgments/transcription-block-difference.md) | difference | `block_difference` |
+| [`transcription-difference`](judgments/transcription-difference.md) | difference | `difference` |
+
+## 🔎 Check sets
+
+Truth checks of a ground truth's pages (`linecaster ground-truth check --checks ID`).
+
+| Check set | Checks | Finds |
+|---|---|---|
+| [`ocr-decision-0.8b-reference`](checks/ocr-decision-0.8b-reference.md) | 20 | markup, non corresponding, partial, structure |
 
 ## 🔤 Normalizations
 
 | Normalization | For | Languages |
 |---|---|---|
+| [`ae-oe`](normalizations/ae-oe.md) | comparison | - |
 | [`arabic-letters`](normalizations/arabic-letters.md) | comparison | - |
 | [`arabic-marks`](normalizations/arabic-marks.md) | comparison | - |
 | [`arabic-tatweel`](normalizations/arabic-tatweel.md) | output, comparison | - |
@@ -6678,9 +7532,11 @@ What the values of a classification scheme mean; the taggers' questions are gene
 | [`long-s`](normalizations/long-s.md) | output, comparison | - |
 | [`lowercase`](normalizations/lowercase.md) | comparison | - |
 | [`markup`](normalizations/markup.md) | comparison | - |
+| [`markup-tags`](normalizations/markup-tags.md) | comparison | - |
 | [`nfc`](normalizations/nfc.md) | output, comparison | - |
 | [`nfkc`](normalizations/nfkc.md) | output, comparison | - |
 | [`persian-arabic-letters`](normalizations/persian-arabic-letters.md) | output, comparison | fa, ur |
+| [`primes`](normalizations/primes.md) | comparison | - |
 | [`quotes`](normalizations/quotes.md) | output, comparison | - |
 | [`r-rotunda`](normalizations/r-rotunda.md) | output, comparison | - |
 | [`romanian-comma-below`](normalizations/romanian-comma-below.md) | output, comparison | ro |
@@ -6700,6 +7556,7 @@ What the values of a classification scheme mean; the taggers' questions are gene
 | [`dots-mocr`](models/dots-mocr.md) | dots.mocr | MIT |
 | [`dots-ocr`](models/dots-ocr.md) | dots.ocr | MIT |
 | [`falcon-ocr`](models/falcon-ocr.md) | Falcon OCR | Apache-2.0 |
+| [`gemma-4-12b-it-qat-w4a16`](models/gemma-4-12b-it-qat-w4a16.md) |  | Apache-2.0 |
 | [`glm-ocr`](models/glm-ocr.md) | GLM-OCR | MIT |
 | [`granite-docling-v2-2b`](models/granite-docling-v2-2b.md) | Granite Docling V2 2B | Apache-2.0 |
 | [`indra-ocr`](models/indra-ocr.md) | Indra OCR | AI Pubs Open RAIL-M License (Modified) |
@@ -6736,6 +7593,7 @@ What the values of a classification scheme mean; the taggers' questions are gene
 | [`pp-ocrv6-tiny-det-onnx`](models/pp-ocrv6-tiny-det-onnx.md) | PP-OCRv6_tiny_det | Apache-2.0 |
 | [`pp-ocrv6-tiny-rec-onnx`](models/pp-ocrv6-tiny-rec-onnx.md) | PP-OCRv6_tiny_rec | Apache-2.0 |
 | [`qianfan-ocr`](models/qianfan-ocr.md) | Qianfan-OCR | Apache-2.0 |
+| [`qwen3-vl-8b-instruct`](models/qwen3-vl-8b-instruct.md) |  | Apache-2.0 |
 | [`qwen3.5-9b`](models/qwen3.5-9b.md) | Qwen3.5-9B | Apache-2.0 |
 | [`rt-detr-l-wired-table-cell-det-onnx`](models/rt-detr-l-wired-table-cell-det-onnx.md) | RT-DETR-L_wired_table_cell_det | Apache-2.0 |
 | [`rt-detr-l-wireless-table-cell-det-onnx`](models/rt-detr-l-wireless-table-cell-det-onnx.md) | RT-DETR-L_wireless_table_cell_det | Apache-2.0 |
