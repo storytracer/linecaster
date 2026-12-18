@@ -171,6 +171,24 @@ Explained in [sampling designs](sampling.md).
 | **carried page** | A page of an earlier draw that a nested draw takes first into the same sample set. |
 | **target** (of an estimate) | The pages an estimate speaks for: the population, the population's pages of one stratum, or one sample set's frame. |
 
+## Judgments
+
+Explained in [judgments](judgments.md).
+
+| Term | Meaning |
+|---|---|
+| **judgment task** | A catalog entry (`judgments/<id>.yaml`, `linecaster.judgment`) that asks one question about many items: its target, its scheme, the views shown, a rubric and, for two sides, the order. |
+| **item** (of a judgment task) | One thing a judgment task asks about (`linecaster.judgment-item/1`): its images, texts, context and cluster. Not an item of a collection (a book): always "judgment item" where both could be meant. |
+| **verdict** | One annotator's answer about one judgment item (`linecaster.verdict/1`): a value of the task's scheme or `cannot_tell`, by a model, a rule or a person, with what the annotator saw. |
+| **judge** | A model that answers a judgment task, as a preset of `tagging.judge.v1`. |
+| **sides** | The two texts of a `pair` or `difference` target, A and B, shown in an order per item. |
+| **mirror** | A scheme's map from each value to the value it becomes when A and B change places. |
+| **review sample** | The judgment items people review, drawn by a sampling design generated from the judge's verdicts, each with its inclusion probability. |
+| **blind mode**, **check mode** | How the review tool shows an item: without any other verdict (blind, for estimates), or with every verdict (check, for triage). |
+| **review folder** | What `linecaster judgments export` writes: the review tool (`index.html`, no server), its data and images, and the standard exports. |
+| **agreement** | How often annotators give the same verdict, as raw agreement, Cohen's kappa, Gwet's AC1, Krippendorff's alpha and Fleiss' kappa. |
+| **corrected rate** | A verdict's rate over all judgment items from the judge's verdicts corrected by people's on the review sample (prediction-powered inference, PPI++ per stratum). |
+
 ## Vision-language models
 
 Explained in the [catalog](catalog.md#engines).

@@ -23,6 +23,24 @@ the tags; the first is `v0.1.0`.
   over clusters (or pages, `--resample pages`) within weighting cells (the same resamples for every system), and a sentence saying which pages
   the number speaks for.
 - `linecaster.errors.SamplingError`.
+- Judgments ([judgments](docs/reference/judgments.md)): judgment tasks as catalog entries (`judgments/<id>.yaml`,
+  `linecaster.judgment`: target `page`, `region`, `line`, `text`, `pair` or `difference`, a scheme, views, a rubric,
+  an order for two sides), answered by a judge and by people in one format. New vocabularies `difference`,
+  `block_difference` and `preference`, and tasks `transcription-difference`, `transcription-block-difference` and
+  `output-preference`. Vocabularies take the targets `text`, `pair` and `difference` and a `mirror` (the value each
+  becomes when A and B change places).
+- The judge engine `tagging.judge.v1` and its presets `gemma-4-12b-qat-judge` and `qwen3-vl-8b-judge` (models
+  `gemma-4-12b-it-qat-w4a16` and `qwen3-vl-8b-instruct` pinned): a question generated from the task and its
+  vocabulary, the reply held to the scheme by structured outputs, the answer's probabilities renormalized over the
+  verdicts, every sampling parameter sent (temperature 0, a seed), both orders asked for two sides (inconsistent
+  orders are `cannot_tell`), answers cached under the request's hash.
+- `linecaster judgments run|sample|export|import|agree|estimate`: verdicts of models and people
+  (`linecaster.verdict/1`) on items (`linecaster.judgment-item/1`); a review sample by a generated sampling design
+  (strata by the judge's verdict, disagreements first, inclusion probabilities); the review folder (a static review
+  tool with blind and check modes, sides in a seeded order, a disagreement filter, a verdict file to download),
+  W3C Web Annotation, Label Studio and Argilla exports, and imports of the tool's files and Label Studio exports;
+  agreement (raw, Cohen's kappa, Gwet's AC1, Krippendorff's alpha, Fleiss' kappa, confusion tables, cluster
+  bootstrap); rates people-only and corrected (stratified PPI++), with intervals.
 
 ## 0.18.1 (2026-12-17)
 
