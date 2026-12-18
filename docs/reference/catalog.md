@@ -610,8 +610,8 @@ output that holds the evidence.
   transcription of it (`extra`, `omission`, `loop`). The engine is the server's client (`endpoint`, operational);
   the run starts the server itself (vLLM serves the model as it is). With `api: systemone` it asks a decision
   server's own route instead (flide's `/v1/systemone`): the questions about the page in one request with the page
-  alone, those about the transcription in another with its text, and the probability of yes as the server
-  calibrates it. `ocr-decision-0.8b-truth` asks a ground truth's page both kinds (`blank`, `has_table`,
+  alone, those about the transcription in another with its text (`states: shared`: all in one request, with the
+  text), and the probability of yes as the server calibrates it. `ocr-decision-0.8b-truth` asks a ground truth's page both kinds (`blank`, `has_table`,
   `has_equation`, `has_figure`; `extra`, `omission`) for the truth checks.
 
 ### Scripts and dispatch

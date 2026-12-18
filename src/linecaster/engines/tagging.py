@@ -1024,6 +1024,11 @@ class DecisionTaggingEngine(RuleEngine):
                                 "token, its log-probabilities); systemone, a decision server's own route (flide's "
                                 "/v1/systemone: the page's questions in one request, the probability of yes "
                                 "calibrated by the server)")
+        states: Literal["apart", "shared"] = Field(
+            "apart", description="api systemone: apart, the questions about the page asked of the page alone and those "
+                                 "about the transcription with its text (two requests); shared, all in one request "
+                                 "with the text in the state (the page encoded once: faster, but what the page holds "
+                                 "is then asked with its transcription in view)")
         max_side: int = Field(1024, ge=64, description="the page image's longer side at most, in pixels (the "
                                                        "model's training and evaluation resolution)")
         jpeg_quality: int = Field(90, ge=1, le=100, description="the quality of the JPEG the page is sent as")
@@ -1146,7 +1151,7 @@ class DecisionTaggingEngine(RuleEngine):
         """The request for one state of the page (``api: systemone``): the page, with its text where the questions
         are about a transcription, and the state's yes/no questions."""
         state = {"page": "<image:1>"}
-        if any(o.questions[s].text for s in schemes):
+        if any(o.questions[s].text for s in schemes) or (o.states == "shared" and text):
             state["ocr_transcription"] = text[:o.text_limit]
         return {"state": state, "media": [{"type": "image", "data": url}],
                 "questions": {s: {"type": "noul", "instructions": o.questions[s].ask} for s in schemes}}
@@ -1155,8 +1160,9 @@ class DecisionTaggingEngine(RuleEngine):
         """Per scheme, the response and the probability of yes, asked by state (``api: systemone``): the questions
         about the page in one request, those about its transcription in another."""
         out: dict[str, tuple[dict, tuple[float | None, dict]]] = {}
-        for about_text in (False, True):
-            schemes = [s for s in o.schemes if o.questions[s].text == about_text]
+        groups = ([list(o.schemes)] if o.states == "shared" else
+                  [[s for s in o.schemes if o.questions[s].text == about_text] for about_text in (False, True)])
+        for schemes in groups:
             if not schemes:
                 continue
             response = post_chat(self.engine_id, o.endpoint, o.api_key_env,
@@ -1182,6 +1188,8 @@ class DecisionTaggingEngine(RuleEngine):
         if o.api == "systemone":                                 # the server calibrates; no log-probabilities
             for key in ("temperature", "top_logprobs"):
                 settings.pop(key, None)
+        else:
+            settings.pop("states", None)
         a = t.add_annotator(Annotator(kind="model", step=self.step, name=name, engine=self.engine_id,
                                       revision=revision, settings=settings))
         url = self._image(image, o)

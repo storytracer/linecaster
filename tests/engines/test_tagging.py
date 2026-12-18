@@ -473,3 +473,18 @@ def test_a_decision_server_s_own_route_is_asked_by_state_and_its_probability_rec
     evidence = json.loads(out.outputs[-1].content)
     assert evidence["blank"]["yes"] == pytest.approx(0.17) and evidence["extra"] == {
         "question": options["questions"]["extra"]["ask"], "yes": 0.84}
+
+
+def test_shared_states_ask_every_question_in_one_request_with_the_text():
+    from linecaster.catalog.registry import engine_spec
+    from linecaster.engines import DecisionTaggingEngine
+
+    image, t = _sample()
+    options = {**engine_spec("ocr-decision-0.8b-truth")[1], "states": "shared"}
+    with fake_chat_server(lambda body: {"answers": {k: {"noul": 0.2} for k in body["questions"]}},
+                          routes=("/v1/systemone",)) as server:
+        out = DecisionTaggingEngine(**options, endpoint=server.url)(image, t)
+        bodies = list(server.requests)
+    assert len(bodies) == 1 and set(bodies[0]["questions"]) == set(options["schemes"])
+    assert bodies[0]["state"]["ocr_transcription"] == t.text[:options["text_limit"]]
+    assert out.annotators[-1].settings["states"] == "shared"

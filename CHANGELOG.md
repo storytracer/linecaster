@@ -16,13 +16,15 @@ the tags; the first is `v0.1.0`.
   `structure`, `markup`) and an action (`review` or `exclude`). Findings and signals are written as
   `linecaster.truth-findings/1` and `linecaster.truth-signals/1`, naming the check set and each check by hash.
 - A new kind of catalog entry, the check set (`checks/<id>.yaml`, `linecaster.check-set`), and the check set
-  `ocr-decision-0.8b-reference` (sixteen checks, all for review).
+  `ocr-decision-0.8b-reference` (nineteen checks, all for review).
 - Preset `ocr-decision-0.8b-truth`: ocr-decision-0.8b's questions about a ground truth's page (`blank`, `has_table`,
   `has_equation`, `has_figure`; `extra`, `omission` with the transcription), asked of flide.
 - Property scheme `has_figure` (a page holds a figure, an illustration or a photograph), with its vocabulary.
 - `tagging.decision.v1` takes `api: systemone`: a decision server's own route (flide's `/v1/systemone`), the
   questions about the page in one request and those about the transcription in another, with the probability the
-  server calibrates. `chat` (an OpenAI-compatible server) stays the default; existing presets are unchanged.
+  server calibrates; with `states: shared`, all of a page's questions in one request with the transcription in the
+  state (faster; what the page holds is then asked with its transcription in view). `chat` (an OpenAI-compatible
+  server) stays the default; existing presets are unchanged.
 - `linecaster.testing.chat.fake_chat_server(routes=...)`: the POST routes the fake server answers.
 
 ## 0.18.1 (2026-12-17)

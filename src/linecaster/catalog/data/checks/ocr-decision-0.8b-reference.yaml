@@ -15,6 +15,8 @@ patterns:
   wiki_link: '\[\[|\]\]'
   external_link: '\[https?://'
   html_tag: '</?(?:ref|span|div|small|big|center|br|sup|sub|font|section|noinclude|includeonly)\b[^>]*>'
+  wiki_table: '(?m)\{\||\|\}|^\|-(?!-)'
+  error_message: '(?i)\b(?:lua (?:execution )?error|script error|expression error|template loop detected)'
 checks:
 - id: extra
   finds: non_corresponding
@@ -68,6 +70,16 @@ checks:
     are not in it, such as text inside a picture.
   why: Real words only (three letters or more, letters only, with a vowel), so that noise the OCR reads from an
     engraving does not count.
+- id: reference-page-not-transcribed
+  finds: partial
+  when:
+    truth.words: {below: 5}
+    reference.missing_real: {min: 50}
+  score: reference.missing_real
+  action: review
+  reason: The transcription is a word or two, but the page's OCR reads a page of text.
+  why: Fifty real words are a page of text, not the lettering of a picture; text-in-picture finds these pages too,
+    under a reason that does not fit them.
 - id: reference-edge
   finds: partial
   when:
@@ -146,6 +158,18 @@ checks:
     pattern.external_link: {min: 1}
   action: review
   reason: The text holds an external link in wiki markup.
+- id: wiki-table-left
+  finds: markup
+  when:
+    pattern.wiki_table: {min: 1}
+  action: review
+  reason: The text holds the markup of a wiki table (its start, end or row marks).
+- id: error-message
+  finds: markup
+  when:
+    pattern.error_message: {min: 1}
+  action: review
+  reason: The text holds an error message of the wiki's software instead of the page's text.
 - id: html-left
   finds: markup
   when:
