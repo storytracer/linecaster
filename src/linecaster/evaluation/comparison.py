@@ -37,12 +37,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import regex
+
 from linecaster.data.page import Page
 from linecaster.data.transcription import Transcription
 
 SCHEMA = "linecaster.comparison-record/1"
-#: a word: letters and digits of any script, with apostrophes inside it
-WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
+#: a word: letters, combining marks and digits of any script, with apostrophes inside it (marks count: casefolding
+#: writes some precomposed letters as a letter and its marks, ὔ as ὔ)
+WORD = regex.compile(r"[\p{L}\p{M}\p{N}]+(?:'[\p{L}\p{M}\p{N}]+)*")
 #: the classes of a small difference, in the order they are tried
 CLASSES = ("numbers_math", "letters", "join_split", "page_divided", "compound", "markers", "diacritics",
            "apostrophe_plural", "word_missing_or_extra", "word_substitution")

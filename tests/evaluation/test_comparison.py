@@ -42,6 +42,9 @@ def split(ws: list[str], sizes: list[int]) -> list[list[str]]:
 
 def test_words_and_anchors():
     assert words("It's a dog's life—don't stop. 1,234!") == ["It's", "a", "dog's", "life", "don't", "stop", "1", "234"]
+    # combining marks belong to their word: casefolding writes some precomposed letters with them
+    assert words("ὔστερα".casefold()) == ["ὔστερα".casefold()]
+    assert words("nai\u0308ve") == ["nai\u0308ve"]
     a = "a b c d e f g h".split()
     b = "x a b c d e f g h".split()
     assert alignment_anchors(a, b, 3) == [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]

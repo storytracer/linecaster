@@ -59,8 +59,8 @@ Read as one page (the HTML importer), a page break prints nothing.
 Each page's text is rendered in the policy's layers under its [rendering policy](data-model.md#rendering) (the
 `body` of `running-text`: the running text, without footnotes, sidenotes, tables and pictures, which transcriptions
 move or write in markup of their own), goes through the comparison strategy (`reading` by default: markup removed,
-NFKC, quotes and dashes folded, casefolded), and is cut into words (letters and digits of any script, with
-apostrophes inside a word). The words of all pages of a side are one sequence, each word knowing its page.
+NFKC, quotes and dashes folded, casefolded), and is cut into words (letters, combining marks and digits of any
+script, with apostrophes inside a word). The words of all pages of a side are one sequence, each word knowing its page.
 
 ## The alignment
 
