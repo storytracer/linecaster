@@ -1,0 +1,510 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Allocation": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the total, unless the draw is given one",
+          "title": "Total"
+        },
+        "remainder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the set that takes the pages rounding leaves",
+          "title": "Remainder"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "why"
+      ],
+      "title": "Allocation",
+      "type": "object"
+    },
+    "Exclusion": {
+      "additionalProperties": false,
+      "description": "Pages that leave the population: listed (``pages``) or in a file (``file``, relative to the design: Parquet\nor CSV with the population's page column, rows meeting ``where``; or text, one page id per line).",
+      "properties": {
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pages"
+        },
+        "where": {
+          "additionalProperties": true,
+          "description": "conditions on the file's columns",
+          "title": "Where",
+          "type": "object"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "why"
+      ],
+      "title": "Exclusion",
+      "type": "object"
+    },
+    "GiveTo": {
+      "additionalProperties": false,
+      "properties": {
+        "give_to": {
+          "title": "Give To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "give_to"
+      ],
+      "title": "GiveTo",
+      "type": "object"
+    },
+    "Nest": {
+      "additionalProperties": false,
+      "description": "An earlier draw this one contains.",
+      "properties": {
+        "record": {
+          "description": "the earlier draw record (its folder, or a Parquet file with the page column and set), relative to the design",
+          "title": "Record",
+          "type": "string"
+        },
+        "sets": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "an earlier set's name -> this design's, where they differ",
+          "title": "Sets",
+          "type": "object"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record",
+        "why"
+      ],
+      "title": "Nest",
+      "type": "object"
+    },
+    "Order": {
+      "additionalProperties": false,
+      "description": "The order every set takes pages in.",
+      "properties": {
+        "key": {
+          "default": "{seed}\t{page}",
+          "description": "the text hashed per page; fields: seed, page, item, cluster",
+          "title": "Key",
+          "type": "string"
+        },
+        "hash": {
+          "const": "sha256",
+          "default": "sha256",
+          "title": "Hash",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "why"
+      ],
+      "title": "Order",
+      "type": "object"
+    },
+    "PerCluster": {
+      "additionalProperties": false,
+      "description": "At most ``limit`` pages of one cluster in the set.",
+      "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Share"
+            }
+          ],
+          "description": "a number of pages, or a share of the set's size (floor, at least 1)",
+          "title": "Limit"
+        },
+        "raise_to_fill": {
+          "default": false,
+          "description": "raise the limit to the lowest that fills the set",
+          "title": "Raise To Fill",
+          "type": "boolean"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "limit",
+        "why"
+      ],
+      "title": "PerCluster",
+      "type": "object"
+    },
+    "Population": {
+      "additionalProperties": false,
+      "description": "The population table's columns and filters.",
+      "properties": {
+        "page": {
+          "default": "page_id",
+          "description": "the column with the page id (unique)",
+          "title": "Page",
+          "type": "string"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the column with the item id, carried into the record",
+          "title": "Item"
+        },
+        "cluster": {
+          "description": "the column whose value groups pages for limits and resampling (a title)",
+          "title": "Cluster",
+          "type": "string"
+        },
+        "where": {
+          "additionalProperties": true,
+          "description": "conditions a page meets to be in the population",
+          "title": "Where",
+          "type": "object"
+        },
+        "exclude": {
+          "items": {
+            "$ref": "#/$defs/Exclusion"
+          },
+          "title": "Exclude",
+          "type": "array"
+        },
+        "keep": {
+          "description": "more columns carried into the record",
+          "items": {
+            "type": "string"
+          },
+          "title": "Keep",
+          "type": "array"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cluster",
+        "why"
+      ],
+      "title": "Population",
+      "type": "object"
+    },
+    "SampleSet": {
+      "additionalProperties": false,
+      "description": "One sample set: drawn from its frame, the pages of its strata no earlier set took.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "all",
+              "type": "string"
+            }
+          ],
+          "default": "all",
+          "description": "its strata, or all",
+          "title": "From"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "const": "equal",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Share"
+            }
+          ],
+          "title": "Size"
+        },
+        "per_cluster": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerCluster"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "when_short": {
+          "anyOf": [
+            {
+              "enum": [
+                "take-all",
+                "error"
+              ],
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/GiveTo"
+            }
+          ],
+          "default": "error",
+          "description": "when the frame cannot fill the set: take-all (report the shortfall), error, or {give_to: set}",
+          "title": "When Short"
+        },
+        "halves": {
+          "default": false,
+          "description": "split the set in halves by its stratum's tag",
+          "title": "Halves",
+          "type": "boolean"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "why"
+      ],
+      "title": "SampleSet",
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "description": "A share: ``floor(share * the whole)``; written as a number or a fraction (``1/2``).",
+      "properties": {
+        "share": {
+          "description": "a number above 0 and at most 1, or a fraction such as 1/2",
+          "title": "Share",
+          "type": "string"
+        }
+      },
+      "required": [
+        "share"
+      ],
+      "title": "Share",
+      "type": "object"
+    },
+    "Strata": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/StratumRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "otherwise": {
+          "default": "none",
+          "description": "the stratum of a page no rule holds for",
+          "title": "Otherwise",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rules",
+        "why"
+      ],
+      "title": "Strata",
+      "type": "object"
+    },
+    "StratumRule": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "where": {
+          "additionalProperties": true,
+          "title": "Where",
+          "type": "object"
+        },
+        "tag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "where",
+        "why"
+      ],
+      "title": "StratumRule",
+      "type": "object"
+    },
+    "Tag": {
+      "additionalProperties": false,
+      "description": "How much of its stratum's feature a page has: a column, and what it counts.",
+      "properties": {
+        "column": {
+          "title": "Column",
+          "type": "string"
+        },
+        "counts": {
+          "title": "Counts",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "counts"
+      ],
+      "title": "Tag",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A sampling design (``linecaster.sampling-design/1``).",
+  "properties": {
+    "schema": {
+      "const": "linecaster.sampling-design/1",
+      "default": "linecaster.sampling-design/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "population": {
+      "$ref": "#/$defs/Population"
+    },
+    "order": {
+      "$ref": "#/$defs/Order"
+    },
+    "strata": {
+      "$ref": "#/$defs/Strata"
+    },
+    "allocation": {
+      "$ref": "#/$defs/Allocation"
+    },
+    "sets": {
+      "items": {
+        "$ref": "#/$defs/SampleSet"
+      },
+      "title": "Sets",
+      "type": "array"
+    },
+    "nest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Nest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "id",
+    "seed",
+    "population",
+    "order",
+    "strata",
+    "allocation",
+    "sets"
+  ],
+  "title": "Design",
+  "type": "object"
+}

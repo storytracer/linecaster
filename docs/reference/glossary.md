@@ -127,7 +127,7 @@ one subject each and link to the page that explains it.
 | **element** | A part of a page that is scored on its own: a region's text, a table or a formula. |
 | **match group** | Elements of the ground truth and of the output that were matched to each other and are compared as wholes. |
 | **lane** | A strategy both sides of a comparison go through before they are counted (`diplomatic`, `reading`, `alnum`). |
-| **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample. Rates are reported per stratum. |
+| **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample or a sampling design. Rates are reported per stratum. |
 | **page profile** | The values computed from one page's ground truth, by dimension: whether it is blank or holds only a picture, its data tables, formulas and footnotes, its share of digits, its letters in scripts other than its language's and its long-tail characters. Computed when asked, never stored in a page record. |
 | **long-tail character** | A letter of a language's own script that is not among the language's exemplar characters in Unicode's CLDR (a historic letterform, a rare ideograph). |
 | **slice** | The pages of a benchmark whose ground truth has tables, formulas, or neither, with rates of their own. |
@@ -152,6 +152,24 @@ Explained in [pipelines](pipelines.md).
 | **working image** | The image preset `working-image`: lossless WebP at full resolution, 8-bit sRGB. |
 | **manifest** | An item's list of its pages and their files: a IIIF Presentation manifest or a METS document. |
 | **resource** | A remote file of an item or a page (a catalogue record, a manifest, OCR, an image), fetched and kept as a raw copy with a fetch record. |
+
+## Sampling designs
+
+Explained in [sampling designs](sampling.md).
+
+| Term | Meaning |
+|---|---|
+| **sampling design** | A YAML file (`linecaster.sampling-design/1`) that declares every decision of a sample drawn from a large collection, each with its `why`: the population, the order, the strata, the sample sets and their sizes, cluster limits, what a short set does, an earlier draw to contain. |
+| **draw** | One application of a sampling design to a population table, for one total. The same design and table always give the same draw. |
+| **draw record** | What a draw writes: `draw.parquet` (a row per page with its set, stratum, weighting cell and design weight), `draw.yaml` (the manifest, `linecaster.draw/1`) and the design as it was read. |
+| **sample set** | One part of a draw, taken from its frame in the design's order: a core set that pictures the collection, a targeted set of one stratum. A page is in one sample set at most. |
+| **frame** | The pages a sample set is drawn from: the population's pages of its strata that no earlier sample set took. |
+| **cluster** | The pages that share one value of the design's cluster column (a title). Cluster limits and the bootstrap of estimates go by cluster. |
+| **cluster limit** | The most pages of one cluster a sample set takes (`per_cluster`). |
+| **weighting cell** | Within a sample set, a cluster that reached the cluster limit, or the set's other pages (`rest`), or the whole set (`all`). |
+| **design weight** | A page's weighting cell's pages in the frame over its pages in the sample set: how many pages of the frame it stands for. Its inverse is the page's inclusion probability. |
+| **carried page** | A page of an earlier draw that a nested draw takes first into the same sample set. |
+| **target** (of an estimate) | The pages an estimate speaks for: the population, the population's pages of one stratum, or one sample set's frame. |
 
 ## Vision-language models
 

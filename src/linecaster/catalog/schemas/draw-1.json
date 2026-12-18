@@ -1,0 +1,530 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CellCount": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "title": "Cell",
+          "type": "string"
+        },
+        "frame": {
+          "title": "Frame",
+          "type": "integer"
+        },
+        "sampled": {
+          "title": "Sampled",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cell",
+        "frame",
+        "sampled"
+      ],
+      "title": "CellCount",
+      "type": "object"
+    },
+    "DesignRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "file"
+      ],
+      "title": "DesignRef",
+      "type": "object"
+    },
+    "ExcludedCount": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "the exclusion's file, or pages (listed in the design)",
+          "title": "Source",
+          "type": "string"
+        },
+        "listed": {
+          "description": "the page ids it names",
+          "title": "Listed",
+          "type": "integer"
+        },
+        "in_population": {
+          "description": "of them, pages of the population before any exclusion",
+          "title": "In Population",
+          "type": "integer"
+        },
+        "out": {
+          "description": "pages it took out that no earlier exclusion had",
+          "title": "Out",
+          "type": "integer"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the file's sha256",
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "source",
+        "listed",
+        "in_population",
+        "out"
+      ],
+      "title": "ExcludedCount",
+      "type": "object"
+    },
+    "Given": {
+      "additionalProperties": false,
+      "properties": {
+        "to": {
+          "title": "To",
+          "type": "string"
+        },
+        "pages": {
+          "title": "Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "to",
+        "pages"
+      ],
+      "title": "Given",
+      "type": "object"
+    },
+    "NestCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "title": "Record",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "pages": {
+          "description": "the earlier draw's pages",
+          "title": "Pages",
+          "type": "integer"
+        },
+        "carried": {
+          "title": "Carried",
+          "type": "integer"
+        },
+        "excluded": {
+          "description": "its pages no longer in the population",
+          "title": "Excluded",
+          "type": "integer"
+        },
+        "ineligible": {
+          "description": "its pages whose stratum is no longer one of their set's",
+          "title": "Ineligible",
+          "type": "integer"
+        },
+        "moved": {
+          "description": "carried pages an earlier set took",
+          "title": "Moved",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "carried pages not in the draw (always 0)",
+          "title": "Missing",
+          "type": "integer"
+        },
+        "out_of_order": {
+          "description": "pages of the draw a fresh draw would not have taken",
+          "title": "Out Of Order",
+          "type": "integer"
+        },
+        "displaced": {
+          "description": "pages a fresh draw would have taken instead",
+          "title": "Displaced",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "record",
+        "sha256",
+        "pages",
+        "carried",
+        "excluded",
+        "ineligible",
+        "moved",
+        "missing",
+        "out_of_order",
+        "displaced"
+      ],
+      "title": "NestCounts",
+      "type": "object"
+    },
+    "PopulationCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "description": "the table's rows",
+          "title": "Rows",
+          "type": "integer"
+        },
+        "columns": {
+          "description": "the columns the design reads",
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "sha256": {
+          "description": "of those columns, one JSON array per page in page id order",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "not_where": {
+          "description": "rows that do not meet population.where",
+          "title": "Not Where",
+          "type": "integer"
+        },
+        "excluded": {
+          "items": {
+            "$ref": "#/$defs/ExcludedCount"
+          },
+          "title": "Excluded",
+          "type": "array"
+        },
+        "pages": {
+          "description": "the population's pages",
+          "title": "Pages",
+          "type": "integer"
+        },
+        "clusters": {
+          "title": "Clusters",
+          "type": "integer"
+        },
+        "table": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableFile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "rows",
+        "columns",
+        "sha256",
+        "not_where",
+        "excluded",
+        "pages",
+        "clusters"
+      ],
+      "title": "PopulationCounts",
+      "type": "object"
+    },
+    "RecordFile": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "pages": {
+          "title": "Pages",
+          "type": "integer"
+        },
+        "clusters": {
+          "title": "Clusters",
+          "type": "integer"
+        },
+        "sha256": {
+          "description": "of the lines set<TAB>page id in the record's order",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "pages",
+        "clusters",
+        "sha256"
+      ],
+      "title": "RecordFile",
+      "type": "object"
+    },
+    "SetCount": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "const": "all",
+              "type": "string"
+            }
+          ],
+          "title": "From"
+        },
+        "size": {
+          "description": "the size the design gives it (give_to included)",
+          "title": "Size",
+          "type": "integer"
+        },
+        "drawn": {
+          "title": "Drawn",
+          "type": "integer"
+        },
+        "frame": {
+          "title": "Frame",
+          "type": "integer"
+        },
+        "short": {
+          "description": "pages the set lacks",
+          "title": "Short",
+          "type": "integer"
+        },
+        "census": {
+          "description": "the set holds its whole frame",
+          "title": "Census",
+          "type": "boolean"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the cluster limit used",
+          "title": "Limit"
+        },
+        "limit_raised": {
+          "title": "Limit Raised",
+          "type": "boolean"
+        },
+        "clusters": {
+          "title": "Clusters",
+          "type": "integer"
+        },
+        "clusters_at_limit": {
+          "title": "Clusters At Limit",
+          "type": "integer"
+        },
+        "largest_cluster": {
+          "title": "Largest Cluster",
+          "type": "integer"
+        },
+        "carried": {
+          "description": "pages carried from the earlier draw",
+          "title": "Carried",
+          "type": "integer"
+        },
+        "unrepresented": {
+          "description": "frame pages of cells without a page in the set",
+          "title": "Unrepresented",
+          "type": "integer"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/CellCount"
+          },
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "from",
+        "size",
+        "drawn",
+        "frame",
+        "short",
+        "census",
+        "limit",
+        "limit_raised",
+        "clusters",
+        "clusters_at_limit",
+        "largest_cluster",
+        "carried",
+        "unrepresented",
+        "cells"
+      ],
+      "title": "SetCount",
+      "type": "object"
+    },
+    "StratumCount": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "pages": {
+          "title": "Pages",
+          "type": "integer"
+        },
+        "clusters": {
+          "title": "Clusters",
+          "type": "integer"
+        },
+        "sampled": {
+          "title": "Sampled",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "pages",
+        "clusters",
+        "sampled"
+      ],
+      "title": "StratumCount",
+      "type": "object"
+    },
+    "TableFile": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "title": "TableFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A draw's manifest (``linecaster.draw/1``): ``draw.yaml``, and the record's Parquet metadata.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.draw/1",
+      "default": "linecaster.draw/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "linecaster": {
+      "description": "the version that drew",
+      "title": "Linecaster",
+      "type": "string"
+    },
+    "design": {
+      "$ref": "#/$defs/DesignRef"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "total": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Total"
+    },
+    "population": {
+      "$ref": "#/$defs/PopulationCounts"
+    },
+    "strata": {
+      "items": {
+        "$ref": "#/$defs/StratumCount"
+      },
+      "title": "Strata",
+      "type": "array"
+    },
+    "sets": {
+      "items": {
+        "$ref": "#/$defs/SetCount"
+      },
+      "title": "Sets",
+      "type": "array"
+    },
+    "given": {
+      "items": {
+        "$ref": "#/$defs/Given"
+      },
+      "title": "Given",
+      "type": "array"
+    },
+    "nest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NestCounts"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "record": {
+      "$ref": "#/$defs/RecordFile"
+    }
+  },
+  "required": [
+    "linecaster",
+    "design",
+    "seed",
+    "total",
+    "population",
+    "strata",
+    "sets",
+    "given",
+    "nest",
+    "record"
+  ],
+  "title": "DrawManifest",
+  "type": "object"
+}

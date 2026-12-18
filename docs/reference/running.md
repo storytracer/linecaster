@@ -247,7 +247,8 @@ Without `--paragraphs`, `--document` composes a page as laid out: nothing is a w
 
 ## Samples
 
-A run reads a **sample** of its input with a sample rule: `--sample N` (at most N pages in all), `--sample-per-item K`
+A run reads a **sample** of its input with a sample rule (a sample drawn by a declared design, with sample sets, cluster
+limits and weights, is a [sampling design](sampling.md)'s draw): `--sample N` (at most N pages in all), `--sample-per-item K`
 (at most K pages of each item), `--sample-items M` (at most M items), `--sample-seed S` (default 0); any of the first
 three alone or together. The sample is chosen by the ids of the input's listing alone, before any image is read or
 fetched, and is the same whatever `--tasks`, executor or machine: an evaluation then scores every system on the same

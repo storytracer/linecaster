@@ -5,7 +5,8 @@
   option or a component's parameter is wrong, its input is missing, or its run folder belongs to another pipeline;
 * ``CatalogError``: a catalog entry that is missing, unreadable or not what was asked for;
 * ``PageError``: one page failed in one component (or a task failed more pages than its error budget allows);
-* ``ServerError``: a model server did not start or stopped answering.
+* ``ServerError``: a model server did not start or stopped answering;
+* ``SamplingError``: a sampling design that cannot be read or drawn as declared (``linecaster.data.sampling``).
 """
 from __future__ import annotations
 
@@ -42,6 +43,11 @@ class NotEligible(LinecasterError):
 
 class ServerError(LinecasterError):
     """A model server did not start, or stopped answering."""
+
+
+class SamplingError(LinecasterError, ValueError):
+    """A sampling design that cannot be read or drawn as declared: a rule that does not fit the population, a set
+    that runs short under ``when_short: error``, an earlier draw that does not fit inside the new one."""
 
 
 def exit_code(error: BaseException) -> int:
