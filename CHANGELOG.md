@@ -6,6 +6,25 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Fixed
+
+- **Several tasks of a page engine that attaches to vLLM can run on one machine** (`surya-ocr-2.5`,
+  `glm-ocr-doclayoutv3`, `paddleocr-vl-1.8-doclayoutv4`). `VendorServer` started every task's vLLM on port 8000;
+  vLLM binds with port reuse, so the servers shared the port, each task's requests were spread over all of them,
+  and a task that ended took its server away under the others, whose pages then failed with connection errors.
+  vLLM now listens on a free loopback port the task reserves (`VendorServer(port=None)`, `reserve()`), and the
+  task's engine server starts the engine with that address (`EngineServer.attach`, the engine's `endpoint`).
+  Where no engine server of the task hosts the preset, vLLM stays on port 8000 and a second task on the machine
+  is refused (`ServerError`) instead of sharing it. A vendor's service image keeps its fixed ports. Runs with one
+  task a machine are not affected; texts read by tasks that shared a port came from servers started alike, but
+  their timings are not those of one task on one GPU.
+- **A resumed run on Ray whose remaining tasks all finish no longer ends with an error** when its folder is on a
+  file system that caches listings (a bucket). The launch listed the completion markers when it started and
+  counted them again from that cached listing when its tasks, which write theirs from other processes, were done:
+  it reported the tasks it had just run as unfinished ("N of M tasks did not finish") and exited 1, though every
+  page record and marker was written. The launch now lists anew before it counts (`forget_listings`), and the
+  local executor's closing count does too. Nothing was lost: a further launch found every task done.
+
 ## 0.18.2 (2026-12-18)
 
 Samples of large collections declared as sampling designs, with draws, estimates and reports of scored runs on them;

@@ -41,8 +41,9 @@ Everywhere, a model runs behind a server that its task starts and stops:
   on every machine. A server that compiles kernels as it starts runs as many compilers at once as the free memory
   allows (`MAX_JOBS`, one per 10 GB). Either variable, set in the environment, is left as it is.
 - Every server listens on a free loopback port of its own, which the task reserves when it starts. Two runs on one
-  machine, or several tasks of one run, never meet on a port, and no port is named anywhere. A vendor's service
-  image is the exception: it listens on the ports fixed inside the image, so one task per machine starts it.
+  machine, or several tasks of one run, never meet on a port, and no port is named anywhere; that holds for the
+  vLLM an engine package attaches to as well (Surya, GLM-OCR, PaddleOCR-VL). A vendor's service image is the
+  exception: it listens on the ports fixed inside the image, so one task per machine starts it.
 - A server ends with its task, also when the task is killed. One that does not start stops the run with the last
   lines it wrote.
 

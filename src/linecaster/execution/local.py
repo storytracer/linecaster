@@ -132,6 +132,16 @@ def ignore_ctrl_c_in_workers() -> None:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
+def forget_listings(folder) -> None:
+    """Forget the listings a file system cached for ``folder`` (a datatrove ``DataFolder``). A remote file system
+    keeps the listing of a folder it has read; tasks write their markers from other processes, so the launching
+    process must list anew before it counts them, or a resumed run's finished tasks still count as missing."""
+    fs = getattr(folder, "fs", None)
+    while fs is not None:
+        fs.invalidate_cache()
+        fs = getattr(fs, "fs", None)
+
+
 class TaskRangeFolder(DataFolder):
     """The logging folder of a task range of a run (``--local-tasks``): datatrove's ``DataFolder`` whose ``stats.json``
     and ``executor.json`` are the task range's own (``stats-<tag>.json``, ``executor-<tag>.json``), so task ranges of one run
@@ -266,6 +276,7 @@ class LocalExecutor(LocalPipelineExecutor):
     def _report_unfinished(self, ranks) -> None:
         """The tasks of this launch that did not finish (failed or stopped), from one listing of the markers."""
         try:
+            forget_listings(self.logging_dir)
             left = len(self.get_incomplete_ranks(ranks))
         except Exception:  # noqa: BLE001 - only a count for the summary
             return

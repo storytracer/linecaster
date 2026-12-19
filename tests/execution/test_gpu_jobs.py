@@ -70,3 +70,61 @@ def test_a_pickled_pipeline_carries_no_tasks_port():
     assert "endpoint" not in pipeline[0].backend.to_dict()                   # the run record names no port
     assert Served("https://example.org/v1", model="m").to_dict()["endpoint"] == "https://example.org/v1"
     pipeline[1]._sock.close()
+
+
+def test_each_task_s_service_gets_a_port_of_its_own_and_its_engine_server_is_told():
+    """vLLM for an engine package (``VendorServer``, ``server: vllm``) listens on a free port the task reserves, and
+    the engine server that hosts the preset starts its engine with that address; a vendor's entrypoint keeps the
+    image's ports."""
+    from linecaster.components.servers.service import DEFAULT_PORT, VendorServer
+    from linecaster.serving import model_args
+
+    def task(overrides=None):
+        model = {"name": "recognition", "preset": "surya-ocr-2.5", **({"overrides": overrides} if overrides else {})}
+        return [PageRecognizer(Served(None, model="recognition")), EngineServer([model]),
+                VendorServer("surya-ocr-2.5")]
+
+    a, b = point_to_servers(task()), point_to_servers(task({"gpu_type": "a100-40"}))
+    ports = {_port(t[2].endpoint) for t in (a, b)}
+    assert len(ports) == 2 and DEFAULT_PORT not in ports
+    for t in (a, b):
+        engine, service = t[1], t[2]
+        assert engine.hosted()[0]["overrides"]["endpoint"] == service.endpoint == f"http://127.0.0.1:{service.port}/v1"
+        assert service.command("/m")[5:7] == ["--port", str(service.port)]
+        assert service.health()[0] == f"http://127.0.0.1:{service.port}/health"
+        assert "endpoint" not in (engine.models[0].get("overrides") or {})   # the run record names no port
+        assert f'"endpoint": "{service.endpoint}"' in model_args(engine.hosted())[3]
+    assert b[1].hosted()[0]["overrides"]["gpu_type"] == "a100-40"            # the overrides given stay
+    with pytest.raises(ServerError, match="in use by another linecaster task"):
+        VendorServer("surya-ocr-2.5", port=a[2].port).reserve()              # a port asked for that a task holds
+    again = pickle.loads(pickle.dumps(a[2]))                                 # a pickled pipeline: no task's port
+    assert again.port is None and again._lock is None
+    assert pickle.loads(pickle.dumps(a[1])).hosted() == a[1].models
+    point_to_servers(a)                                                      # the next task: reserved anew
+    assert a[1].hosted()[0]["overrides"]["endpoint"] == a[2].endpoint
+    for t in (a, b):
+        t[1]._sock.close()
+        t[2]._release()
+
+
+def test_a_service_nothing_can_be_told_about_keeps_the_engines_port():
+    """Without an engine server of the task that hosts the preset (the engine in the pipeline's process, or behind a
+    server that runs already), or when the model's overrides name an endpoint, vLLM listens where the engines look;
+    a second task on the machine is then refused instead of sharing the port."""
+    from linecaster.components.servers.service import DEFAULT_PORT, VendorServer
+
+    alone = point_to_servers([VendorServer("surya-ocr-2.5")])
+    assert alone[0].port == DEFAULT_PORT
+    with pytest.raises(ServerError, match="in use by another linecaster task"):
+        point_to_servers([VendorServer("surya-ocr-2.5")])
+    alone[0]._release()
+    named = point_to_servers([PageRecognizer(Served(None, model="recognition")),
+                              EngineServer([{"name": "recognition", "preset": "surya-ocr-2.5",
+                                             "overrides": {"endpoint": "http://127.0.0.1:8000/v1"}}]),
+                              VendorServer("surya-ocr-2.5")])
+    assert named[2].port == DEFAULT_PORT
+    assert named[1].hosted()[0]["overrides"]["endpoint"] == "http://127.0.0.1:8000/v1"
+    named[1]._sock.close()
+    named[2]._release()
+    vendor = point_to_servers([VendorServer("falcon-ocr")])                  # the image's ports: nothing reserved
+    assert vendor[0].port is None and vendor[0].endpoint is None and vendor[0]._lock is None

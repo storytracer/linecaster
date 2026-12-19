@@ -125,6 +125,9 @@ class RayExecutor(RayPipelineExecutor):
                 self.check_cluster(ray.nodes())
         self._clear_stop()
         super().run()
+        from linecaster.execution.local import forget_listings
+
+        forget_listings(self.logging_dir)        # the tasks wrote their markers in other processes
         stop = self.stopped()
         if stop is not None:
             raise LinecasterError(f"the run stopped: task {stop['rank'] + 1:,}/{self.world_size:,} had "

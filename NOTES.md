@@ -2,6 +2,28 @@
 
 Measurements, decisions and open questions, newest first.
 
+## Ten tasks of a page engine on one machine shared vLLM's port (2026-12-19; an x86_64 machine with ten 40 GB A100 GPUs)
+
+- **What ran.** Ten tasks at once under Ray, one GPU each, 4,000 pages, linecaster 0.18.1, for each of 18 systems.
+  The chat presets, whose `VLMServer` reserves a free port, ran all ten tasks apart. The three page engines that
+  attach to vLLM through `VendorServer` did not: every task started `vllm serve --port 8000`.
+- **What happened.** No server failed to start: vLLM binds with port reuse, so ten servers listened on one port and
+  the kernel spread each task's connections over all ten. While all ran this was invisible, the servers being
+  started alike. When the first tasks finished and stopped their servers, requests of the tasks still reading
+  met a server that was shutting down (`cannot schedule new futures after shutdown`) or gone (connection
+  errors): one of ten PaddleOCR-VL tasks and three of ten Surya tasks ended over the page error budget
+  (4 failed pages of about 400 each); GLM-OCR's ten completed.
+- **Decision.** `VendorServer` reserves a free port for vLLM like `VLMServer`, and the task's engine server is
+  told the address. The timings of those three systems in that run are not used: a task's requests were not
+  served by its own GPU.
+- **Not validated here.** The same run on an aarch64 machine; a vendor's service image is unchanged (fixed
+  ports, one task a machine).
+- **A resumed launch reported its own finished tasks as unfinished.** A run of ten tasks with two left, resumed
+  into a bucket: both tasks read their pages and wrote their markers, and the launch ended with "2 of 10 tasks
+  did not finish". The bucket's file system keeps a folder's listing once read: listed in one process, a file
+  added by another, listed again, the first listing came back; after `invalidate_cache()` the new file was there
+  (probed with two processes on a bucket folder). The launch now forgets the cached listings before it counts.
+
 ## Judgments: decisions behind the judge, the review sample and the estimates (2026-12-18; an x86_64 machine with a 20 GB Ada GPU)
 
 - **Both orders for two sides, inconsistent answers `cannot_tell`.** A judge comparing two texts prefers a

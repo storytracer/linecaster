@@ -58,6 +58,24 @@ class EngineServer(Contracted, PipelineStep):
         self.script = script
         self._asked = port
         self._server = self._sock = None
+        #: where the services of this task are, by preset (``attach``): the task's, never pickled
+        self._services: dict[str, str] = {}
+
+    def attach(self, services: dict[str, str]) -> None:
+        """Tell the server where this task's services are (``{preset: URL}``, from ``VendorServer.reserve()``):
+        every model of such a preset gets the URL as its engine's ``endpoint``, unless its overrides name one."""
+        self._services = dict(services)
+
+    def hosted(self) -> list[dict]:
+        """``models`` as the server is started with them: each model whose preset has a service of this task with
+        that service's URL as the override ``endpoint``."""
+        out = []
+        for m in self.models:
+            url = self._services.get(m.get("preset"))
+            if url and "endpoint" not in (m.get("overrides") or {}):
+                m = {**m, "overrides": {**(m.get("overrides") or {}), "endpoint": url}}
+            out.append(m)
+        return out
 
     def reserve(self) -> str:
         """Bind the server's socket for this task (the port asked for, else a free one) and return its endpoint,
@@ -88,7 +106,7 @@ class EngineServer(Contracted, PipelineStep):
         sock, self._sock = self._sock, None
         env = self._observers.environment() if self._observers is not None else {}
         try:
-            self._server, _ = start(self.models, None, self.python, self.boot_timeout, self.max_queue, self.script,
+            self._server, _ = start(self.hosted(), None, self.python, self.boot_timeout, self.max_queue, self.script,
                                     env, sock=sock)
         except OSError as e:
             raise ServerError(f"linecaster serve did not start: {type(e).__name__}: {e}") from e
@@ -101,7 +119,7 @@ class EngineServer(Contracted, PipelineStep):
             _stop(self)
 
     def __getstate__(self):           # never pickle a running server, or the socket of one task
-        return {**self.__dict__, "_server": None, "_sock": None, "port": self._asked}
+        return {**self.__dict__, "_server": None, "_sock": None, "port": self._asked, "_services": {}}
 
 
 class VLMServer(Contracted, PipelineStep):

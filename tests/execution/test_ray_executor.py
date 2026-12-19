@@ -291,6 +291,34 @@ def test_a_launch_fails_when_the_run_stopped_or_tasks_did_not_finish(tmp_path, m
     ex.run()                                              # every task finished: the launch succeeds
 
 
+def test_a_resumed_launch_counts_the_tasks_other_processes_finished(tmp_path, monkeypatch):
+    """A remote file system keeps a folder's listing once read. A resume lists the completion markers when it
+    starts; its tasks then write theirs from other processes, and the launch must list anew before it counts."""
+    from linecaster.errors import ServerError
+
+    ex, _ = _stop_executor(tmp_path, monkeypatch, ServerError("unused"))
+    ex.mark_rank_as_completed(0)                          # an earlier launch finished one task
+    cache = {}
+    folder = type(ex.logging_dir)
+    real = folder.list_files
+
+    def cached(self, subdirectory="", **kwargs):          # a file system with a listings cache
+        if subdirectory not in cache:
+            cache[subdirectory] = real(self, subdirectory, **kwargs)
+        return cache[subdirectory]
+
+    monkeypatch.setattr(folder, "list_files", cached)
+    monkeypatch.setattr(type(ex.logging_dir.fs), "invalidate_cache", lambda self, path=None: cache.clear())
+
+    def launch(self):
+        assert self.get_incomplete_ranks(range(3)) == [1, 2]     # the listing at the start
+        for rank in (1, 2):
+            self.mark_rank_as_completed(rank)                    # as the tasks do
+
+    monkeypatch.setattr("datatrove.executor.ray.RayPipelineExecutor.run", launch)
+    ex.run()                                              # every task finished: the launch succeeds
+
+
 def test_a_worker_finds_the_driver_s_script_in_its_copy_of_the_code(tmp_path, monkeypatch):
     """A Ray worker runs in Ray's copy of the job's code: a path under the code's folder on the driver is the same
     file there (the served backend's ``linecaster serve`` script); other paths, and paths that exist, stay."""

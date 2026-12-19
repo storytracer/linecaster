@@ -1,5 +1,6 @@
 """A task's servers and the components that ask them: when a task starts, each of its server components reserves
-a port of its own, and every served component without an address is pointed to the server that hosts its model.
+a port of its own, every served component without an address is pointed to the server that hosts its model, and
+an engine server is told where the service of its preset is (the vLLM an engine package attaches to).
 
 A run then never names a port: two runs on one machine, or several tasks of one run, each talk to their own
 servers. A backend built with an address (``--endpoint``, a server that runs already) keeps it.
@@ -23,22 +24,34 @@ def point_to_servers(pipeline: list) -> list:
     """Reserves a port for every server component of a task's ``pipeline`` (``reserve()``: ``EngineServer``,
     ``VLMServer``) and gives every ``Served`` or ``Chat`` backend without an endpoint the address of its server:
     ``linecaster serve`` by the model's name, the vision-language model's server for ``Chat``. A backend whose model
-    no server of the task hosts is a ``PipelineConfigError``. Returns ``pipeline``, changed in place: each task
-    calls it before its components warm up."""
+    no server of the task hosts is a ``PipelineConfigError``. A ``VendorServer`` that starts vLLM for an engine
+    package reserves a free port too when an engine server of the task hosts its preset, and that server is told
+    the address (``EngineServer.attach``: the engine's ``endpoint``); otherwise it keeps the port the engines look
+    at. Returns ``pipeline``, changed in place: each task calls it before its components warm up."""
     from linecaster.backends import Chat, Served
 
     components = list(_components(pipeline))
     hosts: dict[str, str] = {}
+    services: dict[str, str] = {}
     chat = None
-    for c in components:
-        reserve = getattr(c, "reserve", None)
-        if getattr(c, "kind", None) != "server" or reserve is None:
-            continue
-        url = reserve()
+    servers = [c for c in components if getattr(c, "kind", None) == "server" and getattr(c, "reserve", None)]
+    engine_servers = [c for c in servers if hasattr(c, "models")]
+    #: the presets whose engine a server of this task hosts, and can be told where its service is
+    told = {m.get("preset") for c in engine_servers if hasattr(c, "attach") for m in c.models
+            if "endpoint" not in (m.get("overrides") or {})}
+    for c in servers:
         if hasattr(c, "models"):
+            url = c.reserve()
             hosts.update({m["name"]: url for m in c.models})
+        elif hasattr(c, "serve"):                 # VendorServer: the service of a page preset
+            url = c.reserve(told=c.ref in told)
+            if url and c.ref in told:
+                services[c.ref] = url
         else:
-            chat = url
+            chat = c.reserve()
+    for c in engine_servers:
+        if hasattr(c, "attach"):
+            c.attach(services)
     for c in components:
         backend = getattr(c, "backend", None)
         if not isinstance(backend, (Served, Chat)) or getattr(backend, "given", None):

@@ -21,6 +21,9 @@ from linecaster.core.contract import Contracted
 PIPELINE_ENV = ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME", "UV_PROJECT_ENVIRONMENT")
 #: seconds between two looks at a health URL that has not answered 200 yet
 HEALTH_POLL = 2.0
+#: the port the engines that attach to vLLM look at when nothing tells them another (the default of their
+#: ``endpoint`` option): where vLLM listens for a task none of whose engine servers hosts the preset
+DEFAULT_PORT = 8000
 
 
 class VendorServer(Contracted, PipelineStep):
@@ -41,13 +44,20 @@ class VendorServer(Contracted, PipelineStep):
     the image has them. A service that exits or is not ready within ``boot_timeout`` fails the task
     (``ServerError``). Its kind is ``server`` and its unit ``any``: it touches no part. It goes **last** in the
     pipeline (after the writer): datatrove chains generators, and only the last one lives until every page is
-    written. A vendor's entrypoint listens on the ports the image sets (one service per machine).
+    written.
+
+    vLLM listens on a free loopback port the task reserves (``reserve()``), and the task's engine server is told
+    where (``linecaster.execution.servers.point_to_servers``), so several tasks on one machine each have their own.
+    A vendor's entrypoint listens on the ports the image sets (one service per machine).
 
     Args:
         preset: the page preset whose ``serve`` block names the service (``id``); a chat preset
             (``VLMServer`` starts its server), or a preset without such a component, is refused
             (``PipelineConfigError``).
-        port: the port vLLM listens on (``server: vllm``); a vendor's entrypoint uses the image's own ports.
+        port: the port vLLM listens on (``server: vllm``); default ``None``: a free one, reserved when the task
+            starts, or ``DEFAULT_PORT`` where no engine server of the task can be told the port (the engine in the
+            pipeline's process, or behind a server that runs already). A vendor's entrypoint uses the image's own
+            ports.
         host: the address vLLM binds to; default loopback only.
         vllm: the vLLM command (default ``vllm`` on the service's ``PATH``: the job image's).
         boot_timeout: seconds the service may take until it is ready.
@@ -62,7 +72,7 @@ class VendorServer(Contracted, PipelineStep):
     unit, kind = "any", "server"
     docs_args = {"preset": "falcon-ocr"}
 
-    def __init__(self, preset: str, port: int = 8000, host: str = "127.0.0.1", vllm: str = "vllm",
+    def __init__(self, preset: str, port: int | None = None, host: str = "127.0.0.1", vllm: str = "vllm",
                  boot_timeout: int = 1800, server_env: str = "path"):
         super().__init__()
         if server_env not in ("path", "uv", "auto"):
@@ -90,12 +100,40 @@ class VendorServer(Contracted, PipelineStep):
                          "files": pin["files"]} if pin else None)
         self.port, self.host, self.vllm, self.boot_timeout = port, host, vllm, boot_timeout
         self.server_env, self._env_dir = server_env, None
-        self._proc = None
+        self._asked = port
+        self._proc = self._lock = None
 
     @property
     def server(self) -> str:
         """``vllm`` or ``vendor``."""
         return self.serve["server"]
+
+    def reserve(self, told: bool = True) -> str | None:
+        """Reserve vLLM's port for this task and return its endpoint, ``http://127.0.0.1:PORT/v1``: the port asked
+        for, else a free one that no other linecaster task on the machine holds, else (``told=False``: nothing
+        of the task can be told the port) ``DEFAULT_PORT``. ``None`` for a vendor's entrypoint, whose ports are the
+        image's."""
+        if self.server != "vllm":
+            return None
+        from linecaster.serving.process import endpoint, reserve_port
+
+        self._release()
+        self.port, self._lock = reserve_port(self._asked or (None if told else DEFAULT_PORT))
+        return endpoint(self.port)
+
+    def _release(self) -> None:
+        lock, self._lock = self._lock, None
+        if lock is not None:
+            from linecaster.serving.process import release_port
+
+            release_port(lock)
+
+    @property
+    def endpoint(self) -> str | None:
+        """vLLM's ``.../v1`` URL, once its port is reserved; ``None`` for a vendor's entrypoint."""
+        from linecaster.serving.process import endpoint
+
+        return endpoint(self.port) if self.server == "vllm" and self.port else None
 
     def command(self, model_dir: str | None = None) -> list[str]:
         """The command that starts the service; for vLLM ``model_dir`` is the fetched pin (a placeholder without)."""
@@ -105,14 +143,14 @@ class VendorServer(Contracted, PipelineStep):
             raise PipelineConfigError(f"VendorServer: preset {self.ref} serves vLLM but pins no model")
         repo = self.weights["source"]["ref"]
         folder = model_dir or f"<{repo}@{self.weights['revision']}>"
-        return [self.vllm, "serve", folder, "--host", self.host, "--port", str(self.port),
+        return [self.vllm, "serve", folder, "--host", self.host, "--port", str(self.port or "PORT"),
                 *self.serve.get("flags", []), "--served-model-name", repo]
 
     def health(self) -> list[str]:
         """The URLs that must each answer 200, in order, before the service is ready."""
         if self.server == "vendor":
             return list(self.serve["health"])
-        base = f"http://{'127.0.0.1' if self.host in ('0.0.0.0', '::') else self.host}:{self.port}"
+        base = f"http://{'127.0.0.1' if self.host in ('0.0.0.0', '::') else self.host}:{self.port or 'PORT'}"
         return [f"{base}/health", f"{base}/v1/models"]
 
     def environment(self) -> dict[str, str]:
@@ -200,10 +238,16 @@ class VendorServer(Contracted, PipelineStep):
             model_dir = self.prepare()
         except Exception as e:
             raise ServerError(f"service of {self.ref}: its weights could not be fetched: {type(e).__name__}: {e}") from e
+        if self.server == "vllm" and self._lock is None:    # no task reserved it: the port the engines look at
+            self.reserve(told=False)
         cmd = self.command(model_dir)
         logger.info("service of {preset}: {command}", preset=self.ref, command=" ".join(cmd))
         # its own process group (stopped as a whole); its output on stderr, like saturate's servers
-        proc = subprocess.Popen(cmd, env=self.environment(), start_new_session=True, stdout=2)
+        try:
+            proc = subprocess.Popen(cmd, env=self.environment(), start_new_session=True, stdout=2)
+        except OSError:
+            self._release()
+            raise
         self._proc = proc
         try:
             self.wait_ready(proc)
@@ -241,14 +285,15 @@ class VendorServer(Contracted, PipelineStep):
         finally:
             _stop(self)
 
-    def __getstate__(self):           # never pickle a running service
-        return {**self.__dict__, "_proc": None}
+    def __getstate__(self):           # never pickle a running service, or the port of one task
+        return {**self.__dict__, "_proc": None, "_lock": None, "port": self._asked}
 
 
 def _stop(component, grace: float = 30.0) -> None:
     """Stop the service's process group: SIGTERM, then SIGKILL after ``grace`` seconds; the leader is reaped."""
     proc, component._proc = component._proc, None
     if proc is None:
+        component._release()
         return
     pgid = proc.pid                   # start_new_session: the service leads its own group
     for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 10.0)):
@@ -268,3 +313,4 @@ def _stop(component, grace: float = 30.0) -> None:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         pass
+    component._release()              # the port is free again once the service is gone
