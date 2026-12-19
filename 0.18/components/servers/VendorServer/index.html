@@ -1549,9 +1549,9 @@
 </tr>
 <tr>
 <td><code>port</code></td>
-<td><code>int</code></td>
-<td><code>8000</code></td>
-<td>the port vLLM listens on (<code>server: vllm</code>); a vendor's entrypoint uses the image's own ports.</td>
+<td><code>int &#124; None</code></td>
+<td><code>None</code></td>
+<td>the port vLLM listens on (<code>server: vllm</code>); default <code>None</code>: a free one, reserved when the task starts, or <code>DEFAULT_PORT</code> where no engine server of the task can be told the port (the engine in the pipeline's process, or behind a server that runs already). A vendor's entrypoint uses the image's own ports.</td>
 </tr>
 <tr>
 <td><code>host</code></td>
@@ -1595,7 +1595,10 @@
 the image has them. A service that exits or is not ready within <code>boot_timeout</code> fails the task
 (<code>ServerError</code>). Its kind is <code>server</code> and its unit <code>any</code>: it touches no part. It goes <strong>last</strong> in the
 pipeline (after the writer): datatrove chains generators, and only the last one lives until every page is
-written. A vendor's entrypoint listens on the ports the image sets (one service per machine).</p>
+written.</p>
+<p>vLLM listens on a free loopback port the task reserves (<code>reserve()</code>), and the task's engine server is told
+where (<code>linecaster.execution.servers.point_to_servers</code>), so several tasks on one machine each have their own.
+A vendor's entrypoint listens on the ports the image sets (one service per machine).</p>
 <h2 id="contract">Contract<a class="headerlink" href="#contract" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart LR
     B["VendorServer"]

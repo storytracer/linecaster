@@ -3149,8 +3149,8 @@ preset's <code>serve</code> block names it and <code>VendorServer</code> starts 
 </tbody>
 </table>
 <p>The engine's <code>endpoint</code> option (where its service is) is operational: presets leave it to its default (the service's
-loopback port), a pipeline sets it for a running service (<code>--recognition-endpoint</code>), and the pipeline's hash leaves
-it out.</p>
+loopback port), a task sets it to the free port it reserved for its vLLM, a pipeline sets it for a running service
+(<code>--recognition-endpoint</code>), and the pipeline's hash leaves it out.</p>
 <p>A page engine may also hold its model itself, behind <code>linecaster serve</code> like a line recognizer, with no service:
 <code>indra.recognition.v1</code>, and <code>falcon-perception.recognition.v1</code> (package <code>linecaster-falcon</code>), which runs Falcon OCR
 on the inference engine its makers publish and can batch the pages in flight (<code>max_in_flight</code>).</p>

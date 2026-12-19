@@ -1932,8 +1932,11 @@ number of tasks or the backend.</p>
   <code>VendorServer</code> starts the <strong>service</strong> a page preset's <code>serve</code> block names: <code>vllm serve</code> on the pinned checkpoint
   (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
   weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
-  pipeline's environment, in the image's own. A vendor's entrypoint listens on the image's fixed ports: one service
-  per machine.</li>
+  pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
+  and the task's <code>linecaster serve</code> starts the engine with that address (its <code>endpoint</code> option); where no engine
+  server of the task hosts the preset (the engine in the pipeline's process, or behind a server that runs already)
+  it listens on port 8000, where the engines look, and a second such task on the machine is refused. A vendor's
+  entrypoint listens on the image's fixed ports: one service per machine.</li>
 </ul>
 <h2 id="engines">Engines<a class="headerlink" href="#engines" title="Permanent link">&para;</a></h2>
 <p>An engine is a class with a versioned id (<a href="../catalog/#engines">catalog</a>). Engine packages live in

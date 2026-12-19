@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.18.2`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.18.3`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -1688,8 +1688,11 @@ number of tasks or the backend.
   `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the pinned checkpoint
   (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
   weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
-  pipeline's environment, in the image's own. A vendor's entrypoint listens on the image's fixed ports: one service
-  per machine.
+  pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
+  and the task's `linecaster serve` starts the engine with that address (its `endpoint` option); where no engine
+  server of the task hosts the preset (the engine in the pipeline's process, or behind a server that runs already)
+  it listens on port 8000, where the engines look, and a second such task on the machine is refused. A vendor's
+  entrypoint listens on the image's fixed ports: one service per machine.
 
 ## Engines
 
@@ -2343,8 +2346,9 @@ Everywhere, a model runs behind a server that its task starts and stops:
   on every machine. A server that compiles kernels as it starts runs as many compilers at once as the free memory
   allows (`MAX_JOBS`, one per 10 GB). Either variable, set in the environment, is left as it is.
 - Every server listens on a free loopback port of its own, which the task reserves when it starts. Two runs on one
-  machine, or several tasks of one run, never meet on a port, and no port is named anywhere. A vendor's service
-  image is the exception: it listens on the ports fixed inside the image, so one task per machine starts it.
+  machine, or several tasks of one run, never meet on a port, and no port is named anywhere; that holds for the
+  vLLM an engine package attaches to as well (Surya, GLM-OCR, PaddleOCR-VL). A vendor's service image is the
+  exception: it listens on the ports fixed inside the image, so one task per machine starts it.
 - A server ends with its task, also when the task is killed. One that does not start stops the run with the last
   lines it wrote.
 
@@ -4518,8 +4522,8 @@ preset's `serve` block names it and `VendorServer` starts it in the task:
 | `vendor` | a vendor's page pipeline in its own image (`falcon.recognition.v1`, `oxr.recognition.v1`): the image's entrypoint | `image` (by digest), `command` (the entrypoint), `env`, `health` (loopback URLs that must answer 200, in order), `weights_dir` (where the model pin is downloaded first, when the image reads the weights from a folder) |
 
 The engine's `endpoint` option (where its service is) is operational: presets leave it to its default (the service's
-loopback port), a pipeline sets it for a running service (`--recognition-endpoint`), and the pipeline's hash leaves
-it out.
+loopback port), a task sets it to the free port it reserved for its vLLM, a pipeline sets it for a running service
+(`--recognition-endpoint`), and the pipeline's hash leaves it out.
 
 A page engine may also hold its model itself, behind `linecaster serve` like a line recognizer, with no service:
 `indra.recognition.v1`, and `falcon-perception.recognition.v1` (package `linecaster-falcon`), which runs Falcon OCR
