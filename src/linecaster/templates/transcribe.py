@@ -56,7 +56,8 @@ any engine packages combine; --endpoint names a server that runs already.
 **Page engines.** A vendor's service runs inside the vendor's image (the preset's ``serve.image``): the pipeline
 runs there too, in its own uv environment, and the service in the image's own environments (``VendorServer`` leaves
 the pipeline's out of its environment). Its entrypoint listens on the image's ports, so one task per machine starts
-it; more tasks share one service with --recognition-endpoint. On HF Jobs the Job's image is the preset's
+it; more tasks share one service with --recognition-endpoint. The vLLM an engine package attaches to (Surya,
+GLM-OCR, PaddleOCR-VL) listens on a free port of its task, like every other server. On HF Jobs the Job's image is the preset's
 ``serve.image`` unless --image is given; it needs uv (the vLLM and OXR images have it, the Falcon-OCR image does
 not).
 

@@ -541,8 +541,8 @@ preset's `serve` block names it and `VendorServer` starts it in the task:
 | `vendor` | a vendor's page pipeline in its own image (`falcon.recognition.v1`, `oxr.recognition.v1`): the image's entrypoint | `image` (by digest), `command` (the entrypoint), `env`, `health` (loopback URLs that must answer 200, in order), `weights_dir` (where the model pin is downloaded first, when the image reads the weights from a folder) |
 
 The engine's `endpoint` option (where its service is) is operational: presets leave it to its default (the service's
-loopback port), a pipeline sets it for a running service (`--recognition-endpoint`), and the pipeline's hash leaves
-it out.
+loopback port), a task sets it to the free port it reserved for its vLLM, a pipeline sets it for a running service
+(`--recognition-endpoint`), and the pipeline's hash leaves it out.
 
 A page engine may also hold its model itself, behind `linecaster serve` like a line recognizer, with no service:
 `indra.recognition.v1`, and `falcon-perception.recognition.v1` (package `linecaster-falcon`), which runs Falcon OCR

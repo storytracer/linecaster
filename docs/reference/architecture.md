@@ -122,8 +122,11 @@ number of tasks or the backend.
   `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the pinned checkpoint
   (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
   weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
-  pipeline's environment, in the image's own. A vendor's entrypoint listens on the image's fixed ports: one service
-  per machine.
+  pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
+  and the task's `linecaster serve` starts the engine with that address (its `endpoint` option); where no engine
+  server of the task hosts the preset (the engine in the pipeline's process, or behind a server that runs already)
+  it listens on port 8000, where the engines look, and a second such task on the machine is refused. A vendor's
+  entrypoint listens on the image's fixed ports: one service per machine.
 
 ## Engines
 

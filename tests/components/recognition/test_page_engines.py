@@ -64,6 +64,8 @@ def test_vllm_for_an_engine_package_from_its_preset():
     assert cmd[-2:] == ["--served-model-name", "datalab-to/surya-ocr-2.5"]
     assert s.command()[2] == "<datalab-to/surya-ocr-2.5@00c843e9cae45611dca0a6dc2c9bbbf2dadaaed3>"
     assert s.health() == ["http://127.0.0.1:8011/health", "http://127.0.0.1:8011/v1/models"]
+    free = VendorServer("surya-ocr-2.5")                # no port named: a free one, reserved when the task starts
+    assert free.port is None and free.command()[5:7] == ["--port", "PORT"]
     with pytest.raises(PipelineConfigError, match="is a chat preset"):
         VendorServer("lightonocr-2-1b")
     with pytest.raises(PipelineConfigError, match="names no service"):
@@ -108,6 +110,10 @@ def test_the_page_pipeline_starts_the_preset_s_service():
     assert "VendorServer" not in [type(b).__name__ for b in components]
     assert components[-1].models[0]["kwargs"]["endpoint"] == "http://127.0.0.1:8123"
     assert "VendorServer" not in [type(b).__name__ for b in _components(["--recognition", "indra-ocr"])]
+    # vLLM for an engine package: the engine server's model is of the service's preset, so a task can tell it the port
+    components = _components(["--recognition", "surya-ocr-2.5"])
+    assert components[-1].server == "vllm" and components[-1].port is None
+    assert components[-2].models[0]["preset"] == components[-1].ref
 
 
 def test_a_page_engine_reads_the_page_itself():
