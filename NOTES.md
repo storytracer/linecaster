@@ -18,6 +18,11 @@ Measurements, decisions and open questions, newest first.
   served by its own GPU.
 - **Not validated here.** The same run on an aarch64 machine; a vendor's service image is unchanged (fixed
   ports, one task a machine).
+- **A resumed launch reported its own finished tasks as unfinished.** A run of ten tasks with two left, resumed
+  into a bucket: both tasks read their pages and wrote their markers, and the launch ended with "2 of 10 tasks
+  did not finish". The bucket's file system keeps a folder's listing once read: listed in one process, a file
+  added by another, listed again, the first listing came back; after `invalidate_cache()` the new file was there
+  (probed with two processes on a bucket folder). The launch now forgets the cached listings before it counts.
 
 ## Judgments: decisions behind the judge, the review sample and the estimates (2026-12-18; an x86_64 machine with a 20 GB Ada GPU)
 

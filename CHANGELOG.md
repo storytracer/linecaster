@@ -18,6 +18,12 @@ the tags; the first is `v0.1.0`.
   is refused (`ServerError`) instead of sharing it. A vendor's service image keeps its fixed ports. Runs with one
   task a machine are not affected; texts read by tasks that shared a port came from servers started alike, but
   their timings are not those of one task on one GPU.
+- **A resumed run on Ray whose remaining tasks all finish no longer ends with an error** when its folder is on a
+  file system that caches listings (a bucket). The launch listed the completion markers when it started and
+  counted them again from that cached listing when its tasks, which write theirs from other processes, were done:
+  it reported the tasks it had just run as unfinished ("N of M tasks did not finish") and exited 1, though every
+  page record and marker was written. The launch now lists anew before it counts (`forget_listings`), and the
+  local executor's closing count does too. Nothing was lost: a further launch found every task done.
 
 ## 0.18.2 (2026-12-18)
 
