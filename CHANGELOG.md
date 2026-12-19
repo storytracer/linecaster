@@ -6,6 +6,20 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+## 0.18.3 (2026-12-19)
+
+Several tasks of a page engine that attaches to vLLM run on one machine, and a resumed run on Ray ends without an
+error when its tasks finish; nothing else changes.
+
+### Upgrade notes
+
+- **Run again what read with several tasks of `surya-ocr-2.5`, `glm-ocr-doclayoutv3` or
+  `paddleocr-vl-1.8-doclayoutv4` on one machine** if its tasks failed with connection errors or if its timings
+  matter: the tasks shared one port (see Fixed). Page records that were written hold the model's reading. Runs with
+  one task a machine are not affected.
+- **`VendorServer(port=...)` defaults to `None`** (a free port); it was 8000. A pipeline that lists the component by
+  hand and attaches something else to port 8000 names the port: `VendorServer(preset, port=8000)`.
+
 ### Fixed
 
 - **Several tasks of a page engine that attaches to vLLM can run on one machine** (`surya-ocr-2.5`,
