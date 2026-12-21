@@ -110,15 +110,16 @@ one subject each and link to the page that explains it.
 | Term | Meaning |
 |---|---|
 | **ground truth** | A transcription made or checked by people, which runs are scored against. |
-| **benchmark** | A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the lanes and the measures (or a scoring recipe that names them). |
+| **benchmark** | A definition of how runs are scored against one ground truth: the dataset, the pages, the rendering policy, the scored texts, the lanes, the measures with their pooling (or a scoring recipe that names them), the matching of elements and the bootstrap's unit. |
 | **evaluation** | Runs scored under a benchmark, with their score records and evidence records. An evaluation lives in its own repository. |
 | **scorer** | A catalog entry that turns one comparison of ground truth and output into values under a published definition: the definition with its source, an implementation at a version, its settings. A different setting is a different scorer. |
 | **exact scorer id** | A scorer's id, which names who defines the measure first and, for outside code, the code that computes it: `ocrd-cer` (OCR-D's specification), `ocrd-cer-dinglehopper` (the same measure by dinglehopper), `pubtabnet-teds`. No scorer is called by a bare measure's name. |
-| **measure** | A name a benchmark or a scoring recipe binds to one exact scorer id (`measures: {cer: ocrd-cer}`). Its rates' columns are named after it, and every score record names it beside the scorer and the scorer's hash. |
+| **measure** | A name a benchmark or a scoring recipe binds to one exact scorer id and a pooling (`measures: {cer: {scorer: ocrd-cer, pooling: micro}}`). Its rates' columns are named after it, and every score record names it beside the scorer and the scorer's hash. |
+| **pooling** | How a measure's rate is made of its rows over many pages: `micro` (the values summed, then divided once) or `macro` (the mean of the pages' rates, each page with a nonzero denominator once). Every measure names one. |
 | **main rate** | The rate of a scorer with several that takes the measure's name alone (`cer` of `ocrd-cer`); every other rate is named `<measure>_<rate>` (`cer_normalized`). A scorer with one rate has it as its main rate. |
 | **linecaster's own rule** | A decision of comparing or combining that no outside source defines (a normalization, a strategy, a rendering policy, the U+FFFD rule): an entry without `sources` says so, and no citation is invented for it. |
 | **slot** (of a scorer) | What a scorer compares, which is what linecaster prepares for it: `text`, `element`, `table`, `formula`, `order` or `page`. A pipeline's slots are filled by presets, a scoring's by scorers. |
-| **scoring recipe** | A recipe of the pipeline `score.v1`: the measures, texts and lanes of a scoring, named after its components like every recipe (`ocrd-pubtabnet-omnidocbench`, the standard one, which a benchmark still has to name). |
+| **scoring recipe** | A recipe of the pipeline `score.v1`: the measures, texts, lanes, pooling and matching of a scoring, named after its components like every recipe (`ocrd-pubtabnet-omnidocbench`, the standard one, which a benchmark still has to name). |
 | **kind of implementation** | Where a scorer's number comes from, in the order of preference: `reference` (the outside code run as it is, in its own environment), `library` (the part of the outside code that computes the measure, imported), `optimization` (linecaster's own faster version of one of those, with a test that shows it equal and every difference stated) or `definition` (a paper's or specification's formula implemented where no code exists). |
 | **recall**, **over-extraction** | Two word scores a public OCR leaderboard reports, computed by its own code (the scorers `bhl-ocr-eval-recall` and `bhl-ocr-eval-over-extraction`): the share of the ground truth's body words found in the output, and the share of the output's words that are not in the ground truth's full text. |
 | **rate** | A number of a scoring over many pages or elements: a scorer's values summed and divided as its entry says. A rate's name is its entry's own (`cer`, `normalized`); its column is named by the measure (`cer`, `cer_normalized`), and a rate of a text, an element or a table also names the text and the lane (`cer_full_diplomatic`). |
@@ -131,6 +132,8 @@ one subject each and link to the page that explains it.
 | **element** | A part of a page that is scored on its own: a region's text, a table or a formula. |
 | **match group** | Elements of the ground truth and of the output that were matched to each other and are compared as wholes. |
 | **lane** | A strategy both sides of a comparison go through before they are counted (`diplomatic`, `reading`, `alnum`). |
+| **scored text** | What of a page a scoring compares, as a catalog entry: the layers of the ground truth and of the output rendered, and, where a lane's two strings are more than both renderings, the code that makes them (`full`, `body`, `furniture-neutral`). A rate of a text names it (`cer_full_diplomatic`). |
+| **matching** (of elements) | How a page's ground-truth elements are matched to the output's into match groups before they are compared, as a catalog entry (`ngram-containment`); the numbers it uses are the benchmark's `elements`. |
 | **stratum** | The pages or elements that share one value of a dimension (content role, language, script, a tag, a dimension of the page profile), or the pages that meet one strata rule of a sample or a sampling design. Rates are reported per stratum. |
 | **page profile** | The values computed from one page's ground truth, by dimension: whether it is blank or holds only a picture, its data tables, formulas and footnotes, its share of digits, its letters in scripts other than its language's and its long-tail characters. Computed when asked, never stored in a page record. |
 | **long-tail character** | A letter of a language's own script that is not among the language's exemplar characters in Unicode's CLDR (a historic letterform, a rare ideograph). |
@@ -186,8 +189,8 @@ Explained in [sampling designs](sampling.md).
 | **design weight** | A page's weighting cell's pages in the frame over its pages in the sample set: how many pages of the frame it stands for. Its inverse is the page's inclusion probability. |
 | **carried page** | A page of an earlier draw that a nested draw takes first into the same sample set. |
 | **target** (of an estimate) | The pages an estimate speaks for: the population, the population's pages of one stratum, or one sample set's frame. |
-| **page measures** | A table of a run's measures per page: for each system and page, every measure's numerator and denominator (`linecaster.page-measures/2`). |
-| **furniture-neutral** (comparison) | The ground truth's body text against the output with the page's furniture lines set aside at its ends: running heads, page numbers and the like neither cost nor count. |
+| **page measures** | A table of a run's measures per page: for each system and page, every measure's numerator and denominator (`linecaster.page-measures/3`). |
+| **furniture-neutral** (scored text) | The ground truth's body text against the output with the page's furniture lines set aside at its ends: running heads, page numbers and the like neither cost nor count. |
 | **weighting** (of a report) | How a report weighs the pages of a rate: not at all (as drawn), by the record's design weights, or by another draw's weighting cells (post-stratification). |
 | **post-stratification** | Weighting a draw's pages by the weighting cells of another draw of the same population, so that both speak for the same pages. |
 | **variant** (of a report) | A domain: the pages where the variant's conditions hold. A page outside it adds nothing to a rate but keeps its place in its weighting cell. |

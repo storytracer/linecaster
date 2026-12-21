@@ -97,4 +97,7 @@ incompatible change of options or slots is a new id, and the old one stays regis
 
 Data formats keep their own versions, because their files outlive the code: a format's version rises only on an
 incompatible change, readers upgrade every older version on load and refuse an unknown one, writers write the
-current one, and every file names the linecaster that wrote it.
+current one, and every file names the linecaster that wrote it. A format whose new version changes a hash keeps the old hash
+where the old format can say the same: a benchmark states the hash its definition has in the format before
+(`linecaster.benchmark/5`'s `sha256_4`), and evidence records of both versions that scored alike stay comparable by
+it ([evidence](evaluation.md#evidence-linecasterevidence5)).

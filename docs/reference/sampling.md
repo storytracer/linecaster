@@ -237,7 +237,7 @@ cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another
 of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
 by): volumes of a periodical, for example, in place of its title.
 
-**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/2`; `/1` is read, upgraded): a row per system
+**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/3`; `/1` and `/2` are read, upgraded): a row per system
 and page, and per column its numerator and denominator on that page (`<name>.numerator`, `<name>.denominator`). The
 columns are the benchmark's measures' rates as the evidence record pools them: `<column>_<text>_<lane>` for the
 measures of texts, elements and tables, `<column>` for the others ([rates](evaluation.md#values-and-rates)), each the
@@ -247,18 +247,24 @@ reads such a table instead of scored folders. The table's metadata names each co
 scorer's hash, and each folder's files with their `sha256`, the benchmark and the linecaster that scored. Folders
 whose column of one name was computed by another scorer, or by one with another hash, are refused in one table.
 
-**Furniture-neutral comparison** (`<column>_neutral_<lane>` for each rate of each measure of the `text` slot whose
-scorer runs in linecaster's process, `cer_neutral_alnum` for `cer: ocrd-cer`; for each `--lane`, default `alnum`),
-from the scoring's `texts` export (`prepared/texts/texts.parquet`). It changes what is compared, not the measure: the
-measure's own scorer compares the ground truth's `body` text (its furniture layer left out by the rendering policy)
-with the output with the page's furniture set aside. The truth's furniture lines are its `full` lines that are not
-`body` lines. `furniture_written_<lane>` (the furniture words the output wrote, over the truth's furniture words) is
-a summary, computed by no scorer.
-From the top of the output and from its bottom, at most 4 lines at each end are set aside while a line is blank or at
-least two thirds of its words (in the lane) are furniture words not yet used. The edit counts are the CER scorer's.
-A system that writes the running head and the page number and one that leaves them out are then measured alike.
-`furniture_written` is the share of the truth's furniture words found anywhere in the output. The comparison is made by the linecaster that writes the report, in its lanes, whose
-hashes the table's metadata names; the scorers' measures are the scoring's.
+**A scored text the scoring did not score** (`--text ID`, default `furniture-neutral`; for each `--lane`, default
+`alnum`): every rate of each measure of the `text` slot whose scorer runs in linecaster's process, by that scorer, as
+the scoring would name it (`cer_furniture-neutral_alnum` for `cer: ocrd-cer`), computed from the scoring's `texts`
+export (`prepared/texts/texts.parquet`: the ground truth's `full` and `body` texts and the output). Where the scoring
+scored the text in that lane, its rows are read instead; both give the same numbers. The scored text is a catalog
+entry ([evaluation](evaluation.md#rendering-both-sides)); one that renders layers the export does not hold is
+refused. It changes what is compared, not the measure. For `furniture-neutral` (the ground truth's `body` text
+against the output with the page's furniture set aside), `furniture_written_<lane>` is also written: the share of the
+truth's furniture words found anywhere in the output, a summary computed by no scorer. Such columns are computed by
+the linecaster that writes the report, in its lanes: the table's metadata names the scored text and the lanes by
+their hashes (`computed`); the scorers' measures are the scoring's.
+
+**Two ways of one measure** (`linecaster.evaluation.report.ways(folder, column, quick, suite)`): two rates of one
+scored folder that measure the same, a scorer in linecaster's process and the suite it stands for (the page rates of
+`omnidocbench-edit-text` in the lane `omnidocbench-text` and `omnidocbench-suite`'s text score), as two parts of one
+column, the systems `<folder>:quick` and `<folder>:suite`. Written as one table (`write_measures`, whose metadata
+`ways` names both rates with their scorers and hashes), their paired difference (below) on the same pages and
+resamples says how far the quick way is from the suite's. Two identical ways differ by 0 [0, 0].
 
 **Rates** (`OUT/rates.parquet`, `.csv`): for each system, measure (`--measure`, default all; `<measure>@page` is the
 mean of the pages' rates, each page with a denominator once, where the measure itself pools), target (`--target`,
@@ -301,10 +307,6 @@ p-value is under 1 − level, and is **beyond the noise** where its interval lea
 floor. With `--noise`, **beyond the noise after Holm** is the normal test that the difference lies beyond
 `[−noise, noise]` (`2Φ(−(|d| − noise)/se)`, 1 inside it), Holm-adjusted within the family: the margin as an
 a-priori equivalence bound.
-
-**The furniture rule's parameters** (`--furniture-lines N`, default 4; `--furniture-share F`, default `2/3`) set the
-lines set aside at each end at most and the share of a line's words that must be furniture words. They are recorded
-in the measures table's metadata; a grid of them is one measures table per setting.
 
 **Groups** (`OUT/groups.parquet`, `.csv`): for each measure, target, weighting and variant with pairs among the
 systems, every largest set of systems of which no two separate after Holm is a group, lettered from the group whose

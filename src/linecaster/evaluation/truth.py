@@ -7,7 +7,7 @@ reading order (present, complete: every region and line ranked), its conventions
 and direction it records (on the page and anywhere), its roles, statuses, tables (by ``linecaster.evaluation.tables``'s
 kinds), formulas, notes and continuations. ``check`` reads a folder of page records and adds the totals and the pages
 whose texts are the same (duplicates). ``supports`` is what a benchmark's ``supports`` says of those pages;
-``benchmark`` writes a ``linecaster.benchmark/3`` definition from them, ``page_values`` gives a page's value for a
+``benchmark`` writes a ``linecaster.benchmark/5`` definition from them, ``page_values`` gives a page's value for a
 stratified sample (``linecaster.data.sample``).
 
 Import-light, like the rest of ``linecaster.evaluation``: a folder is read through datatrove's ``DataFolder``, imported

@@ -4,6 +4,87 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+Swappable scoring decisions: what linecaster decides in a scoring (the texts compared, the matching of elements,
+each measure's pooling, the bootstrap's unit) is named in every benchmark and evidence record, the texts and the
+matching as catalog entries. Every number of 0.19.2 stays as it was (`tests/evaluation/test_frozen_0_19.py`: rows,
+rates, intervals, slices, strata, scorer and lane hashes, page measures), and a record of 0.19 stays comparable with
+one of 0.20 that scored alike.
+
+### Upgrade notes
+
+- **Benchmarks are `linecaster.benchmark/5`**, and every benchmark's hash (`sha256`) changes with the format. A
+  measure is `{scorer, pooling}` (`cer: {scorer: ocrd-cer, pooling: micro}`; `cer: ocrd-cer` is refused); `texts`
+  are required unless the scoring recipe names them, `bootstrap.over` (`items` or `clusters`) is required, and
+  `elements.matching` is required where a measure of the `element`, `table`, `formula` or `order` slot is named
+  (unless the scoring recipe names it). `/1` to `/4` files are read, with a `BenchmarkWarning`, naming what 0.19
+  scored with: each measure `micro`, the texts `full` and `body` where the file names none, the matching
+  `ngram-containment`, the bootstrap over `items`. Write `linecaster benchmark init` again, or add these fields.
+  `Benchmark.sha256_4` is the hash the definition had as a `benchmark/4` (`None` where that format cannot say it).
+- **Evidence records are `linecaster.evidence/5`**: `scoring.texts` (by id and hash), each measure's `pooling` (and
+  its own `texts` and `lanes` where it has them), `scoring.elements.matching`, `scoring.aggregation` with `over`
+  and `cluster` in place of `pooling`, and `benchmark.sha256_4`. `/4` records are read naming 0.19's choices (the
+  texts their rates name, `micro`, `ngram-containment`, items; `sha256_4` their benchmark hash). `comparable()`
+  compares by `sha256_4` where both records have one, so an upgraded 0.19 record and a 0.20 record of the same
+  definition are comparable. `schemas/benchmark-4.json` is removed and `benchmark-5.json`, `evidence-5.json` added.
+- **Page measures are `linecaster.page-measures/3`**: the furniture-neutral columns are named by the scored text,
+  `cer_furniture-neutral_alnum` (was `cer_neutral_alnum`); `/2` and `/1` tables are read, upgraded. The metadata's
+  `furniture` is `computed` (the scored text computed from the texts export and its lanes, by hash).
+- **`linecaster sample report --text ID`** (default `furniture-neutral`) replaces `--furniture-lines` and
+  `--furniture-share`; `report.page_measures(text=)` replaces `furniture=`. The furniture rule's settings (4 lines,
+  2/3) are the entry `furniture-neutral`'s; another setting is another scored text.
+- **Removed, without aliases:** `counts.ILLEGIBLE`, `lanes.REPLACEMENT`, `tokens.REPLACEMENT` (the rule for U+FFFD
+  is `linecaster.evaluation.illegible`: `REPLACEMENT`, `STATEMENT`); `render.TEXTS` (the scored texts are catalog
+  entries, `render.scored_text(id)`); `report.FURNITURE_LINES`, `FURNITURE_SHARE`, `set_aside`, `neutral` and
+  `furniture_lines` (in `render.FurnitureNeutral`); `ElementSettings.matching()` (now `settings()`; the matching is
+  the entry `elements.matching` names, `metrics.matcher(ref)`).
+- **The scoring recipes name their pooling and matching** (`options.pooling: micro` in all three,
+  `options.matching: ngram-containment` in `ocrd-pubtabnet-omnidocbench`), so their hashes change; no number does.
+- `aggregate.rates(..., pooling="micro", cluster_of=None)` replaces the fixed pooling by item; a page summary holds
+  its `cluster` and the `task` that scored it. Page summaries written before 0.20 have no `cluster`: a bootstrap over
+  clusters refuses them (score again).
+
+### Added
+
+- **The catalog kind scored text** (`scored-texts/<id>.yaml`, `linecaster.scored-text`): `full`, `body` (0.19's
+  texts, hashed as they were scored) and `furniture-neutral` (the ground truth's body against the output with the
+  page's furniture set aside, `render.FurnitureNeutral`, for the `text` slot), which a benchmark can now score
+  (`texts: [full, furniture-neutral]`) as well as a report computes it.
+- **The catalog kind matching** (`matchings/<id>.yaml`, `linecaster.matching`) and its entry `ngram-containment`:
+  the matching of elements 0.19 did, its settings the unit (`grapheme`) and the lane bare elements are matched in
+  again (`bare_lane: diplomatic`, which was a hidden default); its `differs` states where the OmniDocBench suite's
+  matching departs. `ELEMENTS_VERSION` covers the cutting of elements only.
+- **Pooling per measure** (`micro`, `macro`: the mean of the pages' rates) and **the bootstrap over clusters**
+  (`bootstrap: {over: clusters, cluster: metadata.title}`), refusing a page without a value and an item split over
+  two clusters.
+- **A measure's own texts and lanes** (`measures: {cer: {scorer: ocrd-cer, pooling: micro, texts: [body], lanes:
+  [alnum]}}`), not for the `formula`, `order` and `page` slots; every text and lane is still scored once.
+- **The lane `omnidocbench-text`** (normalizations `omnidocbench-textcircled`, `omnidocbench-circled`,
+  `omnidocbench-controls`, `omnidocbench-word-characters`): a text as the OmniDocBench suite compares it, tested
+  against the suite's own `normalized_text` in the package's environment. It keeps U+FFFD (linecaster's rule) and
+  leaves out the suite's conversion of inline LaTeX, as its `differs` states; strategies take an optional `differs`.
+- **The scorer `omnidocbench-edit-text`**: the suite's normalized edit distance of texts (Levenshtein in code points
+  over the longer length), an optimization tested equal to the suite's `call_Edit_dist`.
+- **`report.ways(folder, column, quick, suite)`**: a scorer in linecaster's process and the suite it stands for as
+  two page-measure parts of one column, whose paired difference the report computes; the metadata `ways` names both.
+- **A page slot's export in shards**: where several tasks scored the pages, `prepared/<export>/task-<rank>/` per
+  task (and `lacking/`), the suite run once per shard, up to `--workers` at once (`linecaster scorers run
+  --workers`), the rows put together in the pages' order and each shard's timeouts recorded in the work folder's
+  `shards.json`. Tested equal to one run, with the OmniDocBench suite too.
+
+### Changed
+
+- `linecaster benchmark init` writes every choice the format requires: each measure `pooling: micro`, `texts: [full,
+  body]`, `bootstrap: {over: items}`, and `elements.matching: ngram-containment` where a measure compares elements.
+- The default lane stays `diplomatic`; `lanes` is not required.
+
+### Changed outputs
+
+- Every benchmark hash, and so the `benchmark.sha256` of every evidence record scored from now on (`sha256_4` keeps
+  0.19's); the hashes of the scoring recipes `ocrd-pubtabnet-omnidocbench`, `omnidocbench-suite` and
+  `omnidocbench-suite-cdm` (they name their pooling and matching). No rate, interval or row changes.
+
 ## 0.19.2 (2026-12-21)
 
 OXR-1.0 without its makers' image: `oxr-1.0` runs the makers' page pipeline in an engine package of its own

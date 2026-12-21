@@ -23,7 +23,7 @@ whoever exports, scores a linecaster run against any linecaster ground truth (``
 Figures and what a model writes about them (descriptions) are in neither; hidden lines (``Transcription.hidden_lines``)
 neither.
 
-What OmniDocBench's evaluation (at 7ddb8df) measures, so that its results are read rightly: its text score keeps
+What OmniDocBench's evaluation (at ae0617a6, the commit its scorers pin) measures, so that its results are read rightly: its text score keeps
 only ``\\w`` characters and CJK ideographs, so combining marks (Devanagari vowel signs, Arabic vowel marks, Hebrew
 points, Thai vowels), punctuation and spaces are not compared, and nothing is put in NFC (``nfc`` as the export's
 ``strategy`` makes both sides alike); predicted text that matches no ground-truth element, and predicted tables that

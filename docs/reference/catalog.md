@@ -1,4 +1,4 @@
-# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, comparison policies, vocabularies, scorers
+# The catalog: models, presets, recipes, policies, conventions, normalizations, strategies, comparison policies, scored texts, matchings, vocabularies, scorers
 
 The catalog describes every model Linecaster can run, how it runs it, the tested combinations, and the scorers a
 benchmark can name. Its entries live in one folder, `src/linecaster/catalog/data/`, shipped with
@@ -14,6 +14,8 @@ src/linecaster/catalog/data/
   normalizations/<id>.yaml                # one rule each
   strategies/<id>.yaml                    # named lists of normalizations
   comparisons/<id>.yaml                   # how two transcriptions of one edition are compared
+  scored-texts/<id>.yaml                  # what of a page a scoring compares: each side's layers
+  matchings/<id>.yaml                     # how a page's elements are matched before they are compared
   vocabularies/<scheme>.yaml              # what a classification scheme's values mean
   scorers/<id>.yaml, <id>.md              # one measure, one implementation, its settings; the prose is required
   catalog.index                           # generated: every entry's hash
@@ -22,9 +24,10 @@ src/linecaster/catalog/schemas/<kind>.json        # generated from the Pydantic 
 
 ## What the catalog holds
 
-The catalog and its docs are organized by fourteen kinds: engines and pipelines (code, by versioned id) and
-twelve kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies, comparison
-policies, vocabularies, judgment tasks, scorers, check sets; a YAML file each), besides the toolchains. The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
+The catalog and its docs are organized by sixteen kinds: engines and pipelines (code, by versioned id) and
+fourteen kinds of catalog entry (models, presets, recipes, policies, conventions, normalizations, strategies,
+comparison policies, scored texts, matchings, vocabularies, judgment tasks, scorers, check sets; a YAML file each),
+besides the toolchains. The kinds of entry are one table in the code (`linecaster.catalog.registry.KINDS`: each kind's files,
 format, id rule, index table and prose rule), so loading, the index and the checks of prose are the same for all.
 
 | Kind | Is | Named | Lives in |
@@ -39,6 +42,8 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | normalization | one named change of a text, applied when a text is written, never stored | slug: `long-s` | `normalizations/<id>.yaml` |
 | strategy | a transcription strategy: normalizations in order, to write texts or to compare them (a lane) | slug: `latin-historic`, `alnum` | `strategies/<id>.yaml` |
 | comparison | a comparison policy: how two transcriptions of one edition are compared word by word ([comparison](comparison.md)) | slug: `editions` | `comparisons/<id>.yaml` |
+| scored text | what of a page a scoring compares: the layers of each side, and the code that makes a lane's two strings where they are more than the rendering | slug: `full`, `body`, `furniture-neutral` | `scored-texts/<id>.yaml` |
+| matching | how a page's ground-truth elements are matched to the output's before the scorers of elements, tables, formulas and the reading order compare them | slug, how it matches: `ngram-containment` | `matchings/<id>.yaml` |
 | vocabulary | what the values of one classification scheme mean: each value's definition, what counts and what does not | the scheme: `role`, `degraded` | `vocabularies/<scheme>.yaml` |
 | judgment | a judgment task: one question a judge and people answer about many items, with its scheme and rubric ([judgments](judgments.md)) | slug: `ground-truth-check` | `judgments/<id>.yaml` |
 | scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | exact id, who defines the measure first and outside code after it: `ocrd-cer`, `pubtabnet-teds-structure`, `ocrd-cer-dinglehopper` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
@@ -89,9 +94,11 @@ exports) is JSON Lines or Parquet, not catalog data.
 | normalization | `linecaster.normalization` | `schemas/normalization.json` |
 | strategy | `linecaster.strategy` | `schemas/strategy.json` |
 | vocabulary | `linecaster.vocabulary` | `schemas/vocabulary.json` |
+| scored text | `linecaster.scored-text` | `schemas/scored-text.json` |
+| matching | `linecaster.matching` | `schemas/matching.json` |
 | scorer | `linecaster.scorer` | `schemas/scorer.json` |
-| evidence (not catalog data; its schema ships here) | `linecaster.evidence/4` (`/3` to `/1` are read too) | `schemas/evidence-4.json`, `-3`, `-2`, `-1` |
-| benchmark (not catalog data) | `linecaster.benchmark/4` (`/3` to `/1` are read, upgraded) | `schemas/benchmark-4.json` |
+| evidence (not catalog data; its schema ships here) | `linecaster.evidence/5` (`/4` to `/1` are read too) | `schemas/evidence-5.json`, `-4`, `-3`, `-2`, `-1` |
+| benchmark (not catalog data) | `linecaster.benchmark/5` (`/4` to `/1` are read, upgraded) | `schemas/benchmark-5.json` |
 | run record (`OUT/run.yaml`, not catalog data) | `linecaster.run-record/2` | `schemas/run-record-2.json` |
 | page record, document (data, not catalog data) | `linecaster.page/6`, `linecaster.document/2` | `schemas/page-6.json`, `schemas/document-2.json` |
 
@@ -222,12 +229,13 @@ default.
 | `use` | `output` (a text written: `--text latin-historic:md`) or `comparison` (a scoring lane) |
 | `normalizations` | the normalizations by id, in the order they apply |
 | `sources` | optional: the papers, specifications or code it follows, as citations or URLs, not part of its functional content; an entry without them is linecaster's own rule, and its page says so |
+| `differs` | optional: where it departs from the sources it follows, and why; shown on its page, not part of its functional content |
 
 `Catalog.strategy(ref)` resolves `literal`, a strategy's id, or an unnamed strategy: normalizations and strategies
 joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normalizations. The catalog ships
 `latin-historic` (`nfc`, `long-s`, `ligatures`, `r-rotunda`, `superscript-e`) for output and the lanes `diplomatic`,
-`reading`, `typographic`, `alnum`, `alnum-nonmark` and `ascii-alnum` for comparison, `diplomatic` the default lane
-([evaluation](evaluation.md)).
+`reading`, `typographic`, `alnum`, `alnum-nonmark`, `ascii-alnum` and `omnidocbench-text` (a text as the
+OmniDocBench suite compares it) for comparison, `diplomatic` the default lane ([evaluation](evaluation.md)).
 
 ### Comparison policy (`comparisons/<id>.yaml`)
 
@@ -244,6 +252,34 @@ joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normaliza
 `Catalog.comparison(ref)` resolves it (its rendering policy and strategy must exist) with its hash, which covers
 every field but `description`. The catalog ships `editions`, whose rendering policy, `running-text`, puts footnotes,
 sidenotes, tables and pictures nowhere. [Comparison](comparison.md) says what each field does.
+
+### Scored text (`scored-texts/<id>.yaml`)
+
+| Field | Meaning |
+|---|---|
+| `id`, `description` | |
+| `truth`, `output` | the layers of each side rendered (`body`, `furniture`, `notes`), under the benchmark's rendering policy and written by its output strategy |
+| `class`, `settings` | optional: the code (`module:Class`, a `linecaster.evaluation.render.ScoredText`) that makes the two strings a lane compares from both sides' texts, with its settings |
+| `slots` | optional: the slots whose scorers may compare it (unset: `text`, `element` and `table`) |
+| `sources` | optional, as for strategies |
+
+`Catalog.scored_text(ref)` resolves it with its hash, which covers every field but `description` and `sources`. The
+catalog ships `full` and `body`, both sides' rendering of their layers, and `furniture-neutral`, the ground truth's
+body against the output's whole text with the page's furniture set aside (`FurnitureNeutral`, for the `text` slot
+only; [evaluation](evaluation.md#rendering-both-sides)).
+
+### Matching (`matchings/<id>.yaml`)
+
+| Field | Meaning |
+|---|---|
+| `id`, `description` | |
+| `class`, `settings` | the code that matches (`module:Class`) and its settings |
+| `sources` | optional, as for strategies |
+| `differs` | optional: where it departs from the sources it follows, and why; shown on its page, not part of its functional content |
+
+`Catalog.matching(ref)` resolves it with its hash, which covers the class and the settings; the numbers a benchmark
+tunes (`elements.containment`, `short`, `ngram`, ...) are the benchmark's. The catalog ships `ngram-containment`
+([evaluation](evaluation.md#elements)).
 
 ### Vocabulary (`vocabularies/<scheme>.yaml`)
 
@@ -379,7 +415,7 @@ linecaster is not a data repository: the catalog holds no measurements, and neit
 (a downstream project's, an evaluation project's) keeps its own records, in its own repository, and names what it measured
 by id and hash. linecaster provides the format and the tooling to produce them:
 
-- **The evidence format** (`linecaster.evidence/4`, `linecaster.catalog.Evidence`, `schemas/evidence-4.json`): one
+- **The evidence format** (`linecaster.evidence/5`, `linecaster.catalog.Evidence`, `schemas/evidence-5.json`): one
   measurement per file, `preset: id` or `recipe: id` with its hash, `context` (for a preset measured inside a
   pipeline: the rest of it), `source` (`own-run`, `card-claim`, `vendor-benchmark`), `dataset` (`repo@revision`, or
   a description for claims), `metrics`, `date`, `hardware`, `software` (linecaster commit, server version,
@@ -397,8 +433,9 @@ by id and hash. linecaster provides the format and the tooling to produce them:
 - **Scoring** (`linecaster.evaluation`, the [evaluation](evaluation.md)): ground truths imported as transcriptions,
   rendered under the same rendering policy as the output they are compared with, compared through lanes
   (comparison strategies), scored by the benchmark's measures into score records (`linecaster.score/3`) and aggregated
-  into one evidence record, which names the run, the benchmark (`linecaster.benchmark/4`), the policy, the linecaster
-  release that scored, each lane by id and hash, and each measure with its scorer's id and hash. A benchmark
+  into one evidence record, which names the run, the benchmark (`linecaster.benchmark/5`), the policy, the linecaster
+  release that scored, each scored text, lane and matching by id and hash, and each measure with its scorer's id and
+  hash and its pooling. A benchmark
   definition lives with the evaluation, like its evidence; linecaster ships the format, never a benchmark.
   `linecaster score RUN TRUTH --benchmark FILE` scores a run (score records and an evidence record, by default in
   `RUN/scores/`), `linecaster evidence check FILES` validates evidence records and `linecaster evidence compare
