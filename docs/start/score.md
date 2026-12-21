@@ -32,12 +32,15 @@ measure, and Linecaster picks none for you:
 linecaster scorers list
 ```
 
-This writes a benchmark that fits the ground truth and scores it by the character error rate and the bag-of-words
-error:
+This writes a benchmark that fits the ground truth and scores it by two measures, named as you like: `cer`, the
+character error rate of OCR-D's specification (`ocrd-cer`), and `bag_of_words`, its bag-of-words error
+(`ocrd-bag-of-words`):
 
 ```bash
-linecaster benchmark init truth/pages benchmark.yaml --scorer cer --scorer bag-of-words
+linecaster benchmark init truth/pages benchmark.yaml --measure cer=ocrd-cer --measure bag_of_words=ocrd-bag-of-words
 ```
+
+`--scoring ocrd-pubtabnet-omnidocbench` names linecaster's standard set of measures instead.
 
 Open `benchmark.yaml` and read it. It is short, and every choice in it is yours to change.
 

@@ -237,19 +237,23 @@ cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another
 of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
 by): volumes of a periodical, for example, in place of its title.
 
-**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/1`): a row per system and page, and per measure
-its numerator and denominator on that page (`<measure>.numerator`, `<measure>.denominator`). The measures are the
-scorers' rates as the evidence record pools them: `<rate>_<text>_<lane>` for the scorers of texts, elements and
-tables, `<rate>` for the others, each the sum of the rate's numerator values over the page's rows of that scorer
-over the sum of its denominator values (a denominator of 1 counts the rows). A page without a scorer's rows has
-nothing measured (0 and 0). `--measures FILE` reads such a table instead of scored folders. The table's metadata
-names each measure's scorer and values, and each folder's files with their `sha256`, the benchmark and the
-linecaster that scored.
+**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/2`; `/1` is read, upgraded): a row per system
+and page, and per column its numerator and denominator on that page (`<name>.numerator`, `<name>.denominator`). The
+columns are the benchmark's measures' rates as the evidence record pools them: `<column>_<text>_<lane>` for the
+measures of texts, elements and tables, `<column>` for the others ([rates](evaluation.md#values-and-rates)), each the
+sum of the rate's numerator values over the page's rows of that measure over the sum of its denominator values (a
+denominator of 1 counts the rows). A page without a measure's rows has nothing measured (0 and 0). `--measures FILE`
+reads such a table instead of scored folders. The table's metadata names each column's measure, scorer, rate and the
+scorer's hash, and each folder's files with their `sha256`, the benchmark and the linecaster that scored. Folders
+whose column of one name was computed by another scorer, or by one with another hash, are refused in one table.
 
-**Furniture-neutral comparison** (`cer_neutral_<lane>`, `furniture_written_<lane>`, for each `--lane`, default
-`alnum`), from the scoring's `texts` export (`prepared/texts/texts.parquet`). It changes what is compared, not the
-measure: the ground truth's `body` text (its furniture layer left out by the rendering policy) against the output
-with the page's furniture set aside. The truth's furniture lines are its `full` lines that are not `body` lines.
+**Furniture-neutral comparison** (`<column>_neutral_<lane>` for each rate of each measure of the `text` slot whose
+scorer runs in linecaster's process, `cer_neutral_alnum` for `cer: ocrd-cer`; for each `--lane`, default `alnum`),
+from the scoring's `texts` export (`prepared/texts/texts.parquet`). It changes what is compared, not the measure: the
+measure's own scorer compares the ground truth's `body` text (its furniture layer left out by the rendering policy)
+with the output with the page's furniture set aside. The truth's furniture lines are its `full` lines that are not
+`body` lines. `furniture_written_<lane>` (the furniture words the output wrote, over the truth's furniture words) is
+a summary, computed by no scorer.
 From the top of the output and from its bottom, at most 4 lines at each end are set aside while a line is blank or at
 least two thirds of its words (in the lane) are furniture words not yet used. The edit counts are the CER scorer's.
 A system that writes the running head and the page number and one that leaves them out are then measured alike.

@@ -232,7 +232,7 @@ Ground truth is read into the same page records as a run's output, so the two ca
 
 ```bash
 linecaster import truth/ --parquet ocr.parquet --data-key alto --importer alto-import
-linecaster benchmark init truth/pages benchmark.yaml --scorer cer --scorer bag-of-words
+linecaster benchmark init truth/pages benchmark.yaml --measure cer=ocrd-cer --measure bag_of_words=ocrd-bag-of-words
 linecaster score out/ truth/pages --benchmark benchmark.yaml
 ```
 

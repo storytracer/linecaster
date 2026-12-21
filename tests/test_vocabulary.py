@@ -28,10 +28,20 @@ RETIRED = {
     r"--(typography|recomposition|composition)\b": "--hierarchy, --paragraphs, --document",
     r"\b(typography|recomposition|composition)\.[a-z-]+\.v\d\b|unicode-recomposition|linked-composition":
         "hierarchy.*, paragraphs.*, document.* engines; unicode-paragraphs, linked-document",
+    r"\bcer-wer-bow-teds-order\b|`(cer|cer-codepoint|bag-of-words|element-cer|formula-cer|ned|formula-ned|teds|"
+    r"teds-structure|order-edit|order-kendall|dinglehopper-cer|dinglehopper-wer|omnidocbench|omnidocbench-cdm|recall|"
+    r"over-extraction)` (scorer|entry)|(scorers?|entry) `(cer|cer-codepoint|bag-of-words|element-cer|formula-cer|ned|"
+    r"formula-ned|teds|teds-structure|order-edit|order-kendall|dinglehopper-cer|dinglehopper-wer|omnidocbench|"
+    r"omnidocbench-cdm|recall|over-extraction)`|`(cer-codepoint|bag-of-words|element-cer|formula-cer|formula-ned|"
+    r"teds-structure|order-edit|order-kendall|dinglehopper-cer|dinglehopper-wer|omnidocbench-cdm|over-extraction)`":
+        "the scorers' ids since 0.19: ocrd-cer, ocrd-bag-of-words, pubtabnet-teds, omnidocbench-edit-formula, ...",
 }
 #: files that read or name what was: (path prefix, the retired terms' patterns it may hold, or None for all)
 ALLOWED = (
     ("src/linecaster/data/upgrade.py", None),               # the formats of earlier page records
+    ("src/linecaster/evaluation/benchmark.py", r"cer-wer"),  # SCORERS_0_18: the scorers of 0.18 and what they are now
+    ("src/linecaster/evaluation/run.py", r"cer-wer"),        # score/1 records, read as the scorers of 0.18
+    ("docs/reference/evaluation.md", r"cer-wer"),           # older benchmark formats: the scorers of 0.18, read as now
     ("src/linecaster/catalog/registry.py", None),           # RENAMED: ids of earlier releases
     ("src/linecaster/catalog/data/models/", None),          # upstream cards, verbatim
     ("docs/reference/compatibility.md", None),

@@ -2,11 +2,11 @@
 
 linecaster scores transcriptions against ground truths and writes the result as evidence. It ships scorers (catalog
 entries, each a published measure with an implementation), the lanes (comparison strategies of the catalog), the
-score pipeline and the formats (`linecaster.benchmark/3`, `linecaster.score/2`, `linecaster.evidence/3`). It ships no
+score pipeline and the formats (`linecaster.benchmark/4`, `linecaster.score/3`, `linecaster.evidence/4`). It ships no
 benchmark and no evidence: those live with the evaluation that made them
 ([catalog](catalog.md#measurements-live-elsewhere)).
 
-linecaster prescribes no metric. A benchmark names its scorers or a scoring recipe, and no scorer is a default.
+linecaster prescribes no metric. A benchmark names its measures or a scoring recipe, and no measure is a default.
 Scoring is outsourced: every number is tied to an outside reference as closely as it can be
 ([kinds of implementation](#kinds-of-implementation)). linecaster decides what is compared (the rendering policy,
 the output strategy, the lanes, the matching of elements) and how results are combined (corpus rates, intervals,
@@ -31,7 +31,7 @@ run's page records ─────► transcription (ocr_new) ──────
 | rendering policy, output strategy, lanes | how both sides are rendered, written and compared | linecaster's catalog |
 | scorers | published measures, each with its definition, an implementation and settings ([scorers](#scorers)) | linecaster's catalog; the adapters of reference scorers in scorer packages |
 | scoring | what is compared, the score records, strata, aggregation | linecaster (`linecaster.evaluation`) |
-| a benchmark | a definition: a ground truth, its page set, the policy, lanes, scorers (`linecaster.benchmark/3`; `linecaster benchmark init`) | the evaluation |
+| a benchmark | a definition: a ground truth, its page set, the policy, lanes, measures (`linecaster.benchmark/4`; `linecaster benchmark init`) | the evaluation |
 | an evaluation | the runs scored under a benchmark, their score records and evidence | the evaluation's own repository |
 | an external benchmark | another project's ground-truth format, evaluation code and dataset (OmniDocBench) | that project; linecaster imports its ground truth and exports to it |
 
@@ -121,19 +121,29 @@ A ground truth whose conventions entry declares `r-rotunda` and `divided-words`,
 the source rejoins words divided at a line end, and the output as read does not.
 
 **U+FFFD in the ground truth** marks one illegible character. The rule for it is linecaster's: its own scorers of
-characters (`cer`, `cer-codepoint` and the scorers of elements and formulas) let it match any one character of the
-output and exclude it from both the errors and the reference length, and each entry states this as a difference from
-the outside code it equals. A reference scorer counts it as its own code does.
+characters (`ocrd-cer`, `ocrd-cer-codepoint` and the scorers of elements and formulas) let it match any one character of
+the output and exclude it from both the errors and the reference length; `ocrd-wer` and `ocrd-bag-of-words` do the same
+with a word that holds one. Each entry states this as a difference from the outside code it equals or the specification
+it implements, and every evidence record states the rule (`scoring.illegible`). A reference scorer counts it as its own
+code does.
 
 ## Scorers
 
 A **scorer** is a catalog entry ([catalog](catalog.md#scorer-scorersidyaml)): one published measure, computed by one
-implementation with fixed settings, in one slot. A different setting is a different scorer: `cer` counts grapheme
-clusters, `cer-codepoint` code points. No scorer is a default: a benchmark names its scorers (`scorers`) or a scoring
-recipe (`scoring`).
+implementation with fixed settings, in one slot. A different setting is a different scorer: `ocrd-cer` counts grapheme
+clusters, `ocrd-cer-codepoint` code points. A scorer's id is **exact**: it names who defines the measure first
+(`ocrd-` for OCR-D's evaluation specification, `pubtabnet-` for the TEDS paper's code, `omnidocbench-` for the
+OmniDocBench suite's functions), and, where outside code computes it, that code after the measure
+(`ocrd-cer-dinglehopper`). No scorer is called by a bare measure's name.
 
-    linecaster scorers list                  # the scorers by slot, and the scoring recipes
-    linecaster scorers show --scorer cer     # one entry with its hash
+A benchmark binds names to scorers: each **measure** is a name of its own and one exact scorer id
+(`measures: {cer: ocrd-cer, teds: pubtabnet-teds}`). The measure's name names the rates' columns
+([values and rates](#values-and-rates)), and every score record names the measure beside the scorer and the scorer's
+hash. No measure is a default: a benchmark names its measures (`measures`) or a scoring recipe (`scoring`), which names
+them.
+
+    linecaster scorers list                       # the scorers by slot, and the scoring recipes
+    linecaster scorers show --scorer ocrd-cer     # one entry with its hash
 
 ### Slots
 
@@ -150,8 +160,8 @@ are.
 | `order` | `Order` | the output's positions of the matched ground-truth elements, in the ground truth's order | page |
 | `page` | `PageExport` | a folder with the ground truth and the run of every page of the benchmark, as the export the scorer names: a suite's own format, or the page's texts before any lane ([exports](#reference-scorers)) | page |
 
-The elements of a page are cut and matched only where a benchmark names a scorer of the `element`, `table`,
-`formula` or `order` slot. A scorer of the `order` slot needs a ground truth that orders its blocks
+The elements of a page are cut and matched only where a benchmark names a measure of the `element`, `table`,
+`formula` or `order` slot. A measure of the `order` slot needs a ground truth that orders its blocks
 (`supports.reading_order`).
 
 ### Kinds of implementation
@@ -167,7 +177,7 @@ how closely (`implementation.kind`). The four kinds are an order of preference:
 | 4. `definition` | the formula of a paper or a specification implemented, where no code exists or where the measure is tied to its specification and not to a tool | in the scoring process | the formula (`formula`), whether code is known and what the source leaves open (`differs`), and the test of the source's worked examples (`test`) |
 
 An optimization may equal another optimization, as long as the chain ends at outside code or at a definition:
-`element-cer` equals `cer`, which implements OCR-D's evaluation specification. The shipped scorers are of the kinds `reference`, `optimization` and
+`ocrd-cer-element` equals `ocrd-cer`, which implements OCR-D's evaluation specification. The shipped scorers are of the kinds `reference`, `optimization` and
 `definition`. linecaster's own scorers (`linecaster.evaluation.scorers`) are the classes of the last two kinds.
 
 What cannot be outsourced stays linecaster's, and every record states it: what is compared (the text, the lane, the
@@ -181,88 +191,95 @@ Each scorer has a page with its definition, its sources, its implementation, its
 
 | Scorer | Slot | Measure | Kind | Rates |
 |---|---|---|---|---|
-| [`cer`](../catalog/scorers/cer.md) | `text` | character error rate, in grapheme clusters (OCR-D's evaluation specification) | definition | `cer` |
-| [`cer-codepoint`](../catalog/scorers/cer-codepoint.md) | `text` | character error rate, in code points | optimization of jiwer's character alignment | `cer_codepoint` |
-| [`bag-of-words`](../catalog/scorers/bag-of-words.md) | `text` | bag-of-words error (OCR-D's evaluation specification) | definition | `bag_of_words` |
-| [`dinglehopper-cer`](../catalog/scorers/dinglehopper-cer.md) | `text` | character error rate, as dinglehopper computes it | reference (`linecaster-dinglehopper`) | `dinglehopper_cer` |
-| [`dinglehopper-wer`](../catalog/scorers/dinglehopper-wer.md) | `text` | word error rate, as dinglehopper computes it | reference (`linecaster-dinglehopper`) | `dinglehopper_wer` |
-| [`element-cer`](../catalog/scorers/element-cer.md) | `element` | character error rate of matched elements | optimization of `cer` | `element_cer` |
-| [`ned`](../catalog/scorers/ned.md) | `element` | normalized edit distance of matched elements (OmniDocBench) | optimization of the edit distance the OmniDocBench suite calls, on linecaster's match groups | `element_ned` |
-| [`teds`](../catalog/scorers/teds.md) | `table` | tree-edit-distance-based similarity, TEDS (Zhong et al., 2020) | optimization of the TEDS paper's code (PubTabNet) | `teds` |
-| [`teds-structure`](../catalog/scorers/teds-structure.md) | `table` | TEDS of the structure alone | optimization of the TEDS paper's code (PubTabNet) | `teds_s` |
-| [`formula-cer`](../catalog/scorers/formula-cer.md) | `formula` | character error rate of formulas' LaTeX | optimization of `cer` | `formula_cer` |
-| [`formula-ned`](../catalog/scorers/formula-ned.md) | `formula` | normalized edit distance of formulas' LaTeX (OmniDocBench) | optimization of the edit distance the OmniDocBench suite calls, on linecaster's pairing of formulas | `formula_ned` |
-| [`order-edit`](../catalog/scorers/order-edit.md) | `order` | reading-order edit distance (OmniDocBench) | optimization of the edit distance the OmniDocBench suite calls, on linecaster's match groups | `order_edit` |
-| [`order-kendall`](../catalog/scorers/order-kendall.md) | `order` | Kendall tau distance of the reading order | definition | `order_kendall` |
-| [`omnidocbench`](../catalog/scorers/omnidocbench.md) | `page` | OmniDocBench's end-to-end evaluation | reference (`linecaster-omnidocbench`) | `omnidocbench_*`: the suite's scores of text, tables, reading order and, by edit distance, formulas, by its three averages |
-| [`omnidocbench-cdm`](../catalog/scorers/omnidocbench-cdm.md) | `page` | OmniDocBench's formula score by character detection matching (CDM) | reference (`linecaster-omnidocbench`) | `omnidocbench_formula_cdm`, `omnidocbench_formula_cdm_sample`: the suite's CDM of display formulas, by page and by formula |
-| [`recall`](../catalog/scorers/recall.md) | `page` | word recall: the share of the words of the ground truth's body text that are in the output, by a public OCR leaderboard's scoring code | reference (`linecaster-wordrecall`) | `recall` |
-| [`over-extraction`](../catalog/scorers/over-extraction.md) | `page` | over-extraction: the share of the output's words that are not in the ground truth's full text, by the same code | reference (`linecaster-wordrecall`) | `over_extraction` |
+| [`ocrd-cer`](../catalog/scorers/ocrd-cer.md) | `text` | character error rate, in grapheme clusters (OCR-D's evaluation specification) | definition | `cer` (main), `normalized` |
+| [`ocrd-wer`](../catalog/scorers/ocrd-wer.md) | `text` | word error rate (OCR-D's evaluation specification) | definition | `wer` (main), `normalized` |
+| [`ocrd-cer-codepoint`](../catalog/scorers/ocrd-cer-codepoint.md) | `text` | character error rate, in code points | optimization of jiwer's character alignment | `cer_codepoint` |
+| [`ocrd-bag-of-words`](../catalog/scorers/ocrd-bag-of-words.md) | `text` | bag-of-words error (OCR-D's evaluation specification) | definition | `bag_of_words` |
+| [`ocrd-cer-dinglehopper`](../catalog/scorers/ocrd-cer-dinglehopper.md) | `text` | character error rate, as dinglehopper computes it | reference (`linecaster-dinglehopper`) | `dinglehopper_cer` |
+| [`ocrd-wer-dinglehopper`](../catalog/scorers/ocrd-wer-dinglehopper.md) | `text` | word error rate, as dinglehopper computes it | reference (`linecaster-dinglehopper`) | `dinglehopper_wer` |
+| [`ocrd-cer-element`](../catalog/scorers/ocrd-cer-element.md) | `element` | character error rate of matched elements | optimization of `ocrd-cer` | `element_cer` |
+| [`omnidocbench-edit-element`](../catalog/scorers/omnidocbench-edit-element.md) | `element` | normalized edit distance of matched elements (OmniDocBench) | optimization of the edit distance the OmniDocBench suite calls, on linecaster's match groups | `element_ned` |
+| [`pubtabnet-teds`](../catalog/scorers/pubtabnet-teds.md) | `table` | tree-edit-distance-based similarity, TEDS (Zhong et al., 2020) | optimization of the TEDS paper's code (PubTabNet) | `teds` |
+| [`pubtabnet-teds-structure`](../catalog/scorers/pubtabnet-teds-structure.md) | `table` | TEDS of the structure alone | optimization of the TEDS paper's code (PubTabNet) | `teds_s` |
+| [`ocrd-cer-formula`](../catalog/scorers/ocrd-cer-formula.md) | `formula` | character error rate of formulas' LaTeX | optimization of `ocrd-cer` | `formula_cer` |
+| [`omnidocbench-edit-formula`](../catalog/scorers/omnidocbench-edit-formula.md) | `formula` | normalized edit distance of formulas' LaTeX (OmniDocBench) | optimization of the edit distance the OmniDocBench suite calls, on linecaster's pairing of formulas | `formula_ned` |
+| [`omnidocbench-edit-order`](../catalog/scorers/omnidocbench-edit-order.md) | `order` | reading-order edit distance (OmniDocBench) | optimization of the edit distance the OmniDocBench suite calls, on linecaster's match groups | `order_edit` |
+| [`kendall-tau-order`](../catalog/scorers/kendall-tau-order.md) | `order` | Kendall tau distance of the reading order | definition | `order_kendall` |
+| [`omnidocbench-suite`](../catalog/scorers/omnidocbench-suite.md) | `page` | OmniDocBench's end-to-end evaluation | reference (`linecaster-omnidocbench`) | `text_edit`, `table_teds`, `order_edit`, `formula_edit`, ...: the suite's scores of text, tables, reading order and, by edit distance, formulas, by its three averages |
+| [`omnidocbench-cdm-suite`](../catalog/scorers/omnidocbench-cdm-suite.md) | `page` | OmniDocBench's formula score by character detection matching (CDM) | reference (`linecaster-omnidocbench`) | `cdm`, `cdm_sample`: the suite's CDM of display formulas, by page and by formula |
+| [`bhl-ocr-eval-recall`](../catalog/scorers/bhl-ocr-eval-recall.md) | `page` | word recall: the share of the words of the ground truth's body text that are in the output, by a public OCR leaderboard's scoring code | reference (`linecaster-wordrecall`) | `recall` |
+| [`bhl-ocr-eval-over-extraction`](../catalog/scorers/bhl-ocr-eval-over-extraction.md) | `page` | over-extraction: the share of the output's words that are not in the ground truth's full text, by the same code | reference (`linecaster-wordrecall`) | `over_extraction` |
 
-`ned`, `formula-ned` and `order-edit` equal the suite's function on what linecaster matched. The suite's own number,
-on its own matching and normalization, is the scorer `omnidocbench`'s.
+`omnidocbench-edit-element`, `omnidocbench-edit-formula` and `omnidocbench-edit-order` equal the suite's function on what
+linecaster matched. The suite's own number, on its own matching and normalization, is `omnidocbench-suite`'s.
 
-Two scorers of one slot may be one computation with different rates (`element-cer` and `ned`, `formula-cer` and
-`formula-ned`): a page computes it once.
+Two scorers of one slot may be one computation with different rates (`ocrd-cer-element` and
+`omnidocbench-edit-element`, `ocrd-cer-formula` and `omnidocbench-edit-formula`): a page computes it once.
 
 ### Values and rates
 
 A scorer's entry says how its values become rates (`rates`). A **rate** is the sum of its `numerator` values over
 the sum of its `denominator` values, both taken over the rows; a denominator of 1 is the mean of the rows. The
-entry also says which way is better. `cer` is `(s + d + i) / n`: the substitutions, deletions and insertions of the
-alignment of output against ground truth, over the reference's length (`n = s + d + h`, `h` the hits). Rates are not
-stored: they are derived from the values, so a corpus rate is exact ([aggregation](#aggregation)).
+entry also says which way is better. `ocrd-cer`'s rate `cer` is `(s + d + i) / n`: the substitutions, deletions and
+insertions of the alignment of output against ground truth, over the reference's length (`n = s + d + h`, `h` the
+hits); its rate `normalized` is `(s + d + i) / (s + d + i + h)`, the form OCR-D's specification calls normalized,
+which stays between 0 and 1. Rates are not stored: they are derived from the values, so a corpus rate is exact
+([aggregation](#aggregation)).
 
-Rate names are unique among all scorers, so a rate's name says which scorer computed it. A result names its rates
-like this:
+A rate's name is its entry's own. Its column is named by the measure: the entry's **main rate** (`main`, or its only
+rate) takes the measure's name alone, every other rate `<measure>_<rate>`; an entry with several rates and no main
+one names each of them so. No two rates of a benchmark may get one name. A result names its rates like this:
 
-| Slot of the scorer | Name | Example |
+| Slot of the measure | Name | Example (`cer: ocrd-cer`, `teds: pubtabnet-teds`, ...) |
 |---|---|---|
-| `text`, `element`, `table` | `<rate>_<text>_<lane>` | `cer_full_diplomatic`, `element_ned_body_reading`, `teds_full_diplomatic` |
-| `formula`, `order`, `page` | the rate's name | `formula_cer`, `order_edit`, `omnidocbench_text_edit`, `recall` |
+| `text`, `element`, `table` | `<column>_<text>_<lane>` | `cer_full_diplomatic`, `cer_normalized_full_diplomatic`, `element_ned_body_reading`, `teds_full_diplomatic` |
+| `formula`, `order`, `page` | the column | `formula_cer`, `order_edit`, `omnidocbench_text_edit`, `recall` |
 
-`linecaster.evaluation.aggregate.spec(scorer, rate)` gives a rate's numerator and denominator from the catalog, and
-`rates(records, spec(scorer, rate))` computes it over one scorer's rows.
+`linecaster.evaluation.aggregate.spec(scorer, rate)` gives a rate's numerator and denominator from the catalog,
+`rates(records, spec(scorer, rate))` computes it over one measure's rows, and `column(...)` names it.
 
 **Words.** Three scores compare words as multisets, whatever their order. They differ in what they compare:
 
 | Scorer | Compares | Normalized by | Words cut by | Says |
 |---|---|---|---|---|
-| `bag-of-words` | one text of the ground truth with the same text of the output, for each text and lane | the lane | Unicode's word boundaries (UAX #29) | how far the two bags of words differ, in both directions at once |
-| `recall` | the ground truth's `body` text with the output's `full` text | the outside code's own normalization; no lane applies | whitespace, after that normalization | how much of the body the output has |
-| `over-extraction` | the output's `full` text with the ground truth's `full` text | the same | the same | how much of the output is in no text of the page |
+| `ocrd-bag-of-words` | one text of the ground truth with the same text of the output, for each text and lane | the lane | Unicode's word boundaries (UAX #29) | how far the two bags of words differ, in both directions at once |
+| `bhl-ocr-eval-recall` | the ground truth's `body` text with the output's `full` text | the outside code's own normalization; no lane applies | whitespace, after that normalization | how much of the body the output has |
+| `bhl-ocr-eval-over-extraction` | the output's `full` text with the ground truth's `full` text | the same | the same | how much of the output is in no text of the page |
 
-`bag-of-words` cuts the lane's text by UAX #29 (its setting `words: uax29`, `linecaster.evaluation.tokens`) and
+`ocrd-bag-of-words` cuts the lane's text by UAX #29 (its setting `words: uax29`, `linecaster.evaluation.tokens`) and
 keeps the segments that hold a letter, mark or digit. Chinese ideographs, Hiragana and Thai are one word per
 character (Unicode leaves those scripts to a dictionary), Katakana runs are whole, and the other scripts follow
 their own boundaries. A word with an illegible character (U+FFFD) is left out on both sides. Its rows hold the words
 of the ground truth (`words_true`), of the output (`words_output`), those in both as multisets (`words_both`) and
 those in one only (`words_differing`).
 
-`recall` and `over-extraction` are computed by a public OCR leaderboard's scoring code at a pinned commit, which
+`bhl-ocr-eval-recall` and `bhl-ocr-eval-over-extraction` are computed by a public OCR leaderboard's scoring code at a pinned commit, which
 their entries name. linecaster hands over the page's texts as rendered and written by the output strategy, before
-any lane, and the code does the rest. `recall` leaves a body word with a U+FFFD out; for `over-extraction` such a
+any lane, and the code does the rest. `bhl-ocr-eval-recall` leaves a body word with a U+FFFD out; for `bhl-ocr-eval-over-extraction` such a
 word of the ground truth takes one output word of the same length that agrees with it in every other character. The
 two rates are that measure on linecaster's texts. They are not the leaderboard's published numbers, which it
 computes after post-processing each model's output.
 
-`dinglehopper-wer` is no bag: it aligns the two sequences of words, cut as dinglehopper cuts them, so another
-reading order costs.
+`ocrd-wer` and `ocrd-wer-dinglehopper` are no bags: they align the two sequences of words, so another reading order
+costs. `ocrd-wer` cuts words as `ocrd-bag-of-words` does (UAX #29, a word with a letter, mark or digit), so a word
+joined by a hyphen is two; OCR-D's specification cuts at whitespace and strips punctuation by the same boundaries.
+`ocrd-wer-dinglehopper` cuts them as dinglehopper does.
 
 ### Scoring recipes
 
 A **scoring recipe** is a recipe of the pipeline `score.v1` ([catalog](catalog.md#recipe-recipesidyaml)): it names
-scorers, and in its options the texts and lanes of a scoring. A benchmark that names one (`scoring: <id>`) takes its
-scorers, and its texts and lanes where the benchmark's file names none.
+measures, and in its options the texts and lanes of a scoring. A benchmark that names one (`scoring: <id>`) takes its
+measures, and its texts and lanes where the benchmark's file names none.
 
-| Scoring recipe | Scorers | Texts | Lanes |
+| Scoring recipe | Measures | Texts | Lanes |
 |---|---|---|---|
-| [`cer-wer-bow-teds-order`](../catalog/recipes/cer-wer-bow-teds-order.md) | `cer`, `dinglehopper-wer`, `bag-of-words`, `teds`, `teds-structure`, `order-edit` | `full`, `body` | `diplomatic`, `reading` |
-| [`omnidocbench-suite`](../catalog/recipes/omnidocbench-suite.md) | `omnidocbench` | `full` | `diplomatic` |
-| [`omnidocbench-suite-cdm`](../catalog/recipes/omnidocbench-suite-cdm.md) | `omnidocbench`, `omnidocbench-cdm` | `full` | `diplomatic` |
+| [`ocrd-pubtabnet-omnidocbench`](../catalog/recipes/ocrd-pubtabnet-omnidocbench.md) | `cer: ocrd-cer`, `wer: ocrd-wer`, `bag_of_words: ocrd-bag-of-words`, `teds: pubtabnet-teds`, `teds_s: pubtabnet-teds-structure`, `formula_ned: omnidocbench-edit-formula` | `full`, `body` | `diplomatic`, `reading` |
+| [`omnidocbench-suite`](../catalog/recipes/omnidocbench-suite.md) | `omnidocbench: omnidocbench-suite` | `full` | `diplomatic` |
+| [`omnidocbench-suite-cdm`](../catalog/recipes/omnidocbench-suite-cdm.md) | `omnidocbench: omnidocbench-suite`, `omnidocbench_formula: omnidocbench-cdm-suite` | `full` | `diplomatic` |
 
-`cer-wer-bow-teds-order` needs a ground truth that orders its blocks, for `order-edit`. The suite of the two
-OmniDocBench recipes normalizes by its own rules and uses neither the texts nor the lanes.
+`ocrd-pubtabnet-omnidocbench` is linecaster's standard scoring, named after the definitions it holds; a benchmark still
+names it, since nothing scores by default. The suite of the two OmniDocBench recipes normalizes by its own rules and uses
+neither the texts nor the lanes.
 
 ### Reference scorers
 
@@ -288,8 +305,8 @@ The `page` slot has two exports (`linecaster.evaluation.outside.EXPORTS`):
 
 | Export | Holds | For |
 |---|---|---|
-| `omnidocbench` | the ground truth and the run in a suite's own format: `truth.json` and `predictions/<page id>.md` ([export](#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)) | `omnidocbench`, `omnidocbench-cdm` |
-| `texts` | `texts.parquet`: per page `page_id`, the ground truth's `full` and `body` texts and the run's full text as `output` (empty for a page the run lacks or failed), as rendered and written by the output strategy, before any lane (`export_texts`) | `recall`, `over-extraction`: a scorer that normalizes by itself and compares the output with several texts of the ground truth at once |
+| `omnidocbench` | the ground truth and the run in a suite's own format: `truth.json` and `predictions/<page id>.md` ([export](#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)) | `omnidocbench-suite`, `omnidocbench-cdm-suite` |
+| `texts` | `texts.parquet`: per page `page_id`, the ground truth's `full` and `body` texts and the run's full text as `output` (empty for a page the run lacks or failed), as rendered and written by the output strategy, before any lane (`export_texts`) | `bhl-ocr-eval-recall`, `bhl-ocr-eval-over-extraction`: a scorer that normalizes by itself and compares the output with several texts of the ground truth at once |
 
 The scoring then starts `linecaster scorers run --scorer ID ... --prepared OUT/prepared --out
 OUT/outside/<name>.jsonl.gz` once for each scorer package, in that package's environment. It reads the rows back and
@@ -302,11 +319,11 @@ that only prints totals is not hosted.
 - **Over many tasks.** The tasks of `linecaster score` score with linecaster's own scorers and keep each page's prepared
   pairs. The reference scorers run once, when every task is done
   ([scoring many pages](#scoring-many-pages-linecaster-score)).
-- **OmniDocBench.** The scorer `omnidocbench` writes the export `linecaster ground-truth export omnidocbench`
+- **OmniDocBench.** The scorer `omnidocbench-suite` writes the export `linecaster ground-truth export omnidocbench`
   writes and runs the suite on it at the commit its entry pins
   ([export](#export-to-omnidocbench-linecaster-ground-truth-export-omnidocbench)). It scores formulas by edit
   distance and needs nothing but uv.
-- **Formulas by CDM.** The scorer `omnidocbench-cdm` runs the same suite for its formula score by character
+- **Formulas by CDM.** The scorer `omnidocbench-cdm-suite` runs the same suite for its formula score by character
   detection matching alone: each formula of both sides is rendered and the characters compared where they stand,
   so two ways of writing one formula in LaTeX can score alike. Rendering needs pdfLaTeX, ImageMagick 7 and
   Ghostscript: the scorer requires the toolchain
@@ -314,12 +331,12 @@ that only prints totals is not hosted.
   programs alone, never the machine's. Install it once on each machine, without root, with
   `linecaster toolchains install texlive-imagemagick-ghostscript`. A scoring that names the scorer stops before
   anything is computed where the toolchain is not installed, and names that command: it never scores by edit
-  distance instead. A benchmark names the scorer, or the scoring recipe `omnidocbench-suite-cdm`, where the
+  distance instead. A benchmark names a measure of the scorer, or the scoring recipe `omnidocbench-suite-cdm`, where the
   formula score has to be the one the suite's leaderboard reports.
 
 ### Summaries of a page
 
-A benchmark may ask for two summaries of a page besides its scorers' rows (`summaries`). They are not scorers.
+A benchmark may ask for two summaries of a page besides its measures' rows (`summaries`). They are not measures.
 
 | Summary | Needs | Is |
 |---|---|---|
@@ -327,7 +344,7 @@ A benchmark may ask for two summaries of a page besides its scorers' rows (`summ
 | `confusion` | boxes on both sides (`supports.boxes`) | regions matched one to one by IoU (greedy, highest first, IoU ≥ 0.5), and a confusion table of their roles (`role_true`, `role_output`, `count`), with the unmatched on either side as `none` |
 
 Role words are each line's words written as the scored texts are: its illegible spans as U+FFFD, then the output
-strategy, then the first lane and the tokenizer `uax29` (the same word boundaries as `bag-of-words`). A word with an
+strategy, then the first lane and the tokenizer `uax29` (the same word boundaries as `ocrd-bag-of-words`). A word with an
 illegible character is left out.
 
 ### Flags of a page
@@ -362,7 +379,7 @@ What is written in several ways is read as one thing, the same on both sides:
 - **A pipe table's cells** are divided by the bars no backslash escapes; `\|` is a bar in its cell, and character
   references are decoded as an HTML table's are.
 - **A table's grid is filled**: a position no cell covers is an empty cell, so a table that writes its empty cells
-  and one that leaves them out are the same table ([scorers](#scorers): `teds`).
+  and one that leaves them out are the same table ([scorers](#scorers): `pubtabnet-teds`).
 
 **Matching** (`linecaster.evaluation.matching`): both sides' contents written by the output strategy and the matching
 lane (`elements.lane`, default `alnum`: letters, marks and digits of any script, so markup, punctuation and
@@ -384,20 +401,20 @@ group (`page`). The matching is deterministic.
 | `formula` | each ground-truth formula of the first text against the output formula paired with it in its group, as for tables: the LaTeX of both cleaned (`linecaster.normalization.formulas.clean`) and without spaces. No lane is applied | one per ground-truth formula, without a lane |
 | `order` | the page: for each matched ground-truth element that the ground truth orders, the position of its group's first output element (furniture an order leaves out is not ordered) | one per page (`level: page`) |
 
-**What the shipped scorers make of it.** [`element-cer`](../catalog/scorers/element-cer.md) and
-[`ned`](../catalog/scorers/ned.md) attribute a group's edits to the ground-truth elements they fall in
+**What the shipped scorers make of it.** [`ocrd-cer-element`](../catalog/scorers/ocrd-cer-element.md) and
+[`omnidocbench-edit-element`](../catalog/scorers/omnidocbench-edit-element.md) attribute a group's edits to the ground-truth elements they fall in
 (`edit_counts_by`, summing to the group's counts): the element rates forgive the order between groups. They are no
 bound on the page rates: a wrong match costs, and tables are compared by their cells' text where the page texts write
 them as HTML or Markdown. An element with nothing in the matching lane (a row of asterisks, a rule of dashes)
 cannot be matched there: such elements are matched among themselves by their text as written, before any of them
 counts as missed or extra. A missed element counts all deletions, an extra element all insertions: extra text is
-never free. [`teds`](../catalog/scorers/teds.md) and [`teds-structure`](../catalog/scorers/teds-structure.md) build
+never free. [`pubtabnet-teds`](../catalog/scorers/pubtabnet-teds.md) and [`pubtabnet-teds-structure`](../catalog/scorers/pubtabnet-teds-structure.md) build
 each table's tree from its cells (`linecaster.evaluation.teds`) and score a ground-truth table without an output
-table 0. [`order-kendall`](../catalog/scorers/order-kendall.md) and [`order-edit`](../catalog/scorers/order-edit.md)
+table 0. [`kendall-tau-order`](../catalog/scorers/kendall-tau-order.md) and [`omnidocbench-edit-order`](../catalog/scorers/omnidocbench-edit-order.md)
 compare the positions with the ground truth's order (`linecaster.evaluation.order`).
 
 Element rows are the rows of the `element`, `table` and `formula` slots (`elements.parquet`,
-[score records](#score-records-linecasterscore2)). Besides its scorer's values each holds `level` (`element`),
+[score records](#score-records-linecasterscore3)). Besides its scorer's values each holds `level` (`element`),
 `side` (`truth` or `output`), `element`, `index`, `kind`, `role`, `layer`, `group`, `match` (its group's kind),
 `table_kind`, `as_table` and `attributes`. A page's summary holds the number of its groups by kind, of each side's
 elements, of the output's tables and of those paired with a ground-truth table (`elements`).
@@ -417,7 +434,7 @@ dimensions:
   of the scorers of the `text` slot.
 
 Rates by strata are computed on the rows of the first text and lane, and are named by the rate alone
-(`element_cer`, `cer`).
+(`element_cer`, `cer`: the measure's column alone).
 
 Only recorded values count: what records none is in the stratum `unrecorded`, never given an inferred value. The
 page profile is computed from the ground truth and says so by its name; a page whose profile has no value in a
@@ -482,19 +499,19 @@ and `passage_languages`, the languages recorded on parts of the page, which `lon
 passages by. The totals of both are printed under the table. No language is identified from the text: a language
 is recorded by the source or by a step that says so, or it is given.
 
-## Score records (`linecaster.score/2`)
+## Score records (`linecaster.score/3`)
 
-A score record is one scorer's values for one comparison: a page's text in one lane, an element, a table, a formula,
-a page's reading order, a page of a suite. A scoring writes one row per scorer and comparison.
+A score record is one measure's values for one comparison: a page's text in one lane, an element, a table, a formula,
+a page's reading order, a page of a suite. A scoring writes one row per measure and comparison.
 
 | Field | Holds |
 |---|---|
-| `schema` | `linecaster.score/2` |
+| `schema` | `linecaster.score/3` |
 | `page_id`, `item_id` | the page |
 | `level` | `page` or `element` |
-| `slot`, `scorer`, `scorer_sha256` | the scorer's slot, its catalog id and its hash |
+| `slot`, `measure`, `scorer`, `scorer_sha256` | the slot, the benchmark's measure, its scorer's catalog id and the scorer's hash |
 | `text`, `lane` | the text and lane compared; none for the rows of the `order` and `page` slots, no lane for a formula |
-| the scorer's values | as the scorer returned them: `s`, `d`, `i`, `h`, `n` for `cer`; `words_true`, `words_output`, `words_both`, `words_differing` for `bag-of-words`; `teds` for `teds`; each scorer's page lists its own |
+| the scorer's values | as the scorer returned them: `s`, `d`, `i`, `h`, `n` for `ocrd-cer` and `ocrd-wer`; `words_true`, `words_output`, `words_both`, `words_differing` for `ocrd-bag-of-words`; `teds` for `pubtabnet-teds`; each scorer's page lists its own |
 | `conventions` | rows of the `text` slot: the [conventions check](#conventions) |
 | `missing`, `error`, `finish_reason` | the [page's flags](#flags-of-a-page) |
 | `run_id`, `benchmark`, `benchmark_sha256`, `policy`, `output` | what ties the row to its sources: the run, the benchmark with its hash, the rendering policy, the output strategy |
@@ -511,24 +528,28 @@ that wrote it:
 | `OUT/scores.parquet` | the rows of level `page`: the `text`, `order` and `page` slots |
 | `OUT/elements.parquet` | the rows of level `element`: the `element`, `table` and `formula` slots |
 
-The rows of different scorers are one table: a row holds every field of the table, empty where its scorer has no
-such value. A reader filters by `scorer`.
+The rows of different measures are one table: a row holds every field of the table, empty where its scorer has no
+such value. A reader filters by `measure`.
 
-Score records of `linecaster.score/1` are read upgraded, as rows of linecaster's own scorers that hold the same values
-(`linecaster.evaluation.run.upgrade_scores`): a page row as rows of `cer` (`cer-codepoint` where its `unit` is
-`codepoint`) and `bag-of-words`; an element row as rows of `element-cer` and `ned`, a table's also of `teds` and
-`teds-structure`, a formula's also of `formula-cer` and `formula-ned`. A `score/1` row holds no counts of the reading
-order, so `order-edit` and `order-kendall` need the pages scored again.
+Older score records are read upgraded (`linecaster.evaluation.run.upgrade_scores`), with a warning. A `score/2` row
+names a scorer of 0.18: it is read with the scorer's id now and the measure that gives its rates the names they had
+(`linecaster.evaluation.benchmark.SCORERS_0_18`: `cer` as `ocrd-cer` under `cer`, `teds-structure` as
+`pubtabnet-teds-structure` under `teds_s`, `ned` as `omnidocbench-edit-element` under `element_ned`, ...), its recorded
+hash kept. A `score/1` row is read as rows of linecaster's own scorers that hold the same values: a page row as rows of
+`ocrd-cer` (`ocrd-cer-codepoint` where its `unit` is `codepoint`) and `ocrd-bag-of-words`; an element row as rows of
+`ocrd-cer-element` and `omnidocbench-edit-element`, a table's also of `pubtabnet-teds` and `pubtabnet-teds-structure`, a
+formula's also of `ocrd-cer-formula` and `omnidocbench-edit-formula`. A `score/1` row holds no counts of the reading
+order, so `omnidocbench-edit-order` and `kendall-tau-order` need the pages scored again.
 
 ## Aggregation
 
-- **Corpus rates** pool a scorer's values over its rows and divide once (micro average), as the scorer's entry says
+- **Corpus rates** pool a measure's values over its rows and divide once (micro average), as the scorer's entry says
   ([values and rates](#values-and-rates)): `cer = Σ(s + d + i) / Σn`. A rate with a denominator of 1 is the mean of
-  the rows (`teds`). A value a row lacks adds nothing.
+  the rows (`teds`). A value a row lacks adds nothing. The evidence states it (`scoring.aggregation`).
 - **Intervals**: a percentile bootstrap over items (pages of one item are drawn together), with the seed, the number
   of resamples and the level the benchmark gives; the evidence names all three.
 - **Strata**: rates by role and kind of element, and by the dimensions the benchmark names ([strata](#strata)).
-- **Slices**: the rates of the scorers of the `text` slot on the pages whose ground truth has data tables
+- **Slices**: the rates of the measures of the `text` slot on the pages whose ground truth has data tables
   (`tables`), formulas (`formulas`) or neither (`plain`; `linecaster.evaluation.slices`).
 - **Eligibility**: a run is scored only on exactly the benchmark's page set; a page the run failed counts as an empty
   output, and the evidence says how many there were. A run that lacks pages of the set is not eligible: they are
@@ -543,7 +564,7 @@ runs the pipeline `score.v1`, which scores the same way over many tasks, here (`
 
     linecaster score RUN TRUTH --benchmark benchmark.yaml --tasks 32
 
-Each task scores a share of the run's page records with those of the benchmark's scorers that are linecaster's own
+Each task scores a share of the run's page records with those of the benchmark's measures whose scorers are linecaster's own
 (`PageScorer`: its pages'
 ground truth read in one pass, only their lines decoded) and writes their score records and page summaries
 (`ScoreWriter`: `OUT/records`, `OUT/pages`). When every task is done, the driver puts them together
@@ -556,88 +577,107 @@ file (every k-th record each), so any number of tasks has work.
 `OUT` is the scores folder: `--out`, by default `RUN/scores`. A benchmark with reference scorers needs it on the
 local file system, and a scorer of the `page` slot reads the run's page records again for its export.
 
-## Benchmarks (`linecaster.benchmark/3`)
+## Benchmarks (`linecaster.benchmark/4`)
 
 A benchmark definition is a YAML file in the evaluation's repository:
 
 | Field | Holds |
 |---|---|
-| `schema` | `linecaster.benchmark/3` (`/1` and `/2` are read, upgraded: [older formats](#older-benchmark-formats)) |
+| `schema` | `linecaster.benchmark/4` (`/1` to `/3` are read, upgraded: [older formats](#older-benchmark-formats)) |
 | `id`, `edition`, `description` | its name and edition (the evaluation's own versioning), and what it is for |
 | `dataset` | the ground truth: `repo@revision`, the transcription's name, the importer |
 | `pages` | the page set: a list of page ids, or a sample rule (`linecaster.data.sample`: seed, items, pages per item, pages, and `stratify`, `per_stratum`, `splits`, `split`, `strata`) applied to the ground truth when no ids are listed, and its `sha256` (of the sorted page ids, one per line). Where the rule reads the page profile: `profile_language` (the language that holds where a page records none; part of the hash) and, with strata rules, `stratum_counts` (per stratum `name`, `listed`, `selected`) and `no_stratum` (descriptions of the page set, not part of the hash) |
 | `supports` | what the ground truth has: `roles` (a list), `boxes`, `reading_order`, `notes`, `continuations` |
 | `policy` | the rendering policy both sides are rendered with |
-| `scoring` | a [scoring recipe](#scoring-recipes), by id: its scorers, and its texts and lanes where the file names none |
-| `scorers` | the [scorers](#scorers), by id, in place of `scoring` |
-| `summaries` | the [summaries of a page](#summaries-of-a-page) besides the scorers' rows: `role_words`, `confusion`; none by default |
+| `scoring` | a [scoring recipe](#scoring-recipes), by id: its measures, and its texts and lanes where the file names none |
+| `measures` | the [measures](#scorers) in place of `scoring`: name → exact scorer id (`cer: ocrd-cer`). A name is lowercase letters, digits and underscores, starting with a letter; a scorer is named once, without an edition |
+| `summaries` | the [summaries of a page](#summaries-of-a-page) besides the measures' rows: `role_words`, `confusion`; none by default |
 | `texts`, `lanes` | which texts and lanes are scored (default both texts, the lane `diplomatic`) |
 | `output` | the output strategy both texts are written with (`literal` by default) |
-| `elements` | how elements are cut and matched: `lane`, `tables` (`data` or `all`), `containment`, `short`, `ngram`, `candidates`, `stop`, `max_cells` ([elements](#elements)); part of the hash when a scorer of the `element`, `table`, `formula` or `order` slot is named |
+| `elements` | how elements are cut and matched: `lane`, `tables` (`data` or `all`), `containment`, `short`, `ngram`, `candidates`, `stop`, `max_cells` ([elements](#elements)); part of the hash when a measure of the `element`, `table`, `formula` or `order` slot is named |
 | `bootstrap` | `seed`, `resamples`, `level` |
 | `strata` | dimensions to report rates by ([strata](#strata)) |
 
-A benchmark names `scoring` or `scorers`, one of the two: a file with neither or with both is refused, and the
-error lists the scoring recipes and the scorers. A scorer of the `order` slot is refused where `supports.reading_order`
-is false, `role_words` without `supports.roles`, `confusion` without `supports.boxes`.
+A benchmark names `scoring` or `measures`, one of the two: a file with neither or with both is refused, and the
+error lists the scoring recipes and the scorers. An unknown scorer id is refused (the ids of earlier releases too), as
+are two measures whose rates would get one name. A measure of the `order` slot is refused where
+`supports.reading_order` is false, `role_words` without `supports.roles`, `confusion` without `supports.boxes`.
 
 **The hash** (`Benchmark.sha256`) covers the benchmark's functional content: everything but `description` and the
-page set's counts, with the hash of each scorer, each lane and the output strategy. A release that changes what one
+page set's counts, with each measure's name and its scorer's hash, the hash of each lane and of the output strategy. A release that changes what one
 of them does changes the benchmark's hash, so two evidence records with the same benchmark hash were scored the
 same way.
 
 ### Older benchmark formats
 
-`linecaster.evaluation.benchmark.read_benchmark` reads `linecaster.benchmark/1` and `/2` as `benchmark/3`. A `/1`
-file is read with its lanes by today's names and the unit `codepoint`. The fields `metrics`, `unit` and `words` of
-both become scorers and summaries (`upgrade_benchmark_2`, `METRIC_SCORERS`):
+`linecaster.evaluation.benchmark.read_benchmark` reads `linecaster.benchmark/1` to `/3` as `benchmark/4`, with a
+warning (`BenchmarkWarning`). A `/3` file's `scorers`, or the scorers of the scoring recipe it names, are scorers of
+0.18: each is read as the scorer that computes the same numbers now, under the measure that keeps its rates' names
+(`SCORERS_0_18`):
+
+| Scorer of 0.18 | Read as (measure: scorer) |
+|---|---|
+| `cer`, `cer-codepoint`, `bag-of-words` | `cer: ocrd-cer`, `cer_codepoint: ocrd-cer-codepoint`, `bag_of_words: ocrd-bag-of-words` |
+| `element-cer`, `ned` | `element_cer: ocrd-cer-element`, `element_ned: omnidocbench-edit-element` |
+| `teds`, `teds-structure` | `teds: pubtabnet-teds`, `teds_s: pubtabnet-teds-structure` |
+| `formula-cer`, `formula-ned` | `formula_cer: ocrd-cer-formula`, `formula_ned: omnidocbench-edit-formula` |
+| `order-edit`, `order-kendall` | `order_edit: omnidocbench-edit-order`, `order_kendall: kendall-tau-order` |
+| `dinglehopper-cer`, `dinglehopper-wer` | `dinglehopper_cer: ocrd-cer-dinglehopper`, `dinglehopper_wer: ocrd-wer-dinglehopper` |
+| `omnidocbench`, `omnidocbench-cdm` | `omnidocbench: omnidocbench-suite`, `omnidocbench_formula: omnidocbench-cdm-suite` |
+| `recall`, `over-extraction` | `recall: bhl-ocr-eval-recall`, `over_extraction: bhl-ocr-eval-over-extraction` |
+
+A `/3` file's scoring recipe of 0.18 is read as its measures with its texts and lanes. A `/1` file is read with its
+lanes by today's names and the unit `codepoint`. The fields `metrics`, `unit` and `words` of `/1` and `/2` become
+measures and summaries (`upgrade_benchmark_2`, `METRIC_SCORERS`, then the table above):
 
 | Metric of the older format | Read as |
 |---|---|
-| `cer` | the scorer `cer`; `cer-codepoint` where `unit` is `codepoint` |
-| `token_recall`, `over_extraction` | the scorer `bag-of-words` |
-| `elements` | the scorers `element-cer`, `ned` |
-| `tables` | the scorers `teds`, `teds-structure` |
-| `formulas` | the scorers `formula-cer`, `formula-ned` |
-| `reading_order` | the scorers `order-kendall`, `order-edit` |
+| `cer` | the measure `cer: ocrd-cer`; `cer_codepoint: ocrd-cer-codepoint` where `unit` is `codepoint` |
+| `token_recall`, `over_extraction` | `bag_of_words: ocrd-bag-of-words` |
+| `elements` | `element_cer: ocrd-cer-element`, `element_ned: omnidocbench-edit-element` |
+| `tables` | `teds: pubtabnet-teds`, `teds_s: pubtabnet-teds-structure` |
+| `formulas` | `formula_cer: ocrd-cer-formula`, `formula_ned: omnidocbench-edit-formula` |
+| `reading_order` | `order_kendall: kendall-tau-order`, `order_edit: omnidocbench-edit-order` |
 | `role_words`, `confusion` | the summaries of the same names |
 
 A file that names no `metrics` is read with `cer`, `token_recall`, `over_extraction`, `elements`, `tables`,
 `formulas`, and `reading_order` where the ground truth supports it. The reader warns (`BenchmarkWarning`) where the
 result differs from what the file asked for:
 
-- `bag-of-words` reports the rate `bag_of_words`; the word counts behind `token_recall` and `over_extraction` are in
+- `ocrd-bag-of-words` reports the rate `bag_of_words`; the word counts behind `token_recall` and `over_extraction` are in
   its rows (`words_both / words_true`, `(words_output - words_both) / words_output`);
 - the scorers of tables report no share of tables found; a table's row says whether it was output as a table
   (`as_table`);
-- with `unit: codepoint`, only `cer-codepoint` counts code points; the scorers of elements, tables and formulas count
+- with `unit: codepoint`, only `ocrd-cer-codepoint` counts code points; the scorers of elements, tables and formulas count
   grapheme clusters;
-- with a tokenizer other than `uax29`, `bag-of-words` cuts words by UAX #29.
+- with a tokenizer other than `uax29`, `ocrd-bag-of-words` cuts words by UAX #29.
 
-## Evidence (`linecaster.evidence/3`)
+## Evidence (`linecaster.evidence/4`)
 
 One measurement per file, kept by the evaluation:
 
 | Field | Holds |
 |---|---|
-| `schema` | `linecaster.evidence/3` |
+| `schema` | `linecaster.evidence/4` |
 | `preset` or `recipe` | what was measured, by id (the run record has its hash) |
 | `source` | `own-run`, `card-claim`, `vendor-benchmark` |
 | `run` | `uri` (the run folder), `run_id`, `pipeline_sha256`, `record_sha256` (of `run.yaml`) |
 | `benchmark` | `id@edition` and its `sha256` |
-| `scoring` | `policy`, `output`, each of `lanes` and each of `scorers` by id and `sha256`; `unit` (`codepoint` where `cer-codepoint` is among the scorers, else `grapheme`); `words` (the tokenizer and the version of the word rules: 1 dropped combining marks and format characters, 2 keeps them; absent: whitespace, 1); `elements` (where a scorer of the `element`, `table`, `formula` or `order` slot is named: the version of the rules that cut and match elements, `linecaster.evaluation.ELEMENTS_VERSION`, and the matching lane by id and `sha256`); `scorer` (the linecaster that scored, version and commit) |
-| `metrics` | name → `{value, lo, hi, n}`: every rate of every scorer under its [name](#values-and-rates) (`cer_full_diplomatic`, `teds_body_reading`, `order_edit`), and with the summary `role_words` `role_precision_<role>` and `role_recall_<role>` |
-| `slices` | slice → `{definition, pages, metrics}`: the rates of the scorers of the `text` slot on the pages whose ground truth has data tables (`tables`, `linecaster.evaluation.tables`), formulas (`formulas`), or neither (`plain`); `linecaster.evaluation.slices` |
+| `scoring` | `policy`, `output`, each of `lanes` by id and `sha256`; each of `measures` by `name`, its scorer's `id` and the scorer's `sha256`; `words` (with the summary `role_words`: the tokenizer of the role words and the version of the word rules); `elements` (where a measure of the `element`, `table`, `formula` or `order` slot is named: the version of the rules that cut and match elements, `linecaster.evaluation.ELEMENTS_VERSION`, and the matching lane by id and `sha256`); `illegible` (the rule for a U+FFFD of the ground truth); `aggregation` (`pooling: micro`, `interval: percentile-bootstrap`, `over: items`); `software` (the versions of the libraries the scoring's numbers depend on: `regex`, `rapidfuzz`, `uniseg`); `scorer` (the linecaster that scored, version and commit) |
+| `metrics` | name → `{value, lo, hi, n}`: every rate of every measure under its [name](#values-and-rates) (`cer_full_diplomatic`, `cer_normalized_full_diplomatic`, `teds_body_reading`, `order_edit`), and with the summary `role_words` `role_precision_<role>` and `role_recall_<role>` |
+| `slices` | slice → `{definition, pages, metrics}`: the rates of the measures of the `text` slot on the pages whose ground truth has data tables (`tables`, `linecaster.evaluation.tables`), formulas (`formulas`), or neither (`plain`); `linecaster.evaluation.slices` |
 | `strata` | dimension → value → `{pages, elements, metrics}` ([strata](#strata)) |
 | `hardware` | `gpu` (model and count), `driver`, `cuda`, `cpu`, from the run record |
 | `software` | the server's version (vLLM, ...), the engine packages' versions |
 | `date`, `notes` | |
 
-`linecaster.evidence/1` and `/2` records stay readable, upgraded when read (their lanes by today's names, `unit:
-codepoint`, marked not comparable with evidence/3 where a hash is missing); `linecaster evidence check` validates a
-file of any version, and `linecaster evidence compare` puts evidence records side by side, only those scored the same
-way (benchmark, policy, output strategy, lanes and scorers by hash, unit, word rules, element matching). A record
-that names no scorers is comparable only with records that name none.
+Older records stay readable, upgraded when read: `/3` with its scorers of 0.18 as measures (the table of
+[older benchmark formats](#older-benchmark-formats)) and their recorded hashes, its `unit` dropped; `/2` and `/1`
+with their lanes by today's names, marked not comparable where a hash is missing. `linecaster evidence check`
+validates a file of any version, and `linecaster evidence compare` puts evidence records side by side, only those
+scored the same way (benchmark, policy, output strategy, lanes, measures by name and scorer hash, word rules, element
+matching, the illegible character's rule, the aggregation). A record of 0.18 is not comparable with one of 0.19: it
+states no illegible character's rule and no aggregation, and `ocrd-cer`'s hash differs from `cer`'s.
 
 ## Export to OmniDocBench (`linecaster ground-truth export omnidocbench`)
 
@@ -645,9 +685,9 @@ linecaster copies no external benchmark's code: it writes a ground truth and a r
 benchmark's own evaluation scores them. For OmniDocBench (opendatalab/OmniDocBench, its end-to-end evaluation) there
 are two routes on the same export:
 
-- **As a scorer.** A benchmark that names the scorer [`omnidocbench`](../catalog/scorers/omnidocbench.md), or the
+- **As a scorer.** A benchmark that names the scorer [`omnidocbench-suite`](../catalog/scorers/omnidocbench-suite.md), or the
   scoring recipe [`omnidocbench-suite`](../catalog/recipes/omnidocbench-suite.md) (with formulas by CDM:
-  [`omnidocbench-cdm`](../catalog/scorers/omnidocbench-cdm.md),
+  [`omnidocbench-cdm-suite`](../catalog/scorers/omnidocbench-cdm-suite.md),
   [`omnidocbench-suite-cdm`](../catalog/recipes/omnidocbench-suite-cdm.md)), has `linecaster score` write the
   export to `OUT/prepared/omnidocbench/`, run the suite at the commit the entry pins in the environment of the
   scorer package `linecaster-omnidocbench`, and read its scores back as one row per page
@@ -767,17 +807,18 @@ findings do, by the actions of its own check set.
 
 ## Benchmark definitions from the data (`linecaster benchmark init`)
 
-    linecaster benchmark init TRUTH OUT.yaml (--scoring RECIPE | --scorer ID ...) [--id ID]
+    linecaster benchmark init TRUTH OUT.yaml (--scoring RECIPE | --measure NAME=ID ...) [--id ID]
         [--transcription ground_truth] [--dataset REPO@REVISION] [--importer IMPORTER] [--sample N] [--sample-items M] [--sample-per-item K] [--seed S]
         [--stratify SCHEME] [--per-stratum K] [--split NAME:FRACTION ...] [--in-split NAME]
         [--strata FILE.yaml] [--profile-language TAG]
 
-writes a `linecaster.benchmark/3` definition, validated, of the ground truth's pages (`linecaster.evaluation.truth.benchmark`):
+writes a `linecaster.benchmark/4` definition, validated, of the ground truth's pages (`linecaster.evaluation.truth.benchmark`):
 
-- `scoring`: the scoring recipe `--scoring` names; or `scorers`: the scorers `--scorer` names (repeatable). One of
-  the two is needed: there are no default scorers, and the command refuses without, listing the scoring recipes and
-  the scorers (`linecaster scorers list` shows them too). It also refuses a scorer the ground truth does not
-  support, such as a scorer of the `order` slot on a ground truth that orders no blocks;
+- `scoring`: the scoring recipe `--scoring` names (`ocrd-pubtabnet-omnidocbench`, the standard one); or `measures`:
+  the measures `--measure` names, each a name and an exact scorer id (`--measure cer=ocrd-cer`, repeatable). One of
+  the two is needed: there are no default measures, and the command refuses without, listing the scoring recipes and
+  the scorers (`linecaster scorers list` shows them too). It also refuses a measure the ground truth does not
+  support, such as one of the `order` slot on a ground truth that orders no blocks;
 - `pages`: the page ids, sorted, with their `sha256`; every page, or the sample's (a sample rule, below), and then the
   rule too (`pages.rule`);
 - `supports` from the data, as `truth check` finds it: `roles` every content role a region has, `boxes` where every
@@ -785,7 +826,7 @@ writes a `linecaster.benchmark/3` definition, validated, of the ground truth's p
   link is, `continuations` where a `continues` link is;
 - `dataset`: `--dataset`, else the one the sources name (all pages one); `importer`: `--importer`, else the import
   annotator's preset or engine, else the source's format;
-- `lanes`: `diplomatic` and `reading` with `--scorer`; with `--scoring` the recipe's texts and lanes hold and the
+- `lanes`: `diplomatic` and `reading` with `--measure`; with `--scoring` the recipe's texts and lanes hold and the
   file names none. With `--stratify`, its scheme as the benchmark's `strata`; the other fields their defaults;
 - with `--strata` (a YAML file: a list of strata rules, or a mapping with the list under `strata`): the rules in
   `pages.rule`, each stratum's pages in the ground truth and in the page set (`pages.stratum_counts`), the pages in
@@ -793,11 +834,11 @@ writes a `linecaster.benchmark/3` definition, validated, of the ground truth's p
   benchmark's `strata`. `--strata` takes the place of `--stratify`, `--per-stratum` and `--sample`.
 
 Comment lines above it say where it was made from, the summaries the data supports (`role_words` with roles,
-`confusion` with boxes), that scorers of the `order` slot cannot be named where the ground truth orders no blocks,
+`confusion` with boxes), that measures of the `order` slot cannot be named where the ground truth orders no blocks,
 and, for each script recorded (a `script`, else the script subtag of a `language`: `zh-Hans`), what the lanes and
 the scorers do with it: a script written without spaces is cut into words by Unicode's word boundaries; a script
-whose letters take combining marks is counted by grapheme cluster by `cer` and by code point, each mark apart, by
-`cer-codepoint`; a right-to-left script is compared in the order stored. The definition is the evaluation's to edit
+whose letters take combining marks is counted by grapheme cluster by `ocrd-cer` and by code point, each mark apart, by
+`ocrd-cer-codepoint`; a right-to-left script is compared in the order stored. The definition is the evaluation's to edit
 and keep.
 
 ## Checking scorers (`linecaster scorers check`)
@@ -817,8 +858,9 @@ entry's settings.
 
     linecaster scorers check --scorer ID ... --ground-truth TRUTH --benchmark FILE [--pages 50] [--seed 42] [--json OUT]
 
-scores at most `--pages` pages of the benchmark's page set with the scorers named, in place of the benchmark's own,
-under its texts, lanes, policy and matching (`linecaster.testing.scorers.behavior`). The run is made from the ground
+scores at most `--pages` pages of the benchmark's page set with the scorers named, in place of the benchmark's own
+measures (each under the measure the benchmark binds it to, else under its id with underscores), under its texts,
+lanes, policy and matching (`linecaster.testing.scorers.behavior`). The run is made from the ground
 truth itself:
 
 | Output | Is | Expected |
@@ -841,10 +883,10 @@ Nothing is judged beyond those expectations: the report is the evaluation's to k
 
 | Test | Runs | Shows |
 |---|---|---|
-| `scorers/dinglehopper/tests/` | in the scorer package's environment: `uv run tests/test_dinglehopper_scorers.py` | `cer` equal to `dinglehopper-cer` |
-| `tests/test_scorer_references.py` | a uv script with the outside libraries (jiwer, the OmniDocBench suite's Levenshtein function, SciPy): `uv run tests/test_scorer_references.py`; skipped in the core environment | `cer-codepoint` equal to jiwer's character alignment; `ned`, `formula-ned` and `order-edit` equal to the edit distance the suite calls; `order-kendall` equal to half of one minus a statistics library's tau where the output ties nothing |
-| `tests/test_teds_reference.py` | a uv script with the reference's own dependencies: `uv run tests/test_teds_reference.py` | `teds` and `teds-structure` equal to the TEDS paper's code (PubTabNet's `src/metric.py`, downloaded at test time and checked by its hash, never copied into the repository) |
-| `tests/evaluation/test_scorers.py` | in the core environment, with the other tests | `element-cer` and `formula-cer` equal to `cer`; `bag-of-words` on the worked example of its specification |
+| `scorers/dinglehopper/tests/` | in the scorer package's environment: `uv run tests/test_dinglehopper_scorers.py` | `ocrd-cer` and `ocrd-cer-dinglehopper` alike on the package's fixtures (not held equal: `ocrd-cer` is tied to the specification) |
+| `tests/test_scorer_references.py` | a uv script with the outside libraries (jiwer, the OmniDocBench suite's Levenshtein function, SciPy): `uv run tests/test_scorer_references.py`; skipped in the core environment | `ocrd-cer-codepoint` equal to jiwer's character alignment; `omnidocbench-edit-element`, `omnidocbench-edit-formula` and `omnidocbench-edit-order` equal to the edit distance the suite calls; `kendall-tau-order` equal to half of one minus a statistics library's tau where the output ties nothing |
+| `tests/test_teds_reference.py` | a uv script with the reference's own dependencies: `uv run tests/test_teds_reference.py` | `pubtabnet-teds` and `pubtabnet-teds-structure` equal to the TEDS paper's code (PubTabNet's `src/metric.py`, downloaded at test time and checked by its hash, never copied into the repository) |
+| `tests/evaluation/test_scorers.py` | in the core environment, with the other tests | `ocrd-cer-element` and `ocrd-cer-formula` equal to `ocrd-cer`; `ocrd-bag-of-words` on the worked example of its specification; `ocrd-wer`'s counts and both rates on cases computed by hand (the specification gives no example) |
 
 ## Samples: strata and splits (`linecaster.data.sample`)
 

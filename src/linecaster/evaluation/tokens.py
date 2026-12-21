@@ -1,4 +1,4 @@
-"""Words: a text's tokens by a tokenizer, for the scorers that count words (``bag-of-words``: ``uax29``) and for a
+"""Words: a text's tokens by a tokenizer, for the scorers that count words (``ocrd-bag-of-words`` and ``ocrd-wer``: ``uax29``) and for a
 page's role words.
 
 * ``whitespace``: runs between whitespace, everything but letters, combining marks, digits, the

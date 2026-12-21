@@ -6,24 +6,104 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+Scoring names what it measures exactly: every scorer's id says who defines the measure, a benchmark binds names of
+its own (measures) to those ids, and every record names the measure, the scorer and its hash. Numbers do not change,
+but for the grapheme cut of Myanmar, Khmer and Balinese text below.
+
 ### Upgrade notes
 
+- **Every scorer has a new id**, definition first, and the old ids are refused (no aliases):
+
+  | 0.18 | now | | 0.18 | now |
+  |---|---|---|---|---|
+  | `cer` | `ocrd-cer` | | `ned` | `omnidocbench-edit-element` |
+  | `cer-codepoint` | `ocrd-cer-codepoint` | | `formula-ned` | `omnidocbench-edit-formula` |
+  | `bag-of-words` | `ocrd-bag-of-words` | | `order-edit` | `omnidocbench-edit-order` |
+  | `element-cer` | `ocrd-cer-element` | | `order-kendall` | `kendall-tau-order` |
+  | `formula-cer` | `ocrd-cer-formula` | | `teds`, `teds-structure` | `pubtabnet-teds`, `pubtabnet-teds-structure` |
+  | `dinglehopper-cer` | `ocrd-cer-dinglehopper` | | `omnidocbench`, `omnidocbench-cdm` | `omnidocbench-suite`, `omnidocbench-cdm-suite` |
+  | `dinglehopper-wer` | `ocrd-wer-dinglehopper` | | `recall`, `over-extraction` | `bhl-ocr-eval-recall`, `bhl-ocr-eval-over-extraction` |
+
+  Files written by 0.18 are read as before (below); a command line, a script or a new file names the new ids.
+- **A benchmark names measures, not scorers** (`linecaster.benchmark/4`): `measures: {cer: ocrd-cer, teds:
+  pubtabnet-teds}` in place of `scorers: [cer, teds]`, and `linecaster benchmark init --measure cer=ocrd-cer` in
+  place of `--scorer cer`. A measure's name names its columns. A `benchmark/3` file is read with each scorer under
+  the measure that keeps its columns' names (`cer: ocrd-cer`, `teds_s: pubtabnet-teds-structure`, `element_ned:
+  omnidocbench-edit-element`, ...; `linecaster.evaluation.benchmark.SCORERS_0_18`), with a warning; to keep the file,
+  write it again in the new form. Its hash changes: a benchmark's hash now covers its measures' names.
+- **The scoring recipe `cer-wer-bow-teds-order` is gone.** linecaster's standard scoring is the recipe
+  `ocrd-pubtabnet-omnidocbench` (`cer: ocrd-cer`, `wer: ocrd-wer`, `bag_of_words: ocrd-bag-of-words`, `teds:
+  pubtabnet-teds`, `teds_s: pubtabnet-teds-structure`, `formula_ned: omnidocbench-edit-formula`; texts `full`,
+  `body`; lanes `diplomatic`, `reading`). It is no default: a benchmark names it. Its WER is OCR-D's (`ocrd-wer`),
+  not dinglehopper's, and it has no reading order. A `benchmark/3` that names the old recipe is read with that
+  recipe's scorers, texts and lanes as before.
+- **New formats of the files a scoring writes**, each read in its older form: score records `linecaster.score/3`
+  (`measure` beside `scorer`; a `score/2` row is read with the new id, the measure, and its recorded hash); evidence
+  `linecaster.evidence/4` (`scoring.measures` as `{name, id, sha256}` in place of `scoring.scorers`, `unit` gone,
+  `words` only with the summary `role_words`; added: `illegible`, `aggregation`, `software`); page measures
+  `linecaster.page-measures/2` (each column's measure, rate and hash). A reader of the files filters rows by
+  `measure`, not by `scorer`.
+- **Evidence of 0.18 and of this release are not comparable** (`linecaster evidence compare`): `ocrd-cer`'s hash is
+  not `cer`'s (it has a second rate), the suites' rates were renamed, and a record of 0.18 states no illegible
+  character's rule and no aggregation. Score again to compare.
+- **Columns added**, none renamed: `cer_normalized_<text>_<lane>` beside every `cer_<text>_<lane>`; in page measures,
+  the furniture-neutral comparison of every text measure whose scorer runs in linecaster's process (and each of its
+  rates: `cer_neutral_<lane>`, `cer_normalized_neutral_<lane>`, `bag_of_words_neutral_<lane>`, ...), where 0.18 had
+  `cer_neutral_<lane>` alone. The column names 0.18 wrote are written the same under the measures named as above.
+- **The OmniDocBench suites' rates lost their prefix** in the entries (`text_edit`, `cdm`, `cdm_sample`); the measure
+  `omnidocbench` gives the columns their old names (`omnidocbench_text_edit`), `omnidocbench_formula` the CDM's
+  (`omnidocbench_formula_cdm`).
 - **Character counts of Myanmar, Khmer and Balinese text can change.** Grapheme clusters are now cut by `regex`
   (see Changed), which joins a consonant stacked with a virama or coeng to the next consonant (one cluster where
   uniseg 0.10 cuts two). Scores of text without such stacks are the same.
 
+### Added
+
+- **Measures**: a benchmark or a scoring recipe binds names to exact scorer ids; rows, rates and columns are named by
+  the measure, and every record names the measure, the scorer and the scorer's hash. A scorer entry may name its
+  main rate (`main`), whose column is the measure's name alone; its other rates are `<measure>_<rate>`. Rate names
+  are the entry's own and need no longer be unique across the catalog.
+- **`ocrd-wer`**, OCR-D's word error rate, of the kind `definition`: the Levenshtein distance in words over the
+  reference's words (`wer`, the main rate) and, as `normalized`, the formula the specification gives (errors over
+  errors and correct words). Words are cut as `ocrd-bag-of-words` cuts them (UAX #29), where the specification cuts
+  at whitespace and strips punctuation; a word of the ground truth with a U+FFFD is neither an error nor a word.
+- **`ocrd-cer` has OCR-D's normalized CER** as a second rate (`normalized`: errors over errors and correct
+  characters); `cer` stays the main rate.
+- **Evidence states what a scoring decides**: the rule for an illegible character (`scoring.illegible`), the
+  aggregation (`scoring.aggregation`: micro pooling, a percentile bootstrap over items), and the versions of
+  `regex`, `rapidfuzz` and `uniseg` (`scoring.software`).
+- **`sources` on normalizations, strategies, rendering policies and comparison policies**, optional and outside
+  their hashes; filled for the normalizations and the strategy adopted from Omni Parse Bench's comparison fold. An
+  entry without sources is shown as linecaster's own rule.
+- **`linecaster scorers list`** marks the main rate and lists each scoring recipe's measures.
+
 ### Changed
 
+- **The furniture-neutral comparison is computed by each text measure's own scorer** (`linecaster sample report`'s
+  page measures), not by a CER of its own; its columns name the measure, the scorer and its hash, and
+  `furniture_written_<lane>` is a summary that names no scorer. For `cer: ocrd-cer` the numbers are 0.18's.
+- **`linecaster scorers check`** names each scorer checked by the measure the benchmark binds it to, else by its id
+  with underscores.
 - **Grapheme clusters are cut by compiled code**: `linecaster.evaluation.counts.units` and the `characters`
   tokenizer use `regex`'s `\X` (already a core dependency) where they used uniseg's pure-Python cutter, which took
   about half of a scoring run's time. uniseg stays for word, sentence and line boundaries.
-- **`cer` is tied to OCR-D's evaluation specification, not to a tool.** Its entry is of the kind `definition`
-  (it was an optimization tested equal to `dinglehopper-cer`): the specification's formula, and what the
-  specification leaves open as `cer` decides it (the cluster rule, illegible characters, no normalization in the
-  scorer). `dinglehopper-cer` and `dinglehopper-wer` stay as the scorer package's own measures; `cer` is no longer
-  held equal to them. `element-cer` and `formula-cer` equal `cer` as before: a chain of optimizations may now end
-  at a definition as well as at outside code (`linecaster catalog verify`). The catalog index is unchanged: no
-  entry computes anything else.
+- **`ocrd-cer` is tied to OCR-D's evaluation specification, not to a tool.** Its entry is of the kind `definition`
+  (it was an optimization tested equal to dinglehopper's CER): the specification's formula, and what the
+  specification leaves open as `ocrd-cer` decides it (the cluster rule, illegible characters, no normalization in the
+  scorer). `ocrd-cer-dinglehopper` and `ocrd-wer-dinglehopper` stay as the scorer package's own measures; `ocrd-cer`
+  is no longer held equal to them. `ocrd-cer-element` and `ocrd-cer-formula` equal `ocrd-cer` as before: a chain of
+  optimizations may now end at a definition as well as at outside code (`linecaster catalog verify`).
+
+### Changed outputs
+
+- **Catalog index**: every scorer's id; the hash of `ocrd-cer` (a second rate) and of the two OmniDocBench suites
+  (their rates' names). Every other scorer's hash is 0.18.3's under its new id. Normalizations, strategies and
+  policies keep their hashes.
+
+### Removed
+
+- The scoring recipe `cer-wer-bow-teds-order` (see the upgrade notes).
+- `scoring.unit` of evidence, which guessed the unit from the scorers' ids.
 
 ## 0.18.3 (2026-12-19)
 

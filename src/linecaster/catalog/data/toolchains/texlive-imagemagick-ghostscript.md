@@ -1,7 +1,7 @@
 # texlive-imagemagick-ghostscript
 
 What renders a LaTeX formula as an image: `pdflatex` (a formula as a PDF) and ImageMagick's `magick`, which reads the
-PDF through Ghostscript (`gs`). The scorer `omnidocbench-cdm` requires it: the suite's CDM renders both formulas of
+PDF through Ghostscript (`gs`). The scorer `omnidocbench-cdm-suite` requires it: the suite's CDM renders both formulas of
 a pair and compares the images.
 
 - **What it installs.** Two parts, each in a folder of its own:
