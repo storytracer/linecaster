@@ -49,7 +49,7 @@ def pipeline(a, script: str):
               ScoreWriter(out)]
 
     def after() -> None:
-        result = report(out, a.pages, a.truth, bench, a.transcription, a.preset, a.context, a.workers or 1)
+        result = report(out, a.pages, a.truth, bench, a.transcription, a.preset, a.context)
         if not result["eligible"]:
             from linecaster.errors import NotEligible
 
@@ -60,7 +60,7 @@ def pipeline(a, script: str):
 
 
 def report(out: str, pages: str, truth: str, bench_data: dict, transcription: str = "ocr_new",
-           preset: str | None = None, context: str | None = None, workers: int = 1) -> dict:
+           preset: str | None = None, context: str | None = None) -> dict:
     """The tasks' score files put together (``aggregate``), written as OUT/scores.parquet and OUT/evidence.yaml, and
     the rates printed as ``linecaster score`` prints them."""
     from linecaster.catalog.registry import rendering_policy
@@ -69,8 +69,7 @@ def report(out: str, pages: str, truth: str, bench_data: dict, transcription: st
     from linecaster.evaluation.run import aggregate, write_scores
 
     bench = read_benchmark(bench_data)
-    result = aggregate(out, truth, bench, transcription, rendering_policy(bench.policy), pages_folder=pages,
-                       workers=workers)
+    result = aggregate(out, truth, bench, transcription, rendering_policy(bench.policy), pages_folder=pages)
     write_scores(result["records"], f"{out}/scores.parquet")
     run_folder = pages.rstrip("/").rsplit("/", 1)[0] if pages.rstrip("/").endswith("/pages") else pages
     write_evidence(evidence(result, bench, run_folder, preset=preset, context=context), f"{out}/evidence.yaml")

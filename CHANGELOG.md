@@ -69,9 +69,12 @@ one of 0.20 that scored alike.
 - **`report.ways(folder, column, quick, suite)`**: a scorer in linecaster's process and the suite it stands for as
   two page-measure parts of one column, whose paired difference the report computes; the metadata `ways` names both.
 - **A page slot's export in shards**: where several tasks scored the pages, `prepared/<export>/task-<rank>/` per
-  task (and `lacking/`), the suite run once per shard, up to `--workers` at once (`linecaster scorers run
-  --workers`), the rows put together in the pages' order and each shard's timeouts recorded in the work folder's
-  `shards.json`. Tested equal to one run, with the OmniDocBench suite too.
+  task (and `lacking/`), the suite run once per shard, one shard at a time, the rows put together in the pages'
+  order and each shard's timeouts recorded in the work folder's `shards.json`. Tested equal to one run, with the
+  OmniDocBench suite too. Suites are not run side by side in this release: under load a table's TEDS can exceed its
+  timeout (120 seconds) and score 0, which changes a number.
+- **`ScorerTimeoutWarning`**: any timeout a reference scorer's rows count (`teds_timeouts`) is warned of, naming the
+  scorer, the shard and the count.
 
 ### Changed
 

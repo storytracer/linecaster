@@ -313,7 +313,7 @@ score`, by default `RUN/scores`):
 | `OUT/prepared/text.parquet` | the `text` slot's pairs: one row per page, text and lane with `page_id`, `item_id`, `text`, `lane`, `reference`, `output` (the two strings after the output strategy and the lane) and `conventions` |
 | `OUT/prepared/<export>/` | the `page` slot's export, named by the scorer's setting `export` (below), and `pages.json` (the page and item ids in it); where several tasks scored the pages, in shards: `task-<rank>/` per task (its pages, each with its own `pages.json`), `lacking/` for the pages the run lacks, and `shards.json` listing them |
 | `OUT/outside/<name>.jsonl.gz` | the rows the scorers of the package `linecaster-<name>` wrote |
-| `OUT/outside/<scorer>.work/` | the work folder of a scorer of the `page` slot: what the suite ran with and wrote (per shard in `<shard>/`, with `shards.json`: each shard's pages, rows, seconds and the timeouts its rows count, such as `teds_timeouts`) |
+| `OUT/outside/<scorer>.work/` | the work folder of a scorer of the `page` slot: what the suite ran with and wrote (per shard in `<shard>/`, the whole export in `./`), and `shards.json`: each shard's pages, rows, seconds and the timeouts its rows count, such as `teds_timeouts` |
 
 The `page` slot has two exports (`linecaster.evaluation.outside.EXPORTS`):
 
@@ -323,9 +323,12 @@ The `page` slot has two exports (`linecaster.evaluation.outside.EXPORTS`):
 | `texts` | `texts.parquet`: per page `page_id`, the ground truth's `full` and `body` texts and the run's full text as `output` (empty for a page the run lacks or failed), as rendered and written by the output strategy, before any lane (`export_texts`) | `bhl-ocr-eval-recall`, `bhl-ocr-eval-over-extraction`: a scorer that normalizes by itself and compares the output with several texts of the ground truth at once |
 
 The scoring then starts `linecaster scorers run --scorer ID ... --prepared OUT/prepared --out
-OUT/outside/<name>.jsonl.gz --workers N` once for each scorer package, in that package's environment. A scorer of the
-`page` slot runs once per shard of its export, up to `--workers` shards at once (those of `linecaster score`), and its
-rows are put together in the pages' order: a page's numbers are the same whatever shard it is in. It reads the rows back and
+OUT/outside/<name>.jsonl.gz` once for each scorer package, in that package's environment. A scorer of the `page`
+slot runs once per shard of its export, one shard at a time, and its rows are put together in the pages' order: a
+page's numbers are the same whatever shard it is in. A shard bounds what one run of the suite holds; suites are not
+run side by side, since they would compete for the machine, and the suite's TEDS gives a table that takes longer than
+its timeout (120 seconds) 0. Any timeout a shard's rows count is warned of (`ScorerTimeoutWarning`, naming the
+scorer, the shard and the count): those numbers depend on the machine's load. It reads the rows back and
 completes them as score records, like the rows of linecaster's own scorers. Every reference scorer returns rows per page: a suite
 that only prints totals is not hosted.
 
@@ -602,7 +605,7 @@ file (every k-th record each), so any number of tasks has work.
 `OUT` is the scores folder: `--out`, by default `RUN/scores`. A benchmark with reference scorers needs it on the
 local file system, and a scorer of the `page` slot reads the run's page records again for its export. Each page's
 summary names the task that scored it (`task`), and a scorer of the `page` slot runs once per task's shard of its
-export, up to `--workers` shards at once ([reference scorers](#reference-scorers)).
+export, one shard after the other ([reference scorers](#reference-scorers)).
 
 ## Benchmarks (`linecaster.benchmark/5`)
 

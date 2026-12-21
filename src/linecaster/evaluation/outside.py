@@ -5,8 +5,10 @@ A scoring prepares what they compare once: the ``text`` slot's pairs (the two st
 after the output strategy and the lane) as ``OUT/prepared/text.parquet``, and the ``page`` slot's export (the ground
 truth and the run in a suite's own format, or the page's texts before any lane: ``EXPORTS``) as
 ``OUT/prepared/<export>/``, in shards where the pages were scored by several tasks: ``OUT/prepared/<export>/task-<rank>/``
-each, the pages a run lacks in ``lacking/``, listed in ``shards.json``; a suite then runs once per shard (several at
-once with ``workers``), and its rows are put together in the pages' order. ``run_outside`` then starts
+each, the pages a run lacks in ``lacking/``, listed in ``shards.json``; a suite then runs once per shard, one shard
+at a time (a shard bounds what one run of the suite holds; suites run side by side compete for the machine, and a
+suite's timeouts, such as TEDS', change its numbers), and its rows are put together in the pages' order. Any
+timeout a shard's rows count is warned of (``ScorerTimeoutWarning``). ``run_outside`` then starts
 ``linecaster scorers run`` in each package's environment (``run_here`` is what runs there) and reads back the rows it
 wrote, one per page (and text and lane): the scorer's values, as the rows of a scorer that runs in the scoring process hold them. A suite that only
 prints totals is not hosted: every scorer returns rows per page.
@@ -26,6 +28,11 @@ from pathlib import Path
 from typing import Any
 
 from linecaster.evaluation.api import ENTRY_POINTS, PageExport, TextPair, Toolchain
+
+
+class ScorerTimeoutWarning(UserWarning):
+    """A reference scorer's rows count timeouts (``*_timeouts``: a table whose TEDS took too long scores 0): its
+    numbers depend on the machine's load."""
 
 #: the folder of a scoring's prepared comparisons, in its scores folder
 PREPARED = "prepared"
@@ -94,50 +101,62 @@ def given(ids: list[str]) -> dict[str, Toolchain]:
     return out
 
 
-def _page_rows(scorer, sid: str, folder: Path, work: Path, workers: int = 1) -> list[dict]:
+def _page_rows(scorer, sid: str, folder: Path, work: Path) -> list[dict]:
     """The rows of a scorer of the page slot on the export ``folder``: once on the whole export, or where it is in
-    shards (``shards.json``) once per shard, up to ``workers`` at once, each in its own work folder; the rows in the
-    pages' order, and per shard its pages, rows, seconds and the timeouts its rows count (``*_timeouts``) in
-    ``work/shards.json``."""
+    shards (``shards.json``) once per shard, one at a time, each in its own work folder (``work/<shard>``); the
+    rows in the pages' order. ``work/shards.json`` records per shard (``.``: the whole export) its pages, rows,
+    seconds and the timeouts its rows count (``*_timeouts``), which ``timeouts_warned`` reads."""
     import time
-    from concurrent.futures import ThreadPoolExecutor
 
     listing = json.loads((folder / "pages.json").read_text(encoding="utf-8"))
     items = {p["page_id"]: p.get("item_id") for p in listing}
     order = {p["page_id"]: k for k, p in enumerate(listing)}
     shards = json.loads((folder / "shards.json").read_text(encoding="utf-8")) if (folder / "shards.json").exists() \
-        else None
+        else [{"folder": ".", "pages": [p["page_id"] for p in listing]}]
     work.mkdir(parents=True, exist_ok=True)
-    if shards is None:
-        exports = [PageExport(str(folder), tuple(p["page_id"] for p in listing), str(work))]
-    else:
-        exports = [PageExport(str(folder / sh["folder"]), tuple(sh["pages"]), str(work / sh["folder"]))
-                   for sh in shards]
-        for e in exports:
-            Path(e.work).mkdir(parents=True, exist_ok=True)
-
-    def scored(export: PageExport) -> tuple[list[dict], float]:
+    done, record = [], []
+    for sh in shards:
+        where = work / sh["folder"]
+        where.mkdir(parents=True, exist_ok=True)
         start = time.monotonic()
-        return list(scorer.score(export)), time.monotonic() - start
-
-    with ThreadPoolExecutor(max(1, min(workers, len(exports)))) as ex:
-        done = list(ex.map(scored, exports))
-    if shards is not None:
-        (work / "shards.json").write_text(json.dumps([
-            {"folder": sh["folder"], "pages": len(sh["pages"]), "rows": len(got), "seconds": round(sec, 3),
-             "timeouts": {k: sum(r.get(k) or 0 for r in got) for k in sorted({k for r in got for k in r
-                                                                               if k.endswith("_timeouts")})}}
-            for sh, (got, sec) in zip(shards, done)], indent=1), encoding="utf-8")
+        got = list(scorer.score(PageExport(str(folder / sh["folder"]), tuple(sh["pages"]), str(where))))
+        record.append({"folder": sh["folder"], "pages": len(sh["pages"]), "rows": len(got),
+                       "seconds": round(time.monotonic() - start, 3),
+                       "timeouts": {k: sum(r.get(k) or 0 for r in got)
+                                    for k in sorted({k for r in got for k in r if k.endswith("_timeouts")})}})
+        done += got
+    (work / "shards.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
     rows = [{"level": "page", "slot": "page", "scorer": sid, "item_id": items.get(values["page_id"]), **values}
-            for got, _ in done for values in got]
+            for values in done]
     rows.sort(key=lambda r: order.get(r["page_id"], len(order)))
     return rows
 
 
-def run_here(ids: list[str], prepared: str | Path, out: str | Path, workers: int = 1) -> int:
+def timeouts_warned(sid: str, work: str | Path) -> int:
+    """Warns (``ScorerTimeoutWarning``) of every timeout the rows of the page slot's scorer ``sid`` counted, per
+    shard, from its work folder's ``shards.json`` (``_page_rows``); returns their number."""
+    import warnings
+
+    path = Path(work) / "shards.json"
+    if not path.exists():
+        return 0
+    total = 0
+    for sh in json.loads(path.read_text(encoding="utf-8")):
+        for field, n in sh.get("timeouts", {}).items():
+            if n:
+                total += n
+                where = "the export" if sh["folder"] == "." else f"shard {sh['folder']}"
+                warnings.warn(f"scorer {sid}: {n} {field.removesuffix('_timeouts').upper()} timeouts ({field}) in "
+                              f"{where} ({sh['pages']} pages): what timed out scores 0, so these numbers depend "
+                              f"on the machine's load; score again where the machine is less loaded",
+                              ScorerTimeoutWarning, stacklevel=2)
+    return total
+
+
+def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
     """Runs the reference scorers ``ids`` in this environment (their package's) on a scoring's prepared comparisons
     and writes their rows to ``out`` (JSON Lines, gzipped); returns the number of rows. A scorer of the page slot
-    runs once per shard of its export, up to ``workers`` at once (``_page_rows``). What ``linecaster scorers run``
+    runs once per shard of its export, one shard at a time (``_page_rows``). What ``linecaster scorers run``
     does."""
     from linecaster.catalog.registry import catalog
 
@@ -167,8 +186,7 @@ def run_here(ids: list[str], prepared: str | Path, out: str | Path, workers: int
                              **scorer.score(TextPair(p["reference"], p["output"])),
                              "conventions": p.get("conventions") or []})
         elif content["slot"] == "page":
-            rows += _page_rows(scorer, sid, prepared / content["settings"]["export"], out.parent / f"{sid}.work",
-                               workers)
+            rows += _page_rows(scorer, sid, prepared / content["settings"]["export"], out.parent / f"{sid}.work")
         else:
             raise ValueError(f"scorer {sid}: a scorer package fills the text or the page slot, not {content['slot']}")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -275,11 +293,11 @@ def shards_of(pages: list[dict], wanted: list[str]) -> dict[str, list[str]]:
     return dict(sorted(out.items(), key=lambda kv: (kv[0] == "lacking", kv[0])))
 
 
-def run_outside(packages: dict[str, list[str]], out: str | Path, workers: int = 1) -> list[dict]:
+def run_outside(packages: dict[str, list[str]], out: str | Path) -> list[dict]:
     """Runs each scorer package's scorers (``packages``: package -> scorer ids) on the prepared comparisons in
-    ``out/prepared``, each package in its environment, and returns their rows (a page slot's shards up to
-    ``workers`` at once). Where this process already is that environment, or the package is installed here and has
-    no environment of its own, they run here."""
+    ``out/prepared``, each package in its environment, and returns their rows; a timeout a page slot's scorer
+    counted is warned of (``timeouts_warned``). Where this process already is that environment, or the package is
+    installed here and has no environment of its own, they run here."""
     import os
 
     from linecaster.cli import ENVIRONMENT, environment_command
@@ -295,10 +313,10 @@ def run_outside(packages: dict[str, list[str]], out: str | Path, workers: int = 
         name = environment_of(package)
         target = out / OUTSIDE / f"{name}.jsonl.gz"
         args = ["scorers", "run", *(x for sid in ids for x in ("--scorer", sid)), "--prepared", str(out / PREPARED),
-                "--out", str(target), "--workers", str(workers)]
+                "--out", str(target)]
         cmd = None if os.environ.get(ENVIRONMENT) == name else environment_command(name, args)
         if cmd is None:
-            run_here(ids, out / PREPARED, target, workers)
+            run_here(ids, out / PREPARED, target)
         else:
             env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
             done = subprocess.run(cmd, env={**env, ENVIRONMENT: name}, capture_output=True, text=True)
@@ -307,8 +325,10 @@ def run_outside(packages: dict[str, list[str]], out: str | Path, workers: int = 
                                    f"{(done.stderr or done.stdout)[-4000:]}")
         with gzip.open(target, "rt", encoding="utf-8") as fh:
             rows += [json.loads(line) for line in fh if line.strip()]
+        for sid in ids:
+            timeouts_warned(sid, target.parent / f"{sid}.work")
     return rows
 
 
-__all__ = ["EXPORTS", "OUTSIDE", "PREPARED", "environment_of", "given", "installed", "required", "run_here",
-           "run_outside", "export_files", "shards_of", "write_export", "write_prepared"]
+__all__ = ["EXPORTS", "OUTSIDE", "PREPARED", "ScorerTimeoutWarning", "environment_of", "given", "installed", "required", "run_here",
+           "run_outside", "export_files", "shards_of", "timeouts_warned", "write_export", "write_prepared"]

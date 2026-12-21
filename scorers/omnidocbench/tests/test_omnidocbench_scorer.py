@@ -570,10 +570,12 @@ def test_the_lane_omnidocbench_text_is_the_suite_s_normalized_text(tmp_path):
 @pytest.mark.network
 @pytest.mark.slow
 def test_the_suite_run_once_per_shard_gives_the_rows_of_one_run(tmp_path):
-    """The export in shards (as the tasks of a scoring write it), the suite run once per shard, two at once: the
+    """The export in shards (as the tasks of a scoring write it), the suite run once per shard, one at a time: the
     same rows as one run on the whole export, page for page, and no table's TEDS timed out in either (a timeout
-    would score a table 0 in one and not the other)."""
-    from linecaster.evaluation.outside import _page_rows
+    would score a table 0 in one and not the other, and is warned of)."""
+    import warnings
+
+    from linecaster.evaluation.outside import _page_rows, timeouts_warned
 
     pages = _export(tmp_path / "whole")
     scorer = OmniDocBenchEnd2End(**_entry()["settings"])
@@ -585,13 +587,17 @@ def test_the_suite_run_once_per_shard_gives_the_rows_of_one_run(tmp_path):
                                                      encoding="utf-8")
     (tmp_path / "sharded" / "shards.json").write_text(json.dumps([{"folder": k, "pages": v} for k, v in shards.items()]),
                                                       encoding="utf-8")
-    sharded = _page_rows(scorer, SCORER, tmp_path / "sharded", tmp_path / "sharded.work", workers=2)
+    sharded = _page_rows(scorer, SCORER, tmp_path / "sharded", tmp_path / "sharded.work")
     assert [r["page_id"] for r in sharded] == [r["page_id"] for r in whole] == list(pages)
     assert not any(r.get("teds_timeouts") for r in whole + sharded)
     assert sharded == whole
     record = json.loads((tmp_path / "sharded.work" / "shards.json").read_text(encoding="utf-8"))
     assert [(r["folder"], r["pages"]) for r in record] == [("task-00000", 3), ("task-00001", 3)]
     assert all(r["timeouts"] == {"teds_timeouts": 0} for r in record)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert timeouts_warned(SCORER, tmp_path / "sharded.work") == timeouts_warned(SCORER, tmp_path / "whole.work") \
+            == 0
 
 
 def test_threads_that_fetch_the_suite_at_once_each_fetch_into_a_folder_of_their_own(tmp_path, monkeypatch):

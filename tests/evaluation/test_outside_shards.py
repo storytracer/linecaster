@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import threading
+import warnings
 from pathlib import Path
+
+import pytest
 
 from linecaster.evaluation import outside
 from linecaster.evaluation.api import PageExport
@@ -18,18 +21,28 @@ class _Lengths:
 
     slot = "page"
 
-    def __init__(self):
-        self.calls, self.lock = [], threading.Lock()
+    def __init__(self, timeouts: dict[str, int] | None = None):
+        self.calls, self.lock, self.running, self.most = [], threading.Lock(), 0, 0
+        self.timeouts = timeouts or {}
 
     def score(self, export: PageExport) -> list[dict]:
+        import time
+
         import pyarrow.parquet as pq
 
         with self.lock:
             self.calls.append(Path(export.folder).name)
+            self.running += 1
+            self.most = max(self.most, self.running)
+        time.sleep(0.02)
         rows = pq.read_table(Path(export.folder) / "texts.parquet").to_pylist()
         assert [r["page_id"] for r in rows] == list(export.pages)
-        return [{"page_id": r["page_id"], "full": len(r["full"]), "output": len(r["output"]), "page_timeouts": 0}
-                for r in reversed(rows)]                  # in any order: the rows are put in the pages' order
+        with self.lock:
+            self.running -= 1
+        first = self.timeouts.get(Path(export.folder).name, 0)
+        return [{"page_id": r["page_id"], "full": len(r["full"]), "output": len(r["output"]),
+                 "page_timeouts": first if k == 0 else 0}
+                for k, r in enumerate(reversed(rows))]   # in any order: the rows are put in the pages' order
 
 
 def _export(tmp_path: Path, shards=None) -> Path:
@@ -70,8 +83,8 @@ def test_a_suite_run_once_per_shard_gives_the_rows_of_one_run(tmp_path):
     assert json.loads((sharded / "shards.json").read_text()) == [{"folder": k, "pages": v} for k, v in shards.items()]
     assert all((sharded / k / "texts.parquet").exists() and (sharded / k / "pages.json").exists() for k in shards)
     several = _Lengths()
-    got = outside._page_rows(several, "lengths", sharded, tmp_path / "sharded.work", workers=2)
-    assert sorted(several.calls) == sorted(shards) and got == rows
+    got = outside._page_rows(several, "lengths", sharded, tmp_path / "sharded.work")
+    assert several.calls == list(shards) and several.most == 1 and got == rows     # one shard at a time
     record = json.loads((tmp_path / "sharded.work" / "shards.json").read_text())
     assert [(r["folder"], r["pages"], r["rows"], r["timeouts"]) for r in record] == [
         (k, len(v), len(v), {"page_timeouts": 0}) for k, v in shards.items()]
@@ -88,3 +101,24 @@ def test_an_export_written_again_with_fewer_tasks_keeps_nothing_of_the_earlier_o
     assert sorted(p.name for p in folder.iterdir()) == ["pages.json", "texts.parquet"]
     rows = outside._page_rows(_Lengths(), "lengths", folder, tmp_path / "work")
     assert [r["page_id"] for r in rows] == ids
+
+
+def test_a_timeout_is_warned_of_naming_its_shard_and_count(tmp_path):
+    """A suite's timeout (a TEDS that took too long scores its table 0) changes its numbers: every one is warned
+    of, by shard; none, no warning."""
+    from linecaster.evaluation.run import read_records
+
+    ids = [r["id"] for r in read_records(FROZEN / "gt")]
+    sharded = _export(tmp_path, {"task-00000": ids[::2], "task-00001": ids[1::2]})
+    outside._page_rows(_Lengths(), "lengths", sharded, tmp_path / "quiet.work")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert outside.timeouts_warned("lengths", tmp_path / "quiet.work") == 0
+    outside._page_rows(_Lengths({"task-00001": 3}), "lengths", sharded, tmp_path / "work")
+    with pytest.warns(outside.ScorerTimeoutWarning, match=r"scorer lengths: 3 PAGE timeouts \(page_timeouts\) in "
+                                                          r"shard task-00001 \(\d+ pages\)"):
+        assert outside.timeouts_warned("lengths", tmp_path / "work") == 3
+    whole = _export(tmp_path / "whole")
+    outside._page_rows(_Lengths({"texts": 1}), "lengths", whole, tmp_path / "whole.work")
+    with pytest.warns(outside.ScorerTimeoutWarning, match="1 PAGE timeouts .* in the export"):
+        outside.timeouts_warned("lengths", tmp_path / "whole.work")

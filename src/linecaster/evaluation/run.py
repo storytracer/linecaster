@@ -377,11 +377,11 @@ def _sampled(rule: dict, truths, transcription: str, language: str | None = None
 
 def score_outside(records: list[dict], pages: list[dict], benchmark: Benchmark, out, truths: dict[str, dict],
                   outputs: dict[str, dict | None], transcription: str, policy: RenderingPolicy,
-                  run_id: str | None, workers: int = 1) -> list[dict]:
+                  run_id: str | None) -> list[dict]:
     """The rows of the benchmark's scorers that are reference code (``linecaster.evaluation.outside``): the text
     pairs the pages' summaries hold and the page slot's export written to ``out/prepared`` (``out``: the scores
     folder; ``None``: a temporary one), in shards by the tasks that scored the pages (``outside.shards_of``), each
-    scorer package run in its environment (a shard's suite up to ``workers`` at once), its rows completed as score
+    scorer package run in its environment (a page slot's suite once per shard, one at a time), its rows completed as score
     records. Nothing to do, and ``[]``, for a benchmark without such scorers."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation import outside
@@ -400,7 +400,7 @@ def score_outside(records: list[dict], pages: list[dict], benchmark: Benchmark, 
         for kind in sorted(exports):
             outside.write_export(kind, folder / outside.PREPARED, truths, outputs, benchmark, transcription, policy,
                                  shards)
-        rows = outside.run_outside(packages, folder, workers)
+        rows = outside.run_outside(packages, folder)
     flags = {p["page_id"]: {"missing": bool(p.get("missing")), "error": "failed" if p.get("failed") else None,
                             "finish_reason": None} for p in pages}
     named = record_fields(benchmark, policy, run_id)
@@ -490,12 +490,12 @@ def read_truth(folder: str, ids: set[str]) -> dict[str, dict]:
 
 def aggregate(scores: str, truth: str, benchmark: Benchmark, transcription: str = "ocr_new",
               policy: RenderingPolicy = DEFAULT_POLICY, run_id: str | None = None,
-              pages_folder: str | None = None, workers: int = 1) -> dict[str, Any]:
+              pages_folder: str | None = None) -> dict[str, Any]:
     """The run's result from the score files ``linecaster score``'s tasks wrote (``scores/records/*.jsonl.gz``
     and ``scores/pages/*.jsonl.gz``, local or fsspec): every page of the benchmark the run lacks scored as an empty
     output, the scorers that are reference code run in their packages' environments (``score_outside``; a scorer of
-    the page slot needs ``pages_folder``, the run's page records, for its export; its shards, those of the tasks,
-    run up to ``workers`` at once), then ``summarize``. Score files
+    the page slot needs ``pages_folder``, the run's page records, for its export, in shards by the tasks), then
+    ``summarize``. Score files
     of ``linecaster.score/1`` are read as rows of linecaster's own scorers (``upgrade_scores``)."""
     from datatrove.io import get_datafolder
 
@@ -534,7 +534,7 @@ def aggregate(scores: str, truth: str, benchmark: Benchmark, transcription: str 
         all_truths = read_truth(truth, want) if whole_pages else {}
         outputs = read_truth(pages_folder, want) if whole_pages else {}
         records += score_outside(records, pages, benchmark, scores, {p: all_truths[p] for p in wanted if p in all_truths},
-                                 {p: outputs.get(p) for p in wanted}, transcription, policy, run_id, workers)
+                                 {p: outputs.get(p) for p in wanted}, transcription, policy, run_id)
     records.sort(key=lambda r: order[r["page_id"]])
     return summarize(records, pages, benchmark)
 
