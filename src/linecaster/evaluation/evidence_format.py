@@ -497,17 +497,29 @@ def upgrade_evidence_2(data: dict) -> dict:
     return out
 
 
-def texts_0_19(metrics, lanes: list[str]) -> list[str]:
+#: the measures of 0.19's scoring recipes that named their texts (``omnidocbench-suite``, ``omnidocbench-suite-cdm``:
+#: ``full``); an evidence/4 record names no scoring recipe, so a record of exactly these measures is read as one of
+#: them
+RECIPE_TEXTS_0_19 = [({("omnidocbench", "omnidocbench-suite")}, ["full"]),
+                     ({("omnidocbench", "omnidocbench-suite"), ("omnidocbench_formula", "omnidocbench-cdm-suite")},
+                      ["full"])]
+
+
+def texts_0_19(metrics, lanes: list[str], measures=()) -> list[str]:
     """The scored texts a record of linecaster 0.19 or before compared, from its rates' names (``<rate>_<text>_
-    <lane>``, the texts ``full`` and ``body``); ``full`` and ``body`` where no rate names one (the benchmark's
-    default then)."""
+    <lane>``, the texts ``full`` and ``body``); where no rate names one, the texts of the 0.19 scoring recipe whose
+    measures (``measures``: (name, scorer id) pairs) the record has (``RECIPE_TEXTS_0_19``), else ``full`` and
+    ``body`` (the benchmark's default then)."""
     found = set()
     for name in metrics:
         for ln in lanes:
             for t in ("full", "body"):
                 if name.endswith(f"_{t}_{ln}"):
                     found.add(t)
-    return [t for t in ("full", "body") if t in found] or ["full", "body"]
+    if found:
+        return [t for t in ("full", "body") if t in found]
+    named = {(m, sid) for m, sid in measures}
+    return next((list(texts) for recipe, texts in RECIPE_TEXTS_0_19 if named == recipe), ["full", "body"])
 
 
 def upgrade_evidence_4(data: dict) -> dict:
@@ -525,7 +537,9 @@ def upgrade_evidence_4(data: dict) -> dict:
     if sc:
         sc = dict(sc)
         names = [*data.get("metrics", {}), *(k for s in (data.get("slices") or {}).values() for k in s["metrics"])]
-        sc["texts"] = [{"id": t, "sha256": TEXTS_0_19[t]} for t in texts_0_19(names, [x["id"] for x in sc["lanes"]])]
+        measures = [(m.get("name"), m.get("id")) for m in sc.get("measures") or ()]
+        sc["texts"] = [{"id": t, "sha256": TEXTS_0_19[t]}
+                       for t in texts_0_19(names, [x["id"] for x in sc["lanes"]], measures)]
         sc["measures"] = [{**m, "pooling": "micro"} for m in sc.get("measures") or ()]
         if sc.get("elements"):
             sc["elements"] = {**sc["elements"], "matching": {"id": MATCHING_0_19[0], "sha256": MATCHING_0_19[1]}}

@@ -708,7 +708,8 @@ One measurement per file, kept by the evaluation:
 | `date`, `notes` | |
 
 Older records stay readable, upgraded when read: `/4` naming what 0.19 scored with (the texts its rates name, else
-`full` and `body`; each measure `micro`; the matching `ngram-containment` where it names elements; the bootstrap over
+those of the 0.19 scoring recipe whose measures it has, `full` for `omnidocbench-suite` and `omnidocbench-suite-cdm`,
+else `full` and `body`; each measure `micro`; the matching `ngram-containment` where it names elements; the bootstrap over
 items; `sha256_4` its benchmark hash); `/3` with its scorers of 0.18 as measures (the table of
 [older benchmark formats](#older-benchmark-formats)) and their recorded hashes, its `unit` dropped; `/2` and `/1`
 with their lanes by today's names, marked not comparable where a hash is missing. `linecaster evidence check`

@@ -550,6 +550,21 @@ def test_an_evidence_4_record_is_read_naming_what_0_19_scored_with():
     assert texts_0_19(["cer_body_diplomatic", "cer"], ["diplomatic"]) == ["body"]
     assert texts_0_19(["cer_full_alnum-nonmark", "cer_body_alnum-nonmark"], ["alnum-nonmark"]) == ["full", "body"]
     assert texts_0_19(["omnidocbench_text_ned"], ["diplomatic"]) == ["full", "body"]     # none named: the default
+    # the measures of 0.19's suite recipes, which named the text full
+    suite = [("omnidocbench", "omnidocbench-suite")]
+    assert texts_0_19(["omnidocbench_text_ned"], ["diplomatic"], suite) == ["full"]
+    assert texts_0_19(["omnidocbench_text_ned", "omnidocbench_formula"], ["diplomatic"],
+                      [*suite, ("omnidocbench_formula", "omnidocbench-cdm-suite")]) == ["full"]
+    assert texts_0_19(["omnidocbench_text_ned", "recall"], ["diplomatic"],
+                      [*suite, ("recall", "bhl-ocr-eval-recall")]) == ["full", "body"]
+    assert texts_0_19(["cer_body_diplomatic"], ["diplomatic"], suite) == ["body"]        # what the rates name first
+    record = yamlio.read(Path(__file__).parent / "frozen" / "0.19.2" / "scores" / "evidence.yaml")
+    record["scoring"]["measures"] = [{"name": "omnidocbench", "id": "omnidocbench-suite",
+                                      "sha256": "sha256:" + "0" * 64}]
+    record["metrics"] = {"omnidocbench_text_ned": record["metrics"][next(iter(record["metrics"]))]}
+    record.pop("slices", None)
+    record.pop("strata", None)
+    assert [t.id for t in read_evidence(record).scoring.texts] == ["full"]
     ev = read_evidence(yamlio.read(Path(__file__).parent / "frozen" / "0.19.2" / "scores" / "evidence.yaml"))
     assert ev.benchmark.sha256_4 == ev.benchmark.sha256 and ev.upgraded_from == "linecaster.evidence/4"
     assert {m.pooling for m in ev.scoring.measures} == {"micro"} and ev.scoring.aggregation.over == "items"

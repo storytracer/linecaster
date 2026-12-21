@@ -25,7 +25,7 @@ one of 0.20 that scored alike.
 - **Evidence records are `linecaster.evidence/5`**: `scoring.texts` (by id and hash), each measure's `pooling` (and
   its own `texts` and `lanes` where it has them), `scoring.elements.matching`, `scoring.aggregation` with `over`
   and `cluster` in place of `pooling`, and `benchmark.sha256_4`. `/4` records are read naming 0.19's choices (the
-  texts their rates name, `micro`, `ngram-containment`, items; `sha256_4` their benchmark hash). `comparable()`
+  texts their rates name, else `full` for the measures of the suite's recipes, else `full` and `body`; `micro`, `ngram-containment`, items; `sha256_4` their benchmark hash). `comparable()`
   compares by `sha256_4` where both records have one, so an upgraded 0.19 record and a 0.20 record of the same
   definition are comparable. `schemas/benchmark-4.json` is removed and `benchmark-5.json`, `evidence-5.json` added.
 - **Page measures are `linecaster.page-measures/3`**: the furniture-neutral columns are named by the scored text,
