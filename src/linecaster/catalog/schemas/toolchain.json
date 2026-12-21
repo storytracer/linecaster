@@ -38,7 +38,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Download"
           },
-          "description": "platform -> the micromamba program",
+          "description": "platform -> micromamba's conda package (`.tar.bz2`), whose `bin/micromamba` is run",
           "propertyNames": {
             "enum": [
               "linux-aarch64",

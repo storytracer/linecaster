@@ -12,11 +12,11 @@ parts:
     kind: conda
     micromamba:
       linux-aarch64:
-        url: https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-aarch64
-        sha256: 3bb56786e21b9b24024f599fe9185b4a59dc3f9f59937a42311ee583adbbb23c
+        url: https://conda.anaconda.org/conda-forge/linux-aarch64/micromamba-2.10.0-0.tar.bz2
+        sha256: 890bc4906e6ab17f1b393f0da21547f75e000078e573a156316ec925b92a4a4c
       linux-x86_64:
-        url: https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64
-        sha256: 701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd
+        url: https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2
+        sha256: 9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b
     packages:
       linux-aarch64:
       - url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-dejavu-sans-mono-2.37-hab24e00_0.tar.bz2

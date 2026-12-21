@@ -161,7 +161,8 @@ def test_the_hash_covers_the_libraries_and_the_condition_and_older_entries_keep_
     # an entry that states none of the fields added for libraries has none of them in what is hashed
     programs = catalog().toolchain("texlive-imagemagick-ghostscript")
     assert not {"lib", "libraries", "applies"} & set(programs.content)
-    assert programs.sha256 == "sha256:b071d1a9de5c817eeef5b93a0aeff549f4455d7ef831a83a5823c795551ea806"
+    # 0.20.1: micromamba pinned as its conda package (b071d1a9… before)
+    assert programs.sha256 == "sha256:3b1fac5556434fa551ea649e2b005e9ae388165c874e7c8554bc9cb5367f9d64"
 
 
 # -------------------------------------------------------------------------------------------- the installer

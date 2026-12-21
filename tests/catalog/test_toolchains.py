@@ -33,8 +33,24 @@ grep -v '^@' "$file" | while read -r url; do
   printf '{"name": "%s", "version": "1.0", "build": "0"}' "${name%%-*}" > "$prefix/conda-meta/$name.json"
 done
 """
+
+
+def _package(member: str, data: bytes) -> bytes:
+    """A conda package (``.tar.bz2``) holding ``data`` as ``member``, and an ``info`` file beside it."""
+    import tarfile
+
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:bz2") as t:
+        for name, body in ((member, data), ("info/index.json", b"{}")):
+            info = tarfile.TarInfo(name)
+            info.size = len(body)
+            t.addfile(info, io.BytesIO(body))
+    return out.getvalue()
+
+
+MICROMAMBA_PACKAGE = _package("bin/micromamba", MICROMAMBA)
 #: the two programs of the stand-in toolchain, as conda packages: scripts that print a version
-FILES = {"https://example.org/tools/micromamba": MICROMAMBA,
+FILES = {"https://example.org/tools/micromamba-2.0-0.tar.bz2": MICROMAMBA_PACKAGE,
          "https://example.org/pkgs/render-1.0-0.conda": b"#!/bin/sh\necho 'render 7.1'\n",
          "https://example.org/pkgs/kpsewhich-1.0-0.conda":
              b'#!/bin/sh\n[ "$1" = --version ] && echo "kpathsea 6" && exit 0\necho "$0"\n'}
@@ -47,7 +63,7 @@ def _sha256(data: bytes) -> str:
 def _entry(**changes) -> dict:
     """A toolchain of one conda part on every platform: the stand-in micromamba and two packages."""
     packages = [{"url": url, "sha256": _sha256(data)} for url, data in FILES.items() if "/pkgs/" in url]
-    program = {"url": "https://example.org/tools/micromamba", "sha256": _sha256(MICROMAMBA)}
+    program = {"url": "https://example.org/tools/micromamba-2.0-0.tar.bz2", "sha256": _sha256(MICROMAMBA_PACKAGE)}
     entry = {"schema": "linecaster.toolchain", "id": "small-tools", "description": "Two small programs.",
              "platforms": list(PLATFORMS),
              "parts": {"tools": {"kind": "conda", "micromamba": {p: program for p in PLATFORMS},
@@ -97,7 +113,7 @@ def test_the_shipped_toolchain_is_pinned_for_both_platforms_file_by_file():
         assert len(files) > 100 and all(len(p.sha256) == 64 for p in conda.packages[platform])
         channel = "https://conda.anaconda.org/conda-forge"
         assert all(p.url.startswith((f"{channel}/noarch/", f"{channel}/{subdir}/")) for p in conda.packages[platform])
-        assert subdir in conda.micromamba[platform].url and "/2.10.0-0/" in conda.micromamba[platform].url
+        assert conda.micromamba[platform].url == f"{channel}/{subdir}/micromamba-2.10.0-0.tar.bz2"
         # the same releases of the programs on both platforms
         assert {f.rsplit("-", 1)[0] for f in files if f.startswith(("imagemagick-", "ghostscript-", "perl-"))} == \
             {"imagemagick-7.1.2_31", "ghostscript-10.08.0", "perl-5.44.0"}
@@ -225,10 +241,22 @@ def test_a_file_with_another_checksum_is_refused_and_nothing_is_left(small, monk
 
 def test_the_program_that_installs_is_verified_before_it_runs(small, monkeypatch, tmp_path):
     marker = tmp_path / "ran"
-    monkeypatch.setitem(FILES, "https://example.org/tools/micromamba", f"#!/bin/sh\ntouch {marker}\n".encode())
-    with pytest.raises(ToolchainError, match="micromamba: its sha256 is"):
+    monkeypatch.setitem(FILES, "https://example.org/tools/micromamba-2.0-0.tar.bz2",
+                        _package("bin/micromamba", f"#!/bin/sh\ntouch {marker}\n".encode()))
+    with pytest.raises(ToolchainError, match="micromamba-2.0-0.tar.bz2: its sha256 is"):
         toolchains.install("small-tools")
     assert not marker.exists() and toolchains.path("small-tools") is None
+
+
+def test_only_micromamba_is_taken_from_its_package(tmp_path):
+    package = tmp_path / "micromamba-2.0-0.tar.bz2"
+    package.write_bytes(MICROMAMBA_PACKAGE)
+    got = toolchains._member(package, "bin/micromamba", tmp_path / "micromamba")
+    assert got.read_bytes() == MICROMAMBA and os.access(got, os.X_OK)
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["micromamba", "micromamba-2.0-0.tar.bz2"]
+    package.write_bytes(_package("bin/other", MICROMAMBA))
+    with pytest.raises(ToolchainError, match="holds no bin/micromamba"):
+        toolchains._member(package, "bin/micromamba", tmp_path / "again")
 
 
 def test_an_installation_that_is_not_complete_does_not_count(small, monkeypatch):

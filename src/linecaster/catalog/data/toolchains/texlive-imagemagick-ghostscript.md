@@ -12,9 +12,9 @@ a pair and compares the images.
     (57 in all): pdfLaTeX with `geometry`, `booktabs`, `multirow`, `amsmath`, `amsfonts`, `upgreek` (in the package
     `was`), `xcolor`, and `CJK` with the Arphic fonts (`cjk`, `arphic`) for formulas with CJK text. A full TeX Live
     is not needed.
-- **Sizes.** About 300 MB are downloaded (conda packages 185 MB, TeX Live 86 MB, micromamba 23 MB) and 850 MB
-  installed (conda 650 MB, TeX Live 220 MB); the downloads are deleted when it is installed. On a fast connection the
-  installation takes under a minute.
+- **Sizes.** About 300 MB are downloaded (conda packages 185 MB, TeX Live 86 MB, micromamba's package 9 MB) and
+  850 MB installed (conda 650 MB, TeX Live 220 MB); the downloads are deleted when it is installed. On a fast
+  connection the installation takes under a minute.
 - **What it needs on the machine.** Linux on aarch64 or x86_64 with glibc 2.28 or later, `/bin/sh` and `tar`; no
   root, no compiler, no conda, no TeX. The network only while it is installed.
 - **What is trusted.** Every conda package and micromamba itself by the SHA-256 in the entry; TeX Live's installer
@@ -30,8 +30,10 @@ a pair and compares the images.
     the result, in its order: `CONDA_OVERRIDE_GLIBC=2.28 micromamba create --dry-run --json --platform
     linux-aarch64 --override-channels --strict-channel-priority -c conda-forge -p /tmp/x imagemagick=<version>
     ghostscript=<version> perl` (and `--platform linux-64`); the list is `actions.LINK`. micromamba's own URL and
-    SHA-256 are those of its release (`github.com/mamba-org/micromamba-releases`, the `.sha256` beside each
-    program).
+    SHA-256 are those of its conda-forge package
+    (`conda.anaconda.org/conda-forge/<subdir>/micromamba-<version>.tar.bz2`, the SHA-256 the channel's index states);
+    only its `bin/micromamba` is taken from it. Its GitHub release files are not pinned: a release's files can be
+    uploaded again under the same name.
   - *The TeX Live part:* only the repository of a finished year is frozen (the current year's changes daily and is
     never pinned). Take `install-tl-unx.tar.gz.sha512` and `tlpkg/texlive.tlpdb.sha512` from its `tlnet-final`
     folder; the three mirrors of the entry hold the same files.

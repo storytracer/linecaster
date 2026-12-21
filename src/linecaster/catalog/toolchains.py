@@ -20,7 +20,8 @@ that every machine installs the same ones, without root, into linecaster's cache
 (``INSTALLERS``), and the installers run exactly two things that are not linecaster's own code, each only after its
 checksum was verified:
 
-* ``conda``: the pinned **micromamba** program (SHA-256 in the entry), which unpacks the entry's explicit list of
+* ``conda``: the **micromamba** program of its pinned conda package (the package's SHA-256 in the entry;
+  ``bin/micromamba`` is the only file taken from it), which unpacks the entry's explicit list of
   conda packages into one prefix. linecaster downloads every package itself and checks its SHA-256 from the entry
   before micromamba sees it; micromamba then runs offline on the local files and solves nothing. (micromamba does
   not check the ``#sha256`` an explicit list carries, so the check is not left to it.) Packages' link scripts are
@@ -388,12 +389,33 @@ def _run(cmd: list[str], env: dict[str, str], cwd: Path, log_file: Path, what: s
 
 # ------------------------------------------------------------------------------------------- the installers
 
+#: the program in micromamba's conda package
+MICROMAMBA_MEMBER = "bin/micromamba"
+
+
+def _member(package: Path, name: str, to: Path) -> Path:
+    """The regular file ``name`` of the conda package ``package`` (a ``.tar.bz2``, its SHA-256 already checked), written
+    to ``to`` and made executable; nothing else of the package is unpacked."""
+    import tarfile
+
+    with tarfile.open(package, "r:bz2") as t:
+        try:
+            info = t.getmember(name)
+        except KeyError:
+            raise ToolchainError(f"{package.name} holds no {name}") from None
+        if not info.isfile():
+            raise ToolchainError(f"{name} in {package.name} is not a regular file")
+        to.write_bytes(t.extractfile(info).read())
+    to.chmod(0o755)
+    return to
+
+
 def _conda(part: dict, prefix: Path, work: Path, platform_: str, programs: str, log: Log) -> dict:
     """The explicit list of conda packages unpacked into ``prefix`` by the pinned micromamba (module docstring).
     Returns the packages installed: name -> version and build."""
-    micromamba = fetch([part["micromamba"][platform_]["url"]], work / "micromamba",
-                       _is("sha256", part["micromamba"][platform_]["sha256"]))
-    micromamba.chmod(0o755)
+    package = fetch([part["micromamba"][platform_]["url"]], work / "micromamba.tar.bz2",
+                    _is("sha256", part["micromamba"][platform_]["sha256"]))
+    micromamba = _member(package, MICROMAMBA_MEMBER, work / "micromamba")
     packages = part["packages"][platform_]
     files = [work / "packages" / p["url"].rsplit("/", 1)[-1] for p in packages]
     _fetch_all([([p["url"]], f, _is("sha256", p["sha256"])) for p, f in zip(packages, files)], log, "conda packages")

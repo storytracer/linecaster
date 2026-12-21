@@ -66,7 +66,11 @@ def test_every_scorer_and_lane_hash_is_the_frozen_release_s():
 
     old = yamlio.read(FROZEN / "catalog.index")
     c = catalog()
-    assert {sid: c.scorer(sid).sha256 for sid in old["scorers"]} == old["scorers"]
+    # the one scorer whose hash 0.20.1 changed: its toolchain pins micromamba as its conda package, the same program
+    moved = {"omnidocbench-cdm-suite"}
+    assert {sid: c.scorer(sid).sha256 for sid in old["scorers"] if sid not in moved} == \
+        {sid: h for sid, h in old["scorers"].items() if sid not in moved}
+    assert all(c.scorer(sid).sha256 != old["scorers"][sid] for sid in moved)
     lanes = {s: h for s, h in old["strategies"].items() if c.strategies[s][1].use == "comparison"}
     assert {s: c.strategy(s, use="comparison").sha256 for s in lanes} == lanes
     assert {n: h for n, h in yamlio.read(c.dirs[0].root / "catalog.index")["normalizations"].items()

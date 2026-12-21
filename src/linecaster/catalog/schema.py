@@ -499,7 +499,7 @@ class CondaPart(_Doc):
     is installed: the list is the solver's result, made when the toolchain was pinned."""
 
     kind: Literal["conda"]
-    micromamba: dict[Literal[PLATFORMS], Download] = Field(description="platform -> the micromamba program")
+    micromamba: dict[Literal[PLATFORMS], Download] = Field(description="platform -> micromamba's conda package (`.tar.bz2`), whose `bin/micromamba` is run")
     packages: dict[Literal[PLATFORMS], list[Download]] = Field(
         description="platform -> the packages, in the order they are linked")
 

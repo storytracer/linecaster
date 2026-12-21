@@ -111,7 +111,7 @@ recipes:
   omnidocbench-suite:
     sha256: sha256:d50a87afebff06a2b6bcdd47644b4618314a941ca5e216519fe8b4f385ac4e56
   omnidocbench-suite-cdm:
-    sha256: sha256:cdc984fda2d01639e2de0849ad4dda33819a609b551ac68dc56889a8921f941b
+    sha256: sha256:057b1b5a4679a5f644d98aed17c300eb3a2917700a6d3b0d83bf9ccb259ca7c4
   tesseract-best-eng-doclayoutv4:
     sha256: sha256:a1946f45e09e0322a040d4f13268415c627e039c176300672370eee6a1ba2280
     pipeline_sha256: sha256:11b6781e6cc6841b170bafc89de11e0701c73c649c6c2d2202833fd6a0d9c0b3
@@ -221,7 +221,7 @@ judgments:
   transcription-difference: sha256:5da2fd4c478ce1aabb015820196f5f3bb8c514f3258e6fa5f22af5995f4f044f
 toolchains:
   cuda-compat-13.2: sha256:cff7debb1152b4c2d085fe45577864a43c3402067a552034222fae6c7fe32935
-  texlive-imagemagick-ghostscript: sha256:b071d1a9de5c817eeef5b93a0aeff549f4455d7ef831a83a5823c795551ea806
+  texlive-imagemagick-ghostscript: sha256:3b1fac5556434fa551ea649e2b005e9ae388165c874e7c8554bc9cb5367f9d64
 scorers:
   bhl-ocr-eval-over-extraction: sha256:5aee12cf63cf7379638e3aa8ba1656315c9499ebacec654bdd2bbae1e2c2226e
   bhl-ocr-eval-recall: sha256:cc1016b63797d229670aae86524afba0e22bd3dc2da655201732ad64cab05834
@@ -235,7 +235,7 @@ scorers:
   ocrd-wer: sha256:2dc20fe495cc4a7e18bb372493f1a6c8f242d22c73c45f73dcecb59c95ddb4dc
   ocrd-wer-dinglehopper: sha256:13642def54f94b880e595b0d18940630014bc531b5f94ea75ceb27610f39cd93
   ocrd-wer-uax29: sha256:a3c5a56e9b3148d7f1692bd3740ad0a91fd8fd1d5df4a2f528a40fe3399aa334
-  omnidocbench-cdm-suite: sha256:45c1184a4441d384a62179f66572d9ef8c5144689728d86b8ee775e67217663e
+  omnidocbench-cdm-suite: sha256:33867925ed85b8420da8f84e7421bd59bab065db29dd681fc12d580565a20e21
   omnidocbench-edit-element: sha256:db72abe7c13bb17a1ed6e2edb47ef415cbe2b6b66c1f5137f45ca0ba502e85be
   omnidocbench-edit-formula: sha256:0d084c0f5246114b6e33a283ae93bf5143aaaa258ed79a3843639ae9b8368328
   omnidocbench-edit-order: sha256:12f294128fa336c8eec0c532b861dd0d3cf4943d9f23443bad508fbfead910ea
