@@ -156,6 +156,15 @@ def score_page(truth: Transcription, output: Transcription | None, texts=("full"
     return out
 
 
+def matcher(ref: str):
+    """The matching ``ref`` (a catalog entry, ``matchings/<id>.yaml``): its class built with its settings."""
+    from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.scorers import _built
+
+    content = catalog().matching(ref).content
+    return _built(content["class"], tuple(sorted(content.get("settings", {}).items())))
+
+
 #: the fields every element row has besides its scorer's values (``score_elements``)
 ELEMENT_FIELDS = ("level", "slot", "measure", "scorer", "text", "lane", "side", "element", "index", "kind", "role", "layer",
                   "group", "match", "table_kind", "as_table", "attributes")
@@ -170,7 +179,7 @@ def _element_row(**fields) -> dict[str, Any]:
 def score_elements(truth: Transcription, output: Transcription | None, texts=("full", "body"), lanes=(DEFAULT_LANE,),
                    policy: RenderingPolicy = DEFAULT_POLICY, strategy: str = "literal", settings=None,
                    tables: str = "data", matching_lane: str | None = None, scorers=(),
-                   matching_unit: str = "grapheme") -> dict[str, Any]:
+                   matching: str = "ngram-containment") -> dict[str, Any]:
     """One page compared element by element (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``)
     by ``scorers`` (ids of catalog entries, or pairs of an id and a scorer, of the element, table, formula or order
     slot). ``rows``, one per
@@ -188,16 +197,15 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=("f
 
     And ``page``: the groups' kinds, ``tables_output`` and ``tables_output_matched``. Both sides are written by the
     output ``strategy``, then each lane (a formula as LaTeX between delimiters, so that a lane that reads formulas
-    reads it as the characters it prints; elements with nothing in the matching lane are matched among themselves
-    by their text as written); elements are matched once, by ``matching_lane`` (default the first lane; a
-    benchmark's ``elements.lane``, ``alnum`` by default), in ``matching_unit``s."""
+    reads it as the characters it prints); elements are matched once, by the matching ``matching`` (a catalog
+    entry, ``linecaster.evaluation.matching.NgramContainment``, with ``settings``, the benchmark's ``elements``) in
+    ``matching_lane`` (default the first lane; a benchmark's ``elements.lane``)."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.api import ElementGroup, FormulaPair, Order, TablePair
     from linecaster.normalization.formulas import clean
-    from linecaster.evaluation.counts import units
     from linecaster.evaluation.elements import elements
     from linecaster.evaluation.lanes import lane as lane_of
-    from linecaster.evaluation.matching import Settings, encode, match, similarity
+    from linecaster.evaluation.matching import Settings
 
     settings = settings or Settings()
     written = catalog().strategy(strategy, use="output")
@@ -214,24 +222,8 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=("f
         content = "\\(" + " ".join(e.content.split()) + "\\)" if e.kind == "formula" else e.content
         return normalize(written.text(content), ln)
 
-    a, b = encode([units(prepared(e, ml), matching_unit) for e in te],
-                  [units(prepared(e, ml), matching_unit) for e in oe])
-    groups = match(a, b, settings)
-    # elements with nothing in the matching lane (a row of asterisks, a rule of dashes) cannot match there: they
-    # are matched among themselves by their text as written, before any of them counts as missed or extra
-    bare_g = [g for grp in groups if grp.kind == "missed" for g in grp.truth if len(a[g]) == 0]
-    bare_o = [o for grp in groups if grp.kind == "extra" for o in grp.output if len(b[o]) == 0]
-    if bare_g and bare_o:
-        from linecaster.evaluation.matching import Group
-
-        a2, b2 = encode([units(prepared(te[g], DEFAULT_LANE), matching_unit) for g in bare_g],
-                        [units(prepared(oe[o], DEFAULT_LANE), matching_unit) for o in bare_o])
-        again = [Group(grp.kind, tuple(bare_g[g] for g in grp.truth), tuple(bare_o[o] for o in grp.output))
-                 for grp in match(a2, b2, settings)]
-        moved_g, moved_o = set(bare_g), set(bare_o)
-        groups = [grp for grp in groups if not (grp.kind == "missed" and grp.truth[0] in moved_g)
-                  and not (grp.kind == "extra" and grp.output[0] in moved_o)] + again
-        groups.sort(key=lambda grp: (0, grp.truth[0]) if grp.truth else (1, grp.output[0]))
+    matched = matcher(matching).match(te, oe, prepared, ml, settings)
+    groups, table_pair, formula_pair = matched.groups, matched.tables, matched.formulas
     rows: list[dict[str, Any]] = []
 
     def ident(e):
@@ -244,19 +236,6 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=("f
         return dict(side=side, element=ident(e), index=e.index, kind=e.kind, role=e.role, layer=e.layer,
                     table_kind=e.table_kind, attributes=attrs(e))
 
-    # tables and formulas paired within their groups, once (by the matching lane's similarity)
-    table_pair: dict[int, int | None] = {}
-    formula_pair: dict[int, int | None] = {}
-    for kind, pairing in (("table", table_pair), ("formula", formula_pair)):
-        for grp in groups:
-            gs = [g for g in grp.truth if te[g].kind == kind]
-            os_ = [o for o in grp.output if oe[o].kind == kind]
-            free = list(os_)
-            for g in gs:
-                best = max(free, key=lambda o: (similarity(a[g], b[o]), -o), default=None)
-                pairing[g] = best
-                if best is not None:
-                    free.remove(best)
     tables_output = sum(1 for e in oe if e.kind == "table")
     tables_output_matched = sum(1 for o in table_pair.values() if o is not None)
 

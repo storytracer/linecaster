@@ -35,7 +35,8 @@ from linecaster.engines.importers import IMPORTERS
 from linecaster.conventions.model import SCHEMA as SCHEMA_CONVENTIONS, ConventionsDoc
 from linecaster.conventions.resolve import ConventionsError, ResolvedConventions, resolve
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc,
-                                       StrategyDoc, ToolchainDoc, schema_file, ComparisonDoc, ScoredTextDoc)
+                                       StrategyDoc, ToolchainDoc, schema_file, ComparisonDoc, ScoredTextDoc,
+                                       MatchingDoc)
 from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.catalog.checks import CheckSetDoc
@@ -174,6 +175,7 @@ KINDS: tuple[EntryKind, ...] = (
     EntryKind("strategy", "strategies/*.yaml", StrategyDoc, lambda path: path.stem, None, "strategies"),
     EntryKind("comparison", "comparisons/*.yaml", ComparisonDoc, lambda path: path.stem, None, "comparisons"),
     EntryKind("scored text", "scored-texts/*.yaml", ScoredTextDoc, lambda path: path.stem, None, "scored-texts"),
+    EntryKind("matching", "matchings/*.yaml", MatchingDoc, lambda path: path.stem, None, "matchings"),
     EntryKind("vocabulary", "vocabularies/*.yaml", VocabularyDoc, lambda path: path.stem, None, "vocabularies"),
     EntryKind("judgment", "judgments/*.yaml", JudgmentDoc, lambda path: path.stem, None, "judgments"),
     EntryKind("toolchain", "toolchains/*.yaml", ToolchainDoc, lambda path: path.stem, None, "toolchains",
@@ -233,6 +235,10 @@ class Directory:
     @property
     def scored_texts(self) -> dict[str, ScoredTextDoc]:
         return self.entries["scored text"]
+
+    @property
+    def matchings(self) -> dict[str, MatchingDoc]:
+        return self.entries["matching"]
 
     @property
     def vocabularies(self) -> dict[str, VocabularyDoc]:
@@ -367,6 +373,19 @@ class Catalog:
             raise CatalogError(f"unknown scored text {tid!r}; known: {', '.join(sorted(self.scored_texts))}")
         content = self.scored_texts[tid][1].functional()
         return Resolved(tid, content, canonical_sha256(content))
+
+    @property
+    def matchings(self) -> dict[str, tuple[Directory, MatchingDoc]]:
+        return self.index["matching"]
+
+    def matching(self, ref: str) -> "Resolved":
+        """The matching ``ref`` (its id) as this release has it: its functional content (``MatchingDoc.functional``)
+        and hash."""
+        mid = entry_id(ref)
+        if mid not in self.matchings:
+            raise CatalogError(f"unknown matching {mid!r}; known: {', '.join(sorted(self.matchings))}")
+        content = self.matchings[mid][1].functional()
+        return Resolved(mid, content, canonical_sha256(content))
 
     @property
     def vocabularies(self) -> dict[str, tuple[Directory, VocabularyDoc]]:
@@ -659,6 +678,8 @@ class Catalog:
                     table[eid] = self.comparison(eid).sha256
                 elif kind.name == "scored text":
                     table[eid] = self.scored_text(eid).sha256
+                elif kind.name == "matching":
+                    table[eid] = self.matching(eid).sha256
                 elif kind.name == "judgment":
                     table[eid] = self.judgment(eid).sha256
                 elif kind.name in ("vocabulary", "toolchain", "check set"):
@@ -747,6 +768,20 @@ class Catalog:
             for f in sorted(shared):
                 problems.append(f"conventions {', '.join(sorted(k.id for k in kids))}: rule {json.loads(f)['id']} "
                                 f"is the same in every child of {pid}; it belongs in {pid} (promotion)")
+        return problems
+
+    def _class_problems(self, d: Directory) -> list[str]:
+        """The classes scored texts and matchings name: importable."""
+        problems = []
+        for kind, entries in (("scored text", d.scored_texts), ("matching", d.matchings)):
+            for eid, doc in sorted(entries.items()):
+                if not doc.class_:
+                    continue
+                module, _, name = doc.class_.partition(":")
+                try:
+                    getattr(import_module(module), name)
+                except (ImportError, AttributeError) as e:
+                    problems.append(f"{kind} {eid}: its class {doc.class_} cannot be imported: {e}")
         return problems
 
     def _scorer_problems(self, d: Directory) -> list[str]:
@@ -850,6 +885,7 @@ class Catalog:
             problems += vocabulary_problems(d)
             problems += self._judgment_problems(d)
             problems += self._scorer_problems(d)
+            problems += self._class_problems(d)
             if not problems:
                 problems += self._index_problems(d, pipelines)
         return problems

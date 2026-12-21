@@ -170,8 +170,11 @@ class EvidenceScoring3(_Doc):
 class EvidenceElements(_Doc):
     """How the element metrics matched elements (``linecaster.evaluation.matching``)."""
 
-    version: int = Field(description="the version of the element scorer's rules (linecaster.evaluation.ELEMENTS_VERSION)")
+    version: int = Field(description="the version of the rules that cut elements (linecaster.evaluation.ELEMENTS_VERSION; "
+                                     "before 0.20 also of the matching)")
     lane: Named = Field(description="the lane elements were matched by")
+    matching: Named | None = Field(None, description="the matching (a catalog entry) with its hash; absent before "
+                                                     "0.20, which had one matching")
 
 
 class EvidenceStratum(_Doc):

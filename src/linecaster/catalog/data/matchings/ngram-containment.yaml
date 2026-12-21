@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../schemas/matching.json
+schema: linecaster.matching
+id: ngram-containment
+description: >-
+  A page's elements of both sides, as the matching lane writes them, in grapheme clusters: an element's candidates
+  are the other side's elements sharing the most n-grams of clusters, its home the candidate it lies in or holds
+  the most (containment: one minus the edit distance of the shorter aligned against the best stretch of the longer,
+  over its length), ties broken by similarity, then by position; short elements need that similarity instead. The
+  homes' connected components are the match groups (one, split, merge, many, missed, extra; a page past the
+  benchmark's cell limit is one group). Elements with nothing in the matching lane (a row of asterisks, a rule of
+  dashes) are matched again among themselves by their text in the diplomatic lane before any of them counts as missed
+  or extra. Within each group, each ground-truth table and formula is paired with the most similar output table or
+  formula still free. The numbers (containment, short, n-gram, candidates, stop, the cell limit) are the benchmark's
+  elements settings.
+class: linecaster.evaluation.matching:NgramContainment
+settings:
+  unit: grapheme
+  bare_lane: diplomatic
+sources:
+- 'Sellers, P. H. (1980). The theory and computation of evolutionary distances: pattern recognition. Journal of Algorithms 1(4), 359-373 (the semi-global edit distance: a pattern aligned in full against any stretch of a text)'
+- 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626 (a page''s elements matched before they are compared)'
+differs: >-
+  The OmniDocBench suite's own matching differs: it matches on its own normalization of the texts and by its own
+  rules, and leaves predicted text that matches no ground-truth element out of its text score. This matching works
+  in grapheme clusters of any script, by the benchmark's matching lane, and keeps an output element that matches
+  nothing as extra; its result is deterministic.

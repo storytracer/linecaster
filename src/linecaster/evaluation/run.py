@@ -144,8 +144,9 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
         summary["stratum"] = stratum_of(SampleRule(strata=benchmark.pages.rule["strata"]), profile)
     if benchmark.element_metrics:
         el = score_elements(gt, out, benchmark.texts, benchmark.lanes, policy, benchmark.output,
-                            benchmark.elements.matching(), benchmark.elements.tables, benchmark.elements.lane,
-                            scorers=_scorers(benchmark, "element", "table", "formula", "order"))
+                            benchmark.elements.settings(), benchmark.elements.tables, benchmark.elements.lane,
+                            scorers=_scorers(benchmark, "element", "table", "formula", "order"),
+                            matching=benchmark.elements.matching)
         records += [record(r) for r in el["rows"]]
         summary["elements"] = el["page"]
     return records, summary

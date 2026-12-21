@@ -62,8 +62,14 @@
     },
     "ElementSettings": {
       "additionalProperties": false,
-      "description": "How elements are cut and matched (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``).",
+      "description": "How elements are cut and matched (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``):\nthe matching (a catalog entry) and the numbers it is run with.",
       "properties": {
+        "matching": {
+          "default": "ngram-containment",
+          "description": "the matching (a catalog entry, matchings/<id>.yaml)",
+          "title": "Matching",
+          "type": "string"
+        },
         "lane": {
           "default": "alnum",
           "description": "the lane elements are matched by: alnum (letters, marks and digits of any script) by default, whatever the scored lanes",

@@ -1,6 +1,6 @@
 """The catalog's generated pages (``linecaster docs``, ``docs/catalog/``), one folder per kind: ``engines/``,
 ``models/``, ``presets/<step>/``, ``pipelines/``, ``recipes/``, ``policies/``, ``conventions/``,
-``normalizations/``, ``strategies/``, ``comparisons/``, ``scored-texts/``, ``vocabularies/``, and an index
+``normalizations/``, ``strategies/``, ``comparisons/``, ``scored-texts/``, ``matchings/``, ``vocabularies/``, and an index
 (``README.md``).
 
 Nothing here is written by hand twice: facts come from the model, preset and recipe entries and from the
@@ -25,7 +25,7 @@ STEP_TITLES = {"layout": "🗺️ Layout", "lines": "📏 Lines", "recognition":
 #: the preset sections of the index: one per step, page presets (VLMs reading whole pages) last
 SECTIONS = (*((STEP_TITLES[s], s, False) for s in STEPS), ("🤖 Vision-language models, whole pages", "recognition", True))
 KINDS = ("engines", "models", "presets", "pipelines", "recipes", "policies", "conventions", "normalizations",
-         "strategies", "comparisons", "scored-texts", "vocabularies", "judgments", "scorers", "toolchains", "checks")
+         "strategies", "comparisons", "scored-texts", "matchings", "vocabularies", "judgments", "scorers", "toolchains", "checks")
 
 
 def preset_path(c: Catalog, pid: str) -> str:
@@ -300,6 +300,18 @@ def scored_text_page(c: Catalog, tid: str) -> str:
     return "\n".join(lines)
 
 
+def matching_page(c: Catalog, mid: str) -> str:
+    """A matching: its class and settings, its hash, how it differs from its sources."""
+    _, doc = c.matchings[mid]
+    rows = [("class", f"`{doc.class_}`"), *((f"setting `{k}`", f"`{v}`") for k, v in doc.settings.items()),
+            ("hash", f"`{c.matching(mid).sha256}`")]
+    lines = [f"# {mid}", "", "*Matching of elements*", "", _md(doc.description), "", *_sources(doc),
+             "## Settings", "", *_table(("Setting", "Value"), rows)]
+    if doc.differs:
+        lines += ["## Differs", "", _md(doc.differs), ""]
+    return "\n".join(lines)
+
+
 def strategy_page(c: Catalog, sid: str) -> str:
     """A strategy: its normalizations in order."""
     _, doc = c.strategies[sid]
@@ -534,6 +546,11 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
                       (f"[`{tid}`](scored-texts/{tid}.md)", ", ".join(doc.truth), ", ".join(doc.output),
                        ", ".join(doc.slots or ("text", "element", "table", "formula")))
                       for tid, (_, doc) in sorted(c.scored_texts.items())])]
+    if c.matchings:
+        lines += ["## 🧷 Matchings", "", "How a page's elements of both sides are matched before the scorers of "
+                  "elements, tables, formulas and the reading order compare them.", "",
+                  *_table(("Matching", "Class"), [(f"[`{mid}`](matchings/{mid}.md)", f"`{doc.class_}`")
+                                                  for mid, (_, doc) in sorted(c.matchings.items())])]
     if c.scorers:
         lines += ["## 🎯 Scorers", "", "A benchmark names its scorers or a scoring recipe: linecaster prescribes no "
                   "metric. Each scorer computes one published measure in one slot.", "",
@@ -601,6 +618,8 @@ def pages(c: Catalog, out: str | Path, links: Links | None = None, repo: Path | 
         found[f"comparisons/{cid}.md"] = comparison_page(c, cid)
     for tid in c.scored_texts:
         found[f"scored-texts/{tid}.md"] = scored_text_page(c, tid)
+    for mid in c.matchings:
+        found[f"matchings/{mid}.md"] = matching_page(c, mid)
     for sid in c.vocabularies:
         found[f"vocabularies/{sid}.md"] = vocabulary_page(c, sid)
     for tid in c.judgments:

@@ -81,8 +81,10 @@ class Supports(_Model):
 
 
 class ElementSettings(_Model):
-    """How elements are cut and matched (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``)."""
+    """How elements are cut and matched (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``):
+    the matching (a catalog entry) and the numbers it is run with."""
 
+    matching: str = Field("ngram-containment", description="the matching (a catalog entry, matchings/<id>.yaml)")
     lane: str = Field("alnum", description="the lane elements are matched by: alnum (letters, marks and digits of "
                                            "any script) by default, whatever the scored lanes")
     tables: Literal["data", "all"] = Field("data", description="which tables are tables: data (printed as tables; "
@@ -94,7 +96,8 @@ class ElementSettings(_Model):
     stop: int = Field(64, ge=1, description="an n-gram in more elements than this counts for none")
     max_cells: int = Field(500_000_000, ge=1, description="past this many aligned units a page is one group")
 
-    def matching(self):
+    def settings(self):
+        """The numbers the matching is run with (``linecaster.evaluation.matching.Settings``)."""
         from linecaster.evaluation.matching import Settings
 
         return Settings(self.containment, self.short, self.ngram, self.candidates, self.stop, self.max_cells)
@@ -201,6 +204,9 @@ class Benchmark(_Model):
             self.elements.lane = lane(self.elements.lane)
         except KeyError as e:
             raise ValueError(f"elements.lane: {e.args[0]}") from None
+        if self.elements.matching not in c.matchings:
+            raise ValueError(f"elements.matching: unknown {self.elements.matching!r}; known: "
+                             f"{', '.join(sorted(c.matchings))}")
         self._columns_apart()
         if "role_words" in self.summaries and not self.supports.roles:
             raise ValueError("role_words needs roles the ground truth marks (supports.roles)")
@@ -280,6 +286,8 @@ class Benchmark(_Model):
         content["pages"].pop("no_stratum", None)
         if not self.element_metrics:
             del content["elements"]                            # settings of what is not scored
+        else:
+            content["elements"].pop("matching")                # benchmark/4 had one matching: hashed as before
         content["measures"] = {m: {"id": s, "sha256": c.scorer(s).sha256} for m, s in self.measures.items()}
         content["lanes"] = [{"id": x, "sha256": resolve(x).sha256} for x in self.lanes]
         content["output"] = {"id": self.output, "sha256": c.strategy(self.output, use="output").sha256}

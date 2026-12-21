@@ -40,8 +40,8 @@ from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.refs import parse
 from linecaster.data.transcription import Table, Transcription
 
-#: the version of the element scorer's rules (elements, matching, attribution), in evidence records: a change that
-#: moves element scores raises it
+#: the version of the rules that cut a page into elements, in evidence records: a change that moves element scores
+#: raises it (the matching is a catalog entry, named with its hash: ``matchings/<id>.yaml``)
 ELEMENTS_VERSION = 3
 #: roles with no text to compare: never elements
 SKIP = {"separator", "noise"}

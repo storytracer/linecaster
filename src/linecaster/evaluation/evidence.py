@@ -88,7 +88,9 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
                     "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION}
                     if "role_words" in benchmark.summaries else None,
                     "elements": {"version": ELEMENTS_VERSION, "lane": {"id": matching,
-                                                                       "sha256": resolve(matching).sha256}}
+                                                                       "sha256": resolve(matching).sha256},
+                                 "matching": {"id": benchmark.elements.matching,
+                                              "sha256": c.matching(benchmark.elements.matching).sha256}}
                     if matching else None,
                     "illegible": ILLEGIBLE,
                     "aggregation": {"pooling": "micro", "interval": "percentile-bootstrap",

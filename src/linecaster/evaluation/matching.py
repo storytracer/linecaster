@@ -208,4 +208,59 @@ def match(truth: Sequence[np.ndarray], output: Sequence[np.ndarray], settings: S
     return sorted(groups, key=lambda grp: (0, grp.truth[0]) if grp.truth else (1, grp.output[0]))
 
 
-__all__ = ["Group", "Settings", "containment", "encode", "local_distance", "match", "similarity"]
+@dataclass(frozen=True)
+class Matched:
+    """A page's elements matched (``NgramContainment.match``): the groups, and within them each ground-truth table's
+    and formula's partner on the output's side (an element index, or ``None``)."""
+
+    groups: list[Group]
+    tables: dict[int, int | None]
+    formulas: dict[int, int | None]
+
+
+class NgramContainment:
+    """The matching ``ngram-containment`` (a catalog entry, ``matchings/ngram-containment.yaml``): both sides'
+    elements as ``unit``s (``grapheme`` clusters, or ``codepoint``s) of the matching lane's text, matched by shared
+    n-grams and containment (``match``; the benchmark's ``elements`` hold its numbers, ``Settings``); the elements
+    with nothing in the matching lane (a row of asterisks, a rule of dashes) matched again among themselves by their
+    text in ``bare_lane``, before any of them counts as missed or extra; then, within each group, each ground-truth
+    table and formula paired with the output's of its kind still free that is most similar in the matching lane."""
+
+    def __init__(self, unit: str = "grapheme", bare_lane: str = "diplomatic"):
+        self.unit, self.bare_lane = unit, bare_lane
+
+    def match(self, truth: Sequence, output: Sequence, text_of, lane: str,
+              settings: Settings = Settings()) -> Matched:
+        """``truth`` and ``output``: the elements (``linecaster.evaluation.elements``); ``text_of(element, lane)``:
+        an element's text as a lane writes it."""
+        from linecaster.evaluation.counts import units
+
+        a, b = encode([units(text_of(e, lane), self.unit) for e in truth],
+                      [units(text_of(e, lane), self.unit) for e in output])
+        groups = match(a, b, settings)
+        bare_g = [g for grp in groups if grp.kind == "missed" for g in grp.truth if len(a[g]) == 0]
+        bare_o = [o for grp in groups if grp.kind == "extra" for o in grp.output if len(b[o]) == 0]
+        if bare_g and bare_o:
+            a2, b2 = encode([units(text_of(truth[g], self.bare_lane), self.unit) for g in bare_g],
+                            [units(text_of(output[o], self.bare_lane), self.unit) for o in bare_o])
+            again = [Group(grp.kind, tuple(bare_g[g] for g in grp.truth), tuple(bare_o[o] for o in grp.output))
+                     for grp in match(a2, b2, settings)]
+            moved_g, moved_o = set(bare_g), set(bare_o)
+            groups = [grp for grp in groups if not (grp.kind == "missed" and grp.truth[0] in moved_g)
+                      and not (grp.kind == "extra" and grp.output[0] in moved_o)] + again
+            groups.sort(key=lambda grp: (0, grp.truth[0]) if grp.truth else (1, grp.output[0]))
+        pairs: dict[str, dict[int, int | None]] = {"table": {}, "formula": {}}
+        for kind, pairing in pairs.items():
+            for grp in groups:
+                gs = [g for g in grp.truth if truth[g].kind == kind]
+                free = [o for o in grp.output if output[o].kind == kind]
+                for g in gs:
+                    best = max(free, key=lambda o: (similarity(a[g], b[o]), -o), default=None)
+                    pairing[g] = best
+                    if best is not None:
+                        free.remove(best)
+        return Matched(groups, pairs["table"], pairs["formula"])
+
+
+__all__ = ["Group", "Matched", "NgramContainment", "Settings", "containment", "encode", "local_distance", "match",
+           "similarity"]

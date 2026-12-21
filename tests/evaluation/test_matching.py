@@ -90,3 +90,43 @@ def test_matching_does_not_depend_on_the_order_of_candidates_or_the_hash_seed():
     runs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
                            env={**os.environ, "PYTHONHASHSEED": seed}).stdout for seed in ("1", "2")}
     assert runs == {f"{first}\n"}
+
+
+def test_the_matching_is_a_catalog_entry_with_its_settings_hashed():
+    from linecaster.catalog.registry import catalog
+    from linecaster.catalog.schema import MatchingDoc
+    from linecaster.evaluation.matching import NgramContainment
+    from linecaster.evaluation.metrics import matcher
+
+    got = catalog().matching("ngram-containment")
+    assert got.content == {"class": "linecaster.evaluation.matching:NgramContainment",
+                           "settings": {"unit": "grapheme", "bare_lane": "diplomatic"}}
+    m = matcher("ngram-containment")
+    assert isinstance(m, NgramContainment) and (m.unit, m.bare_lane) == ("grapheme", "diplomatic")
+    doc = catalog().matchings["ngram-containment"][1]
+    other = MatchingDoc.model_validate({**doc.model_dump(by_alias=True), "description": "x", "differs": None,
+                                        "sources": []})
+    assert other.functional() == doc.functional()             # what describes it is no part of the hash
+    from pathlib import Path
+
+    from linecaster.catalog import yamlio
+    from linecaster.evaluation.benchmark import read_benchmark
+
+    data = yamlio.read(Path(__file__).parent / "frozen" / "0.19.2" / "benchmark.yaml")
+    with pytest.raises(ValueError, match="elements.matching: unknown 'nearest'"):
+        read_benchmark({**data, "elements": {"matching": "nearest"}})
+
+
+def test_bare_elements_are_matched_again_in_the_matching_s_bare_lane():
+    """A rule of dashes has nothing in the alnum lane: it is matched among the elements without text there, by its
+    text in the bare lane (diplomatic), so that the same rule on both sides is one group, not missed and extra."""
+    from types import SimpleNamespace as E
+
+    from linecaster.evaluation.lanes import normalize
+    from linecaster.evaluation.matching import NgramContainment
+
+    truth = [E(kind="text", content="The first paragraph of the page."), E(kind="text", content="* * *")]
+    output = [E(kind="text", content="* * *"), E(kind="text", content="The first paragraph of the page.")]
+    got = NgramContainment().match(truth, output, lambda e, ln: normalize(e.content, ln), "alnum")
+    assert [(g.kind, g.truth, g.output) for g in got.groups] == [("one", (0,), (1,)), ("one", (1,), (0,))]
+    assert got.tables == got.formulas == {}

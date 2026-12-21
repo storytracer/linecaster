@@ -932,6 +932,40 @@ class ScoredTextDoc(_Doc):
                                exclude={"schema_", "id", "description", "sources"})
 
 
+# ------------------------------------------------------------------------------------------------ matchings
+
+class MatchingDoc(_Doc):
+    """A matching (``matchings/<id>.yaml``): how a page's elements of the ground truth are matched to the output's
+    before the scorers of elements, tables, formulas and the reading order compare them
+    (``linecaster.evaluation.matching``): the class that matches, with its settings. The numbers a benchmark tunes
+    (containment, n-grams, candidates, ...) are the benchmark's ``elements``. Its functional content is the class
+    and the settings."""
+
+    schema_: Literal["linecaster.matching"] = Field(alias="schema")
+    id: str
+    description: str = Field(min_length=1)
+    class_: str = Field(alias="class", description="the code that matches: module:Class")
+    settings: dict[str, Any] = Field(default_factory=dict, description="the class's settings")
+    sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
+                                                                 "as a citation or URL; none: linecaster's own rule "
+                                                                 "(not part of its functional content)")
+    differs: str | None = Field(None, description="where it departs from the sources it follows, and why (not part "
+                                                  "of its functional content)")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v):
+        if not SLUG.match(v):
+            raise ValueError(f"matching ids are lowercase slugs: {v!r}")
+        return v
+
+    def functional(self) -> dict:
+        """What decides the groups: the class and its settings."""
+        return {"class": self.class_, "settings": dict(self.settings)}
+
+
 # ------------------------------------------------------------------------------------- comparison policies
 
 class EditionTest(_Doc):

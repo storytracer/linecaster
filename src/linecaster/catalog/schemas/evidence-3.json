@@ -27,13 +27,25 @@
       "description": "How the element metrics matched elements (``linecaster.evaluation.matching``).",
       "properties": {
         "version": {
-          "description": "the version of the element scorer's rules (linecaster.evaluation.ELEMENTS_VERSION)",
+          "description": "the version of the rules that cut elements (linecaster.evaluation.ELEMENTS_VERSION; before 0.20 also of the matching)",
           "title": "Version",
           "type": "integer"
         },
         "lane": {
           "$ref": "#/$defs/Named",
           "description": "the lane elements were matched by"
+        },
+        "matching": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the matching (a catalog entry) with its hash; absent before 0.20, which had one matching"
         }
       },
       "required": [

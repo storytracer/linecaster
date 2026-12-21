@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A matching (``matchings/<id>.yaml``): how a page's elements of the ground truth are matched to the output's\nbefore the scorers of elements, tables, formulas and the reading order compare them\n(``linecaster.evaluation.matching``): the class that matches, with its settings. The numbers a benchmark tunes\n(containment, n-grams, candidates, ...) are the benchmark's ``elements``. Its functional content is the class\nand the settings.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.matching",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "class": {
+      "description": "the code that matches: module:Class",
+      "title": "Class",
+      "type": "string"
+    },
+    "settings": {
+      "additionalProperties": true,
+      "description": "the class's settings",
+      "title": "Settings",
+      "type": "object"
+    },
+    "sources": {
+      "description": "the papers, specifications or code it follows, each as a citation or URL; none: linecaster's own rule (not part of its functional content)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "differs": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "where it departs from the sources it follows, and why (not part of its functional content)",
+      "title": "Differs"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "description",
+    "class"
+  ],
+  "title": "MatchingDoc",
+  "type": "object"
+}
