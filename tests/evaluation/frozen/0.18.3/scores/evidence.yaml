@@ -1,0 +1,780 @@
+# yaml-language-server: $schema=https://github.com/storytracer/linecaster/raw/main/src/linecaster/catalog/schemas/evidence-3.json
+schema: linecaster.evidence/3
+recipe: kraken-ppocrv6-medium-doclayoutv3
+source: own-run
+run:
+  uri: out-0.18.3/run
+  run_id: '00000000000000000000000000000000'
+  pipeline_sha256: sha256:1111111111111111111111111111111111111111111111111111111111111111
+  record_sha256: sha256:dbe922cae8e495aae825d14ed66f965ca3f43136dcc723f87dab23a2ed7bb0cf
+benchmark:
+  ref: frozen@1
+  sha256: sha256:b8cd40e6192723de7299b4e2d7750b3ecb065bfe45b9a85ede25088d38598443
+scoring:
+  policy:
+    id: page-layers-footnotes-last
+    sha256: sha256:a317d4b28cf1d2c58b0bd9760f98cf8d1552d458d63d1f5f31458f3a68995aae
+  output:
+    id: literal
+    sha256: sha256:40e536d7195f01762b58549c5584eff78e61be79c4904ee22eb2d230a3706aa7
+  lanes:
+  - id: diplomatic
+    sha256: sha256:79204c1c8da62d1b5817f060ab4b2c315436e542862270f8b94dc031766caee7
+  - id: reading
+    sha256: sha256:476779c47d59d16d4a31ef9ea4b6d901d9bc8e413ff65e82a5307b4519713fb9
+  - id: alnum
+    sha256: sha256:0c6b2f7b455deae2978e7732902277fb7aaf0de818e2684ff2849bf400f77bac
+  scorers:
+  - id: cer
+    sha256: sha256:c5411e24507f06c1e0f1d446e0c04908dee8e1988486db3fd40d52048f8c1657
+  - id: cer-codepoint
+    sha256: sha256:58429c43c3266bbf6ad9a3385bf6d44708fda8022961e8fef1db39577250a429
+  - id: bag-of-words
+    sha256: sha256:b4b29eab6bf1864c116ccbdfc16ffb4831880c03657c56972e27756cdf5f1476
+  - id: element-cer
+    sha256: sha256:c1218ff3678cd1415de7c526ababced05d414d936315803322579d1921e60181
+  - id: ned
+    sha256: sha256:db72abe7c13bb17a1ed6e2edb47ef415cbe2b6b66c1f5137f45ca0ba502e85be
+  - id: teds
+    sha256: sha256:dcc613ec667d9e0dea2b1ae3da05a3500bd6a3f81a5f40eee313bb6976acb754
+  - id: teds-structure
+    sha256: sha256:e182ea2e10d134572067379a3836b13b976920222e688408989285f05105bdff
+  - id: formula-cer
+    sha256: sha256:2ff098a28baeedd8c9f413aaaa0092c1af9a52e8064c18bc1e4b60eeb6d74bf6
+  - id: formula-ned
+    sha256: sha256:0d084c0f5246114b6e33a283ae93bf5143aaaa258ed79a3843639ae9b8368328
+  - id: order-edit
+    sha256: sha256:12f294128fa336c8eec0c532b861dd0d3cf4943d9f23443bad508fbfead910ea
+  - id: order-kendall
+    sha256: sha256:95f5b3e30517f95651a198a9ceb8ace80a4d79a022347811aca082222bed1c8a
+  unit: codepoint
+  words:
+    tokenizer: uax29
+    version: 2
+  elements:
+    version: 3
+    lane:
+      id: alnum
+      sha256: sha256:0c6b2f7b455deae2978e7732902277fb7aaf0de818e2684ff2849bf400f77bac
+  scorer: linecaster 0.18.3 (41f45a556fcb)
+metrics:
+  cer_full_diplomatic:
+    value: 0.03044496487119438
+    lo: 0.014184397163120567
+    hi: 0.06206896551724138
+    n: 4
+  cer_full_reading:
+    value: 0.020356234096692113
+    lo: 0.0078125
+    hi: 0.043795620437956206
+    n: 4
+  cer_full_alnum:
+    value: 0.021447721179624665
+    lo: 0.008403361344537815
+    hi: 0.044444444444444446
+    n: 4
+  cer_body_diplomatic:
+    value: 0.09725685785536159
+    lo: 0.06206896551724138
+    hi: 0.1171875
+    n: 4
+  cer_body_reading:
+    value: 0.09264305177111716
+    lo: 0.043795620437956206
+    hi: 0.12173913043478261
+    n: 4
+  cer_body_alnum:
+    value: 0.09798270893371758
+    lo: 0.044444444444444446
+    hi: 0.1320754716981132
+    n: 4
+  cer_codepoint_full_diplomatic:
+    value: 0.027522935779816515
+    lo: 0.014184397163120567
+    hi: 0.05194805194805195
+    n: 4
+  cer_codepoint_full_reading:
+    value: 0.017412935323383085
+    lo: 0.0078125
+    hi: 0.03424657534246575
+    n: 4
+  cer_codepoint_full_alnum:
+    value: 0.01832460732984293
+    lo: 0.008403361344537815
+    hi: 0.034722222222222224
+    n: 4
+  cer_codepoint_body_diplomatic:
+    value: 0.09268292682926829
+    lo: 0.05194805194805195
+    hi: 0.1171875
+    n: 4
+  cer_codepoint_body_reading:
+    value: 0.08776595744680851
+    lo: 0.03424657534246575
+    hi: 0.12173913043478261
+    n: 4
+  cer_codepoint_body_alnum:
+    value: 0.09269662921348315
+    lo: 0.034722222222222224
+    hi: 0.1320754716981132
+    n: 4
+  bag_of_words_full_diplomatic:
+    value: 0.12299465240641712
+    lo: 0.08737864077669903
+    hi: 0.16666666666666666
+    n: 4
+  bag_of_words_full_reading:
+    value: 0.08196721311475409
+    lo: 0.0392156862745098
+    hi: 0.13580246913580246
+    n: 4
+  bag_of_words_full_alnum:
+    value: 0.08196721311475409
+    lo: 0.0392156862745098
+    hi: 0.13580246913580246
+    n: 4
+  bag_of_words_body_diplomatic:
+    value: 0.16022099447513813
+    lo: 0.15463917525773196
+    hi: 0.16666666666666666
+    n: 4
+  bag_of_words_body_reading:
+    value: 0.11864406779661017
+    lo: 0.10416666666666667
+    hi: 0.13580246913580246
+    n: 4
+  bag_of_words_body_alnum:
+    value: 0.11864406779661017
+    lo: 0.10416666666666667
+    hi: 0.13580246913580246
+    n: 4
+  element_cer_full_diplomatic:
+    value: 0.034031413612565446
+    lo: 0.016736401673640166
+    hi: 0.06293706293706294
+    n: 4
+  element_cer_full_reading:
+    value: 0.021505376344086023
+    lo: 0.008368200836820083
+    hi: 0.045112781954887216
+    n: 4
+  element_cer_full_alnum:
+    value: 0.02197802197802198
+    lo: 0.008583690987124463
+    hi: 0.04580152671755725
+    n: 4
+  element_cer_body_diplomatic:
+    value: 0.10335195530726257
+    lo: 0.06293706293706294
+    hi: 0.13023255813953488
+    n: 4
+  element_cer_body_reading:
+    value: 0.09195402298850575
+    lo: 0.045112781954887216
+    hi: 0.12093023255813953
+    n: 4
+  element_cer_body_alnum:
+    value: 0.09411764705882353
+    lo: 0.04580152671755725
+    hi: 0.12440191387559808
+    n: 4
+  element_ned_full_diplomatic:
+    value: 0.034031413612565446
+    lo: 0.016736401673640166
+    hi: 0.06293706293706294
+    n: 4
+  element_ned_full_reading:
+    value: 0.021505376344086023
+    lo: 0.008368200836820083
+    hi: 0.045112781954887216
+    n: 4
+  element_ned_full_alnum:
+    value: 0.02197802197802198
+    lo: 0.008583690987124463
+    hi: 0.04580152671755725
+    n: 4
+  element_ned_body_diplomatic:
+    value: 0.0968586387434555
+    lo: 0.06293706293706294
+    hi: 0.11715481171548117
+    n: 4
+  element_ned_body_reading:
+    value: 0.08602150537634409
+    lo: 0.045112781954887216
+    hi: 0.1087866108786611
+    n: 4
+  element_ned_body_alnum:
+    value: 0.08791208791208792
+    lo: 0.04580152671755725
+    hi: 0.11158798283261803
+    n: 4
+  teds_full_diplomatic:
+    value: 0.9583333333333334
+    lo: 0.9583333333333334
+    hi: 0.9583333333333334
+    n: 1
+  teds_full_reading:
+    value: 0.9583333333333334
+    lo: 0.9583333333333334
+    hi: 0.9583333333333334
+    n: 1
+  teds_full_alnum:
+    value: 0.9583333333333334
+    lo: 0.9583333333333334
+    hi: 0.9583333333333334
+    n: 1
+  teds_body_diplomatic:
+    value: 0.9583333333333334
+    lo: 0.9583333333333334
+    hi: 0.9583333333333334
+    n: 1
+  teds_body_reading:
+    value: 0.9583333333333334
+    lo: 0.9583333333333334
+    hi: 0.9583333333333334
+    n: 1
+  teds_body_alnum:
+    value: 0.9583333333333334
+    lo: 0.9583333333333334
+    hi: 0.9583333333333334
+    n: 1
+  teds_s_full_diplomatic:
+    value: 1.0
+    lo: 1.0
+    hi: 1.0
+    n: 1
+  teds_s_full_reading:
+    value: 1.0
+    lo: 1.0
+    hi: 1.0
+    n: 1
+  teds_s_full_alnum:
+    value: 1.0
+    lo: 1.0
+    hi: 1.0
+    n: 1
+  teds_s_body_diplomatic:
+    value: 1.0
+    lo: 1.0
+    hi: 1.0
+    n: 1
+  teds_s_body_reading:
+    value: 1.0
+    lo: 1.0
+    hi: 1.0
+    n: 1
+  teds_s_body_alnum:
+    value: 1.0
+    lo: 1.0
+    hi: 1.0
+    n: 1
+  formula_cer:
+    value: 0.25
+    lo: 0.25
+    hi: 0.25
+    n: 1
+  formula_ned:
+    value: 0.25
+    lo: 0.25
+    hi: 0.25
+    n: 1
+  order_edit:
+    value: 0.0
+    lo: 0.0
+    hi: 0.0
+    n: 4
+  order_kendall:
+    value: 0.0
+    lo: 0.0
+    hi: 0.0
+    n: 4
+  role_precision_footnote:
+    n: 4
+  role_recall_footnote:
+    value: 0.0
+    n: 4
+  role_precision_formula:
+    value: 0.6666666666666666
+    n: 4
+  role_recall_formula:
+    value: 0.5
+    n: 4
+  role_precision_header:
+    n: 4
+  role_recall_header:
+    value: 0.0
+    n: 4
+  role_precision_heading:
+    n: 4
+  role_recall_heading:
+    value: 0.0
+    n: 4
+  role_precision_page_number:
+    n: 4
+  role_recall_page_number:
+    value: 0.0
+    n: 4
+  role_precision_paragraph:
+    value: 0.7407407407407407
+    n: 4
+  role_recall_paragraph:
+    value: 0.8823529411764706
+    n: 4
+  role_precision_table:
+    value: 0.875
+    n: 4
+  role_recall_table:
+    value: 0.875
+    n: 4
+slices:
+  plain:
+    definition: no table and no formula in the ground truth
+    pages: 2
+    metrics:
+      cer_full_diplomatic:
+        value: 0.032
+        lo: 0.016574585635359115
+        hi: 0.07246376811594203
+        n: 2
+      cer_full_reading:
+        value: 0.024
+        lo: 0.0055248618784530384
+        hi: 0.07246376811594203
+        n: 2
+      cer_full_alnum:
+        value: 0.024489795918367346
+        lo: 0.005649717514124294
+        hi: 0.07352941176470588
+        n: 2
+      cer_body_diplomatic:
+        value: 0.15178571428571427
+        lo: 0.07246376811594203
+        hi: 0.1870967741935484
+        n: 2
+      cer_body_reading:
+        value: 0.14285714285714285
+        lo: 0.07246376811594203
+        hi: 0.17419354838709677
+        n: 2
+      cer_body_alnum:
+        value: 0.1461187214611872
+        lo: 0.07352941176470588
+        hi: 0.17880794701986755
+        n: 2
+      cer_codepoint_full_diplomatic:
+        value: 0.02702702702702703
+        lo: 0.016574585635359115
+        hi: 0.05128205128205128
+        n: 2
+      cer_codepoint_full_reading:
+        value: 0.019305019305019305
+        lo: 0.0055248618784530384
+        hi: 0.05128205128205128
+        n: 2
+      cer_codepoint_full_alnum:
+        value: 0.01968503937007874
+        lo: 0.005649717514124294
+        hi: 0.05194805194805195
+        n: 2
+      cer_codepoint_body_diplomatic:
+        value: 0.14163090128755365
+        lo: 0.05128205128205128
+        hi: 0.1870967741935484
+        n: 2
+      cer_codepoint_body_reading:
+        value: 0.13304721030042918
+        lo: 0.05128205128205128
+        hi: 0.17419354838709677
+        n: 2
+      cer_codepoint_body_alnum:
+        value: 0.13596491228070176
+        lo: 0.05194805194805195
+        hi: 0.17880794701986755
+        n: 2
+      bag_of_words_full_diplomatic:
+        value: 0.12903225806451613
+        lo: 0.09090909090909091
+        hi: 0.19148936170212766
+        n: 2
+      bag_of_words_full_reading:
+        value: 0.08943089430894309
+        lo: 0.02631578947368421
+        hi: 0.19148936170212766
+        n: 2
+      bag_of_words_full_alnum:
+        value: 0.08943089430894309
+        lo: 0.02631578947368421
+        hi: 0.19148936170212766
+        n: 2
+      bag_of_words_body_diplomatic:
+        value: 0.1864406779661017
+        lo: 0.18309859154929578
+        hi: 0.19148936170212766
+        n: 2
+      bag_of_words_body_reading:
+        value: 0.1452991452991453
+        lo: 0.11428571428571428
+        hi: 0.19148936170212766
+        n: 2
+      bag_of_words_body_alnum:
+        value: 0.1452991452991453
+        lo: 0.11428571428571428
+        hi: 0.19148936170212766
+        n: 2
+  tables:
+    definition: 'a data table in the ground truth (linecaster.evaluation.tables: printed as a table, not a contents list or layout)'
+    pages: 1
+    metrics:
+      cer_full_diplomatic:
+        value: 0.009900990099009901
+        lo: 0.009900990099009901
+        hi: 0.009900990099009901
+        n: 1
+      cer_full_reading:
+        value: 0.013333333333333334
+        lo: 0.013333333333333334
+        hi: 0.013333333333333334
+        n: 1
+      cer_full_alnum:
+        value: 0.01639344262295082
+        lo: 0.01639344262295082
+        hi: 0.01639344262295082
+        n: 1
+      cer_body_diplomatic:
+        value: 0.009900990099009901
+        lo: 0.009900990099009901
+        hi: 0.009900990099009901
+        n: 1
+      cer_body_reading:
+        value: 0.013333333333333334
+        lo: 0.013333333333333334
+        hi: 0.013333333333333334
+        n: 1
+      cer_body_alnum:
+        value: 0.01639344262295082
+        lo: 0.01639344262295082
+        hi: 0.01639344262295082
+        n: 1
+      cer_codepoint_full_diplomatic:
+        value: 0.009900990099009901
+        lo: 0.009900990099009901
+        hi: 0.009900990099009901
+        n: 1
+      cer_codepoint_full_reading:
+        value: 0.013333333333333334
+        lo: 0.013333333333333334
+        hi: 0.013333333333333334
+        n: 1
+      cer_codepoint_full_alnum:
+        value: 0.01639344262295082
+        lo: 0.01639344262295082
+        hi: 0.01639344262295082
+        n: 1
+      cer_codepoint_body_diplomatic:
+        value: 0.009900990099009901
+        lo: 0.009900990099009901
+        hi: 0.009900990099009901
+        n: 1
+      cer_codepoint_body_reading:
+        value: 0.013333333333333334
+        lo: 0.013333333333333334
+        hi: 0.013333333333333334
+        n: 1
+      cer_codepoint_body_alnum:
+        value: 0.01639344262295082
+        lo: 0.01639344262295082
+        hi: 0.01639344262295082
+        n: 1
+      bag_of_words_full_diplomatic:
+        value: 0.07692307692307693
+        lo: 0.07692307692307693
+        hi: 0.07692307692307693
+        n: 1
+      bag_of_words_full_reading:
+        value: 0.07692307692307693
+        lo: 0.07692307692307693
+        hi: 0.07692307692307693
+        n: 1
+      bag_of_words_full_alnum:
+        value: 0.07692307692307693
+        lo: 0.07692307692307693
+        hi: 0.07692307692307693
+        n: 1
+      bag_of_words_body_diplomatic:
+        value: 0.07692307692307693
+        lo: 0.07692307692307693
+        hi: 0.07692307692307693
+        n: 1
+      bag_of_words_body_reading:
+        value: 0.07692307692307693
+        lo: 0.07692307692307693
+        hi: 0.07692307692307693
+        n: 1
+      bag_of_words_body_alnum:
+        value: 0.07692307692307693
+        lo: 0.07692307692307693
+        hi: 0.07692307692307693
+        n: 1
+  formulas:
+    definition: a formula in the ground truth (a formula region or a formula span of a line)
+    pages: 1
+    metrics:
+      cer_full_diplomatic:
+        value: 0.05263157894736842
+        lo: 0.05263157894736842
+        hi: 0.05263157894736842
+        n: 1
+      cer_full_reading:
+        value: 0.014705882352941176
+        lo: 0.014705882352941176
+        hi: 0.014705882352941176
+        n: 1
+      cer_full_alnum:
+        value: 0.014925373134328358
+        lo: 0.014925373134328358
+        hi: 0.014925373134328358
+        n: 1
+      cer_body_diplomatic:
+        value: 0.05263157894736842
+        lo: 0.05263157894736842
+        hi: 0.05263157894736842
+        n: 1
+      cer_body_reading:
+        value: 0.014705882352941176
+        lo: 0.014705882352941176
+        hi: 0.014705882352941176
+        n: 1
+      cer_body_alnum:
+        value: 0.014925373134328358
+        lo: 0.014925373134328358
+        hi: 0.014925373134328358
+        n: 1
+      cer_codepoint_full_diplomatic:
+        value: 0.05263157894736842
+        lo: 0.05263157894736842
+        hi: 0.05263157894736842
+        n: 1
+      cer_codepoint_full_reading:
+        value: 0.014705882352941176
+        lo: 0.014705882352941176
+        hi: 0.014705882352941176
+        n: 1
+      cer_codepoint_full_alnum:
+        value: 0.014925373134328358
+        lo: 0.014925373134328358
+        hi: 0.014925373134328358
+        n: 1
+      cer_codepoint_body_diplomatic:
+        value: 0.05263157894736842
+        lo: 0.05263157894736842
+        hi: 0.05263157894736842
+        n: 1
+      cer_codepoint_body_reading:
+        value: 0.014705882352941176
+        lo: 0.014705882352941176
+        hi: 0.014705882352941176
+        n: 1
+      cer_codepoint_body_alnum:
+        value: 0.014925373134328358
+        lo: 0.014925373134328358
+        hi: 0.014925373134328358
+        n: 1
+      bag_of_words_full_diplomatic:
+        value: 0.13513513513513514
+        lo: 0.13513513513513514
+        hi: 0.13513513513513514
+        n: 1
+      bag_of_words_full_reading:
+        value: 0.058823529411764705
+        lo: 0.058823529411764705
+        hi: 0.058823529411764705
+        n: 1
+      bag_of_words_full_alnum:
+        value: 0.058823529411764705
+        lo: 0.058823529411764705
+        hi: 0.058823529411764705
+        n: 1
+      bag_of_words_body_diplomatic:
+        value: 0.13513513513513514
+        lo: 0.13513513513513514
+        hi: 0.13513513513513514
+        n: 1
+      bag_of_words_body_reading:
+        value: 0.058823529411764705
+        lo: 0.058823529411764705
+        hi: 0.058823529411764705
+        n: 1
+      bag_of_words_body_alnum:
+        value: 0.058823529411764705
+        lo: 0.058823529411764705
+        hi: 0.058823529411764705
+        n: 1
+strata:
+  role:
+    footnote:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.037037037037037035
+          lo: 0.037037037037037035
+          hi: 0.037037037037037035
+          n: 1
+        element_ned:
+          value: 0.037037037037037035
+          lo: 0.037037037037037035
+          hi: 0.037037037037037035
+          n: 1
+    formula:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.2
+          lo: 0.2
+          hi: 0.2
+          n: 1
+        element_ned:
+          value: 0.2
+          lo: 0.2
+          hi: 0.2
+          n: 1
+    header:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.0
+          lo: 0.0
+          hi: 0.0
+          n: 1
+        element_ned:
+          value: 0.0
+          lo: 0.0
+          hi: 0.0
+          n: 1
+    heading:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.0
+          lo: 0.0
+          hi: 0.0
+          n: 1
+        element_ned:
+          value: 0.0
+          lo: 0.0
+          hi: 0.0
+          n: 1
+    page_number:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.0
+          lo: 0.0
+          hi: 0.0
+          n: 1
+        element_ned:
+          value: 0.0
+          lo: 0.0
+          hi: 0.0
+          n: 1
+    paragraph:
+      pages: 4
+      elements: 8
+      metrics:
+        element_cer:
+          value: 0.029850746268656716
+          lo: 0.014285714285714285
+          hi: 0.046875
+          n: 4
+        element_ned:
+          value: 0.029850746268656716
+          lo: 0.014285714285714285
+          hi: 0.046875
+          n: 4
+    table:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.02702702702702703
+          lo: 0.02702702702702703
+          hi: 0.02702702702702703
+          n: 1
+        element_ned:
+          value: 0.02702702702702703
+          lo: 0.02702702702702703
+          hi: 0.02702702702702703
+          n: 1
+        teds:
+          value: 0.9583333333333334
+          lo: 0.9583333333333334
+          hi: 0.9583333333333334
+          n: 1
+        teds_s:
+          value: 1.0
+          lo: 1.0
+          hi: 1.0
+          n: 1
+  kind:
+    formula:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.2
+          lo: 0.2
+          hi: 0.2
+          n: 1
+        element_ned:
+          value: 0.2
+          lo: 0.2
+          hi: 0.2
+          n: 1
+    table:
+      pages: 1
+      elements: 1
+      metrics:
+        element_cer:
+          value: 0.02702702702702703
+          lo: 0.02702702702702703
+          hi: 0.02702702702702703
+          n: 1
+        element_ned:
+          value: 0.02702702702702703
+          lo: 0.02702702702702703
+          hi: 0.02702702702702703
+          n: 1
+        teds:
+          value: 0.9583333333333334
+          lo: 0.9583333333333334
+          hi: 0.9583333333333334
+          n: 1
+        teds_s:
+          value: 1.0
+          lo: 1.0
+          hi: 1.0
+          n: 1
+    text:
+      pages: 4
+      elements: 12
+      metrics:
+        element_cer:
+          value: 0.02727272727272727
+          lo: 0.01485148514851485
+          hi: 0.046875
+          n: 4
+        element_ned:
+          value: 0.02727272727272727
+          lo: 0.01485148514851485
+          hi: 0.046875
+          n: 4
+counts:
+  pages_scored: 4
+  missing: 0
+  failed: 0
+date: '2026-12-21'
+software: {}

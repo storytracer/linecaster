@@ -1,0 +1,46 @@
+schema: linecaster.benchmark/3
+id: frozen
+edition: 1
+dataset:
+  repo: example.org/gt@0123abc
+  importer: docling
+pages:
+  ids:
+  - library.test_item1_0001
+  - library.test_item1_0002
+  - library.test_item1_0003
+  - library.test_item1_0004
+  sha256: sha256:8747f3d84f3d4d2f7f5d6970688de83773b581c563f3be329741ad2c093644cd
+supports:
+  roles:
+  - header
+  - heading
+  - paragraph
+  - footnote
+  - page_number
+  reading_order: true
+policy: page-layers-footnotes-last
+scorers:
+- cer
+- cer-codepoint
+- bag-of-words
+- element-cer
+- ned
+- teds
+- teds-structure
+- formula-cer
+- formula-ned
+- order-edit
+- order-kendall
+summaries:
+- role_words
+texts:
+- full
+- body
+lanes:
+- diplomatic
+- reading
+- alnum
+bootstrap:
+  seed: 42
+  resamples: 50
