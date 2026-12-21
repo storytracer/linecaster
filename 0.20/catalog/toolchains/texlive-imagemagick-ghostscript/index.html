@@ -1563,7 +1563,7 @@
 <tbody>
 <tr>
 <td>Installer</td>
-<td>micromamba, pinned by SHA-256: <a href="https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-aarch64">linux-aarch64</a>, <a href="https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64">linux-x86_64</a></td>
+<td>micromamba, pinned by SHA-256: <a href="https://conda.anaconda.org/conda-forge/linux-aarch64/micromamba-2.10.0-0.tar.bz2">linux-aarch64</a>, <a href="https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2">linux-x86_64</a></td>
 </tr>
 <tr>
 <td>Packages, linux-aarch64</td>
@@ -1627,9 +1627,9 @@ a pair and compares the images.</p>
     (57 in all): pdfLaTeX with <code>geometry</code>, <code>booktabs</code>, <code>multirow</code>, <code>amsmath</code>, <code>amsfonts</code>, <code>upgreek</code> (in the package
     <code>was</code>), <code>xcolor</code>, and <code>CJK</code> with the Arphic fonts (<code>cjk</code>, <code>arphic</code>) for formulas with CJK text. A full TeX Live
     is not needed.</li>
-<li><strong>Sizes.</strong> About 300 MB are downloaded (conda packages 185 MB, TeX Live 86 MB, micromamba 23 MB) and 850 MB
-  installed (conda 650 MB, TeX Live 220 MB); the downloads are deleted when it is installed. On a fast connection the
-  installation takes under a minute.</li>
+<li><strong>Sizes.</strong> About 300 MB are downloaded (conda packages 185 MB, TeX Live 86 MB, micromamba's package 9 MB) and
+  850 MB installed (conda 650 MB, TeX Live 220 MB); the downloads are deleted when it is installed. On a fast
+  connection the installation takes under a minute.</li>
 <li><strong>What it needs on the machine.</strong> Linux on aarch64 or x86_64 with glibc 2.28 or later, <code>/bin/sh</code> and <code>tar</code>; no
   root, no compiler, no conda, no TeX. The network only while it is installed.</li>
 <li><strong>What is trusted.</strong> Every conda package and micromamba itself by the SHA-256 in the entry; TeX Live's installer
@@ -1645,15 +1645,17 @@ a pair and compares the images.</p>
     the result, in its order: <code>CONDA_OVERRIDE_GLIBC=2.28 micromamba create --dry-run --json --platform
     linux-aarch64 --override-channels --strict-channel-priority -c conda-forge -p /tmp/x imagemagick=&lt;version&gt;
     ghostscript=&lt;version&gt; perl</code> (and <code>--platform linux-64</code>); the list is <code>actions.LINK</code>. micromamba's own URL and
-    SHA-256 are those of its release (<code>github.com/mamba-org/micromamba-releases</code>, the <code>.sha256</code> beside each
-    program).</li>
+    SHA-256 are those of its conda-forge package
+    (<code>conda.anaconda.org/conda-forge/&lt;subdir&gt;/micromamba-&lt;version&gt;.tar.bz2</code>, the SHA-256 the channel's index states);
+    only its <code>bin/micromamba</code> is taken from it. Its GitHub release files are not pinned: a release's files can be
+    uploaded again under the same name.</li>
 <li><em>The TeX Live part:</em> only the repository of a finished year is frozen (the current year's changes daily and is
     never pinned). Take <code>install-tl-unx.tar.gz.sha512</code> and <code>tlpkg/texlive.tlpdb.sha512</code> from its <code>tlnet-final</code>
     folder; the three mirrors of the entry hold the same files.</li>
 <li>Then the programs' version patterns (<code>provides</code>), <code>linecaster catalog index</code>, <code>linecaster toolchains install</code>
     on both platforms, and the tests of what requires it.</li>
 </ul>
-<p>Hash in this release: <code>sha256:b071d1a9de5c817eeef5b93a0aeff549f4455d7ef831a83a5823c795551ea806</code></p>
+<p>Hash in this release: <code>sha256:3b1fac5556434fa551ea649e2b005e9ae388165c874e7c8554bc9cb5367f9d64</code></p>
 
 
 
