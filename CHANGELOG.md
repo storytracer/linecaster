@@ -4,7 +4,7 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
-## Unreleased
+## 0.19.0 (2026-12-21)
 
 Scoring names what it measures exactly: every scorer's id says who defines the measure, a benchmark binds names of
 its own (measures) to those ids, and every record names the measure, the scorer and its hash. Numbers do not change,

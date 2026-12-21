@@ -658,7 +658,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.18.3"
+version = "0.19.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -726,7 +726,7 @@ docs = [
 
 [[package]]
 name = "linecaster-surya"
-version = "0.2.10"
+version = "0.2.11"
 source = { editable = "../engines/surya" }
 dependencies = [
     { name = "linecaster" },
@@ -736,7 +736,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "linecaster", specifier = ">=0.18,<0.19" },
+    { name = "linecaster", specifier = ">=0.19,<0.20" },
     { name = "numpy" },
     { name = "surya-ocr", specifier = "==0.23.0" },
 ]

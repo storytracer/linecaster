@@ -745,7 +745,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.18.3"
+version = "0.19.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -808,7 +808,7 @@ docs = [
 
 [[package]]
 name = "linecaster-glmocr"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "../engines/glmocr" }
 dependencies = [
     { name = "glmocr", extra = ["layout"] },
@@ -820,7 +820,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "glmocr", extras = ["layout"], specifier = "==0.1.5" },
-    { name = "linecaster", specifier = ">=0.18,<0.19" },
+    { name = "linecaster", specifier = ">=0.19,<0.20" },
     { name = "numpy" },
     { name = "pillow", specifier = ">=11" },
 ]

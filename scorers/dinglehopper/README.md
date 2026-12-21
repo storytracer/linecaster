@@ -24,7 +24,7 @@ dinglehopper names only lower bounds for its dependencies, and two later release
 ## Install
 
 The package is not on PyPI: install it from the repository, with linecaster from the same commit (it depends on
-`linecaster>=0.18,<0.19`, the releases whose scorer API, `linecaster.evaluation.api`, it uses):
+`linecaster>=0.19,<0.20`, the releases whose scorer API, `linecaster.evaluation.api`, it uses):
 
 ```bash
 uv add "linecaster @ git+https://github.com/storytracer/linecaster@<commit>" \

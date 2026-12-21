@@ -1,6 +1,6 @@
 [project]
 name = "linecaster-wordrecall"
-version = "0.1.2"
+version = "0.1.3"
 description = "Word recall and over-extraction for linecaster: a published scoring code's two word scores, run from a checkout at a pinned commit"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
@@ -8,7 +8,7 @@ dependencies = [
     # the linecaster releases this package works with: its scorer API (linecaster.evaluation.api) and data model.
     # The scoring code itself is no dependency: it is no installable package, and the scorers import it from a
     # checkout at the commit the catalog's scorers name (implementation.reference)
-    "linecaster>=0.18,<0.19",
+    "linecaster>=0.19,<0.20",
     # the one package the scoring code imports (it asks for jiwer>=4,<5), at the version its own lock holds at the
     # pinned commit
     "jiwer==4.0.0",
