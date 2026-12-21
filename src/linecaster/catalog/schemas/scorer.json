@@ -290,10 +290,23 @@
       "additionalProperties": {
         "$ref": "#/$defs/Rate"
       },
-      "description": "rate name -> how it is computed from the rows; the names are unique among all scorers",
+      "description": "rate name -> how it is computed from the rows; the names are the entry's own",
       "minProperties": 1,
       "title": "Rates",
       "type": "object"
+    },
+    "main": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the rate named by the measure alone (its other rates: <measure>_<rate>); unset, an entry's only rate; not part of the hash: it names columns and decides no number",
+      "title": "Main"
     },
     "provenance": {
       "$ref": "#/$defs/Provenance"

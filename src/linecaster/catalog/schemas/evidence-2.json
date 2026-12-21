@@ -212,6 +212,8 @@
               "type": "null"
             }
           ],
+          "default": null,
+          "description": "none (absent in the file): no rate, nothing to divide by",
           "title": "Value"
         },
         "lo": {
@@ -252,9 +254,6 @@
           "title": "N"
         }
       },
-      "required": [
-        "value"
-      ],
       "title": "Metric",
       "type": "object"
     }

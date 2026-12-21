@@ -19,13 +19,13 @@ from linecaster.data.page import Page
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.sample import listing_sha256
 from linecaster.data.upgrade import upgrade
-from linecaster.evaluation.aggregate import rates, role_rates
+from linecaster.evaluation.aggregate import PER_TEXT, column, rate_keys, rates, role_rates
 from linecaster.evaluation.benchmark import Benchmark
 from linecaster.evaluation.metrics import score_elements, score_page
 from linecaster.evaluation.slices import SLICES
 from linecaster.evaluation.strata import group as strata_group, page_strata
 
-SCORE_SCHEMA = "linecaster.score/2"
+SCORE_SCHEMA = "linecaster.score/3"
 
 
 class ConventionsWarning(UserWarning):
@@ -59,14 +59,14 @@ def scorer() -> str:
     return named()
 
 
-def _scorers(benchmark: Benchmark, *slots: str) -> list[tuple[str, Any]]:
-    """The benchmark's scorers of ``slots`` that run in this process (every kind of implementation but reference code), each
-    with its id."""
+def _scorers(benchmark: Benchmark, *slots: str) -> list[tuple[str, str, Any]]:
+    """The benchmark's measures of ``slots`` whose scorers run in this process (every kind of implementation but
+    reference code): each measure with its scorer's id and the scorer."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.scorers import native
 
-    return [(sid, native(sid)) for sid in benchmark.in_slot(*slots)
-            if "package" not in catalog().scorer(sid).content["implementation"]]
+    return [(m, benchmark.measures[m], native(benchmark.measures[m])) for m in benchmark.in_slot(*slots)
+            if "package" not in catalog().scorer(benchmark.measures[m]).content["implementation"]]
 
 
 def outside_scorers(benchmark: Benchmark) -> dict[str, list[str]]:
@@ -92,8 +92,9 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
                transcription: str = "ocr_new", policy: RenderingPolicy = DEFAULT_POLICY,
                run_id: str | None = None) -> tuple[list[dict], dict]:
     """One page of the benchmark scored: its ground truth's row against the run's (``None``: the run lacks it, an
-    empty output). Returns the page's score records (``linecaster.score/2``: one per scorer and what it compared: a
-    text and lane, an element, a table, a formula, the page's reading order; each names its scorer with the hash)
+    empty output). Returns the page's score records (``linecaster.score/3``: one per measure and what it compared: a
+    text and lane, an element, a table, a formula, the page's reading order; each names its measure and its scorer
+    with the hash)
     and its summary (``page_id``, ``item_id``, ``roles``, ``confusion``, ``missing`` and ``failed``, the slices, the
     profile, and ``prepared``: the two strings of every text and lane, when a scorer of the text slot runs
     elsewhere)."""
@@ -151,25 +152,18 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
 
 
 def _rate_keys(benchmark: Benchmark):
-    """Every rate of the benchmark's scorers: (the scorer's id, its slot, the rate's name, its numerator and
-    denominator)."""
-    from linecaster.catalog.registry import catalog
-    from linecaster.evaluation.aggregate import spec
-
-    for sid in benchmark.scorers:
-        content = catalog().scorer(sid).content
-        for name in content["rates"]:
-            yield sid, content["slot"], name, spec(sid, name)
-
-
-#: the slots whose rates are given for each text and lane (the others once: formulas, the reading order, a suite)
-PER_TEXT = ("text", "element", "table")
+    """Every rate of the benchmark's measures: (the measure, its slot, the rate's name, its numerator and
+    denominator; ``linecaster.evaluation.aggregate.rate_keys``)."""
+    for measure, _, slot, name, rate in rate_keys(benchmark.measures):
+        yield measure, slot, name, rate
 
 
 def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn: bool = True) -> dict[str, Any]:
     """The run's result from its pages' score records and summaries (``score_pair``'s, every page of the benchmark
     once; the rows of scorers that ran elsewhere among them): ``rates`` (rate name -> value, interval, ``n``: each
-    rate of each scorer, ``<rate>_<text>_<lane>`` for the scorers of texts, elements and tables), ``roles`` (per
+    rate of each measure, ``<measure>`` for its scorer's main rate and ``<measure>_<rate>`` for the others, then
+    ``_<text>_<lane>`` for the measures of texts, elements and tables: ``linecaster.evaluation.aggregate.column``),
+    ``roles`` (per
     role precision and recall), the counts ``pages_scored``, ``missing``, ``failed`` and ``eligible``,
     ``conventions`` (lane -> the ground truth's declared normalizations it does not apply, on any page: the
     conventions check; each one warned of), ``slices`` (``linecaster.evaluation.slices``: per slice its definition,
@@ -177,10 +171,10 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
     b = benchmark.bootstrap
     by: dict[tuple[str, Any, Any], list[dict]] = {}
     for r in records:
-        by.setdefault((r["scorer"], r.get("text"), r.get("lane")), []).append(r)
+        by.setdefault((r["measure"], r.get("text"), r.get("lane")), []).append(r)
     by_scorer: dict[str, list[dict]] = {}
     for r in records:
-        by_scorer.setdefault(r["scorer"], []).append(r)
+        by_scorer.setdefault(r["measure"], []).append(r)
     keys = list(_rate_keys(benchmark))
     out_rates: dict[str, Any] = {}
     for sid, slot, name, rate in keys:
@@ -189,7 +183,7 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
                 for ln in benchmark.lanes:
                     sel = by.get((sid, text_name, ln), [])
                     if sel or slot == "text":
-                        out_rates[f"{name}_{text_name}_{ln}"] = rates(sel, rate, b.seed, b.resamples, b.level)
+                        out_rates[column(name, slot, text_name, ln)] = rates(sel, rate, b.seed, b.resamples, b.level)
         elif by_scorer.get(sid):
             out_rates[name] = rates(by_scorer[sid], rate, b.seed, b.resamples, b.level)
     slices: dict[str, Any] = {}
@@ -205,7 +199,7 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
             for text_name in benchmark.texts:
                 for ln in benchmark.lanes:
                     sel = [r for r in by.get((sid, text_name, ln), []) if r["page_id"] in ids]
-                    sl_rates[f"{rate_name}_{text_name}_{ln}"] = rates(sel, rate, b.seed, b.resamples, b.level)
+                    sl_rates[column(rate_name, slot, text_name, ln)] = rates(sel, rate, b.seed, b.resamples, b.level)
         slices[name] = {"definition": SLICES[name], "pages": len(ids), "rates": sl_rates}
     conventions: dict[str, list[str]] = {}
     for r in records:
@@ -341,8 +335,9 @@ def score_outside(records: list[dict], pages: list[dict], benchmark: Benchmark, 
     flags = {p["page_id"]: {"missing": bool(p.get("missing")), "error": "failed" if p.get("failed") else None,
                             "finish_reason": None} for p in pages}
     named = record_fields(benchmark, policy, run_id)
-    return [{"schema": SCORE_SCHEMA, **r, "scorer_sha256": catalog().scorer(r["scorer"]).sha256,
-             **flags.get(r["page_id"], {}), **named} for r in rows]
+    return [{"schema": SCORE_SCHEMA, "measure": benchmark.measure_of(r["scorer"]), **r,
+             "scorer_sha256": catalog().scorer(r["scorer"]).sha256, **flags.get(r["page_id"], {}), **named}
+            for r in rows]
 
 
 def score_run(run: str | Path, truth: str | Path, benchmark: Benchmark, transcription: str = "ocr_new",
@@ -478,13 +473,17 @@ _PAGE_1 = {"cer": ("s", "d", "i", "h", "n"), "bag-of-words": ("words_true", "wor
 
 
 def upgrade_scores(records: list[dict]) -> list[dict]:
-    """Score records as ``linecaster.score/2``: those of ``score/1`` (one row per text and lane, or per element,
-    with every measure's values) as rows of linecaster's own scorers that hold the same values: ``cer`` (or
-    ``cer-codepoint``, by the row's ``unit``) and ``bag-of-words`` for a page row; ``element-cer`` and ``ned``,
-    ``teds`` and ``teds-structure``, ``formula-cer`` and ``formula-ned`` for an element row. Rows of ``score/2`` pass
-    as they are. The reading order's counts of ``score/1`` are in the pages' summaries, not in rows: its rates need
-    the pages scored again."""
+    """Score records as ``linecaster.score/3``. Those of ``score/2`` name a scorer of linecaster 0.18: they name
+    this release's scorer that computes the same numbers and the measure that keeps the old rates' names
+    (``linecaster.evaluation.benchmark.SCORERS_0_18``), with the scorer's hash they were scored with. Those of
+    ``score/1`` (one row per text and lane, or per element, with every measure's values) become rows of the scorers
+    that hold the same values first: ``cer`` (or ``cer-codepoint``, by the row's ``unit``) and ``bag-of-words`` for a
+    page row; ``element-cer`` and ``ned``, ``teds`` and ``teds-structure``, ``formula-cer`` and ``formula-ned`` for an
+    element row (each with this release's scorer's hash: score/1 named none). Rows of ``score/3`` pass as they are.
+    The reading order's counts of ``score/1`` are in the pages' summaries, not in rows: its rates need the pages
+    scored again."""
     from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.benchmark import SCORERS_0_18
 
     out: list[dict] = []
     old = 0
@@ -492,10 +491,25 @@ def upgrade_scores(records: list[dict]) -> list[dict]:
 
     def row(r: dict, sid: str, slot: str, values: dict, drop: tuple = ()) -> dict:
         keep = {k: v for k, v in r.items() if k not in _VALUES_1 and k not in drop and k not in ("scorer", "unit", "words")}
-        return {**keep, "schema": SCORE_SCHEMA, "slot": slot, "scorer": sid,
-                "scorer_sha256": catalog().scorer(sid).sha256, **values, "linecaster": r.get("scorer")}
+        new, measure = SCORERS_0_18[sid]
+        return {**keep, "schema": SCORE_SCHEMA, "slot": slot, "measure": measure, "scorer": new,
+                "scorer_sha256": catalog().scorer(new).sha256, **values, "linecaster": r.get("scorer")}
 
     for r in records:
+        if r.get("schema") == "linecaster.score/2":
+            if r["scorer"] not in SCORERS_0_18:
+                raise ValueError(f"a score/2 record names {r['scorer']!r}, no scorer of linecaster 0.18")
+            new, measure = SCORERS_0_18[r["scorer"]]
+            got = {}
+            for k, v in r.items():                 # the measure before the scorer, as this release writes them
+                if k == "scorer":
+                    got["measure"], got["scorer"] = measure, new
+                else:
+                    got[k] = v
+            got["schema"] = SCORE_SCHEMA
+            out.append(got)
+            old += 1
+            continue
         if r.get("schema") != "linecaster.score/1":
             out.append(r)
             continue
@@ -519,10 +533,15 @@ def upgrade_scores(records: list[dict]) -> list[dict]:
             latex = {k: r[f"latex_{k}"] for k in ("s", "d", "i", "h", "n", "m")}
             out.append(row({**r, "lane": None}, "formula-cer", "formula", latex))
             out.append(row({**r, "lane": None}, "formula-ned", "formula", latex))
-    if old:
-        warnings.warn(f"{old:,} score records of linecaster.score/1 read as rows of linecaster's own scorers; their "
-                      f"reading-order counts are not in rows (score the pages again for order-edit and "
-                      f"order-kendall)", UserWarning, stacklevel=2)
+    first = sum(1 for r in records if r.get("schema") == "linecaster.score/1")
+    if first:
+        warnings.warn(f"{first:,} score records of linecaster.score/1 read as rows of linecaster's own scorers; their "
+                      f"reading-order counts are not in rows (score the pages again for the reading order's "
+                      f"measures)", UserWarning, stacklevel=2)
+    elif old:
+        warnings.warn(f"{old:,} score records of linecaster.score/2 read as score/3: their scorers of linecaster 0.18 "
+                      f"by this release's ids, each under the measure that keeps its rates' names", UserWarning,
+                      stacklevel=2)
     return out
 
 

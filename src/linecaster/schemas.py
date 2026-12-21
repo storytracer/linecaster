@@ -18,7 +18,7 @@ from linecaster.data.page import PAGE_SCHEMA, Page
 from linecaster.data.sampling import DRAW_SCHEMA, SCHEMA as DESIGN_SCHEMA, Design, DrawManifest
 from linecaster.document.model import SCHEMA as DOCUMENT_SCHEMA, Document
 from linecaster.evaluation.benchmark import Benchmark
-from linecaster.evaluation.evidence_format import Evidence, Evidence2, Evidence3
+from linecaster.evaluation.evidence_format import Evidence, Evidence2, Evidence3, Evidence4
 from linecaster.execution.record import RunRecord
 
 #: every format, by schema id
@@ -39,7 +39,8 @@ FORMATS: dict[str, type[BaseModel]] = {
     "linecaster.evidence/1": Evidence,
     "linecaster.evidence/2": Evidence2,
     "linecaster.evidence/3": Evidence3,
-    "linecaster.benchmark/3": Benchmark,
+    "linecaster.evidence/4": Evidence4,
+    "linecaster.benchmark/4": Benchmark,
     "linecaster.run-record/2": RunRecord,
     PAGE_SCHEMA: Page,                   # a page record's `page` (the row: schema, id, text, page, errors)
     DOCUMENT_SCHEMA: Document,

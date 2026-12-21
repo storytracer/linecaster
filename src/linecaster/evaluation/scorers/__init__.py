@@ -33,6 +33,23 @@ class Cer:
         return _edits(edit_counts(pair.reference, pair.output, self.unit))
 
 
+class Wer:
+    """Word error rate: the edit counts of the output's words against the reference's (Levenshtein over words;
+    substitutions, deletions, insertions, hits and the reference's words), the words of the tokenizer ``words``
+    (``linecaster.evaluation.tokens``). A word of the reference with a U+FFFD (an illegible character) is excluded
+    from the errors and the length (``linecaster.evaluation.counts.word_edit_counts``)."""
+
+    slot: ClassVar[str] = "text"
+
+    def __init__(self, words: str = "uax29"):
+        self.words = words
+
+    def score(self, pair: TextPair) -> Values:
+        from linecaster.evaluation.counts import word_edit_counts
+
+        return _edits(word_edit_counts(pair.reference, pair.output, self.words))
+
+
 class BagOfWords:
     """Bag-of-words error: the words of both texts as multisets (``words``: the tokenizer,
     ``linecaster.evaluation.tokens``; a word with a U+FFFD left out), the words of the reference
@@ -153,4 +170,4 @@ def native(scorer_id: str):
     return _built(spec, tuple(sorted(content["settings"].items())))
 
 
-__all__ = ["BagOfWords", "Cer", "ElementEdits", "FormulaEdits", "OrderEdit", "OrderKendall", "Teds", "native"]
+__all__ = ["BagOfWords", "Cer", "ElementEdits", "FormulaEdits", "OrderEdit", "OrderKendall", "Teds", "Wer", "native"]

@@ -71,7 +71,7 @@ class EvidenceScoring(_Doc):
 
 
 class Metric(_Doc):
-    value: float | None
+    value: float | None = Field(None, description="none (absent in the file): no rate, nothing to divide by")
     lo: float | None = None
     hi: float | None = None
     n: int | None = Field(None, description="the pages it was computed over")
@@ -255,6 +255,134 @@ class Evidence3(_Doc):
         return a is not None and a == b
 
 
+class NamedMeasure(_Doc):
+    """A measure as a scoring names it: its name, its scorer's id and the hash of the scorer's functional content."""
+
+    name: str
+    id: str
+    sha256: str | None = None
+
+
+class Aggregation(_Doc):
+    """How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``)."""
+
+    pooling: Literal["micro"] = Field("micro", description="a rate is the summed numerators over the summed "
+                                                           "denominators of all rows (not a mean of the pages' rates)")
+    interval: Literal["percentile-bootstrap"] = "percentile-bootstrap"
+    over: Literal["items"] = Field("items", description="what is resampled: items, each with all its pages")
+
+
+class EvidenceScoring4(_Doc):
+    """How the run was scored: two records are comparable when these (every hash known) and the benchmark agree.
+    What a release decides for every scoring is stated here (``illegible``, ``aggregation``, the element matching,
+    ``software``), so that a record says what it was scored with and not only by what."""
+
+    policy: Named = Field(description="the rendering policy both sides were rendered with")
+    output: Named = Field(description="the output strategy both texts were written with (literal: as read)")
+    lanes: list[Named] = Field(description="the lanes (comparison strategies)")
+    measures: list[NamedMeasure] = Field(description="the measures, each with its scorer (a catalog entry) and the "
+                                                     "scorer's hash; their rates are named after them")
+    words: Words | None = Field(None, description="the tokenizer of the page's words per content role "
+                                                  "(summaries: role_words), when the benchmark asked for them")
+    elements: EvidenceElements | None = Field(None, description="how elements were matched, when a measure of "
+                                                               "elements, tables, formulas or the reading order was "
+                                                               "scored")
+    illegible: str | None = Field(None, description="the rule for an illegible character of the ground truth "
+                                                    "(U+FFFD; linecaster.evaluation.counts.ILLEGIBLE); absent in a "
+                                                    "record upgraded from evidence/3, which did not state it")
+    aggregation: Aggregation | None = Field(None, description="how rows were combined into rates; absent in a "
+                                                              "record upgraded from evidence/3")
+    software: dict[str, str] = Field(default_factory=dict, description="the versions of the libraries the scoring's "
+                                     "numbers depend on (the grapheme clusters, the edit distances, the word "
+                                     "boundaries)")
+    scorer: str = Field(description="the linecaster that scored (linecaster.evaluation.scorer())")
+
+
+class Evidence4(_Doc):
+    """One measurement of a preset or recipe (``linecaster.evidence/4``): ``evidence/3`` with measures (each with
+    its scorer and hash) in place of scorers, without the scoring's unit (a setting of each scorer, in its hash),
+    and with what the release decides for every scoring stated. An ``evidence/3`` or ``/2`` record is read as one
+    (``read_evidence``)."""
+
+    schema_: Literal["linecaster.evidence/4"] = Field(alias="schema")
+    preset: str | None = Field(None, description="the preset measured, by id (id@edition before 0.10)")
+    recipe: str | None = Field(None, description="or the recipe measured, by id")
+    sha256: str | None = Field(None, description="its hash in the release that ran it (the run record's)")
+    context: str | None = Field(None, description="for a preset measured inside a pipeline: the rest of it")
+    source: Literal["own-run", "card-claim", "vendor-benchmark"]
+    run: EvidenceRun | None = None
+    benchmark: EvidenceBenchmark | None = Field(None, description="the benchmark it was scored by (own runs)")
+    dataset: str | None = Field(None, description="for claims without a benchmark: repo@revision or a description")
+    scoring: EvidenceScoring4 | None = None
+    metrics: dict[str, Metric]
+    slices: dict[str, EvidenceSlice] = Field(default_factory=dict, description="the rates on slices of the pages: "
+                                             "those with tables, formulas, neither (linecaster.evaluation.slices)")
+    strata: dict[str, dict[str, EvidenceStratum]] = Field(default_factory=dict, description="the rates by stratum: "
+                                                          "dimension (pages:<dimension> for page rates) -> value -> "
+                                                          "rates (linecaster.evaluation.strata)")
+    counts: dict[str, int] = Field(default_factory=dict, description="pages scored, missing, failed, ...")
+    date: dt.date
+    hardware: EvidenceHardware | None = None
+    software: dict[str, str] = Field(default_factory=dict, description="the run's engine software")
+    notes: str | None = None
+    upgraded_from: str | None = Field(None, description="the format it was read from (an older record, upgraded)")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.preset is None) == (self.recipe is None):
+            raise ValueError("evidence measures one preset or one recipe")
+        if self.source == "own-run" and (self.benchmark is None or self.scoring is None):
+            raise ValueError("an own run's evidence names its benchmark and its scoring")
+        return self
+
+    @property
+    def subject(self) -> str:
+        return self.preset or self.recipe
+
+    def comparable(self, other: "Evidence4") -> bool:
+        """Scored the same way: the same benchmark (hash), policy, output strategy, lanes and measures (each
+        scorer by hash), word rules and element matching (rules and lane); a record with a hash missing (upgraded
+        from evidence/2) is comparable to none, and one upgraded from evidence/3 only to such (it states less)."""
+        def key(e):
+            sc = e.scoring
+            named = [sc.policy, sc.output, *sc.lanes] if sc else []
+            if e.benchmark is None or sc is None or any(n.sha256 is None for n in named + list(sc.measures)):
+                return None
+            words = (sc.words.tokenizer, sc.words.version) if sc.words else None
+            el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256) if sc.elements else None
+            return (e.benchmark.sha256, *((n.id, n.sha256) for n in named), words, el,
+                    tuple((m.name, m.id, m.sha256) for m in sc.measures), sc.illegible,
+                    sc.aggregation.model_dump() if sc.aggregation else None)
+        a, b = key(self), key(other)
+        return a is not None and a == b
+
+
+def upgrade_evidence_3(data: dict) -> dict:
+    """An ``evidence/3`` record as ``evidence/4``: its scorers (0.18's ids) as measures of this release's scorers that
+    compute the same numbers, named so that its rates keep their names, with the hashes it recorded
+    (``linecaster.evaluation.benchmark.SCORERS_0_18``); its unit dropped (a setting of the scorers); what it did not
+    state left out. A record from before 0.16, which named no scorers, names no measures."""
+    from linecaster.evaluation.benchmark import SCORERS_0_18
+
+    out = {k: v for k, v in data.items() if k != "schema"}
+    out["schema"] = "linecaster.evidence/4"
+    out["upgraded_from"] = data.get("upgraded_from") or "linecaster.evidence/3"
+    sc = data.get("scoring")
+    if sc:
+        sc = {k: v for k, v in sc.items() if k not in ("unit", "scorers")}
+        measures = []
+        for n in (data["scoring"].get("scorers") or ()):
+            if n["id"] not in SCORERS_0_18:
+                raise ValueError(f"an evidence/3 record names {n['id']!r}, no scorer of linecaster 0.18")
+            new, name = SCORERS_0_18[n["id"]]
+            measures.append({"name": name, "id": new, "sha256": n.get("sha256")})
+        sc["measures"] = measures
+        out["scoring"] = sc
+    return out
+
+
 def upgrade_evidence_2(data: dict) -> dict:
     """An ``evidence/2`` record as ``evidence/3``: lanes by their strategy (``linecaster.evaluation.lanes.LEGACY``),
     the unit ``codepoint``, the output ``literal``, no hashes (it is comparable to no record written since)."""
@@ -271,17 +399,20 @@ def upgrade_evidence_2(data: dict) -> dict:
     return out
 
 
-def read_evidence(data: dict) -> Evidence | Evidence3:
-    """An evidence record, by its ``schema``: ``evidence/3`` as it is, ``evidence/2`` upgraded to it; ``evidence/1``
-    (claims, no scoring) as it is."""
+def read_evidence(data: dict) -> Evidence | Evidence4:
+    """An evidence record, by its ``schema``: ``evidence/4`` as it is, ``evidence/3`` upgraded to it
+    (``upgrade_evidence_3``), ``evidence/2`` upgraded to that first; ``evidence/1`` (claims, no scoring) as it is."""
     sid = data.get("schema")
+    if sid == "linecaster.evidence/4":
+        return Evidence4.model_validate(data)
     if sid == "linecaster.evidence/3":
-        return Evidence3.model_validate(data)
+        Evidence3.model_validate(data)                       # a valid evidence/3, or the error says why not
+        return Evidence4.model_validate(upgrade_evidence_3(data))
     if sid == "linecaster.evidence/2":
-        Evidence2.model_validate(data)                       # a valid evidence/2, or the error says why not
-        return Evidence3.model_validate(upgrade_evidence_2(data))
+        Evidence2.model_validate(data)
+        return Evidence4.model_validate(upgrade_evidence_3(upgrade_evidence_2(data)))
     if sid == "linecaster.evidence/1":
         return Evidence.model_validate(data)
-    raise ValueError(f"unknown evidence format {sid!r}; this linecaster reads evidence/1, /2 and /3")
+    raise ValueError(f"unknown evidence format {sid!r}; this linecaster reads evidence/1 to /4")
 
 

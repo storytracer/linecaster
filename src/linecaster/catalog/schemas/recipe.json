@@ -62,13 +62,13 @@
       "title": "Presets",
       "type": "object"
     },
-    "scorers": {
-      "description": "a scoring recipe's scorers, by id (a recipe of the pipeline score.v1 names scorers and no presets)",
-      "items": {
+    "measures": {
+      "additionalProperties": {
         "type": "string"
       },
-      "title": "Scorers",
-      "type": "array"
+      "description": "a scoring recipe's measures: measure -> scorer id (a recipe of the pipeline score.v1 names measures and no presets)",
+      "title": "Measures",
+      "type": "object"
     },
     "options": {
       "additionalProperties": true,

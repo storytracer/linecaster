@@ -1,0 +1,719 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Aggregation": {
+      "additionalProperties": false,
+      "description": "How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``).",
+      "properties": {
+        "pooling": {
+          "const": "micro",
+          "default": "micro",
+          "description": "a rate is the summed numerators over the summed denominators of all rows (not a mean of the pages' rates)",
+          "title": "Pooling",
+          "type": "string"
+        },
+        "interval": {
+          "const": "percentile-bootstrap",
+          "default": "percentile-bootstrap",
+          "title": "Interval",
+          "type": "string"
+        },
+        "over": {
+          "const": "items",
+          "default": "items",
+          "description": "what is resampled: items, each with all its pages",
+          "title": "Over",
+          "type": "string"
+        }
+      },
+      "title": "Aggregation",
+      "type": "object"
+    },
+    "EvidenceBenchmark": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "the benchmark edition: id@edition",
+          "title": "Ref",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "the benchmark's hash (linecaster.evaluation.benchmark.Benchmark.sha256)",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "sha256"
+      ],
+      "title": "EvidenceBenchmark",
+      "type": "object"
+    },
+    "EvidenceElements": {
+      "additionalProperties": false,
+      "description": "How the element metrics matched elements (``linecaster.evaluation.matching``).",
+      "properties": {
+        "version": {
+          "description": "the version of the element scorer's rules (linecaster.evaluation.ELEMENTS_VERSION)",
+          "title": "Version",
+          "type": "integer"
+        },
+        "lane": {
+          "$ref": "#/$defs/Named",
+          "description": "the lane elements were matched by"
+        }
+      },
+      "required": [
+        "version",
+        "lane"
+      ],
+      "title": "EvidenceElements",
+      "type": "object"
+    },
+    "EvidenceHardware": {
+      "additionalProperties": false,
+      "properties": {
+        "gpu": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gpu",
+          "type": "array"
+        },
+        "gpu_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Count"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Driver"
+        },
+        "cuda": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cuda"
+        },
+        "cpu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cpu"
+        },
+        "machine": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Machine"
+        }
+      },
+      "title": "EvidenceHardware",
+      "type": "object"
+    },
+    "EvidenceRun": {
+      "additionalProperties": false,
+      "description": "The run an evidence record measured: where its run folder is, and the hashes that name what ran.",
+      "properties": {
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the run folder (OUT)",
+          "title": "Uri"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the run record's run_id, stamped on every annotator it added",
+          "title": "Run Id"
+        },
+        "pipeline_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the run record's pipeline_sha256",
+          "title": "Pipeline Sha256"
+        },
+        "record_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "sha256 of the run record file (run.yaml)",
+          "title": "Record Sha256"
+        }
+      },
+      "title": "EvidenceRun",
+      "type": "object"
+    },
+    "EvidenceScoring4": {
+      "additionalProperties": false,
+      "description": "How the run was scored: two records are comparable when these (every hash known) and the benchmark agree.\nWhat a release decides for every scoring is stated here (``illegible``, ``aggregation``, the element matching,\n``software``), so that a record says what it was scored with and not only by what.",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/Named",
+          "description": "the rendering policy both sides were rendered with"
+        },
+        "output": {
+          "$ref": "#/$defs/Named",
+          "description": "the output strategy both texts were written with (literal: as read)"
+        },
+        "lanes": {
+          "description": "the lanes (comparison strategies)",
+          "items": {
+            "$ref": "#/$defs/Named"
+          },
+          "title": "Lanes",
+          "type": "array"
+        },
+        "measures": {
+          "description": "the measures, each with its scorer (a catalog entry) and the scorer's hash; their rates are named after them",
+          "items": {
+            "$ref": "#/$defs/NamedMeasure"
+          },
+          "title": "Measures",
+          "type": "array"
+        },
+        "words": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Words"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the tokenizer of the page's words per content role (summaries: role_words), when the benchmark asked for them"
+        },
+        "elements": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceElements"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "how elements were matched, when a measure of elements, tables, formulas or the reading order was scored"
+        },
+        "illegible": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the rule for an illegible character of the ground truth (U+FFFD; linecaster.evaluation.counts.ILLEGIBLE); absent in a record upgraded from evidence/3, which did not state it",
+          "title": "Illegible"
+        },
+        "aggregation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Aggregation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "how rows were combined into rates; absent in a record upgraded from evidence/3"
+        },
+        "software": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "the versions of the libraries the scoring's numbers depend on (the grapheme clusters, the edit distances, the word boundaries)",
+          "title": "Software",
+          "type": "object"
+        },
+        "scorer": {
+          "description": "the linecaster that scored (linecaster.evaluation.scorer())",
+          "title": "Scorer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "policy",
+        "output",
+        "lanes",
+        "measures",
+        "scorer"
+      ],
+      "title": "EvidenceScoring4",
+      "type": "object"
+    },
+    "EvidenceSlice": {
+      "additionalProperties": false,
+      "description": "The rates of a run on one slice of a benchmark's pages (``linecaster.evaluation.slices``).",
+      "properties": {
+        "definition": {
+          "description": "what puts a page in the slice",
+          "title": "Definition",
+          "type": "string"
+        },
+        "pages": {
+          "description": "the benchmark's pages in it",
+          "title": "Pages",
+          "type": "integer"
+        },
+        "metrics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Metric"
+          },
+          "title": "Metrics",
+          "type": "object"
+        }
+      },
+      "required": [
+        "definition",
+        "pages",
+        "metrics"
+      ],
+      "title": "EvidenceSlice",
+      "type": "object"
+    },
+    "EvidenceStratum": {
+      "additionalProperties": false,
+      "description": "The rates of a run on one stratum (``linecaster.evaluation.strata``): elements or pages with one value.",
+      "properties": {
+        "pages": {
+          "description": "the pages with elements in it (page strata: its pages)",
+          "title": "Pages",
+          "type": "integer"
+        },
+        "elements": {
+          "default": 0,
+          "description": "the ground truth's and output's elements in it (page strata: 0)",
+          "title": "Elements",
+          "type": "integer"
+        },
+        "metrics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Metric"
+          },
+          "title": "Metrics",
+          "type": "object"
+        }
+      },
+      "required": [
+        "pages",
+        "metrics"
+      ],
+      "title": "EvidenceStratum",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "none (absent in the file): no rate, nothing to divide by",
+          "title": "Value"
+        },
+        "lo": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lo"
+        },
+        "hi": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hi"
+        },
+        "n": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the pages it was computed over",
+          "title": "N"
+        }
+      },
+      "title": "Metric",
+      "type": "object"
+    },
+    "Named": {
+      "additionalProperties": false,
+      "description": "A catalog entry as a score names it: its id and the hash of its functional content (``None`` in a record\nupgraded from before 0.10, which named an edition).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Named",
+      "type": "object"
+    },
+    "NamedMeasure": {
+      "additionalProperties": false,
+      "description": "A measure as a scoring names it: its name, its scorer's id and the hash of the scorer's functional content.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "name",
+        "id"
+      ],
+      "title": "NamedMeasure",
+      "type": "object"
+    },
+    "Words": {
+      "additionalProperties": false,
+      "description": "How the word metrics (recall, over-extraction, role words) cut a text into words.",
+      "properties": {
+        "tokenizer": {
+          "default": "whitespace",
+          "description": "linecaster.evaluation.tokens",
+          "enum": [
+            "whitespace",
+            "uax29",
+            "characters"
+          ],
+          "title": "Tokenizer",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "description": "the version of the word metrics' rules (linecaster.evaluation.WORDS_VERSION): 1 dropped combining marks, 2 keeps them in their words",
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "title": "Words",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One measurement of a preset or recipe (``linecaster.evidence/4``): ``evidence/3`` with measures (each with\nits scorer and hash) in place of scorers, without the scoring's unit (a setting of each scorer, in its hash),\nand with what the release decides for every scoring stated. An ``evidence/3`` or ``/2`` record is read as one\n(``read_evidence``).",
+  "properties": {
+    "schema": {
+      "const": "linecaster.evidence/4",
+      "title": "Schema",
+      "type": "string"
+    },
+    "preset": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the preset measured, by id (id@edition before 0.10)",
+      "title": "Preset"
+    },
+    "recipe": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "or the recipe measured, by id",
+      "title": "Recipe"
+    },
+    "sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "its hash in the release that ran it (the run record's)",
+      "title": "Sha256"
+    },
+    "context": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "for a preset measured inside a pipeline: the rest of it",
+      "title": "Context"
+    },
+    "source": {
+      "enum": [
+        "own-run",
+        "card-claim",
+        "vendor-benchmark"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "run": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceRun"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "benchmark": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceBenchmark"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the benchmark it was scored by (own runs)"
+    },
+    "dataset": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "for claims without a benchmark: repo@revision or a description",
+      "title": "Dataset"
+    },
+    "scoring": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceScoring4"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "metrics": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Metric"
+      },
+      "title": "Metrics",
+      "type": "object"
+    },
+    "slices": {
+      "additionalProperties": {
+        "$ref": "#/$defs/EvidenceSlice"
+      },
+      "description": "the rates on slices of the pages: those with tables, formulas, neither (linecaster.evaluation.slices)",
+      "title": "Slices",
+      "type": "object"
+    },
+    "strata": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "$ref": "#/$defs/EvidenceStratum"
+        },
+        "type": "object"
+      },
+      "description": "the rates by stratum: dimension (pages:<dimension> for page rates) -> value -> rates (linecaster.evaluation.strata)",
+      "title": "Strata",
+      "type": "object"
+    },
+    "counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "description": "pages scored, missing, failed, ...",
+      "title": "Counts",
+      "type": "object"
+    },
+    "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+    },
+    "hardware": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceHardware"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "software": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "the run's engine software",
+      "title": "Software",
+      "type": "object"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    },
+    "upgraded_from": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the format it was read from (an older record, upgraded)",
+      "title": "Upgraded From"
+    }
+  },
+  "required": [
+    "schema",
+    "source",
+    "metrics",
+    "date"
+  ],
+  "title": "Evidence4",
+  "type": "object"
+}

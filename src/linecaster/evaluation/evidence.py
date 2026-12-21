@@ -1,8 +1,8 @@
-"""An evidence record (``linecaster.evidence/3``) from a scored run: the subject (the run's recipe, or the preset
+"""An evidence record (``linecaster.evidence/4``) from a scored run: the subject (the run's recipe, or the preset
 named) with its hash, the run (from its run record), the benchmark, the scoring (policy, output strategy, lanes, each
-with its hash; the scorers, each with its hash; the unit; the word and element rules; the linecaster that scored),
-the rates with their intervals, the
-slices and strata, the counts and the hardware."""
+with its hash; the measures, each with its scorer and the scorer's hash; the word and element rules; the rule for an
+illegible character, how rates are combined, the libraries the numbers depend on; the linecaster that scored), the
+rates with their intervals, the slices and strata, the counts and the hardware."""
 from __future__ import annotations
 
 import datetime as dt
@@ -44,9 +44,10 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
              context: str | None = None, notes: str | None = None, date: dt.date | None = None):
     """The evidence record of ``result`` (``score_run``'s) for the run folder ``run`` (its ``pages/`` or the
     folder itself): the run record's recipe unless ``preset`` names the preset measured; a
-    ``linecaster.evaluation.evidence_format.Evidence3``."""
+    ``linecaster.evaluation.evidence_format.Evidence4``."""
     from linecaster.catalog.registry import catalog, canonical_sha256, entry_id
-    from linecaster.evaluation.evidence_format import Evidence3
+    from linecaster.evaluation.counts import ILLEGIBLE
+    from linecaster.evaluation.evidence_format import Evidence4
     from linecaster.evaluation.elements import ELEMENTS_VERSION
     from linecaster.evaluation.lanes import resolve
     from linecaster.evaluation.tokens import DEFAULT_WORDS, WORDS_VERSION
@@ -72,8 +73,8 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
     matching = benchmark.elements.lane if benchmark.element_metrics else None
     software = {k: v for k, v in (record.get("software") or {}).get("packages", {}).items()
                 if k in ("vllm", "linecaster-kraken", "linecaster-paddlex", "torch")}
-    return Evidence3.model_validate({
-        "schema": "linecaster.evidence/3", "preset": entry_id(preset) if preset else None,
+    return Evidence4.model_validate({
+        "schema": "linecaster.evidence/4", "preset": entry_id(preset) if preset else None,
         "recipe": recipe.get("ref") if recipe else None, "sha256": subject_sha, "context": context,
         "source": "own-run",
         "run": {"uri": str(run), "run_id": record.get("run_id"), "pipeline_sha256": record.get("pipeline_sha256"),
@@ -82,12 +83,17 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
         "scoring": {"policy": {"id": entry_id(benchmark.policy), "sha256": policy_sha},
                     "output": {"id": benchmark.output, "sha256": c.strategy(benchmark.output, use="output").sha256},
                     "lanes": [{"id": ln, "sha256": resolve(ln).sha256} for ln in benchmark.lanes],
-                    "scorers": [{"id": s, "sha256": c.scorer(s).sha256} for s in benchmark.scorers],
-                    "unit": "codepoint" if "cer-codepoint" in benchmark.scorers else "grapheme",
-                    "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION},
+                    "measures": [{"name": m, "id": s, "sha256": c.scorer(s).sha256}
+                                 for m, s in benchmark.measures.items()],
+                    "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION}
+                    if "role_words" in benchmark.summaries else None,
                     "elements": {"version": ELEMENTS_VERSION, "lane": {"id": matching,
                                                                        "sha256": resolve(matching).sha256}}
                     if matching else None,
+                    "illegible": ILLEGIBLE,
+                    "aggregation": {"pooling": "micro", "interval": "percentile-bootstrap",
+                                    "over": benchmark.bootstrap.over},
+                    "software": scoring_software(),
                     "scorer": scorer()},
         "metrics": metrics,
         "slices": {name: {"definition": sl["definition"], "pages": sl["pages"], "metrics": picked(sl["rates"])}
@@ -99,13 +105,27 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
         "date": date or dt.date.today(), "hardware": hw, "software": software, "notes": notes})
 
 
+def scoring_software() -> dict[str, str]:
+    """The versions of the libraries a scoring's numbers depend on, installed here: ``regex`` (grapheme clusters),
+    ``rapidfuzz`` (edit distances), ``uniseg`` (word boundaries)."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    out = {}
+    for name in ("regex", "rapidfuzz", "uniseg"):
+        try:
+            out[name] = version(name)
+        except PackageNotFoundError:
+            pass
+    return out
+
+
 def write_evidence(ev, path: str | Path) -> Path:
-    """The record (an ``Evidence3``) as YAML, its first line naming its schema (as every linecaster YAML file)."""
+    """The record (an ``Evidence4``) as YAML, its first line naming its schema (as every linecaster YAML file)."""
     from linecaster.catalog import yamlio
 
     data = ev.model_dump(mode="json", by_alias=True, exclude_none=True)
     text = ("# yaml-language-server: $schema=https://github.com/storytracer/linecaster/raw/main/src/linecaster/"
-            "catalog/schemas/evidence-3.json\n" + yamlio.dump(data))
+            "catalog/schemas/evidence-4.json\n" + yamlio.dump(data))
     if "://" in str(path):                                  # object storage: through fsspec
         import fsspec
 

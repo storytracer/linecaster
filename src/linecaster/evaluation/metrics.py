@@ -90,11 +90,23 @@ def _memo(memo: dict, scorer, key, comparison):
     return memo[k]
 
 
-def _named(scorers) -> list[tuple[str, Any]]:
-    """``scorers`` as pairs of an id and its scorer: an id alone is the catalog entry's own scorer (``linecaster.evaluation.scorers.native``)."""
+def _named(scorers) -> list[tuple[str, str | None, Any]]:
+    """``scorers`` as triples of a measure, its scorer's id and the scorer: a mapping of measures to scorer ids, or
+    ids (each its own measure), each the catalog entry's own scorer (``linecaster.evaluation.scorers.native``); or
+    triples, or pairs of a measure and a scorer (no id)."""
     from linecaster.evaluation.scorers import native
 
-    return [(s, native(s)) if isinstance(s, str) else tuple(s) for s in scorers]
+    if isinstance(scorers, dict):
+        return [(m, sid, native(sid)) for m, sid in scorers.items()]
+    out = []
+    for s in scorers:
+        if isinstance(s, str):
+            out.append((s, s, native(s)))
+        elif len(s) == 2:
+            out.append((s[0], None, s[1]))
+        else:
+            out.append(tuple(s))
+    return out
 
 
 def score_page(truth: Transcription, output: Transcription | None, texts=tuple(TEXTS), lanes=(DEFAULT_LANE,),
@@ -124,8 +136,8 @@ def score_page(truth: Transcription, output: Transcription | None, texts=tuple(T
             if prepare:
                 prepared.append({"text": name, "lane": ln, "reference": pair.reference, "output": pair.output,
                                  "conventions": conventions})
-            for sid, scorer in scorers:
-                rows.append({"slot": "text", "scorer": sid, "text": name, "lane": ln,
+            for m, sid, scorer in scorers:
+                rows.append({"slot": "text", "measure": m, "scorer": sid, "text": name, "lane": ln,
                              **_memo(memo, scorer, (name, ln), pair), "conventions": conventions})
     first = lane_of(lanes[0]) if lanes else DEFAULT_LANE
     rt = role_words(truth, policy, first, written, tokenizer)
@@ -140,7 +152,7 @@ def score_page(truth: Transcription, output: Transcription | None, texts=tuple(T
 
 
 #: the fields every element row has besides its scorer's values (``score_elements``)
-ELEMENT_FIELDS = ("level", "slot", "scorer", "text", "lane", "side", "element", "index", "kind", "role", "layer",
+ELEMENT_FIELDS = ("level", "slot", "measure", "scorer", "text", "lane", "side", "element", "index", "kind", "role", "layer",
                   "group", "match", "table_kind", "as_table", "attributes")
 
 
@@ -188,8 +200,8 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
     lanes = [lane_of(x) for x in lanes] or [DEFAULT_LANE]
     ml = lane_of(matching_lane) if matching_lane else lanes[0]
     by_slot: dict[str, list] = {}
-    for sid, scorer in _named(scorers):
-        by_slot.setdefault(scorer.slot, []).append((sid, scorer))
+    for m, sid, scorer in _named(scorers):
+        by_slot.setdefault(scorer.slot, []).append((m, sid, scorer))
     memo: dict = {}
 
     def prepared(e, ln):
@@ -258,9 +270,9 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                 if gs:
                     hyp = " ".join(prepared(oe[o], ln) for o in os_)
                     group = ElementGroup(tuple(prepared(te[g], ln) for g in gs), hyp)
-                    for sid, scorer in by_slot.get("element", ()):
+                    for m, sid, scorer in by_slot.get("element", ()):
                         for g, values in zip(gs, _memo(memo, scorer, group, group)):
-                            rows.append(_element_row(**common, slot="element", scorer=sid,
+                            rows.append(_element_row(**common, slot="element", measure=m, scorer=sid,
                                                      **described(te[g], "truth"), **values))
                     for g in gs:
                         e = te[g]
@@ -268,21 +280,21 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                             continue
                         o = table_pair.get(g)
                         pair = TablePair(e.table, oe[o].table if o is not None else None, text_of)
-                        for sid, scorer in by_slot.get("table", ()):
+                        for m, sid, scorer in by_slot.get("table", ()):
                             # the structure once per pair; the contents once per distinct writing of the cells
                             key = (g, o) if getattr(scorer, "structure_only", False) else (
                                 g, o, cells_as_written(g, o, text_of))
-                            rows.append(_element_row(**{**common, **described(e, "truth")}, slot="table", scorer=sid,
+                            rows.append(_element_row(**{**common, **described(e, "truth")}, slot="table", measure=m, scorer=sid,
                                                      **_memo(memo, scorer, key, pair), as_table=o is not None))
                 else:
                     for o in os_:
                         e = oe[o]
                         group = ElementGroup((), prepared(e, ln))
-                        for sid, scorer in by_slot.get("element", ()):
+                        for m, sid, scorer in by_slot.get("element", ()):
                             values = _memo(memo, scorer, group, group)[0]
                             if not values.get("i") and not values.get("m"):
                                 continue                     # an output element without text adds nothing
-                            rows.append(_element_row(**common, slot="element", scorer=sid,
+                            rows.append(_element_row(**common, slot="element", measure=m, scorer=sid,
                                                      **described(e, "output"), **values))
         if t_index == 0:                                     # formulas: no lane writes LaTeX; the first text's
             for k, grp in enumerate(groups):
@@ -291,9 +303,9 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                     other = oe[o] if o is not None else None
                     pair = FormulaPair("".join(clean(e.latex or e.content).split()),
                                        "".join(clean(other.latex or other.content).split()) if other else "")
-                    for sid, scorer in by_slot.get("formula", ()):
+                    for m, sid, scorer in by_slot.get("formula", ()):
                         rows.append(_element_row(text=name, lane=None, group=k, match=grp.kind, slot="formula",
-                                                 scorer=sid, **described(e, "truth"), **_memo(memo, scorer, pair, pair)))
+                                                 measure=m, scorer=sid, **described(e, "truth"), **_memo(memo, scorer, pair, pair)))
 
     ranked = truth.region_ranks()
     positions = {}
@@ -303,8 +315,8 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
                 if not ranked or te[g].region is None or te[g].region in ranked:     # what the truth orders
                     positions[g] = min(grp.output)
     order = Order(tuple(positions[g] for g in sorted(positions)))
-    for sid, scorer in by_slot.get("order", ()):
-        rows.append({"level": "page", "slot": "order", "scorer": sid, **scorer.score(order)})
+    for m, sid, scorer in by_slot.get("order", ()):
+        rows.append({"level": "page", "slot": "order", "measure": m, "scorer": sid, **scorer.score(order)})
     kinds = Counter(grp.kind for grp in groups)
     page = {"groups": len(groups), **{f"groups_{k}": kinds.get(k, 0) for k in
                                       ("one", "split", "merge", "many", "missed", "extra", "page")},

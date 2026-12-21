@@ -18,6 +18,10 @@ _CLUSTER = regex.compile(r"\X")
 
 #: the units a character error rate counts in
 UNITS = ("grapheme", "codepoint")
+#: the rule for an illegible character of the ground truth (U+FFFD), as an evidence record states it: what every
+#: scoring of this release does, whatever its measures (counts, matching, words)
+ILLEGIBLE = ("uncounted: a U+FFFD of the ground truth is neither an error nor a character, whatever it is aligned "
+             "with, and a word holding one is no word")
 
 
 @dataclass(frozen=True)
@@ -91,6 +95,38 @@ def edit_counts(reference: str, output: str, unit: Literal["grapheme", "codepoin
             d += 1
     h = len(reference) - len(touched) - len(wild - touched)
     return EditCounts(s, d, i, h)
+
+
+def word_edit_counts(reference: str, output: str, words: str = "uax29") -> EditCounts:
+    """The edit counts of ``output``'s words against ``reference``'s (both already normalized by one lane), word by
+    word: the words of the tokenizer ``words`` (``linecaster.evaluation.tokens``), aligned by Levenshtein
+    (``rapidfuzz``), a substitution a word replaced by another. A word of the reference with a U+FFFD (an illegible
+    character) stays in the alignment and is neither an error nor a word, whatever it is aligned with."""
+    try:
+        from rapidfuzz.distance import Levenshtein
+    except ImportError as e:            # pragma: no cover - the extra
+        raise ImportError("scoring needs rapidfuzz: install linecaster[rapidfuzz]") from e
+    from linecaster.evaluation.tokens import tokens
+
+    a, b = tokens(reference, words), tokens(output, words)
+    ids: dict[str, int] = {}
+    ref = [ids.setdefault(x, len(ids)) for x in a]
+    out = [ids.setdefault(x, len(ids)) for x in b]
+    wild = {k for k, w in enumerate(a) if REPLACEMENT in w}
+    s = d = i = 0
+    touched = set()
+    for op in Levenshtein.editops(ref, out):
+        if op.tag == "insert":
+            i += 1
+            continue
+        touched.add(op.src_pos)
+        if op.src_pos in wild:
+            continue
+        if op.tag == "replace":
+            s += 1
+        else:
+            d += 1
+    return EditCounts(s, d, i, len(a) - len(touched) - len(wild - touched))
 
 
 def edit_counts_by(segments: list[str], output: str, unit: Literal["grapheme", "codepoint"] = "grapheme",
