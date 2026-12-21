@@ -1,12 +1,12 @@
 [project]
 name = "linecaster-kraken"
-version = "0.3.2"
+version = "0.3.3"
 description = "kraken engines for linecaster: kraken's baseline segmenter and its PP-OCRv6 line recognizer on torch"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
-    "linecaster>=0.19,<0.20",
+    "linecaster>=0.20,<0.21",
     # kraken from PyPI, as released: 7.2 brought the default segmentation model the catalog pins, 7.3 the fix of the
     # PP-OCRv6 recognizer's dependence on the batch size
     "kraken==7.3",

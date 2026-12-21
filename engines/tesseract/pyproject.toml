@@ -1,12 +1,12 @@
 [project]
 name = "linecaster-tesseract"
-version = "0.2.12"
+version = "0.2.13"
 description = "Tesseract engines for linecaster: its LSTM line recognizer and the whole page with its own segmentation, through tesserocr"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
-    "linecaster>=0.19,<0.20",
+    "linecaster>=0.20,<0.21",
     # the latest release: the wheels bundle Tesseract 5.5.4 and Leptonica 1.87.0 on Linux (aarch64 and x86_64); no
     # system packages
     "tesserocr==2.13.0",

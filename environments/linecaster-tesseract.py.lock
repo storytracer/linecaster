@@ -512,7 +512,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.19.2"
+version = "0.20.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -580,7 +580,7 @@ docs = [
 
 [[package]]
 name = "linecaster-tesseract"
-version = "0.2.12"
+version = "0.2.13"
 source = { editable = "../engines/tesseract" }
 dependencies = [
     { name = "linecaster" },
@@ -592,7 +592,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "linecaster", specifier = ">=0.19,<0.20" },
+    { name = "linecaster", specifier = ">=0.20,<0.21" },
     { name = "numpy" },
     { name = "pillow", specifier = ">=11" },
     { name = "regex" },

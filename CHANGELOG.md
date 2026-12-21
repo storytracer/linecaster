@@ -4,7 +4,7 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
-## Unreleased
+## 0.20.0 (2026-12-21)
 
 Swappable scoring decisions: what linecaster decides in a scoring (the texts compared, the matching of elements,
 each measure's pooling, the bootstrap's unit) is named in every benchmark and evidence record, the texts and the
