@@ -191,6 +191,26 @@ def test_words_drop_punctuation_and_illegible_words_and_follow_the_lane():
     assert words("The ship, the SHIP; sh�p.") == {"The": 1, "ship": 1, "the": 1, "SHIP": 1}   # diplomatic keeps it
 
 
+def test_macro_pooling_is_the_mean_of_the_pages_rates_and_clusters_are_resampled_whole():
+    # two pages: 1 error in 10, 3 in 2 (two rows); a page with nothing to divide by counts for neither pooling
+    recs = [{"page_id": "a", "item_id": "x", "s": 1, "d": 0, "i": 0, "n": 10},
+            {"page_id": "b", "item_id": "x", "s": 1, "d": 0, "i": 0, "n": 1},
+            {"page_id": "b", "item_id": "x", "s": 2, "d": 0, "i": 0, "n": 1},
+            {"page_id": "c", "item_id": "y", "s": 0, "d": 0, "i": 0, "n": 0}]
+    cer = spec("ocrd-cer", "cer")
+    assert rates(recs, cer, resamples=0)["value"] == pytest.approx(4 / 12)
+    assert rates(recs, cer, resamples=0, pooling="macro") == {"value": pytest.approx((0.1 + 1.5) / 2), "n": 3}
+    with pytest.raises(ValueError, match="pooling 'mean'"):
+        rates(recs, cer, pooling="mean")
+    # the default cluster is the item; a mapping of pages to the same clusters draws the same resamples
+    by_item = rates(recs, cer, seed=3, resamples=100)
+    assert rates(recs, cer, seed=3, resamples=100, cluster_of={"a": "x", "b": "x", "c": "y"}) == by_item
+    assert rates(recs, cer, seed=3, resamples=100, cluster_of=lambda r: r["item_id"]) == by_item
+    # one cluster: every resample is the whole set
+    one = rates(recs, cer, seed=3, resamples=100, cluster_of=lambda r: "all", pooling="macro")
+    assert one["lo"] == one["hi"] == one["value"]
+
+
 def test_corpus_rates_pool_the_counts_and_the_bootstrap_is_deterministic():
     recs = [{"page_id": f"p{k}", "item_id": f"i{k % 3}", "s": k % 2, "d": 0, "i": 0, "h": 9, "n": 10,
              "words_true": 4, "words_output": 4, "words_both": 3, "words_differing": 2} for k in range(30)]

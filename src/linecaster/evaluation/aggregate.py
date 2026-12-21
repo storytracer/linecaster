@@ -1,8 +1,10 @@
-"""Corpus rates from score records, with percentile bootstrap intervals over items."""
+"""Corpus rates from score records, pooled over rows or as a mean of the pages' rates, with percentile bootstrap
+intervals over clusters of pages (items, by default)."""
 from __future__ import annotations
 
 import random
 from collections import defaultdict
+from collections.abc import Callable, Mapping
 from typing import Any
 from linecaster.data.sample import DEFAULT_SEED
 
@@ -50,13 +52,38 @@ def rate_keys(measures: dict[str, str]):
             yield measure, sid, content["slot"], stem(measure, sid, rate), spec(sid, rate)
 
 
+#: how a rate pools its rows (``rates``): ``micro``, the summed numerators over the summed denominators of all rows;
+#: ``macro``, the mean of the pages' rates (each page whose denominator is not zero once)
+POOLINGS = ("micro", "macro")
+
+
+def cluster_key(record: dict[str, Any]) -> str:
+    """A record's cluster when the bootstrap resamples items: its item (its page where it names none)."""
+    return record.get("item_id") or record["page_id"]
+
+
 def rates(records: list[dict[str, Any]], rate: tuple, seed: int = DEFAULT_SEED, resamples: int = 1000,
-          level: float = 0.95) -> dict[str, Any]:
-    """The corpus (micro) rate over ``records`` (one scorer's rows of one text and lane): the summed numerator
-    values over the summed denominator values (``rate``: the two tuples of value names, ``spec``; a denominator of 1
-    counts the rows), and its percentile bootstrap interval over items (an item's pages drawn together):
-    ``{value, lo, hi, n}`` (``n``: pages; element rows also ``elements``)."""
+          level: float = 0.95, pooling: str = "micro",
+          cluster_of: Mapping[str, str] | Callable[[dict], str] | None = None) -> dict[str, Any]:
+    """The corpus rate over ``records`` (one measure's rows of one text and lane), pooled by ``pooling``
+    (``POOLINGS``): ``micro``, the summed numerator values over the summed denominator values (``rate``: the two
+    tuples of value names, ``spec``; a denominator of 1 counts the rows); ``macro``, the mean of the pages' rates,
+    each page whose denominator is not zero once. With its percentile bootstrap interval over clusters, each drawn
+    with all its rows: ``cluster_of`` maps a page id to its cluster, or is a function of a record (default: the
+    record's item, ``cluster_key``). Returns ``{value, lo, hi, n}`` (``n``: pages; element rows also
+    ``elements``)."""
+    if pooling not in POOLINGS:
+        raise ValueError(f"pooling {pooling!r}: one of {', '.join(POOLINGS)}")
     numerator, denominator = rate
+    if cluster_of is None:
+        key = cluster_key
+    elif callable(cluster_of):
+        key = cluster_of
+    else:
+        clusters = cluster_of
+
+        def key(r: dict) -> str:
+            return clusters[r["page_id"]]
 
     def num(r: dict) -> float:
         return _sum(r, numerator)
@@ -64,25 +91,42 @@ def rates(records: list[dict[str, Any]], rate: tuple, seed: int = DEFAULT_SEED, 
     def den(r: dict) -> float:
         return 1 if denominator == 1 else _sum(r, denominator)
 
-    by_item: dict[str, list[dict]] = defaultdict(list)
+    by_cluster: dict[str, list[dict]] = defaultdict(list)
     for r in records:
-        by_item[r.get("item_id") or r["page_id"]].append(r)
-    items = sorted(by_item)
-    a = b = 0.0
-    for r in records:
-        a += num(r)
-        b += den(r)
-    out = {"value": a / b if b else None, "n": len({r["page_id"] for r in records})}
+        by_cluster[key(r)].append(r)
+    clusters_ = sorted(by_cluster)
+    out: dict[str, Any] = {"n": len({r["page_id"] for r in records})}
+    if pooling == "micro":
+        a = b = 0.0
+        for r in records:
+            a += num(r)
+            b += den(r)
+        out = {"value": a / b if b else None, **out}
+        parts = [(sum(num(r) for r in by_cluster[c]), sum(den(r) for r in by_cluster[c])) for c in clusters_]
+    else:
+        def page_rates(rows: list[dict]) -> list[float]:
+            pages: dict[str, list[float]] = {}
+            for r in rows:
+                got = pages.setdefault(r["page_id"], [0.0, 0.0])
+                got[0] += num(r)
+                got[1] += den(r)
+            return [x / y for x, y in pages.values() if y]
+
+        every = page_rates(records)
+        out = {"value": sum(every) / len(every) if every else None, **out}
+        parts = []
+        for c in clusters_:
+            got = page_rates(by_cluster[c])
+            parts.append((sum(got), len(got)))
     if records and records[0].get("level") == "element":
         out["elements"] = len(records)
-    if resamples and items:
+    if resamples and clusters_:
         rnd = random.Random(seed)
-        sums = [(sum(num(r) for r in by_item[i]), sum(den(r) for r in by_item[i])) for i in items]
         stats = []
         for _ in range(resamples):
             a = b = 0.0
-            for _k in range(len(items)):
-                x, y = sums[rnd.randrange(len(items))]
+            for _k in range(len(clusters_)):
+                x, y = parts[rnd.randrange(len(clusters_))]
                 a += x
                 b += y
             if b:
