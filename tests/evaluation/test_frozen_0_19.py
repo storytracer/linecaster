@@ -120,3 +120,24 @@ def test_the_frozen_release_s_evidence_is_read_and_comparable(scored):
     other["scoring"]["measures"][0]["pooling"] = "macro"
     assert not old.comparable(read_evidence(other))
     assert {k: m.model_dump() for k, m in old.metrics.items()} == {k: m.model_dump() for k, m in new.metrics.items()}
+
+
+def test_page_measures_of_0_19_made_with_other_furniture_settings_are_refused(tmp_path):
+    """A page-measures/2 table whose furniture-neutral comparison was made with other settings than the entry's
+    (4 lines, 2/3) is no table of the scored text furniture-neutral: refused, naming its settings."""
+    import json
+
+    import pyarrow.parquet as pq
+
+    from linecaster.evaluation.report import read_measures
+
+    table = pq.read_table(FROZEN / "page-measures.parquet")
+    meta = json.loads(table.schema.metadata[b"linecaster.page-measures"])
+    assert (meta["furniture"]["lines"], meta["furniture"]["share"]) == (4, "2/3")
+    for lines, share in ((3, "2/3"), (4, "1/2")):
+        other = {**meta, "furniture": {**meta["furniture"], "lines": lines, "share": share}}
+        path = tmp_path / f"{lines}-{share.replace('/', '-')}.parquet"
+        pq.write_table(table.replace_schema_metadata({b"linecaster.page-measures": json.dumps(other)}), path)
+        with pytest.raises(ValueError, match=f"made with lines {lines} and share '{share}'.*no entry names"):
+            read_measures(path)
+    assert any("furniture-neutral" in k for k in read_measures(FROZEN / "page-measures.parquet")[0][0])

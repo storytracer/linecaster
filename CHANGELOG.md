@@ -29,7 +29,9 @@ one of 0.20 that scored alike.
   compares by `sha256_4` where both records have one, so an upgraded 0.19 record and a 0.20 record of the same
   definition are comparable. `schemas/benchmark-4.json` is removed and `benchmark-5.json`, `evidence-5.json` added.
 - **Page measures are `linecaster.page-measures/3`**: the furniture-neutral columns are named by the scored text,
-  `cer_furniture-neutral_alnum` (was `cer_neutral_alnum`); `/2` and `/1` tables are read, upgraded. The metadata's
+  `cer_furniture-neutral_alnum` (was `cer_neutral_alnum`); `/2` and `/1` tables are read, upgraded, where their
+  furniture-neutral comparison was made with the entry's settings (4 lines, 2/3); one made with other
+  `--furniture-lines` or `--furniture-share` is refused (no entry names them): make its page measures again. The metadata's
   `furniture` is `computed` (the scored text computed from the texts export and its lanes, by hash). Each column
   names its measure's `pooling`, and `sample report` pools by it (a `macro` measure's rate is the mean of the pages'
   rates, as in the evidence); `report.report(..., pooling=)` (column -> pooling, `report.poolings(meta)`) is

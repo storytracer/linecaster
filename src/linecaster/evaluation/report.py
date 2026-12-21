@@ -392,7 +392,25 @@ def upgrade_measures_2(rows: list[dict], meta: dict) -> tuple[list[dict], dict]:
     """A ``page-measures/2`` table (linecaster 0.19) as ``/3``: its furniture-neutral comparison is the scored text
     ``furniture-neutral``, so each column ``<rate>_neutral_<lane>`` is ``<rate>_furniture-neutral_<lane>`` (the name
     a scoring of that text gives it) and the furniture written names that text; what it recorded of the comparison
-    (``furniture``: its lines, share and lanes) is kept. Every column pools ``micro``, as 0.19 pooled."""
+    (``furniture``: its lines, share and lanes) is kept. Every column pools ``micro``, as 0.19 pooled. Only a
+    comparison made with the entry's settings (``furniture.lines`` and ``share``: 4 and 2/3) is that text: a table
+    made with others is refused, since no entry names them."""
+    from linecaster.evaluation.render import scored_text
+
+    if any(m.get("text") == "neutral" for m in meta.get("measures") or ()):
+        maker = scored_text("furniture-neutral").maker
+        entry = {"lines": maker.lines, "share": str(maker.share)}
+        made = meta.get("furniture") or {}
+        try:
+            same = (int(made["lines"]), Fraction(str(made["share"]))) == (maker.lines, maker.share)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            same = False
+        if not same:
+            raise ValueError(f"page-measures/2: its furniture-neutral comparison was made with lines "
+                             f"{made.get('lines')!r} and share {made.get('share')!r}, and the scored text "
+                             f"furniture-neutral sets aside at most {entry['lines']} lines with a share of "
+                             f"{entry['share']}: no entry names those settings, so the table is not read as this "
+                             f"release's; make its page measures again")
     renamed: dict[str, str] = {}
     out = []
     for m in meta.get("measures") or ():

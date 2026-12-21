@@ -237,7 +237,7 @@ cluster is its `cluster`, else its item. `--cluster-column COLUMN` makes another
 of the record or of `--pages` the clusters (what is resampled, and what the `clusters` and `post` weightings group
 by): volumes of a periodical, for example, in place of its title.
 
-**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/3`; `/1` and `/2` are read, upgraded): a row per system
+**Page measures** (`OUT/measures.parquet`, `linecaster.page-measures/3`; `/1` and `/2` are read, upgraded, where their furniture-neutral comparison was made with the settings of the entry `furniture-neutral`, and refused otherwise): a row per system
 and page, and per column its numerator and denominator on that page (`<name>.numerator`, `<name>.denominator`). The
 columns are the benchmark's measures' rates as the evidence record pools them: `<column>_<text>_<lane>` for the
 measures of texts, elements and tables, `<column>` for the others ([rates](evaluation.md#values-and-rates)), each the
