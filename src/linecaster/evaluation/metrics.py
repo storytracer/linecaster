@@ -12,7 +12,7 @@ from linecaster.data.transcription import Transcription
 from linecaster.evaluation.counts import edit_counts
 from linecaster.evaluation.illegible import keeps_word
 from linecaster.evaluation.lanes import DEFAULT_LANE, normalize
-from linecaster.evaluation.render import TEXTS, illegible_spans, line_text, text
+from linecaster.evaluation.render import illegible_spans, line_text, scored_text, text as render_text
 from linecaster.evaluation.tokens import DEFAULT_WORDS, tokens
 
 
@@ -110,17 +110,17 @@ def _named(scorers) -> list[tuple[str, str | None, Any]]:
     return out
 
 
-def score_page(truth: Transcription, output: Transcription | None, texts=tuple(TEXTS), lanes=(DEFAULT_LANE,),
+def score_page(truth: Transcription, output: Transcription | None, texts=("full", "body"), lanes=(DEFAULT_LANE,),
                policy: RenderingPolicy = DEFAULT_POLICY, boxes: bool = True, strategy: str = "literal",
                scorers=(), tokenizer: str = DEFAULT_WORDS, prepare: bool = False) -> dict[str, Any]:
-    """One page's texts compared: ``rows``, one per text, lane and scorer of the text slot (``scorers``: ids of
+    """One page's texts compared: ``rows``, one per scored text (``texts``: catalog entries by id,
+    ``linecaster.evaluation.render.scored_text``), lane and scorer of the text slot (``scorers``: ids of
     catalog entries whose scorer runs in this process, or pairs of an id and a scorer): the scorer's values, and ``conventions``:
     the normalizations the ground truth declares (``Source.normalized``) that the lane and the output strategy do not
     apply (``linecaster.evaluation.lanes.uncovered``). ``roles`` (role -> true, output, both word counts, by the first
     lane and ``tokenizer``) and, with ``boxes``, ``confusion``. With ``prepare``, ``prepared``: the two strings of
     every text and lane, for scorers that run elsewhere. Both texts are written by the output ``strategy``
     (``literal``: as read) before a lane normalizes them. A missing output (a failed page) counts as empty."""
-    from linecaster.evaluation.api import TextPair
     from linecaster.evaluation.lanes import lane as lane_of, uncovered
     from linecaster.catalog.registry import catalog
 
@@ -129,10 +129,14 @@ def score_page(truth: Transcription, output: Transcription | None, texts=tuple(T
     scorers = _named(scorers)
     rows, prepared, memo = [], [], {}
     for name in texts:
-        ref, hyp = written.text(text(truth, name, policy)), written.text(text(output, name, policy))
+        st = scored_text(name)
+        if "text" not in st.slots:
+            raise ValueError(f"the scored text {name} is not compared by scorers of the text slot")
+        ref, hyp = st.texts(truth, output, policy, written)
+        around = written.text(render_text(truth, st.output, policy)) if st.maker is not None else None
         for ln in lanes:
             ln = lane_of(ln)
-            pair = TextPair(normalize(ref, ln), normalize(hyp, ln))
+            pair = st.pair(ref, hyp, ln, around)
             conventions = uncovered(truth.source.normalized, ln, strategy)
             if prepare:
                 prepared.append({"text": name, "lane": ln, "reference": pair.reference, "output": pair.output,
@@ -163,7 +167,7 @@ def _element_row(**fields) -> dict[str, Any]:
     return row
 
 
-def score_elements(truth: Transcription, output: Transcription | None, texts=tuple(TEXTS), lanes=(DEFAULT_LANE,),
+def score_elements(truth: Transcription, output: Transcription | None, texts=("full", "body"), lanes=(DEFAULT_LANE,),
                    policy: RenderingPolicy = DEFAULT_POLICY, strategy: str = "literal", settings=None,
                    tables: str = "data", matching_lane: str | None = None, scorers=(),
                    matching_unit: str = "grapheme") -> dict[str, Any]:
@@ -261,12 +265,17 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=tup
         return tuple(text_of(" ".join((c.text or "").split())) for t in both for c in t.cells)
 
     for t_index, name in enumerate(texts):
-        layers = TEXTS[name]
+        st = scored_text(name)
+        used = sorted(s for s in by_slot if s in ("element", "table") or (s == "formula" and t_index == 0))
+        refused = [s for s in used if s not in st.slots]
+        if refused:
+            raise ValueError(f"the scored text {name} is not compared by scorers of the {', '.join(refused)} slot")
+        layers, out_layers = st.truth, st.output
         for ln in lanes:
             text_of = (lambda s, ln=ln: normalize(written.text(s), ln))
             for k, grp in enumerate(groups):
                 gs = [g for g in grp.truth if te[g].layer in layers]
-                os_ = [o for o in grp.output if oe[o].layer in layers]
+                os_ = [o for o in grp.output if oe[o].layer in out_layers]
                 common = dict(text=name, lane=ln, group=k, match=grp.kind)
                 if gs:
                     hyp = " ".join(prepared(oe[o], ln) for o in os_)

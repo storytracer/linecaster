@@ -35,7 +35,7 @@ from linecaster.engines.importers import IMPORTERS
 from linecaster.conventions.model import SCHEMA as SCHEMA_CONVENTIONS, ConventionsDoc
 from linecaster.conventions.resolve import ConventionsError, ResolvedConventions, resolve
 from linecaster.catalog.schema import (SCHEMA_DIR, ModelDoc, NormalizationDoc, PolicyDoc, PresetDoc, RecipeDoc, ScorerDoc,
-                                       StrategyDoc, ToolchainDoc, schema_file, ComparisonDoc)
+                                       StrategyDoc, ToolchainDoc, schema_file, ComparisonDoc, ScoredTextDoc)
 from linecaster.catalog.judgment import JudgmentDoc
 from linecaster.catalog.vocabulary import VocabularyDoc
 from linecaster.catalog.checks import CheckSetDoc
@@ -173,6 +173,7 @@ KINDS: tuple[EntryKind, ...] = (
               "normalizations"),
     EntryKind("strategy", "strategies/*.yaml", StrategyDoc, lambda path: path.stem, None, "strategies"),
     EntryKind("comparison", "comparisons/*.yaml", ComparisonDoc, lambda path: path.stem, None, "comparisons"),
+    EntryKind("scored text", "scored-texts/*.yaml", ScoredTextDoc, lambda path: path.stem, None, "scored-texts"),
     EntryKind("vocabulary", "vocabularies/*.yaml", VocabularyDoc, lambda path: path.stem, None, "vocabularies"),
     EntryKind("judgment", "judgments/*.yaml", JudgmentDoc, lambda path: path.stem, None, "judgments"),
     EntryKind("toolchain", "toolchains/*.yaml", ToolchainDoc, lambda path: path.stem, None, "toolchains",
@@ -228,6 +229,10 @@ class Directory:
     @property
     def comparisons(self) -> dict[str, ComparisonDoc]:
         return self.entries["comparison"]
+
+    @property
+    def scored_texts(self) -> dict[str, ScoredTextDoc]:
+        return self.entries["scored text"]
 
     @property
     def vocabularies(self) -> dict[str, VocabularyDoc]:
@@ -349,6 +354,19 @@ class Catalog:
         self.strategy(doc.strategy, use="comparison")
         content = doc.functional()
         return Resolved(cid, content, canonical_sha256(content))
+
+    @property
+    def scored_texts(self) -> dict[str, tuple[Directory, ScoredTextDoc]]:
+        return self.index["scored text"]
+
+    def scored_text(self, ref: str) -> "Resolved":
+        """The scored text ``ref`` (its id) as this release has it: its functional content
+        (``ScoredTextDoc.functional``) and hash."""
+        tid = entry_id(ref)
+        if tid not in self.scored_texts:
+            raise CatalogError(f"unknown scored text {tid!r}; known: {', '.join(sorted(self.scored_texts))}")
+        content = self.scored_texts[tid][1].functional()
+        return Resolved(tid, content, canonical_sha256(content))
 
     @property
     def vocabularies(self) -> dict[str, tuple[Directory, VocabularyDoc]]:
@@ -639,6 +657,8 @@ class Catalog:
                     table[eid] = self.scorer(eid).sha256
                 elif kind.name == "comparison":
                     table[eid] = self.comparison(eid).sha256
+                elif kind.name == "scored text":
+                    table[eid] = self.scored_text(eid).sha256
                 elif kind.name == "judgment":
                     table[eid] = self.judgment(eid).sha256
                 elif kind.name in ("vocabulary", "toolchain", "check set"):

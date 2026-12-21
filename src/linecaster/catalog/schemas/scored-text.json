@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A scored text (``scored-texts/<id>.yaml``): what of a page a scoring compares, both sides rendered under the\nbenchmark's rendering policy in their layers (``truth``, ``output``; ``linecaster.evaluation.render``) and\nwritten by its output strategy. With a ``class``, that class makes the two strings each lane compares from\nthem (``linecaster.evaluation.render.ScoredText``), with its ``settings``. ``slots``: the slots whose scorers\nmay compare it (default: every slot that compares texts). Its functional content is everything but the\ndescription and the sources.",
+  "properties": {
+    "schema": {
+      "const": "linecaster.scored-text",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "truth": {
+      "description": "the layers of the ground truth rendered",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Truth",
+      "type": "array"
+    },
+    "output": {
+      "description": "the layers of the output rendered",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Output",
+      "type": "array"
+    },
+    "class": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "code that makes the two strings of a lane from both sides' texts: module:Class",
+      "title": "Class"
+    },
+    "settings": {
+      "additionalProperties": true,
+      "description": "the class's settings",
+      "title": "Settings",
+      "type": "object"
+    },
+    "slots": {
+      "anyOf": [
+        {
+          "items": {
+            "enum": [
+              "text",
+              "element",
+              "table",
+              "formula",
+              "order",
+              "page"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the slots whose scorers may compare it (unset: text, element and table)",
+      "title": "Slots"
+    },
+    "sources": {
+      "description": "the papers, specifications or code it follows, each as a citation or URL; none: linecaster's own rule (not part of its functional content)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "description",
+    "truth",
+    "output"
+  ],
+  "title": "ScoredTextDoc",
+  "type": "object"
+}

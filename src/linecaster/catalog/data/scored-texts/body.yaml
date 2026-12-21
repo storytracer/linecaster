@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../schemas/scored-text.json
+schema: linecaster.scored-text
+id: body
+description: >-
+  The page without its furniture (running heads, page numbers, catchwords, signature marks), on both sides: the body
+  and the notes, in reading order, the notes after the body's last line.
+truth:
+- body
+- notes
+output:
+- body
+- notes

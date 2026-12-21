@@ -1,6 +1,7 @@
 """The catalog's generated pages (``linecaster docs``, ``docs/catalog/``), one folder per kind: ``engines/``,
 ``models/``, ``presets/<step>/``, ``pipelines/``, ``recipes/``, ``policies/``, ``conventions/``,
-``normalizations/``, ``strategies/``, ``comparisons/``, ``vocabularies/``, and an index (``README.md``).
+``normalizations/``, ``strategies/``, ``comparisons/``, ``scored-texts/``, ``vocabularies/``, and an index
+(``README.md``).
 
 Nothing here is written by hand twice: facts come from the model, preset and recipe entries and from the
 engines' and pipelines' source (``catalog.code``), prose from the documents' bodies. The pages quote no
@@ -24,7 +25,7 @@ STEP_TITLES = {"layout": "🗺️ Layout", "lines": "📏 Lines", "recognition":
 #: the preset sections of the index: one per step, page presets (VLMs reading whole pages) last
 SECTIONS = (*((STEP_TITLES[s], s, False) for s in STEPS), ("🤖 Vision-language models, whole pages", "recognition", True))
 KINDS = ("engines", "models", "presets", "pipelines", "recipes", "policies", "conventions", "normalizations",
-         "strategies", "comparisons", "vocabularies", "judgments", "scorers", "toolchains", "checks")
+         "strategies", "comparisons", "scored-texts", "vocabularies", "judgments", "scorers", "toolchains", "checks")
 
 
 def preset_path(c: Catalog, pid: str) -> str:
@@ -282,6 +283,23 @@ def normalization_page(c: Catalog, nid: str) -> str:
     return "\n".join(lines)
 
 
+def scored_text_page(c: Catalog, tid: str) -> str:
+    """A scored text: the layers of each side, the class that makes a lane's strings with its settings, the slots
+    whose scorers compare it, its hash."""
+    _, doc = c.scored_texts[tid]
+    rows = [("ground truth's layers", ", ".join(f"`{x}`" for x in doc.truth)),
+            ("output's layers", ", ".join(f"`{x}`" for x in doc.output))]
+    if doc.class_:
+        rows.append(("class", f"`{doc.class_}`"))
+        rows += [(f"setting `{k}`", f"`{v}`") for k, v in doc.settings.items()]
+    rows.append(("compared by the slots", ", ".join(f"`{x}`" for x in (doc.slots or ("text", "element", "table",
+                                                                                      "formula")))))
+    rows.append(("hash", f"`{c.scored_text(tid).sha256}`"))
+    lines = [f"# {tid}", "", "*Scored text*", "", _md(doc.description), "", *_sources(doc),
+             "## Settings", "", *_table(("Setting", "Value"), rows)]
+    return "\n".join(lines)
+
+
 def strategy_page(c: Catalog, sid: str) -> str:
     """A strategy: its normalizations in order."""
     _, doc = c.strategies[sid]
@@ -510,6 +528,12 @@ def index_page(c: Catalog, engines: dict, pipelines: dict) -> str:
                   "(`linecaster transcriptions compare`).", "", *_table(("Policy", "Strategy", "Rendering policy"), [
                       (f"[`{cid}`](comparisons/{cid}.md)", f"`{doc.strategy}`", f"`{doc.rendering}`")
                       for cid, (_, doc) in sorted(c.comparisons.items())])]
+    if c.scored_texts:
+        lines += ["## 📃 Scored texts", "", "What of a page a benchmark compares: the layers of each side, and what "
+                  "is made of them.", "", *_table(("Scored text", "Ground truth", "Output", "Slots"), [
+                      (f"[`{tid}`](scored-texts/{tid}.md)", ", ".join(doc.truth), ", ".join(doc.output),
+                       ", ".join(doc.slots or ("text", "element", "table", "formula")))
+                      for tid, (_, doc) in sorted(c.scored_texts.items())])]
     if c.scorers:
         lines += ["## 🎯 Scorers", "", "A benchmark names its scorers or a scoring recipe: linecaster prescribes no "
                   "metric. Each scorer computes one published measure in one slot.", "",
@@ -575,6 +599,8 @@ def pages(c: Catalog, out: str | Path, links: Links | None = None, repo: Path | 
         found[f"strategies/{sid}.md"] = strategy_page(c, sid)
     for cid in c.comparisons:
         found[f"comparisons/{cid}.md"] = comparison_page(c, cid)
+    for tid in c.scored_texts:
+        found[f"scored-texts/{tid}.md"] = scored_text_page(c, tid)
     for sid in c.vocabularies:
         found[f"vocabularies/{sid}.md"] = vocabulary_page(c, sid)
     for tid in c.judgments:

@@ -20,7 +20,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from linecaster.data.sample import DEFAULT_SEED, listing_sha256
 from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, lane, resolve
-from linecaster.evaluation.render import TEXTS
 
 SCHEMA = "linecaster.benchmark/4"
 #: the page's summaries a benchmark may ask for besides its scorers' rows (``linecaster.evaluation.metrics``)
@@ -128,7 +127,8 @@ class Benchmark(_Model):
     summaries: list[Literal[SUMMARIES]] = Field(default_factory=list, description="the page's summaries besides the "
                                                 "scorers' rows: role_words (the words per content role), confusion "
                                                 "(the role confusion of regions matched by their boxes)")
-    texts: list[str] = Field(default_factory=lambda: list(TEXTS))
+    texts: list[str] = Field(default_factory=lambda: ["full", "body"], description="the scored texts (catalog "
+                             "entries, scored-texts/<id>.yaml)")
     output: str = Field("literal", description="the output strategy both texts are written with (literal: as read)")
     lanes: list[str] = Field(default_factory=lambda: [DEFAULT_LANE], description="the lanes: comparison strategies")
     elements: ElementSettings = Field(default_factory=ElementSettings,
@@ -171,9 +171,10 @@ class Benchmark(_Model):
         if twice:
             raise ValueError(f"measures: two rates named {', '.join(twice)} (a measure's rates are named "
                              f"<measure> and <measure>_<rate>)")
-        unknown = set(self.texts) - set(TEXTS)
+        unknown = sorted(set(self.texts) - set(c.scored_texts))
         if unknown:
-            raise ValueError(f"texts: unknown {sorted(unknown)}; known: {sorted(TEXTS)}")
+            raise ValueError(f"texts: unknown {unknown}; known: {sorted(c.scored_texts)}")
+        self._texts_compared()
         try:
             self.lanes = [lane(x) for x in self.lanes]
         except KeyError as e:
@@ -206,6 +207,19 @@ class Benchmark(_Model):
         if "confusion" in self.summaries and not self.supports.boxes:
             raise ValueError("confusion needs a ground truth with boxes (supports.boxes)")
         return self
+
+    def _texts_compared(self) -> None:
+        """Refuse a scored text that a measure's slot does not compare (its entry's ``slots``): each text of the
+        slots of texts, elements and tables, the first text for formulas."""
+        from linecaster.evaluation.render import scored_text
+
+        for m in self.measures:
+            slot = self.slot_of(m)
+            texts = self.texts if slot in ("text", "element", "table") else self.texts[:1] if slot == "formula" else []
+            refused = [t for t in texts if slot not in scored_text(t).slots]
+            if refused:
+                raise ValueError(f"texts: {', '.join(refused)} is compared by no scorer of the {slot} slot "
+                                 f"({m}: {self.measures[m]})")
 
     def _columns_apart(self) -> None:
         """Refuse measures whose rates' columns collide (``cer`` and ``cer_full_diplomatic``) or take a name of the

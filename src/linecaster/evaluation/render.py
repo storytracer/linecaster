@@ -1,6 +1,7 @@
-"""The texts a benchmark scores, rendered from an annotation set under a rendering policy: ``full`` (the layers
-``body``, ``furniture`` and ``notes``: everything printed on the page) and ``body`` (the body and the notes), as laid
-out (the read lines in reading order, one per line; a region with a table as its table). What a policy puts in the
+"""The texts a benchmark scores, rendered from an annotation set under a rendering policy in the layers of a scored
+text (a catalog entry, ``scored-texts/<id>.yaml``: ``full``, the layers ``body``, ``furniture`` and ``notes``,
+everything printed on the page; ``body``, the body and the notes; ``scored_text``), as laid out (the read lines in
+reading order, one per line; a region with a table as its table). What a policy puts in the
 ``notes`` layer follows the body's last line, in its own order (``notes_last``): where the page prints its footnotes,
 wherever the reading order has them. What an annotator wrote about a figure
 (descriptions) is in the layer the policy puts it in (``RenderingPolicy.described``; ``metadata``, in neither, by
@@ -8,13 +9,75 @@ default), after its region's text. A ground truth's illegible spans (``status`` 
 become U+FFFD, one per character; its corrections are not applied."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Any
+
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.refs import parse
 from linecaster.data.transcription import Transcription, render_table
 from linecaster.evaluation.illegible import REPLACEMENT
 
-#: text name -> the layers it holds
-TEXTS = {"full": ("body", "furniture", "notes"), "body": ("body", "notes")}
+#: the slots whose scorers compare a scored text that names no ``slots``
+TEXT_SLOTS = ("text", "element", "table", "formula")
+
+
+@dataclass(frozen=True)
+class ScoredText:
+    """A scored text as this release has it (``scored_text``): its id and hash, the layers of each side, the slots
+    whose scorers may compare it, and ``maker``: what makes a lane's two strings from both sides' texts (its entry's
+    class built with its settings; ``None``: each side's text through the lane)."""
+
+    id: str
+    sha256: str
+    truth: tuple[str, ...]
+    output: tuple[str, ...]
+    slots: tuple[str, ...] = TEXT_SLOTS
+    maker: Any = None
+
+    def texts(self, truth: Transcription, output: Transcription, policy: RenderingPolicy = DEFAULT_POLICY,
+              written=None) -> tuple[str, str]:
+        """Both sides' texts in their layers, as laid out, written by the output strategy ``written`` (a resolved
+        strategy; ``None``: as read)."""
+        w = (lambda x: x) if written is None else written.text
+        return w(text(truth, self.truth, policy)), w(text(output, self.output, policy))
+
+    def pair(self, reference: str, output: str, lane: str, truth_as_output: str | None = None):
+        """The two strings of ``lane`` (``linecaster.evaluation.api.TextPair``): both texts through the lane, or
+        what the maker makes of them (``truth_as_output``: the ground truth in the output side's layers, which a
+        maker may need)."""
+        from linecaster.evaluation.api import TextPair
+        from linecaster.evaluation.lanes import normalize
+
+        if self.maker is None:
+            return TextPair(normalize(reference, lane), normalize(output, lane))
+        return self.maker.pair(reference, output, lane, truth_as_output)
+
+
+_SCORED: dict = {}
+
+
+def scored_text(ref: str) -> ScoredText:
+    """The scored text ``ref`` (a catalog entry's id) of this release, cached per catalog; an unknown id is a
+    ``KeyError``."""
+    from linecaster.catalog.registry import catalog
+    from linecaster.errors import CatalogError
+
+    c = catalog()
+    key = (id(c), ref)
+    if key not in _SCORED:
+        try:
+            resolved = c.scored_text(ref)
+        except CatalogError as e:
+            raise KeyError(e.args[0]) from None
+        content = resolved.content
+        maker = None
+        if content.get("class"):
+            from linecaster.evaluation.api import load
+
+            maker = load(content["class"])(**content.get("settings", {}))
+        _SCORED[key] = ScoredText(resolved.id, resolved.sha256, tuple(content["truth"]), tuple(content["output"]),
+                                  tuple(content.get("slots") or TEXT_SLOTS), maker)
+    return _SCORED[key]
 
 
 def notes_last(items: list, layer) -> list:
@@ -40,12 +103,17 @@ def illegible_spans(t: Transcription) -> dict[str, list[tuple[int, int]]]:
 
 
 def text(t: Transcription, layers: tuple[str, ...] | str, policy: RenderingPolicy = DEFAULT_POLICY) -> str:
-    """The text of ``t``'s regions in ``layers`` (a ``TEXTS`` name or the layers themselves), as laid out. A region
+    """The text of ``t``'s regions in ``layers`` (the layers, or a scored text whose two sides have the same
+    layers, by its id: ``full``, ``body``), as laid out. A region
     with a table is its table, one with a formula (a ``Formula`` of the region) ``$LaTeX$``, as a ground truth writes a
     formula, in place of its lines; such a region without lines (a layout's formula read by a formula model) takes
     its place in the regions' reading order, before the first line of a later region. A description in ``layers``
     follows its region (a picture without lines in the picture's place), one per line; the page's come last."""
-    layers = TEXTS[layers] if isinstance(layers, str) else layers
+    if isinstance(layers, str):
+        st = scored_text(layers)
+        if st.truth != st.output:
+            raise ValueError(f"the scored text {layers} renders each side in other layers: name the layers")
+        layers = st.truth
     illegible = illegible_spans(t)
     layer = {r.id: policy.layer_of(t, r.id) for r in t.regions}
     tables = {tb.target: tb for tb in t.tables if tb.cells}

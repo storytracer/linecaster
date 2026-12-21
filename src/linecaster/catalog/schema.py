@@ -877,6 +877,61 @@ class StrategyDoc(_Doc):
         return v
 
 
+# ------------------------------------------------------------------------------------------- scored texts
+
+class ScoredTextDoc(_Doc):
+    """A scored text (``scored-texts/<id>.yaml``): what of a page a scoring compares, both sides rendered under the
+    benchmark's rendering policy in their layers (``truth``, ``output``; ``linecaster.evaluation.render``) and
+    written by its output strategy. With a ``class``, that class makes the two strings each lane compares from
+    them (``linecaster.evaluation.render.ScoredText``), with its ``settings``. ``slots``: the slots whose scorers
+    may compare it (default: every slot that compares texts). Its functional content is everything but the
+    description and the sources."""
+
+    schema_: Literal["linecaster.scored-text"] = Field(alias="schema")
+    id: str
+    description: str = Field(min_length=1)
+    truth: list[str] = Field(min_length=1, description="the layers of the ground truth rendered")
+    output: list[str] = Field(min_length=1, description="the layers of the output rendered")
+    class_: str | None = Field(None, alias="class", description="code that makes the two strings of a lane from "
+                                                               "both sides' texts: module:Class")
+    settings: dict[str, Any] = Field(default_factory=dict, description="the class's settings")
+    slots: list[Literal[SCORER_SLOTS]] | None = Field(None, description="the slots whose scorers may compare it "
+                                                                         "(unset: text, element and table)")
+    sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
+                                                                 "as a citation or URL; none: linecaster's own rule "
+                                                                 "(not part of its functional content)")
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v):
+        if not SLUG.match(v):
+            raise ValueError(f"scored text ids are lowercase slugs: {v!r}")
+        return v
+
+    @field_validator("truth", "output")
+    @classmethod
+    def _layers(cls, v):
+        from linecaster.data.policy import LAYERS
+
+        unknown = [x for x in v if x not in LAYERS]
+        if unknown:
+            raise ValueError(f"unknown layers {unknown}; known: {', '.join(LAYERS)}")
+        return v
+
+    @model_validator(mode="after")
+    def _settings(self):
+        if self.settings and not self.class_:
+            raise ValueError("settings are a class's: a scored text without a class has none")
+        return self
+
+    def functional(self) -> dict:
+        """What decides the texts compared: every field but the schema, the id, the description and the sources."""
+        return self.model_dump(mode="json", by_alias=True, exclude_none=True,
+                               exclude={"schema_", "id", "description", "sources"})
+
+
 # ------------------------------------------------------------------------------------- comparison policies
 
 class EditionTest(_Doc):

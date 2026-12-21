@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../schemas/scored-text.json
+schema: linecaster.scored-text
+id: full
+description: >-
+  Everything printed on the page, on both sides: the body, the furniture (running heads, page numbers, catchwords,
+  signature marks) and the notes, in reading order, the notes after the body's last line.
+truth:
+- body
+- furniture
+- notes
+output:
+- body
+- furniture
+- notes

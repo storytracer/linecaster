@@ -330,6 +330,7 @@
       "type": "array"
     },
     "texts": {
+      "description": "the scored texts (catalog entries, scored-texts/<id>.yaml)",
       "items": {
         "type": "string"
       },

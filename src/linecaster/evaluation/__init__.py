@@ -10,7 +10,7 @@ from linecaster.evaluation.elements import ELEMENTS_VERSION
 from linecaster.evaluation.illegible import REPLACEMENT
 from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, lane, normalize
 from linecaster.evaluation.metrics import confusion, role_words, score_page, words
-from linecaster.evaluation.render import TEXTS, text
+from linecaster.evaluation.render import scored_text, text
 from linecaster.evaluation.tokens import WORDS, WORDS_VERSION, tokens
 
 
@@ -22,6 +22,6 @@ def scorer() -> str:
     return f"linecaster {producer()}"
 
 
-__all__ = ["DEFAULT_LANE", "ELEMENTS_VERSION", "LEGACY", "REPLACEMENT", "TEXTS", "UNITS", "EditCounts", "confusion",
-           "edit_counts", "lane", "normalize", "rates", "role_rates", "role_words", "score_page", "scorer", "text",
+__all__ = ["DEFAULT_LANE", "ELEMENTS_VERSION", "LEGACY", "REPLACEMENT", "UNITS", "EditCounts", "confusion",
+           "edit_counts", "lane", "normalize", "rates", "role_rates", "role_words", "score_page", "scored_text", "scorer", "text",
            "tokens", "WORDS", "WORDS_VERSION", "words"]
