@@ -17,11 +17,18 @@
 - **Time:** 41 s and 44 s for the 500 pages on one core (about 110% CPU, the machine lightly loaded), where 0.18.3
   took 43 and 53 minutes for the 17,248 pages of the full benchmark, mostly in uniseg. Not measured on the full
   benchmark yet.
-- **Chosen without a decision, to confirm:** `ocrd-wer` cuts words by UAX #29 like `ocrd-bag-of-words` (`e-mail` is
-  two words), where the specification cuts at whitespace and strips punctuation; the specification gives no worked
-  example of WER. One-rate entries keep their rate keys, so their hashes stay; `sources` on rules is optional and an
-  entry without it is shown as linecaster's own rule; the versions of `regex`, `rapidfuzz` and `uniseg` go into
-  evidence, not into settings.
+- **Decided by the maintainer: both word rules.** `ocrd-wer` cuts words as the specification does (the runs between
+  whitespace without leading and trailing punctuation; `e-mail` is one word), and `ocrd-wer-uax29` as
+  `ocrd-bag-of-words` does (UAX #29; two). The specification names Unicode's word boundaries for the punctuation it
+  strips; here punctuation is Unicode's general category P. It gives no worked example of WER.
+- **The word recall's code is pinned to the tag its board asks a score to cite** (`board-2026-12-15`), by the
+  maintainer's decision; its scoring code is that of the tag pinned before.
+- **Chosen without a decision:** one-rate entries keep their rate keys, so their hashes stay; `sources` on rules is
+  optional and an entry without it is shown as linecaster's own rule; the versions of `regex`, `rapidfuzz` and
+  `uniseg` go into evidence (and its comparability), not into settings.
+- **An independent review** of the branch found where a scoring trusted its inputs: colliding columns, rows of
+  another scorer summarized as the benchmark's, old ids in current formats, comparability blind to the main rate and
+  to the order of measures. Each is refused or keyed now, with a test.
 
 ## Grapheme clusters by `regex`, not uniseg (2026-12-21; an x86_64 machine with 14 cores)
 

@@ -22,7 +22,7 @@ from linecaster.execution import run
 
 def options(ap):
     ap.add_argument("--ground-truth", dest="truth", help="the ground truth's page records (a folder: local or fsspec URI; needed)")
-    ap.add_argument("--benchmark", help="the benchmark definition (linecaster.benchmark/3 YAML; /1 and /2 are read; needed)")
+    ap.add_argument("--benchmark", help="the benchmark definition (linecaster.benchmark/4 YAML; /1 to /3 are read; needed)")
     ap.add_argument("--transcription", default="ocr_new", help="the run's transcription scored")
     ap.add_argument("--preset", help="the preset measured (id), when the run follows no recipe")
     ap.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")

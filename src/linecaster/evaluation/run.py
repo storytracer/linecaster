@@ -158,6 +158,24 @@ def _rate_keys(benchmark: Benchmark):
         yield measure, slot, name, rate
 
 
+def _same_scorers(records: list[dict], benchmark: Benchmark) -> None:
+    """Refuse score records whose measure the benchmark binds to another scorer, or to the same one with another
+    hash (a record scored by another release's entry): their rates would be reported as the benchmark's. A row of a
+    scorer object given by hand (``scorer`` None) is the caller's."""
+    from linecaster.catalog.registry import catalog
+
+    c = catalog()
+    want = {m: (sid, c.scorer(sid).sha256) for m, sid in benchmark.measures.items()}
+    for r in records:
+        m, sid = r.get("measure"), r.get("scorer")
+        if m not in want or sid is None:
+            continue
+        got = (sid, r.get("scorer_sha256") or want[m][1])
+        if got != want[m]:
+            raise ValueError(f"score records of the measure {m} were scored by {got[0]} ({got[1]}); the benchmark "
+                             f"binds {want[m][0]} ({want[m][1]}): score them again")
+
+
 def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn: bool = True) -> dict[str, Any]:
     """The run's result from its pages' score records and summaries (``score_pair``'s, every page of the benchmark
     once; the rows of scorers that ran elsewhere among them): ``rates`` (rate name -> value, interval, ``n``: each
@@ -169,6 +187,7 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
     conventions check; each one warned of), ``slices`` (``linecaster.evaluation.slices``: per slice its definition,
     pages and the text rates on its pages) and ``strata``."""
     b = benchmark.bootstrap
+    _same_scorers(records, benchmark)
     by: dict[tuple[str, Any, Any], list[dict]] = {}
     for r in records:
         by.setdefault((r["measure"], r.get("text"), r.get("lane")), []).append(r)
@@ -511,6 +530,9 @@ def upgrade_scores(records: list[dict]) -> list[dict]:
             old += 1
             continue
         if r.get("schema") != "linecaster.score/1":
+            if r.get("scorer") in SCORERS_0_18:
+                raise ValueError(f"a {r.get('schema')} record names {r['scorer']!r}, a scorer id of linecaster 0.18: "
+                                 f"this format names {SCORERS_0_18[r['scorer']][0]!r}")
             out.append(r)
             continue
         old += 1

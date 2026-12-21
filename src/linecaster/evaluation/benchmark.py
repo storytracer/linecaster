@@ -200,11 +200,30 @@ class Benchmark(_Model):
             self.elements.lane = lane(self.elements.lane)
         except KeyError as e:
             raise ValueError(f"elements.lane: {e.args[0]}") from None
+        self._columns_apart()
         if "role_words" in self.summaries and not self.supports.roles:
             raise ValueError("role_words needs roles the ground truth marks (supports.roles)")
         if "confusion" in self.summaries and not self.supports.boxes:
             raise ValueError("confusion needs a ground truth with boxes (supports.boxes)")
         return self
+
+    def _columns_apart(self) -> None:
+        """Refuse measures whose rates' columns collide (``cer`` and ``cer_full_diplomatic``) or take a name of the
+        columns a scoring writes besides them (``role_precision_<role>``, ``role_recall_<role>``,
+        ``<column>_neutral_<lane>``, ``furniture_written_<lane>``)."""
+        from linecaster.evaluation.aggregate import PER_TEXT, column, rate_keys
+
+        columns: dict[str, str] = {}
+        for measure, _, slot, name, _ in rate_keys(self.measures):
+            if measure.startswith(("role_precision_", "role_recall_", "furniture_written_")) or "_neutral_" in name:
+                raise ValueError(f"measures: {measure}: role_precision_, role_recall_, furniture_written_ and "
+                                 f"_neutral_ name columns a scoring writes besides the measures")
+            for text in (self.texts if slot in PER_TEXT else [None]):
+                for ln in (self.lanes if slot in PER_TEXT else [None]):
+                    col = column(name, slot, text, ln)
+                    if col in columns and columns[col] != measure:
+                        raise ValueError(f"measures: {columns[col]} and {measure} both name the column {col}")
+                    columns[col] = measure
 
     @property
     def scorers(self) -> list[str]:
@@ -331,6 +350,8 @@ def upgrade_benchmark_3(data: dict) -> dict:
     out = {k: v for k, v in data.items() if k not in ("scorers", "scoring", "schema")}
     out["schema"] = SCHEMA
     scorers = list(data.get("scorers") or ())
+    if bool(scorers) == bool(data.get("scoring")):
+        raise ValueError("benchmark/3: a benchmark names its scorers or a scoring recipe (scoring: ID), one of the two")
     if data.get("scoring"):
         from linecaster.catalog.registry import entry_id
 

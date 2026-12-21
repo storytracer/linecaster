@@ -243,6 +243,11 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
     named = _measures_of(ev)
     bound = {m["name"]: m["id"] for m in named} or {r["measure"]: r["scorer"] for r in rows}
     hashes = {m["id"]: m.get("sha256") for m in named} or {r["scorer"]: r.get("scorer_sha256") for r in rows}
+    other = sorted({(r["measure"], r["scorer"]) for r in rows
+                    if r.get("scorer") is not None and bound.get(r["measure"], r["scorer"]) != r["scorer"]})
+    if other:
+        raise ValueError(f"{folder}: score records of {', '.join(f'{m} by {s}' for m, s in other)}, which its evidence "
+                         f"binds to {', '.join(sorted({bound[m] for m, _ in other}))}: score the folder again")
     present = {(r["measure"], r.get("text"), r.get("lane")) for r in rows}
     measures = scorer_measures(bound, present, hashes)
     pages: dict[str, str | None] = {}
@@ -273,6 +278,7 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
         from linecaster.evaluation.aggregate import stem
         from linecaster.evaluation.scorers import native
 
+        # computed here, now, by this release's scorer (whatever scored the folder): named by its current hash
         texts_of = [(m, sid) for m, sid in bound.items() if catalog().scorer(sid).content["slot"] == "text"
                     and "package" not in catalog().scorer(sid).content["implementation"]]
         scorers = [(m, native(sid)) for m, sid in texts_of]
@@ -290,7 +296,7 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
                     cols[name + NUM] = [summed(v, r["numerator"]) if v else 0.0 for v in vals]
                     cols[name + DEN] = [summed(v, den) if v else 0.0 for v in vals]
                     measures.append(Measure(name, sid, tuple(r["numerator"]), den, r.get("better", "lower"),
-                                            "neutral", lane, m, rate, hashes.get(sid) or catalog().scorer(sid).sha256))
+                                            "neutral", lane, m, rate, catalog().scorer(sid).sha256))
             fw = f"furniture_written_{lane}"
             cols[fw + NUM] = [float(v["written"]) if v else 0.0 for v in vals]
             cols[fw + DEN] = [float(v["furniture"]) if v else 0.0 for v in vals]

@@ -452,7 +452,7 @@
     },
     "NamedMeasure": {
       "additionalProperties": false,
-      "description": "A measure as a scoring names it: its name, its scorer's id and the hash of the scorer's functional content.",
+      "description": "A measure as a scoring names it: its name, its scorer's id, the hash of the scorer's functional content and\nits main rate (the rate whose column is the measure's name alone; not part of the hash).",
       "properties": {
         "name": {
           "title": "Name",
@@ -473,6 +473,19 @@
           ],
           "default": null,
           "title": "Sha256"
+        },
+        "main": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the scorer's main rate, whose column is the measure's name alone",
+          "title": "Main"
         }
       },
       "required": [
@@ -492,7 +505,8 @@
           "enum": [
             "whitespace",
             "uax29",
-            "characters"
+            "characters",
+            "ocrd"
           ],
           "title": "Tokenizer",
           "type": "string"

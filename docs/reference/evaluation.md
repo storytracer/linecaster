@@ -192,7 +192,8 @@ Each scorer has a page with its definition, its sources, its implementation, its
 | Scorer | Slot | Measure | Kind | Rates |
 |---|---|---|---|---|
 | [`ocrd-cer`](../catalog/scorers/ocrd-cer.md) | `text` | character error rate, in grapheme clusters (OCR-D's evaluation specification) | definition | `cer` (main), `normalized` |
-| [`ocrd-wer`](../catalog/scorers/ocrd-wer.md) | `text` | word error rate (OCR-D's evaluation specification) | definition | `wer` (main), `normalized` |
+| [`ocrd-wer`](../catalog/scorers/ocrd-wer.md) | `text` | word error rate (OCR-D's evaluation specification), in its words | definition | `wer` (main), `normalized` |
+| [`ocrd-wer-uax29`](../catalog/scorers/ocrd-wer-uax29.md) | `text` | word error rate, in Unicode's words (UAX #29), as `ocrd-bag-of-words` counts them | definition | `wer` (main), `normalized` |
 | [`ocrd-cer-codepoint`](../catalog/scorers/ocrd-cer-codepoint.md) | `text` | character error rate, in code points | optimization of jiwer's character alignment | `cer_codepoint` |
 | [`ocrd-bag-of-words`](../catalog/scorers/ocrd-bag-of-words.md) | `text` | bag-of-words error (OCR-D's evaluation specification) | definition | `bag_of_words` |
 | [`ocrd-cer-dinglehopper`](../catalog/scorers/ocrd-cer-dinglehopper.md) | `text` | character error rate, as dinglehopper computes it | reference (`linecaster-dinglehopper`) | `dinglehopper_cer` |
@@ -260,9 +261,10 @@ word of the ground truth takes one output word of the same length that agrees wi
 two rates are that measure on linecaster's texts. They are not the leaderboard's published numbers, which it
 computes after post-processing each model's output.
 
-`ocrd-wer` and `ocrd-wer-dinglehopper` are no bags: they align the two sequences of words, so another reading order
-costs. `ocrd-wer` cuts words as `ocrd-bag-of-words` does (UAX #29, a word with a letter, mark or digit), so a word
-joined by a hyphen is two; OCR-D's specification cuts at whitespace and strips punctuation by the same boundaries.
+`ocrd-wer`, `ocrd-wer-uax29` and `ocrd-wer-dinglehopper` are no bags: they align the two sequences of words, so
+another reading order costs. `ocrd-wer` cuts words as OCR-D's specification does (the runs between whitespace,
+leading and trailing punctuation removed: the tokenizer `ocrd`), so a word joined by a hyphen is one;
+`ocrd-wer-uax29` cuts them as `ocrd-bag-of-words` does (UAX #29, a word with a letter, mark or digit), so it is two.
 `ocrd-wer-dinglehopper` cuts them as dinglehopper does.
 
 ### Scoring recipes
@@ -675,9 +677,17 @@ Older records stay readable, upgraded when read: `/3` with its scorers of 0.18 a
 [older benchmark formats](#older-benchmark-formats)) and their recorded hashes, its `unit` dropped; `/2` and `/1`
 with their lanes by today's names, marked not comparable where a hash is missing. `linecaster evidence check`
 validates a file of any version, and `linecaster evidence compare` puts evidence records side by side, only those
-scored the same way (benchmark, policy, output strategy, lanes, measures by name and scorer hash, word rules, element
-matching, the illegible character's rule, the aggregation). A record of 0.18 is not comparable with one of 0.19: it
-states no illegible character's rule and no aggregation, and `ocrd-cer`'s hash differs from `cer`'s.
+scored the same way (benchmark, policy, output strategy, lanes, measures by name, scorer hash and main rate in any
+order, word rules, element matching, the illegible character's rule, the aggregation, and the versions of `regex`,
+`rapidfuzz` and `uniseg`, which decide the numbers). A record of 0.18 is not comparable with one of 0.19: it states
+no illegible character's rule, no aggregation and no library versions, and `ocrd-cer`'s hash differs from `cer`'s.
+A record of this format that names a scorer id of 0.18 is refused.
+
+A scoring summarizes only the score records its benchmark's measures produce: a row of a measure computed by another
+scorer, or by the same scorer with another hash (another release's entry), is refused with a request to score
+again, and so are page measures of a folder whose rows another scorer computed. A benchmark refuses measures whose
+columns collide (`cer` and a measure named `cer_full_diplomatic`) or take a name of the columns a scoring writes
+besides them (`role_precision_…`, `role_recall_…`, `furniture_written_…`, `…_neutral_…`).
 
 ## Export to OmniDocBench (`linecaster ground-truth export omnidocbench`)
 

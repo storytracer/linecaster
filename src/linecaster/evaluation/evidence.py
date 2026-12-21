@@ -83,7 +83,7 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
         "scoring": {"policy": {"id": entry_id(benchmark.policy), "sha256": policy_sha},
                     "output": {"id": benchmark.output, "sha256": c.strategy(benchmark.output, use="output").sha256},
                     "lanes": [{"id": ln, "sha256": resolve(ln).sha256} for ln in benchmark.lanes],
-                    "measures": [{"name": m, "id": s, "sha256": c.scorer(s).sha256}
+                    "measures": [{"name": m, "id": s, "sha256": c.scorer(s).sha256, "main": c.scorers[s][1].main_rate}
                                  for m, s in benchmark.measures.items()],
                     "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION}
                     if "role_words" in benchmark.summaries else None,

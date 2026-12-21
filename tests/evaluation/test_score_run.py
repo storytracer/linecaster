@@ -77,8 +77,9 @@ def test_score_writes_scores_and_evidence_that_name_what_was_measured(tmp_path, 
     # the measures, each with its scorer and the hash of the scorer's catalog entry
     from linecaster.catalog.registry import catalog
 
-    assert ev["scoring"]["measures"] == [{"name": m, "id": s, "sha256": catalog().scorer(s).sha256}
-                                         for m, s in (("cer", "ocrd-cer"), ("bag_of_words", "ocrd-bag-of-words"))]
+    assert ev["scoring"]["measures"] == [{"name": m, "id": s, "sha256": catalog().scorer(s).sha256, "main": main}
+                                         for m, s, main in (("cer", "ocrd-cer", "cer"),
+                                                            ("bag_of_words", "ocrd-bag-of-words", "bag_of_words"))]
     cer = ev["metrics"]["cer_full_diplomatic"]
     assert 0 < cer["value"] < 0.01 and cer["n"] == 2
     assert 0 < ev["metrics"]["bag_of_words_full_diplomatic"]["value"] < 0.05
@@ -159,10 +160,38 @@ def test_evidence_compare_only_like_with_like(tmp_path, capsys):
     same = read_evidence(yamlio.read(ev))
     for change in (lambda sc: sc["measures"].pop(), lambda sc: sc["measures"][0].update(sha256="sha256:" + "0" * 64),
                    lambda sc: sc["measures"][0].update(name="char"), lambda sc: sc.update(illegible="counted"),
-                   lambda sc: sc.pop("aggregation")):
+                   lambda sc: sc.pop("aggregation"), lambda sc: sc["measures"][0].update(main="normalized"),
+                   lambda sc: sc["software"].update(regex="0")):
         other = yamlio.read(ev)
         change(other["scoring"])
         assert same.comparable(same) and not same.comparable(read_evidence(other))
+    # the same measures in another order: scored alike, as the benchmark's hash says
+    other = yamlio.read(ev)
+    other["scoring"]["measures"].reverse()
+    assert same.comparable(read_evidence(other))
+    # an id of 0.18 in this format is refused, not read as the scorer it was
+    other = yamlio.read(ev)
+    other["scoring"]["measures"][0]["id"] = "cer"
+    with pytest.raises(ValueError, match="a scorer id of linecaster 0.18"):
+        read_evidence(other)
+
+
+def test_rows_of_another_scorer_or_release_are_not_summarized_as_the_benchmark_s(tmp_path, capsys):
+    import pyarrow.parquet as pq
+
+    from linecaster.evaluation.benchmark import read_benchmark
+    from linecaster.evaluation.run import summarize, upgrade_scores
+
+    _setup(tmp_path)
+    cli.main(["score", str(tmp_path / "run"), str(tmp_path / "gt"), "--benchmark", str(tmp_path / "bench.yaml")])
+    rows = pq.read_table(tmp_path / "run" / "scores" / "scores.parquet").to_pylist()
+    bench = read_benchmark(yamlio.read(tmp_path / "bench.yaml"))
+    summarize(rows, [], bench, warn=False)                                  # its own rows: fine
+    for change in ({"scorer": "ocrd-cer-codepoint"}, {"scorer_sha256": "sha256:" + "0" * 64}):
+        with pytest.raises(ValueError, match="score them again"):
+            summarize([{**r, **change} if r["measure"] == "cer" else r for r in rows], [], bench, warn=False)
+    with pytest.raises(ValueError, match="a scorer id of linecaster 0.18"):
+        upgrade_scores([{**rows[0], "scorer": "cer"}])
 
 
 def test_a_benchmark_checks_its_page_set_and_what_its_ground_truth_supports():

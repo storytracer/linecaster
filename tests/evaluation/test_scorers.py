@@ -53,6 +53,7 @@ REFERENCE = [s for s in ALL if _kind(s) == "reference"]
 def test_the_catalog_has_linecaster_s_own_scorers_in_their_slots():
     slots = {s: catalog().scorers[s][1].slot for s in HERE}
     assert slots == {"ocrd-cer": "text", "ocrd-cer-codepoint": "text", "ocrd-bag-of-words": "text", "ocrd-wer": "text",
+                     "ocrd-wer-uax29": "text",
                      "omnidocbench-edit-element": "element",
                      "ocrd-cer-element": "element", "pubtabnet-teds": "table", "pubtabnet-teds-structure": "table",
                      "ocrd-cer-formula": "formula", "omnidocbench-edit-formula": "formula", "omnidocbench-edit-order": "order",
@@ -114,7 +115,7 @@ def test_a_rate_s_column_is_named_by_its_measure_and_a_scorer_of_0_18_keeps_its_
     from linecaster.evaluation.aggregate import stem
 
     old = yamlio.read(Path(__file__).parent / "frozen" / "0.18.3" / "scorers.index")["scorers"]
-    assert set(old) == set(SCORERS_0_18) and set(ALL) == {sid for sid, _ in SCORERS_0_18.values()} | {"ocrd-wer"}
+    assert set(old) == set(SCORERS_0_18) and set(ALL) == {sid for sid, _ in SCORERS_0_18.values()} | {"ocrd-wer", "ocrd-wer-uax29"}
     columns = {sid: [stem(name, sid, r) for r in catalog().scorers[sid][1].rates] for sid, name in SCORERS_0_18.values()}
     assert columns["ocrd-cer"] == ["cer", "cer_normalized"] and columns["pubtabnet-teds-structure"] == ["teds_s"]
     assert columns["bhl-ocr-eval-recall"] == ["recall"] and "omnidocbench_formula_cdm" in columns["omnidocbench-cdm-suite"]
@@ -323,6 +324,19 @@ def test_a_benchmark_1_still_reads_with_its_lanes_and_its_code_point_unit():
                               "teds_s": "pubtabnet-teds-structure", "order_edit": "omnidocbench-edit-order"}
     with pytest.raises(ValueError, match="no scorers of linecaster 0.18"):
         read_benchmark(_old("linecaster.benchmark/3", scorers=["ocrd-cer"]))
+    with pytest.raises(ValueError, match="one of the two"):                 # as 0.18 refused it
+        read_benchmark(_old("linecaster.benchmark/3", scorers=["cer-codepoint"], scoring="omnidocbench-suite"))
+
+
+@pytest.mark.parametrize("measures,refusal", [
+    ({"cer": "ocrd-cer", "cer_full_diplomatic": "omnidocbench-edit-formula"}, "both name the column cer_full_diplomatic"),
+    ({"role_recall_header": "omnidocbench-edit-formula"}, "columns a scoring writes besides"),
+    ({"furniture_written_alnum": "omnidocbench-edit-formula"}, "columns a scoring writes besides"),
+    ({"cer_neutral_alnum": "omnidocbench-edit-formula"}, "columns a scoring writes besides"),
+])
+def test_a_benchmark_refuses_measures_whose_columns_collide(measures, refusal):
+    with pytest.raises(ValueError, match=refusal):
+        Benchmark.model_validate(_definition(measures=measures, texts=["full"], lanes=["diplomatic"]))
 
 
 # ------------------------------------------------------------------------------------------- bag of words
@@ -679,7 +693,7 @@ def test_every_scorer_says_where_its_number_comes_from():
         if imp.test:
             assert (root / imp.test).is_file(), (sid, imp.test)
     assert c.scorers["ocrd-cer-element"][1].implementation.equal_to == "ocrd-cer"   # a chain of two
-    for sid in ("ocrd-cer", "ocrd-wer", "ocrd-bag-of-words"):
+    for sid in ("ocrd-cer", "ocrd-wer", "ocrd-wer-uax29", "ocrd-bag-of-words"):
         assert c.scorers[sid][1].implementation.kind == "definition", sid    # the specification, not a tool
 
 
@@ -696,6 +710,10 @@ def test_a_scorer_s_hash_covers_what_computes_and_not_how_the_entry_is_labelled(
 
 # ------------------------------------------------------------------------------------------- word error rate
 
+BOTH = ("ocrd-wer", "ocrd-wer-uax29")
+
+
+@pytest.mark.parametrize("sid", BOTH)
 @pytest.mark.parametrize("reference,output,counts", [
     ("der Mann steht an der Ampel", "cer Mann fteht an der Ampel", (2, 0, 0, 4)),    # the bag-of-words example's
     ("a b c", "a b x c", (0, 0, 1, 3)),
@@ -704,26 +722,40 @@ def test_a_scorer_s_hash_covers_what_computes_and_not_how_the_entry_is_labelled(
     ("sh�p ahoy", "ship ahoy", (0, 0, 0, 1)),            # an illegible word: aligned, neither error nor word
     ("sh�p ahoy", "ahoy", (0, 0, 0, 1)),
     ("Hello, world!", "Hello world", (0, 0, 0, 2)),          # words, not punctuation
-    ("e-mail", "email", (1, 1, 0, 0)),                       # Unicode's word boundaries: two words
+    ("« Hello — world »", "Hello world", (0, 0, 0, 2)),  # a run of punctuation is no word
 ])
-def test_the_word_error_rate_counts_words_by_the_specification_s_formula(reference, output, counts):
-    values = native("ocrd-wer").score(TextPair(reference, output))
+def test_the_word_error_rate_counts_words_by_the_specification_s_formula(sid, reference, output, counts):
+    values = native(sid).score(TextPair(reference, output))
     assert (values["s"], values["d"], values["i"], values["h"]) == counts
     s, d, i, h = counts
     assert values["n"] == s + d + h
-    rates_ = catalog().scorers["ocrd-wer"][1].rates
+    rates_ = catalog().scorers[sid][1].rates
     assert (rates_["wer"].numerator, rates_["wer"].denominator) == (["s", "d", "i"], ["n"])
     assert (rates_["normalized"].numerator, rates_["normalized"].denominator) == (["s", "d", "i"], ["s", "d", "i", "h"])
     row = {"page_id": "p", "item_id": "i", **values}
     if s + d + h:
-        assert rates([row], spec("ocrd-wer", "wer"), resamples=0)["value"] == pytest.approx((s + d + i) / (s + d + h))
+        assert rates([row], spec(sid, "wer"), resamples=0)["value"] == pytest.approx((s + d + i) / (s + d + h))
     if s + d + i + h:
-        assert rates([row], spec("ocrd-wer", "normalized"), resamples=0)["value"] == pytest.approx(
+        assert rates([row], spec(sid, "normalized"), resamples=0)["value"] == pytest.approx(
             (s + d + i) / (s + d + i + h))                       # OCR-D's WER, between 0 and 1
 
 
+@pytest.mark.parametrize("reference,output,ocrd,uax29", [
+    ("e-mail", "email", (1, 0, 0, 0), (1, 1, 0, 0)),          # one word between whitespace; two of Unicode's
+    ("a/b c", "a b c", (1, 0, 1, 1), (0, 0, 0, 3)),
+    ("3.5% up", "3.5 up", (0, 0, 0, 2), (0, 0, 0, 2)),       # punctuation at a word's end removed
+    ("$5 up", "5 up", (1, 0, 0, 1), (0, 0, 0, 2)),           # a symbol is part of the word
+])
+def test_ocrd_wer_cuts_words_as_the_specification_does_and_ocrd_wer_uax29_as_unicode(reference, output, ocrd, uax29):
+    for sid, counts in (("ocrd-wer", ocrd), ("ocrd-wer-uax29", uax29)):
+        values = native(sid).score(TextPair(reference, output))
+        assert (values["s"], values["d"], values["i"], values["h"]) == counts, sid
+    assert catalog().scorers["ocrd-wer"][1].settings == {"words": "ocrd"}
+    assert catalog().scorers["ocrd-wer-uax29"][1].settings == {"words": "uax29"}
+
+
 def test_the_main_rate_of_cer_and_wer_is_the_conventional_one_and_normalized_the_specification_s():
-    for sid, main in (("ocrd-cer", "cer"), ("ocrd-wer", "wer")):
+    for sid, main in (("ocrd-cer", "cer"), ("ocrd-wer", "wer"), ("ocrd-wer-uax29", "wer")):
         doc = catalog().scorers[sid][1]
         assert (doc.main, doc.main_rate, list(doc.rates)) == (main, main, [main, "normalized"])
     values = native("ocrd-cer").score(TextPair("abc", "abxc"))                     # one insertion

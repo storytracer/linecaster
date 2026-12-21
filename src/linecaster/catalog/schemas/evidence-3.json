@@ -416,7 +416,8 @@
           "enum": [
             "whitespace",
             "uax29",
-            "characters"
+            "characters",
+            "ocrd"
           ],
           "title": "Tokenizer",
           "type": "string"

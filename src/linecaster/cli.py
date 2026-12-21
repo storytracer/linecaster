@@ -912,7 +912,7 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("scores", nargs="*", help="scored folders (linecaster score's OUT), each SYSTEM=FOLDER or FOLDER "
                                              "(the system named after the folder)")
     r.add_argument("--out", required=True, help="the folder the report is written to")
-    r.add_argument("--measures", help="a page measures table (linecaster.page-measures/1) to read instead of "
+    r.add_argument("--measures", help="a page measures table (linecaster.page-measures/2; /1 is read) to read instead of "
                                       "scored folders (an earlier report's measures.parquet)")
     r.add_argument("--measure", action="append", default=[], help="a measure reported (repeatable; default: every "
                                                                    "measure of the scorings)")
@@ -1278,7 +1278,7 @@ def main(argv: list[str] | None = None) -> None:
                                       "records and an evidence record (docs/reference/evaluation.md)")
     sc.add_argument("run", help="the run folder (OUT) or its pages/")
     sc.add_argument("truth", help="the ground truth's page records")
-    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/3 YAML; /1 and /2 are read)")
+    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/4 YAML; /1 to /3 are read)")
     sc.add_argument("--transcription", default="ocr_new", help="the run's transcription scored")
     sc.add_argument("--preset", help="the preset measured (its id), when the run follows no recipe")
     sc.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")

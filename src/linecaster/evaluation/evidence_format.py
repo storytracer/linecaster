@@ -142,7 +142,7 @@ class Named(_Doc):
 class Words(_Doc):
     """How the word metrics (recall, over-extraction, role words) cut a text into words."""
 
-    tokenizer: Literal["whitespace", "uax29", "characters"] = Field("whitespace", description="linecaster.evaluation."
+    tokenizer: Literal["whitespace", "uax29", "characters", "ocrd"] = Field("whitespace", description="linecaster.evaluation."
                                                                                                "tokens")
     version: int = Field(1, description="the version of the word metrics' rules (linecaster.evaluation.WORDS_VERSION): "
                                         "1 dropped combining marks, 2 keeps them in their words")
@@ -256,11 +256,22 @@ class Evidence3(_Doc):
 
 
 class NamedMeasure(_Doc):
-    """A measure as a scoring names it: its name, its scorer's id and the hash of the scorer's functional content."""
+    """A measure as a scoring names it: its name, its scorer's id, the hash of the scorer's functional content and
+    its main rate (the rate whose column is the measure's name alone; not part of the hash)."""
 
     name: str
     id: str
     sha256: str | None = None
+    main: str | None = Field(None, description="the scorer's main rate, whose column is the measure's name alone")
+
+    @field_validator("id")
+    @classmethod
+    def _current(cls, v):
+        from linecaster.evaluation.benchmark import SCORERS_0_18
+
+        if v in SCORERS_0_18:
+            raise ValueError(f"{v!r} is a scorer id of linecaster 0.18: this format names {SCORERS_0_18[v][0]!r}")
+        return v
 
 
 class Aggregation(_Doc):
@@ -343,7 +354,8 @@ class Evidence4(_Doc):
 
     def comparable(self, other: "Evidence4") -> bool:
         """Scored the same way: the same benchmark (hash), policy, output strategy, lanes and measures (each
-        scorer by hash), word rules and element matching (rules and lane); a record with a hash missing (upgraded
+        scorer by hash, with its main rate; in any order), word rules and element matching (rules and lane), and the
+        versions of the libraries that decide the numbers (``scoring.software``); a record with a hash missing (upgraded
         from evidence/2) is comparable to none, and one upgraded from evidence/3 only to such (it states less)."""
         def key(e):
             sc = e.scoring
@@ -353,8 +365,9 @@ class Evidence4(_Doc):
             words = (sc.words.tokenizer, sc.words.version) if sc.words else None
             el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256) if sc.elements else None
             return (e.benchmark.sha256, *((n.id, n.sha256) for n in named), words, el,
-                    tuple((m.name, m.id, m.sha256) for m in sc.measures), sc.illegible,
-                    sc.aggregation.model_dump() if sc.aggregation else None)
+                    tuple(sorted((m.name, m.id, m.sha256, m.main or "") for m in sc.measures)), sc.illegible,
+                    sc.aggregation.model_dump() if sc.aggregation else None,
+                    tuple(sorted((sc.software or {}).items())))
         a, b = key(self), key(other)
         return a is not None and a == b
 

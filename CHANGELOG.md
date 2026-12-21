@@ -45,11 +45,22 @@ but for the grapheme cut of Myanmar, Khmer and Balinese text below.
   `measure`, not by `scorer`.
 - **Evidence of 0.18 and of this release are not comparable** (`linecaster evidence compare`): `ocrd-cer`'s hash is
   not `cer`'s (it has a second rate), the suites' rates were renamed, and a record of 0.18 states no illegible
-  character's rule and no aggregation. Score again to compare.
+  character's rule, no aggregation and no library versions. Score again to compare. Records are now comparable only
+  with the same versions of `regex`, `rapidfuzz` and `uniseg` and the same main rate of each measure; the order of
+  the measures no longer matters.
+- **Score records are summarized only by the scorer that computed them**: `linecaster score` refuses rows of a
+  measure that another scorer, or the same scorer with another hash, computed (such as rows of 0.18 among new ones),
+  and `linecaster sample report` a folder whose rows another scorer computed than its evidence binds. Score again.
+- **A benchmark refuses measures whose columns collide** with another measure's or with the columns a scoring writes
+  besides them (`role_precision_…`, `role_recall_…`, `furniture_written_…`, `…_neutral_…`); a `benchmark/3` that
+  names both scorers and a scoring recipe is refused when it is read, as 0.18 refused it.
 - **Columns added**, none renamed: `cer_normalized_<text>_<lane>` beside every `cer_<text>_<lane>`; in page measures,
   the furniture-neutral comparison of every text measure whose scorer runs in linecaster's process (and each of its
   rates: `cer_neutral_<lane>`, `cer_normalized_neutral_<lane>`, `bag_of_words_neutral_<lane>`, ...), where 0.18 had
-  `cer_neutral_<lane>` alone. The column names 0.18 wrote are written the same under the measures named as above.
+  `cer_neutral_<lane>` alone, named by the hash of the scorer that computes it now. The column names 0.18 wrote are
+  written the same under the measures named as above, but one: a folder whose benchmark has no text measure scored
+  in linecaster's process (only tables, formulas or a hosted scorer) gets no furniture-neutral column, where 0.18
+  wrote `cer_neutral_<lane>` by a CER of its own.
 - **The OmniDocBench suites' rates lost their prefix** in the entries (`text_edit`, `cdm`, `cdm_sample`); the measure
   `omnidocbench` gives the columns their old names (`omnidocbench_text_edit`), `omnidocbench_formula` the CDM's
   (`omnidocbench_formula_cdm`).
@@ -65,8 +76,11 @@ but for the grapheme cut of Myanmar, Khmer and Balinese text below.
   are the entry's own and need no longer be unique across the catalog.
 - **`ocrd-wer`**, OCR-D's word error rate, of the kind `definition`: the Levenshtein distance in words over the
   reference's words (`wer`, the main rate) and, as `normalized`, the formula the specification gives (errors over
-  errors and correct words). Words are cut as `ocrd-bag-of-words` cuts them (UAX #29), where the specification cuts
-  at whitespace and strips punctuation; a word of the ground truth with a U+FFFD is neither an error nor a word.
+  errors and correct words). Its words are the specification's: the runs between whitespace without leading and
+  trailing punctuation (the new tokenizer `ocrd`), so `e-mail` is one word; a word of the ground truth with a U+FFFD
+  is neither an error nor a word.
+- **`ocrd-wer-uax29`**: `ocrd-wer` with the words of `ocrd-bag-of-words` (UAX #29), so that a WER and a bag-of-words
+  error count the same words (`e-mail` is two).
 - **`ocrd-cer` has OCR-D's normalized CER** as a second rate (`normalized`: errors over errors and correct
   characters); `cer` stays the main rate.
 - **Evidence states what a scoring decides**: the rule for an illegible character (`scoring.illegible`), the
@@ -97,7 +111,9 @@ but for the grapheme cut of Myanmar, Khmer and Balinese text below.
 ### Changed outputs
 
 - **Catalog index**: every scorer's id; the hash of `ocrd-cer` (a second rate) and of the two OmniDocBench suites
-  (their rates' names). Every other scorer's hash is 0.18.3's under its new id. Normalizations, strategies and
+  (their rates' names); `bhl-ocr-eval-recall` and `bhl-ocr-eval-over-extraction` run their code at the tag
+  `board-2026-12-15`, which the code's board asks a score to cite (it was `board-2026-12-03`; the scoring code is the
+  same, scorer 3.0, norm 2026-11-30a). Every other scorer's hash is 0.18.3's under its new id. Normalizations, strategies and
   policies keep their hashes.
 
 ### Removed
