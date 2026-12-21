@@ -54,7 +54,7 @@ def text_only(markdown: str) -> Transcription:
 
 
 def scored(gt: Transcription, out: Transcription) -> dict:
-    got = score_elements(gt, out, texts=("full",), lanes=LANES, matching_lane="alnum", scorers=SCORERS)
+    got = score_elements(gt, out, texts=("full",), lanes=LANES, matching_lane="alnum", scorers=SCORERS, matching="ngram-containment")
     rows = got["rows"]
 
     def errors(scorer: str, lane: str | None) -> int:
@@ -125,7 +125,7 @@ def test_a_formula_of_greek_letters_and_signs_matches_itself():
 def test_a_formula_goes_through_the_lanes_as_what_it_prints():
     gt = truth(("formula", "a^{2}+b^{2}\n=c^{2}"))
     rows = score_elements(gt, gt, texts=("full",), lanes=("reading",), matching_lane="alnum",
-                          scorers=("ocrd-cer-element",))["rows"]
+                          scorers=("ocrd-cer-element",), matching="ngram-containment")["rows"]
     assert [r["n"] for r in rows] == [len("a2+b2=c2")]                         # the formula read, on one line
 
 

@@ -248,7 +248,7 @@ one names each of them so. No two rates of a benchmark may get one name. A resul
 | `formula`, `order`, `page` | the column | `formula_cer`, `order_edit`, `omnidocbench_text_edit`, `recall` |
 
 `linecaster.evaluation.aggregate.spec(scorer, rate)` gives a rate's numerator and denominator from the catalog,
-`rates(records, spec(scorer, rate))` computes it over one measure's rows, and `column(...)` names it.
+`rates(records, spec(scorer, rate), pooling=...)` computes it over one measure's rows, and `column(...)` names it.
 
 **Words.** Three scores compare words as multisets, whatever their order. They differ in what they compare:
 

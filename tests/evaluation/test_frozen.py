@@ -131,7 +131,7 @@ def test_the_frozen_release_s_files_are_read(tmp_path):
 
     sel = [r for r in rows if r["measure"] == "cer" and r["text"] == "full" and r["lane"] == "diplomatic"]
     b = bench.bootstrap
-    got = rates(sel, spec("ocrd-cer", "cer"), b.seed, b.resamples, b.level)
+    got = rates(sel, spec("ocrd-cer", "cer"), b.seed, b.resamples, b.level, pooling="micro")
     assert {k: got[k] for k in ("value", "lo", "hi", "n")} == ev.metrics["cer_full_diplomatic"].model_dump()
     _, meta = read_measures(FROZEN / "page-measures.parquet")
     assert meta["schema"] == "linecaster.page-measures/3" and meta["upgraded_from"] == "linecaster.page-measures/1"

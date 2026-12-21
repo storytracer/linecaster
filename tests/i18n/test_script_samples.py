@@ -57,7 +57,7 @@ def test_words_by_each_tokenizer(sid):
 @pytest.mark.parametrize("tokenizer", ["whitespace", "uax29", "characters"])
 def test_a_page_scored_against_itself_is_perfect(sid, tokenizer):
     t = script_page(sid)
-    got = score_page(t, script_page(sid), tokenizer=tokenizer, scorers=("ocrd-cer", "ocrd-bag-of-words"))
+    got = score_page(t, script_page(sid), tokenizer=tokenizer, scorers=("ocrd-cer", "ocrd-bag-of-words"), texts=("full", "body"))
     assert len(got["rows"]) == 2 * 2                                     # full and body, by each scorer
     for row in got["rows"]:
         if row["scorer"] == "ocrd-cer":

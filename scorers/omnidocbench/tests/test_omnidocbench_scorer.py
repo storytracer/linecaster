@@ -35,7 +35,7 @@ def _rate(rows: list[dict], spec: dict) -> float | None:
 
     denominator = spec["denominator"]
     return rates([{"level": "page", **r} for r in rows],
-                 (tuple(spec["numerator"]), 1 if denominator == 1 else tuple(denominator)), resamples=0)["value"]
+                 (tuple(spec["numerator"]), 1 if denominator == 1 else tuple(denominator)), resamples=0, pooling="micro")["value"]
 
 
 # ------------------------------------------------------------------------------------- reading the results back

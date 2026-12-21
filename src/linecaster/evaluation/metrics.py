@@ -110,7 +110,7 @@ def _named(scorers) -> list[tuple[str, str | None, Any]]:
     return out
 
 
-def score_page(truth: Transcription, output: Transcription | None, texts=("full", "body"), lanes=(DEFAULT_LANE,),
+def score_page(truth: Transcription, output: Transcription | None, *, texts, lanes=(DEFAULT_LANE,),
                policy: RenderingPolicy = DEFAULT_POLICY, boxes: bool = True, strategy: str = "literal",
                scorers=(), tokenizer: str = DEFAULT_WORDS, prepare: bool = False) -> dict[str, Any]:
     """One page's texts compared: ``rows``, one per scored text (``texts``: catalog entries by id,
@@ -178,8 +178,8 @@ def _element_row(**fields) -> dict[str, Any]:
 
 def score_elements(truth: Transcription, output: Transcription | None, texts=("full", "body"), lanes=(DEFAULT_LANE,),
                    policy: RenderingPolicy = DEFAULT_POLICY, strategy: str = "literal", settings=None,
-                   tables: str = "data", matching_lane: str | None = None, scorers=(),
-                   matching: str = "ngram-containment") -> dict[str, Any]:
+                   tables: str = "data", matching_lane: str | None = None, scorers=(), *,
+                   matching: str) -> dict[str, Any]:
     """One page compared element by element (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``)
     by ``scorers`` (ids of catalog entries, or pairs of an id and a scorer, of the element, table, formula or order
     slot). ``rows``, one per

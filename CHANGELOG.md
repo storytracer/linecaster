@@ -46,7 +46,10 @@ one of 0.20 that scored alike.
   the entry `elements.matching` names, `metrics.matcher(ref)`).
 - **The scoring recipes name their pooling and matching** (`options.pooling: micro` in all three,
   `options.matching: ngram-containment` in `ocrd-pubtabnet-omnidocbench`), so their hashes change; no number does.
-- `aggregate.rates(..., pooling="micro", cluster_of=None)` replaces the fixed pooling by item; a page summary holds
+- **No silent defaults in the scoring functions:** `aggregate.rates(..., pooling=, cluster_of=None)` (replacing the
+  fixed pooling by item), `metrics.score_page(truth, output, texts=, ...)` and `metrics.score_elements(...,
+  matching=)` take them as required keyword arguments; `score_page`'s arguments after `output` are keyword-only.
+  With `pooling="macro"`, a rate's `n` is the pages in the mean (those with a denominator). A page summary holds
   its `cluster` and the `task` that scored it. Page summaries written before 0.20 have no `cluster`: a bootstrap over
   clusters refuses them (score again).
 

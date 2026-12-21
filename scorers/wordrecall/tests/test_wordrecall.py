@@ -98,7 +98,7 @@ def _rate(rows: list[dict], spec: dict) -> float | None:
     from linecaster.evaluation.aggregate import rates
 
     return rates([{"level": "page", **r} for r in rows], (tuple(spec["numerator"]), tuple(spec["denominator"])),
-                 resamples=0)["value"]
+                 resamples=0, pooling="micro")["value"]
 
 
 # ------------------------------------------------------------------------------------- without the network

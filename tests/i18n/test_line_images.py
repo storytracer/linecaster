@@ -48,7 +48,7 @@ def test_line_images_and_their_texts_become_one_line_pages(tmp_path):
     ocr = Transcription(source=pages["l1"].source)
     a = ocr.add_annotator(Annotator(step="recognition", name="test"))
     ocr.add_line(a, "l0", [0, 0, 640, 48], text="東京は晴れでず")
-    cer, bag = score_page(pages["l1"], ocr, scorers=("ocrd-cer", "ocrd-bag-of-words"))["rows"][:2]      # the full text's rows
+    cer, bag = score_page(pages["l1"], ocr, scorers=("ocrd-cer", "ocrd-bag-of-words"), texts=("full", "body"))["rows"][:2]      # the full text's rows
     assert (cer["scorer"], cer["s"], cer["n"]) == ("ocrd-cer", 1, 7)
     # Unicode's word boundaries: seven words a side, six in both, so 7 + 7 - 2 x 6 = 2 differing
     assert (bag["scorer"], bag["words_true"], bag["words_output"], bag["words_both"], bag["words_differing"]) == (

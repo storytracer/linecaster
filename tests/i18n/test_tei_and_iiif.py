@@ -41,7 +41,7 @@ def test_a_tei_page_and_an_iiif_page_of_one_text_score_against_each_other():
     def score(iiif_text: str) -> dict:
         iiif = AutoImporter()(SourceFile(data=iiif_text))
         assert (iiif.source.format, iiif.language("")) == ("iiif", "grc")
-        cer, bag = score_page(tei, iiif, lanes=("diplomatic",), scorers=("ocrd-cer", "ocrd-bag-of-words"))["rows"][:2]
+        cer, bag = score_page(tei, iiif, lanes=("diplomatic",), scorers=("ocrd-cer", "ocrd-bag-of-words"), texts=("full", "body"))["rows"][:2]
         assert (cer["scorer"], bag["scorer"], cer["text"], bag["text"]) == ("ocrd-cer", "ocrd-bag-of-words", "full", "full")
         return {**{k: cer[k] for k in ("s", "d", "i")}, **{k: bag[k] for k in ("words_true", "words_both")}}
 

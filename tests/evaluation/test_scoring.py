@@ -138,7 +138,7 @@ def test_a_page_is_in_every_slice_its_ground_truth_meets():
 def test_score_page_counts_each_text_and_lane_by_each_scorer_and_the_roles():
     truth = _page([("header", "THE HISTORY"), ("paragraph", "The ship sailed."), ("page_number", "12")])
     out = _page([("paragraph", "THE HISTORY"), ("paragraph", "The shjp sailed."), ("footer", "12")])
-    got = score_page(truth, out, lanes=("diplomatic", "alnum-nonmark"), scorers=("ocrd-cer", "ocrd-bag-of-words"))
+    got = score_page(truth, out, lanes=("diplomatic", "alnum-nonmark"), scorers=("ocrd-cer", "ocrd-bag-of-words"), texts=("full", "body"))
     assert len(got["rows"]) == 2 * 2 * 2                                  # one per text, lane and scorer
     assert all(r["slot"] == "text" and "unit" not in r and "words" not in r for r in got["rows"])
     rows = {(r["text"], r["lane"]): r for r in got["rows"] if r["scorer"] == "ocrd-cer"}
@@ -158,7 +158,7 @@ def test_score_page_counts_each_text_and_lane_by_each_scorer_and_the_roles():
 def test_score_page_without_scorers_has_no_rows_but_the_page_s_summaries():
     """linecaster prescribes no metric: nothing is counted that no scorer was named for."""
     truth = _page([("header", "THE HISTORY"), ("paragraph", "The ship sailed.")])
-    got = score_page(truth, truth)
+    got = score_page(truth, truth, texts=("full", "body"))
     assert got["rows"] == [] and got["roles"]["header"] == {"true": 2, "output": 2, "both": 2}
 
 
@@ -166,17 +166,17 @@ def test_a_scorer_may_be_given_as_a_measure_with_its_scorer_or_as_an_id():
     from linecaster.evaluation.scorers import Cer
 
     truth, out = _page([("paragraph", "q\u0308bc")]), _page([("paragraph", "qbc")])    # no composed form
-    (full, _body) = score_page(truth, out, scorers=[("mine", Cer(unit="codepoint"))])["rows"]
+    (full, _body) = score_page(truth, out, scorers=[("mine", Cer(unit="codepoint"))], texts=("full", "body"))["rows"]
     assert (full["measure"], full["scorer"], full["s"], full["d"], full["n"]) == ("mine", None, 0, 1, 4)
-    (full, _body) = score_page(truth, out, scorers=("ocrd-cer-codepoint",))["rows"]
+    (full, _body) = score_page(truth, out, scorers=("ocrd-cer-codepoint",), texts=("full", "body"))["rows"]
     assert (full["scorer"], full["d"], full["n"]) == ("ocrd-cer-codepoint", 1, 4)
-    (full, _body) = score_page(truth, out, scorers=("ocrd-cer",))["rows"]
+    (full, _body) = score_page(truth, out, scorers=("ocrd-cer",), texts=("full", "body"))["rows"]
     assert (full["s"], full["d"], full["n"]) == (1, 0, 3)                # a grapheme cluster: one substitution
 
 
 def test_a_failed_page_counts_as_empty():
     truth = _page([("paragraph", "abc")])
-    (full, body) = score_page(truth, None, scorers=("ocrd-cer",))["rows"]
+    (full, body) = score_page(truth, None, scorers=("ocrd-cer",), texts=("full", "body"))["rows"]
     assert full["d"] == 3 and full["n"] == 3
 
 
@@ -198,14 +198,17 @@ def test_macro_pooling_is_the_mean_of_the_pages_rates_and_clusters_are_resampled
             {"page_id": "b", "item_id": "x", "s": 2, "d": 0, "i": 0, "n": 1},
             {"page_id": "c", "item_id": "y", "s": 0, "d": 0, "i": 0, "n": 0}]
     cer = spec("ocrd-cer", "cer")
-    assert rates(recs, cer, resamples=0)["value"] == pytest.approx(4 / 12)
-    assert rates(recs, cer, resamples=0, pooling="macro") == {"value": pytest.approx((0.1 + 1.5) / 2), "n": 3}
+    assert rates(recs, cer, resamples=0, pooling="micro") == {"value": pytest.approx(4 / 12), "n": 3}
+    # n: the pages in the mean (those with a denominator), not the pages with rows
+    assert rates(recs, cer, resamples=0, pooling="macro") == {"value": pytest.approx((0.1 + 1.5) / 2), "n": 2}
+    with pytest.raises(TypeError, match="pooling"):
+        rates(recs, cer, resamples=0)                                           # no default: the caller names it
     with pytest.raises(ValueError, match="pooling 'mean'"):
         rates(recs, cer, pooling="mean")
     # the default cluster is the item; a mapping of pages to the same clusters draws the same resamples
-    by_item = rates(recs, cer, seed=3, resamples=100)
-    assert rates(recs, cer, seed=3, resamples=100, cluster_of={"a": "x", "b": "x", "c": "y"}) == by_item
-    assert rates(recs, cer, seed=3, resamples=100, cluster_of=lambda r: r["item_id"]) == by_item
+    by_item = rates(recs, cer, seed=3, resamples=100, pooling="micro")
+    assert rates(recs, cer, seed=3, resamples=100, cluster_of={"a": "x", "b": "x", "c": "y"}, pooling="micro") == by_item
+    assert rates(recs, cer, seed=3, resamples=100, cluster_of=lambda r: r["item_id"], pooling="micro") == by_item
     # one cluster: every resample is the whole set
     one = rates(recs, cer, seed=3, resamples=100, cluster_of=lambda r: "all", pooling="macro")
     assert one["lo"] == one["hi"] == one["value"]
@@ -216,12 +219,12 @@ def test_corpus_rates_pool_the_counts_and_the_bootstrap_is_deterministic():
              "words_true": 4, "words_output": 4, "words_both": 3, "words_differing": 2} for k in range(30)]
     cer = spec("ocrd-cer", "cer")
     assert cer == (("s", "d", "i"), ("n",))                               # the catalog entry's rate
-    a = rates(recs, cer, seed=0, resamples=200)
+    a = rates(recs, cer, seed=0, resamples=200, pooling="micro")
     assert a["value"] == pytest.approx(15 / 300) and a["n"] == 30
-    assert a == rates(recs, cer, seed=0, resamples=200) and a["lo"] <= a["value"] <= a["hi"]
+    assert a == rates(recs, cer, seed=0, resamples=200, pooling="micro") and a["lo"] <= a["value"] <= a["hi"]
     # the bag-of-words error: 30 x 2 differing words over 30 x (4 + 4) words of both texts = 60 / 240
-    assert rates(recs, spec("ocrd-bag-of-words", "bag_of_words"), resamples=0) == {"value": 0.25, "n": 30}
-    assert rates(recs, (("words_both",), ("words_true",)), resamples=0)["value"] == 0.75    # any rate of the values
-    assert rates(recs, (("s",), 1), resamples=0)["value"] == pytest.approx(15 / 30)           # a denominator of 1: a mean
+    assert rates(recs, spec("ocrd-bag-of-words", "bag_of_words"), resamples=0, pooling="micro") == {"value": 0.25, "n": 30}
+    assert rates(recs, (("words_both",), ("words_true",)), resamples=0, pooling="micro")["value"] == 0.75    # any rate of the values
+    assert rates(recs, (("s",), 1), resamples=0, pooling="micro")["value"] == pytest.approx(15 / 30)           # a denominator of 1: a mean
     assert role_rates([{"header": {"true": 2, "output": 4, "both": 2}}]) == {"header": {"precision": 0.5,
                                                                                          "recall": 1.0}}

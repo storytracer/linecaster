@@ -105,7 +105,7 @@ def test_furniture_neutral_is_compared_by_scorers_of_texts_only():
     with pytest.raises(ValueError, match="furniture-neutral is compared by no scorer of the element slot"):
         read_benchmark(_benchmark(measures={"element_cer": "ocrd-cer-element"}))
     with pytest.raises(ValueError, match="not compared by scorers of the element slot"):
-        score_elements(_page(), _page(), ["furniture-neutral"], ["alnum"], scorers=["ocrd-cer-element"])
+        score_elements(_page(), _page(), ["furniture-neutral"], ["alnum"], scorers=["ocrd-cer-element"], matching="ngram-containment")
     assert scored_text("furniture-neutral").slots == ("text",)
 
 
@@ -118,7 +118,17 @@ def test_the_furniture_of_the_ground_truth_is_set_aside_in_the_output():
     out.add_region(a, "r0", [0, 0, 1000, 50], role="paragraph")
     for k, s in enumerate(["THE HISTORY", "Body text.", "12"]):
         out.add_line(a, f"l{k}", region="r0", text=s)
-    rows = score_page(t, out, ["full", "body", "furniture-neutral"], ["diplomatic"], scorers=["ocrd-cer"])["rows"]
+    rows = score_page(t, out, texts=["full", "body", "furniture-neutral"], lanes=["diplomatic"], scorers=["ocrd-cer"])["rows"]
     by = {r["text"]: r for r in rows}
     assert by["furniture-neutral"]["s"] + by["furniture-neutral"]["d"] + by["furniture-neutral"]["i"] == 0
     assert by["body"]["i"] > 0 and by["full"]["n"] > by["furniture-neutral"]["n"] == by["body"]["n"]
+
+
+def test_the_scoring_functions_take_no_silent_default_of_what_linecaster_decides():
+    """``score_page`` names its texts and ``score_elements`` its matching: no default stands in for them."""
+    from linecaster.evaluation.metrics import score_elements, score_page
+
+    with pytest.raises(TypeError, match="texts"):
+        score_page(_page(), _page(), scorers=["ocrd-cer"])
+    with pytest.raises(TypeError, match="matching"):
+        score_elements(_page(), _page(), ["full"], ["alnum"], scorers=["ocrd-cer-element"])

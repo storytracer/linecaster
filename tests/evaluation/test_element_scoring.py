@@ -128,7 +128,7 @@ def test_an_output_in_another_order_scores_zero_element_cer_but_not_zero_page_ce
     swapped = _page([("paragraph", ["The crew sang as the wind rose over the sea."]),
                      ("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbor at dawn."])])
     el = score_elements(truth, swapped, texts=("full",), lanes=("diplomatic",),
-                        scorers=("ocrd-cer-element", "kendall-tau-order", "omnidocbench-edit-order"))
+                        scorers=("ocrd-cer-element", "kendall-tau-order", "omnidocbench-edit-order"), matching="ngram-containment")
     rows = [r for r in el["rows"] if r["slot"] == "element"]
     assert len(rows) == 3 and sum(r["s"] + r["d"] + r["i"] for r in rows) == 0
     # the reading order: one row per order scorer for the page, not in the page's summary
@@ -148,8 +148,8 @@ def test_element_rows_account_for_every_edit():
     truth = _truth()
     output = _page([("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbr at dawn."]),
                     ("paragraph", ["A line nobody wrote on the page at all."])])
-    both = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element", "omnidocbench-edit-element"))
-    el = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element",))
+    both = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element", "omnidocbench-edit-element"), matching="ngram-containment")
+    el = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element",), matching="ngram-containment")
     rows = el["rows"]
     # every row: the element's fields and its scorer's values
     assert all(set(r) == {*ELEMENT_FIELDS, "s", "d", "i", "h", "n", "m"} for r in rows)
@@ -158,7 +158,7 @@ def test_element_rows_account_for_every_edit():
     ned = "omnidocbench-edit-element"
     assert [{**r, "measure": ned, "scorer": ned} for r in rows] == [r for r in both["rows"] if r["scorer"] == ned]
     assert len(both["rows"]) == 2 * len(rows)
-    assert score_elements(truth, output, texts=("full",), lanes=("diplomatic",))["rows"] == []    # no scorer, no rows
+    assert score_elements(truth, output, texts=("full",), lanes=("diplomatic",), matching="ngram-containment")["rows"] == []    # no scorer, no rows
     truth_rows = [r for r in rows if r["side"] == "truth"]
     extra = [r for r in rows if r["side"] == "output"]
     assert [r["match"] for r in truth_rows] == ["one", "one", "missed"]
@@ -173,7 +173,7 @@ def test_element_rows_account_for_every_edit():
 def test_a_missing_output_is_all_deletions():
     from linecaster.evaluation.metrics import score_elements
 
-    rows = score_elements(_truth(), None, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element",))["rows"]
+    rows = score_elements(_truth(), None, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element",), matching="ngram-containment")["rows"]
     assert len(rows) == 3 and all(r["match"] == "missed" and r["d"] == r["n"] for r in rows)
 
 
@@ -201,7 +201,7 @@ def test_a_table_row_says_whether_the_table_was_output_as_a_table():
     from linecaster.evaluation.metrics import score_elements
 
     def tables(output, scorers=("pubtabnet-teds", "pubtabnet-teds-structure")):
-        got = score_elements(_with_table(), output, texts=("full",), lanes=("diplomatic",), scorers=scorers)
+        got = score_elements(_with_table(), output, texts=("full",), lanes=("diplomatic",), scorers=scorers, matching="ngram-containment")
         return {r["scorer"]: r for r in got["rows"] if r["slot"] == "table"}, got
 
     same, got = tables(_with_table())
@@ -234,14 +234,14 @@ def test_a_formula_row_holds_the_counts_of_its_latex_once_for_the_first_text():
         return t
 
     got = score_elements(page("E = mc^{2}"), page("E=mc^{3}"), lanes=("diplomatic", "alnum"),
-                         scorers=("ocrd-cer-formula", "omnidocbench-edit-formula"))
+                         scorers=("ocrd-cer-formula", "omnidocbench-edit-formula"), matching="ngram-containment")
     rows = got["rows"]
     assert [(r["scorer"], r["slot"], r["text"], r["lane"], r["kind"]) for r in rows] == [
         ("ocrd-cer-formula", "formula", "full", None, "formula"), ("omnidocbench-edit-formula", "formula", "full", None, "formula")]
     # E=mc^{2} against E=mc^{3}, spaces removed: one of eight characters substituted
     assert all((r["s"], r["d"], r["i"], r["h"], r["n"], r["m"]) == (1, 0, 0, 7, 8, 8) for r in rows)
     assert not {k for r in rows for k in r if k.startswith("latex_")}
-    (gone,) = score_elements(page("E = mc^{2}"), None, scorers=("ocrd-cer-formula",))["rows"]
+    (gone,) = score_elements(page("E = mc^{2}"), None, scorers=("ocrd-cer-formula",), matching="ngram-containment")["rows"]
     assert (gone["d"], gone["n"]) == (8, 8)                               # no output formula: all deletions
 
 
@@ -251,7 +251,7 @@ def test_script_samples_in_every_direction_score_zero_against_themselves_and_spl
     from linecaster.testing.scripts import SCRIPT_SAMPLES, script_page
 
     page = script_page(sample)
-    el = score_elements(page, page, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element", "kendall-tau-order"))
+    el = score_elements(page, page, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element", "kendall-tau-order"), matching="ngram-containment")
     rows = [r for r in el["rows"] if r["slot"] == "element"]
     (order,) = [r for r in el["rows"] if r["slot"] == "order"]
     assert rows and sum(r["s"] + r["d"] + r["i"] for r in rows) == 0

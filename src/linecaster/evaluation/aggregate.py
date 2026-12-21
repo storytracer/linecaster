@@ -63,15 +63,15 @@ def cluster_key(record: dict[str, Any]) -> str:
 
 
 def rates(records: list[dict[str, Any]], rate: tuple, seed: int = DEFAULT_SEED, resamples: int = 1000,
-          level: float = 0.95, pooling: str = "micro",
+          level: float = 0.95, *, pooling: str,
           cluster_of: Mapping[str, str] | Callable[[dict], str] | None = None) -> dict[str, Any]:
     """The corpus rate over ``records`` (one measure's rows of one text and lane), pooled by ``pooling``
     (``POOLINGS``): ``micro``, the summed numerator values over the summed denominator values (``rate``: the two
     tuples of value names, ``spec``; a denominator of 1 counts the rows); ``macro``, the mean of the pages' rates,
     each page whose denominator is not zero once. With its percentile bootstrap interval over clusters, each drawn
     with all its rows: ``cluster_of`` maps a page id to its cluster, or is a function of a record (default: the
-    record's item, ``cluster_key``). Returns ``{value, lo, hi, n}`` (``n``: pages; element rows also
-    ``elements``)."""
+    record's item, ``cluster_key``). Returns ``{value, lo, hi, n}`` (``n``: the pages pooled: with rows, or for
+    ``macro`` the pages in the mean, those with a denominator; element rows also ``elements``)."""
     if pooling not in POOLINGS:
         raise ValueError(f"pooling {pooling!r}: one of {', '.join(POOLINGS)}")
     numerator, denominator = rate
@@ -113,7 +113,7 @@ def rates(records: list[dict[str, Any]], rate: tuple, seed: int = DEFAULT_SEED, 
             return [x / y for x, y in pages.values() if y]
 
         every = page_rates(records)
-        out = {"value": sum(every) / len(every) if every else None, **out}
+        out = {"value": sum(every) / len(every) if every else None, "n": len(every)}
         parts = []
         for c in clusters_:
             got = page_rates(by_cluster[c])

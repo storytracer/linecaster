@@ -118,7 +118,8 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
     roles = bool(benchmark.supports.roles) and "role_words" in benchmark.summaries
     outside = any(catalog().scorer(s).content["slot"] == "text" for ids in outside_scorers(benchmark).values()
                   for s in ids)
-    got = score_page(gt, out, benchmark.all_texts, benchmark.all_lanes, policy, boxes="confusion" in benchmark.summaries,
+    got = score_page(gt, out, texts=benchmark.all_texts, lanes=benchmark.all_lanes, policy=policy,
+                     boxes="confusion" in benchmark.summaries,
                      strategy=benchmark.output, scorers=_scorers(benchmark, "text"), prepare=outside)
     item_id = truth_page.item_id
     common = {"schema": SCORE_SCHEMA, "page_id": pid, "item_id": item_id}
@@ -230,7 +231,8 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
     clusters = clusters_of(pages, benchmark)
 
     def rated(sel: list[dict], measure: str, rate) -> dict[str, Any]:
-        return rates(sel, rate, b.seed, b.resamples, b.level, benchmark.pooling(measure), clusters)
+        return rates(sel, rate, b.seed, b.resamples, b.level, pooling=benchmark.pooling(measure),
+                     cluster_of=clusters)
 
     by: dict[tuple[str, Any, Any], list[dict]] = {}
     for r in records:

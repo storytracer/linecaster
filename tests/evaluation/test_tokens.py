@@ -79,14 +79,14 @@ def test_the_bag_of_words_scorer_cuts_by_uax29_and_the_tokenizer_named_cuts_the_
     t = _page([("paragraph", "東京は晴れです")])
     o = _page([("paragraph", "東京は晴れでず")])
     for tokenizer in ("uax29", "whitespace"):                    # the scorer's words are its entry's setting
-        got = score_page(t, o, scorers=("ocrd-bag-of-words",), tokenizer=tokenizer)
+        got = score_page(t, o, scorers=("ocrd-bag-of-words",), tokenizer=tokenizer, texts=("full", "body"))
         (row, _body) = got["rows"]
         # seven ideographs and kana a side, the last one differing: 7 + 7 - 2 x 6 = 2
         assert (row["words_true"], row["words_output"], row["words_both"], row["words_differing"]) == (7, 7, 6, 2)
         assert "words" not in row
-    assert score_page(t, o, tokenizer="uax29")["roles"]["paragraph"] == {"true": 7, "output": 7, "both": 6}
+    assert score_page(t, o, tokenizer="uax29", texts=("full", "body"))["roles"]["paragraph"] == {"true": 7, "output": 7, "both": 6}
     assert got["roles"]["paragraph"] == {"true": 1, "output": 1, "both": 0}      # whitespace: one word per run
-    assert score_page(t, o)["roles"] == score_page(t, o, tokenizer="uax29")["roles"]    # the default
+    assert score_page(t, o, texts=("full", "body"))["roles"] == score_page(t, o, tokenizer="uax29", texts=("full", "body"))["roles"]    # the default
 
 
 def _bench(**fields):

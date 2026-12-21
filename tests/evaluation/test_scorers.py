@@ -357,13 +357,13 @@ def test_the_bag_of_words_error_counts_the_words_in_one_text_only():
     # the multisets {a, b, b, c} and {a, b, d} share a and one b: b and c are the reference's only, d the output's
     assert got == {"words_true": 4, "words_output": 3, "words_both": 2, "words_differing": 3}
     row = {"page_id": "p1", **got}
-    assert rates([row], spec("ocrd-bag-of-words", "bag_of_words"), resamples=0)["value"] == pytest.approx(3 / 7)
+    assert rates([row], spec("ocrd-bag-of-words", "bag_of_words"), resamples=0, pooling="micro")["value"] == pytest.approx(3 / 7)
     assert bag.score(TextPair("a b", "a b"))["words_differing"] == 0
     assert bag.score(TextPair("", "")) == {"words_true": 0, "words_output": 0, "words_both": 0, "words_differing": 0}
     assert rates([{"page_id": "p1", **bag.score(TextPair("", ""))}], spec("ocrd-bag-of-words", "bag_of_words"),
-                 resamples=0)["value"] is None                       # no words: no rate
+                 resamples=0, pooling="micro")["value"] is None                       # no words: no rate
     assert rates([{"page_id": "p1", **bag.score(TextPair("a b", "c"))}], spec("ocrd-bag-of-words", "bag_of_words"),
-                 resamples=0)["value"] == 1.0                        # nothing in common
+                 resamples=0, pooling="micro")["value"] == 1.0                        # nothing in common
 
 
 def test_a_word_with_an_illegible_character_is_left_out_on_both_sides():
@@ -744,9 +744,9 @@ def test_the_word_error_rate_counts_words_by_the_specification_s_formula(sid, re
     assert (rates_["normalized"].numerator, rates_["normalized"].denominator) == (["s", "d", "i"], ["s", "d", "i", "h"])
     row = {"page_id": "p", "item_id": "i", **values}
     if s + d + h:
-        assert rates([row], spec(sid, "wer"), resamples=0)["value"] == pytest.approx((s + d + i) / (s + d + h))
+        assert rates([row], spec(sid, "wer"), resamples=0, pooling="micro")["value"] == pytest.approx((s + d + i) / (s + d + h))
     if s + d + i + h:
-        assert rates([row], spec(sid, "normalized"), resamples=0)["value"] == pytest.approx(
+        assert rates([row], spec(sid, "normalized"), resamples=0, pooling="micro")["value"] == pytest.approx(
             (s + d + i) / (s + d + i + h))                       # OCR-D's WER, between 0 and 1
 
 
@@ -770,8 +770,8 @@ def test_the_main_rate_of_cer_and_wer_is_the_conventional_one_and_normalized_the
         assert (doc.main, doc.main_rate, list(doc.rates)) == (main, main, [main, "normalized"])
     values = native("ocrd-cer").score(TextPair("abc", "abxc"))                     # one insertion
     row = {"page_id": "p", "item_id": "i", **values}
-    assert rates([row], spec("ocrd-cer", "cer"), resamples=0)["value"] == pytest.approx(1 / 3)
-    assert rates([row], spec("ocrd-cer", "normalized"), resamples=0)["value"] == pytest.approx(1 / 4)
+    assert rates([row], spec("ocrd-cer", "cer"), resamples=0, pooling="micro")["value"] == pytest.approx(1 / 3)
+    assert rates([row], spec("ocrd-cer", "normalized"), resamples=0, pooling="micro")["value"] == pytest.approx(1 / 4)
 
 
 def test_the_text_edit_distance_is_over_the_longer_text_in_code_points():
