@@ -70,14 +70,6 @@ def test_v2_is_v1_but_the_checkpoint():
     assert chat_model("deepseek-ocr-2").settings() == chat_model("deepseek-ocr").settings()
 
 
-def test_the_markdown_preset_is_v2_but_the_prompt():
-    grounded, plain = chat_model("deepseek-ocr-2").settings(), chat_model("deepseek-ocr-2-markdown").settings()
-    assert grounded.pop("prompt") == "<|grounding|>Convert the document to markdown."
-    assert plain.pop("prompt") == "Convert the document to markdown."
-    assert plain == grounded
-    assert chat_model("deepseek-ocr-2-markdown").adapter == "deepseek-ocr"
-
-
 RAW = ("<|ref|>title<|/ref|><|det|>[[120, 80, 880, 130]]<|/det|>\n# THE BIRDS\n\n\n\n"
        "<|ref|>text<|/ref|><|det|>[[100, 150, 900, 600]]<|/det|>\nof Ceylon.\n")
 

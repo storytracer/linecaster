@@ -17,7 +17,7 @@ PRESETS = sorted(chat_presets())
 
 
 def test_there_are_the_chat_presets():
-    assert len(PRESETS) == 25
+    assert len(PRESETS) == 24
     assert {"dots-ocr", "lightonocr-2-1b", "lightonocr-2-1b-regions", "minicpm-ocr-1.0", "unlimited-ocr-2",
             "lightonocr-3-0.8b", "lightonocr-3-4b", "lightonocr-3-0.8b-plain", "lightonocr-3-4b-plain",
             "granite-docling-v2-2b"} <= set(PRESETS)

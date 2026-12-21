@@ -4,6 +4,18 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+### Upgrade notes
+
+- **The preset `deepseek-ocr-2-markdown` is removed** (a removed catalog id, so a breaking change). A pipeline,
+  recipe or run that names it no longer resolves; use `deepseek-ocr-2`.
+
+### Removed
+
+- Preset `deepseek-ocr-2-markdown` (DeepSeek-OCR-2 with the card's document prompt without `<|grounding|>`, added in
+  0.18.1).
+
 ## 0.20.1 (2026-12-21)
 
 The formula toolchain installs again: micromamba is pinned as its conda-forge package. No number changes.
