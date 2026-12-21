@@ -592,3 +592,35 @@ def test_the_suite_run_once_per_shard_gives_the_rows_of_one_run(tmp_path):
     record = json.loads((tmp_path / "sharded.work" / "shards.json").read_text(encoding="utf-8"))
     assert [(r["folder"], r["pages"]) for r in record] == [("task-00000", 3), ("task-00001", 3)]
     assert all(r["timeouts"] == {"teds_timeouts": 0} for r in record)
+
+
+def test_threads_that_fetch_the_suite_at_once_each_fetch_into_a_folder_of_their_own(tmp_path, monkeypatch):
+    """Several threads of one process fetching the pinned commit at once: each fetches into its own temporary
+    folder, one of them becomes the cache's, and none is left behind."""
+    import subprocess
+    import threading
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (["init", "--quiet"], ["-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "--quiet",
+                                       "--allow-empty", "-m", "x"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True,
+                            text=True).stdout.strip()
+    monkeypatch.setenv("LINECASTER_CACHE", str(tmp_path / "cache"))
+    start, got, errors = threading.Barrier(4), [], []
+
+    def fetch():
+        start.wait()
+        try:
+            got.append(odb.checkout(repo.as_uri(), commit))
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=fetch) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == [] and len(set(got)) == 1 and got[0].name == commit
+    assert sorted(p.name for p in got[0].parent.iterdir()) == [commit]

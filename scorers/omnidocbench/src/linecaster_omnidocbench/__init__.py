@@ -157,9 +157,10 @@ def checkout(repository: str, commit: str) -> Path:
     folder = cache_dir() / "scorers" / "omnidocbench" / commit
     if not (folder / ".git").exists():
         folder.parent.mkdir(parents=True, exist_ok=True)
-        fresh = folder.with_name(f"{commit}.{os.getpid()}.tmp")
-        shutil.rmtree(fresh, ignore_errors=True)
-        fresh.mkdir()
+        import tempfile
+
+        # a folder of its own for every process and thread that fetches, beside the cache's (one rename apart)
+        fresh = Path(tempfile.mkdtemp(prefix=f"{commit}.", suffix=".tmp", dir=folder.parent))
         try:
             _git(fresh, "init", "--quiet")
             _git(fresh, "fetch", "--quiet", "--depth", "1", repository, commit)
