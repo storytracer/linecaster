@@ -523,3 +523,40 @@ def test_the_suite_scores_formulas_by_cdm_and_the_rates_are_its_own_aggregates(t
     assert record["programs"]["pdflatex_version"].startswith("pdfTeX")
     assert {"imagemagick", "ghostscript", "pdftex"} <= set(record["toolchains"][0]["versions"])
     assert (work / "toolchain" / "check.png").stat().st_size > 0
+
+
+#: texts of several scripts and the forms the suite's clean_string handles (circled characters, \textcircled, escaped
+#: and real tabs and newlines), none with an inline formula; and one with an inline formula, which the strategy leaves
+#: as LaTeX where the suite writes it as Unicode first (the stated difference)
+NORMALIZED = ["Hello, World!", "Ⓐ ⓑ ⑳ and \\textcircled{ 3 }, \\textcircled{x y} \\textcircled{ }", "a\tb\nc \\t d \\n e",
+              "/tn//nn", "Café naïve é ſ ﬁ", "中文，测试。日本語のテキスト", "  under_score  ", "١٢٣ ٤ Ελληνικά",
+              "x² ½ Ⅻ", "Въ началѣ бѣ Слово", "בְּרֵאשִׁית בָּרָא", "ภาษาไทย", ""]
+INLINE = "the area $\\pi r^{2}$ of a circle"
+
+
+@suite
+@pytest.mark.network
+@pytest.mark.slow
+def test_the_lane_omnidocbench_text_is_the_suite_s_normalized_text(tmp_path):
+    """The suite's own ``normalized_text`` (``src/core/preprocess/data_preprocess.py``), run in the suite's
+    environment at the catalog's commit, against the lane ``omnidocbench-text`` in linecaster's: equal on every text
+    without an inline formula, and different on one with (the strategy's ``differs``)."""
+    import subprocess
+
+    from linecaster.evaluation.lanes import normalize
+
+    settings = _entry()["settings"]
+    checkout = odb.checkout(settings["repository"], settings["commit"])
+    (tmp_path / "texts.json").write_text(json.dumps([*NORMALIZED, INLINE]), encoding="utf-8")
+    script = ("import json, sys; sys.path.insert(0, sys.argv[1]); "
+              "from src.core.preprocess.data_preprocess import normalized_text; "
+              "texts = json.load(open(sys.argv[2], encoding='utf-8')); "
+              "json.dump([normalized_text(t) for t in texts], open(sys.argv[3], 'w', encoding='utf-8'))")
+    cmd = [*odb._in_suite(checkout, settings.get("python", "3.10"), settings.get("exclude_newer")), "python", "-c",
+           script, str(checkout), str(tmp_path / "texts.json"), str(tmp_path / "normalized.json")]
+    done = subprocess.run(cmd, cwd=tmp_path, env=odb.environment(), capture_output=True, text=True, timeout=900)
+    assert done.returncode == 0, done.stderr[-2000:]
+    theirs = json.loads((tmp_path / "normalized.json").read_text(encoding="utf-8"))
+    for text, suite_s in zip(NORMALIZED, theirs):
+        assert normalize(text, "omnidocbench-text") == suite_s, text
+    assert normalize(INLINE, "omnidocbench-text") != theirs[-1]
