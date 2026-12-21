@@ -17,7 +17,8 @@ Hugging Face Jobs, or with two tasks on one GPU.
 - **`oxr-1.0` no longer needs the makers' image, and no longer starts its entrypoint.** Each task builds vLLM
   0.25.1 with the model's plugin in an environment of its own (uv, once per machine) wherever it runs. The machine
   must reach github.com when the engine first loads (the makers' layout code, fetched once per machine) and
-  huggingface.co for the plugin (when the server environment is built).
+  huggingface.co for the plugin (when the server environment is built), with the `git` command on the machine
+  (uv installs the plugin from its git repository).
 - **`--recognition oxr-1.0 --recognition-endpoint URL` now names a vLLM server** that serves the pin with the
   model's plugin under the name `SoMarkAI/OXR-1.0` (`http://HOST:PORT/v1`), not the makers' API on port 8000. For
   the makers' service that runs already, a preset of one's own keeps the engine `oxr.recognition.v1`
@@ -57,6 +58,12 @@ Hugging Face Jobs, or with two tasks on one GPU.
   keeps its fields (`oxr__blocks_json`, `oxr__warnings`, `oxr__processing_ms`, the picture regions); its annotator
   names the new engine, the pipeline's commit and the layout model in the place of the API's route. NOTES.md has
   the comparison with the image.
+
+### Fixed
+
+- **A page engine's service that exits during a run now stops its task** (`ServerError`), checked as each page
+  passes `VendorServer`. Before, every later page of the task failed as a page the model could not read, and the run
+  went on.
 
 ## 0.19.1 (2026-12-21)
 

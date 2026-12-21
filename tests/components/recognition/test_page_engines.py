@@ -142,6 +142,21 @@ def test_a_service_that_exits_fails_the_task():
     assert s._proc is None
 
 
+def test_a_service_that_exits_during_the_run_stops_the_task():
+    """Pages that pass after the service has exited stop the task (``ServerError``) rather than each failing as a
+    page the model cannot read."""
+    import time
+
+    s = VendorServer("falcon-ocr", boot_timeout=20)
+    s.serve = {**s.serve, "health": [], "command": [sys.executable, "-c", "import time; time.sleep(1)"]}
+    pages = s.run(iter(["page 1", "page 2", "page 3"]))
+    assert next(pages) == "page 1"
+    s._proc.wait(20)
+    time.sleep(0.2)
+    with pytest.raises(ServerError, match="exited with code 0 during the run"):
+        next(pages)
+    assert s._proc is None
+
 def test_a_service_ends_with_the_process_that_started_it(tmp_path):
     """A task that is killed (no ``finally``, no ``atexit``) leaves no server behind: the service runs under the
     guard, which ends it when the task's process is gone."""

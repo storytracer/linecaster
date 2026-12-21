@@ -69,7 +69,7 @@ def test_only_the_layout_package_is_kept_and_a_checked_copy_is_not_fetched_again
     assert opener.urls == [source.ARCHIVE] and folder == tmp_path / f"oxr-{source.COMMIT[:12]}"
     assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()) == [
         "dfine_la/a.py", "dfine_la/sub/b.txt"]
-    assert [p.name for p in tmp_path.iterdir()] == [folder.name]                    # nothing left beside it
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([folder.name, f".{folder.name}.lock"])  # and its lock
     assert source.layout_code(tmp_path, opener) == folder and len(opener.urls) == 1
 
 
@@ -89,7 +89,7 @@ def test_an_archive_with_other_code_is_refused_and_not_kept(tmp_path, monkeypatc
         source.layout_code(tmp_path, _Opener(_archive(FILES | {"a.py": b"x = 2\n"})))
     with pytest.raises(RuntimeError, match="git tree id None"):
         source.layout_code(tmp_path, _Opener(_archive({})))
-    assert list(tmp_path.iterdir()) == []
+    assert [p.name for p in tmp_path.iterdir()] == [f".oxr-{source.COMMIT[:12]}.lock"]   # only the lock
 
 
 def test_the_cache_is_linecaster_s(tmp_path, monkeypatch):

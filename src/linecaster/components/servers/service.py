@@ -334,9 +334,18 @@ class VendorServer(Contracted, PipelineStep):
     def run(self, data, rank: int = 0, world_size: int = 1):
         self.warm_up()
         try:
-            yield from data
+            for doc in data:
+                self.check()
+                yield doc
         finally:
             _stop(self)
+
+    def check(self) -> None:
+        """A service that has exited during the run stops the task (``ServerError``): its pages would otherwise each
+        fail as a page the model cannot read. Checked as each page passes, so the page in flight is the one lost."""
+        proc = self._proc
+        if proc is not None and proc.poll() is not None:
+            raise ServerError(f"service of {self.ref} exited with code {proc.returncode} during the run")
 
     def __getstate__(self):           # never pickle a running service, or the port of one task
         return {**self.__dict__, "_proc": None, "_lock": None, "port": self._asked}

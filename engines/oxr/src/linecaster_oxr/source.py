@@ -12,6 +12,7 @@ What is imported is checked every time the engine loads, against the commit itse
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import os
 import shutil
@@ -107,6 +108,16 @@ def layout_code(root: str | Path | None = None, opener=urllib.request.urlopen) -
     if checked():
         return folder
     root.mkdir(parents=True, exist_ok=True)
+    # one task of a machine fetches; the others wait and find it in place (never removed under a task that loads it)
+    with open(root / f".{folder.name}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if checked():
+            return folder
+        _fetch(folder, package, root, opener)
+    return folder
+
+
+def _fetch(folder: Path, package: Path, root: Path, opener) -> None:
     tmp = Path(tempfile.mkdtemp(dir=root, prefix=f".{folder.name}-"))
     try:
         with opener(ARCHIVE, timeout=TIMEOUT) as response:
@@ -116,13 +127,7 @@ def layout_code(root: str | Path | None = None, opener=urllib.request.urlopen) -
         if found != LAYOUT_TREE:
             raise RuntimeError(f"{ARCHIVE}: {LAYOUT_PATH} has the git tree id {found}, not {LAYOUT_TREE} of the "
                                f"commit {COMMIT[:12]}: not used")
-        if not checked():                                        # another task may have put it there meanwhile
-            shutil.rmtree(folder, ignore_errors=True)
-            try:
-                tmp.rename(folder)
-            except OSError:
-                if not checked():
-                    raise
+        shutil.rmtree(folder, ignore_errors=True)                # a copy that failed its check
+        tmp.rename(folder)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    return folder
