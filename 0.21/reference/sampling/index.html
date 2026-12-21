@@ -1,0 +1,2109 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modular OCR pipelines you can run anywhere">
+      
+      
+      
+        <link rel="canonical" href="https://storytracer.github.io/linecaster/0.21/reference/sampling/">
+      
+      
+      
+        <link rel="prev" href="../evaluation/">
+      
+      
+        <link rel="next" href="../judgments/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.1">
+    
+    
+      
+        <title>Sampling designs - Linecaster</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.ebb7f775.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/layout.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Linecaster" class="md-header__button md-logo" aria-label="Linecaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Linecaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sampling designs
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/storytracer/linecaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    storytracer/linecaster
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Linecaster" class="md-nav__button md-logo" aria-label="Linecaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    Linecaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/storytracer/linecaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    storytracer/linecaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Get started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Get started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/vlm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a vision-language model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/first-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Combine models step by step
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A pipeline in Python
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/score/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Score a run
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Concepts
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Concepts
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Components and pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models, engines and presets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/page-records/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Page records
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Text and normalization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../components/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catalog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Serialization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catalog files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sampling designs
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-design" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A design
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-draw" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The draw
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nesting-top-ups-and-pages-excluded-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Nesting, top-ups and pages excluded later
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-draw-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The draw record
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Estimates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reports
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../judgments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Judgments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comparing transcriptions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Operations
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running at scale
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fetching over HTTP
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Broker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tracing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Contributing
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conventions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility and releases
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-design" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A design
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-draw" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The draw
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nesting-top-ups-and-pages-excluded-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Nesting, top-ups and pages excluded later
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-draw-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The draw record
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Estimates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reports
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="sampling-designs">Sampling designs<a class="headerlink" href="#sampling-designs" title="Permanent link">&para;</a></h1>
+<p>How linecaster draws a sample from a large collection by a declared design, records what it drew, and reads a rate
+measured on the sample as a statement about a stated population. Terms are the <a href="../glossary/">glossary</a>'s. The run
+option <code>--sample</code> is something else: it picks the pages one run reads (<a href="../running/#samples">running</a>).</p>
+<div class="highlight"><pre><span></span><code>linecaster sample draw DESIGN POPULATION OUT [--total T] [--seed S]
+linecaster sample estimate OUT VALUES --numerator COL [--denominator COL] [--by COL]
+    [--target population|stratum:&lt;name&gt;|set:&lt;name&gt; ...] [--weights design|none|strata] [--via SET]
+    [--resample clusters|pages] [--seed S] [--resamples B] [--level L] [--json]
+</code></pre></div>
+<p><code>draw</code> applies a sampling design (<code>DESIGN</code>, YAML) to a population table (<code>POPULATION</code>, Parquet or CSV, one row per
+page) and writes a draw record into <code>OUT</code>. <code>estimate</code> reads the record and a table of values measured on its pages
+(errors and characters per page and system, say) and prints each rate with its interval and the pages it speaks
+for. The library calls are <code>linecaster.data.sampling.draw_files</code> (and <code>read_design</code>, <code>draw</code>, <code>write_draw</code>,
+<code>read_draw</code>) and <code>linecaster.evaluation.estimates.estimate</code> (and <code>estimates</code>).</p>
+<h2 id="a-design">A design<a class="headerlink" href="#a-design" title="Permanent link">&para;</a></h2>
+<p>A <strong>sampling design</strong> (<code>linecaster.sampling-design/1</code>) is a YAML file that declares every decision of a sample, each
+with its <code>why</code>. A design without a <code>why</code> for a decision is refused. An example: a core set of half the total, the
+first pages in one random order with at most 160 pages of one title, and two targeted sets that share the other half.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">schema</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linecaster.sampling-design/1</span>
+<span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core-and-targeted</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pages of the collections at example.org, a core and two targeted sets.</span>
+<span class="nt">seed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20240101</span>
+<span class="nt">population</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">page</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">page_id</span><span class="w">               </span><span class="c1"># the table's page id column (unique)</span>
+<span class="w">  </span><span class="nt">item</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">item_id</span><span class="w">               </span><span class="c1"># carried into the record</span>
+<span class="w">  </span><span class="nt">cluster</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">title</span><span class="w">              </span><span class="c1"># pages of one title are a cluster: limits and resampling go by it</span>
+<span class="w">  </span><span class="nt">where</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">blank</span><span class="p">:</span><span class="w"> </span><span class="nv">false</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">exclude</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">partial.parquet</span><span class="w">   </span><span class="c1"># relative to the design: Parquet or CSV with the page column, or text, one id a line</span>
+<span class="w">      </span><span class="nt">where</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">partial</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The ground truth covers only part of these pages.</span>
+<span class="w">  </span><span class="nt">keep</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">characters</span><span class="p p-Indicator">]</span><span class="w">          </span><span class="c1"># more columns carried into the record</span>
+<span class="w">  </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The pages with text; blank pages are out.</span>
+<span class="nt">order</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="s">"{seed}:{page}"</span><span class="w">        </span><span class="c1"># the text hashed per page; also {item}, {cluster}</span>
+<span class="w">  </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">One fixed random order, so that a smaller sample's core is the first part of a larger one's.</span>
+<span class="nt">strata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">rules</span><span class="p">:</span><span class="w">                      </span><span class="c1"># the first rule that holds is a page's stratum</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">formula</span>
+<span class="w">      </span><span class="nt">where</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">formulas</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}}</span>
+<span class="w">      </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">column</span><span class="p">:</span><span class="w"> </span><span class="nv">formulas</span><span class="p p-Indicator">,</span><span class="nt"> counts</span><span class="p">:</span><span class="w"> </span><span class="nv">formulas</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pages with a formula.</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data table</span>
+<span class="w">      </span><span class="nt">where</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">data_tables</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}}</span>
+<span class="w">      </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">column</span><span class="p">:</span><span class="w"> </span><span class="nv">data_table_cells</span><span class="p p-Indicator">,</span><span class="nt"> counts</span><span class="p">:</span><span class="w"> </span><span class="nv">cells of the page's data tables</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Pages with a data table.</span>
+<span class="w">  </span><span class="nt">otherwise</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span>
+<span class="w">  </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">One stratum per page, its rarest feature.</span>
+<span class="nt">allocation</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">remainder</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core</span><span class="w">             </span><span class="c1"># the pages rounding leaves</span>
+<span class="w">  </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The total exactly.</span>
+<span class="nt">sets</span><span class="p">:</span><span class="w">                         </span><span class="c1"># drawn in this order; a page is in one set at most</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core</span>
+<span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span>
+<span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">share</span><span class="p">:</span><span class="w"> </span><span class="nv">1/2</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">per_cluster</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">limit</span><span class="p">:</span><span class="w"> </span><span class="nv">160</span><span class="p p-Indicator">,</span><span class="nt"> why</span><span class="p">:</span><span class="w"> </span><span class="nv">No title holds more than 160 core pages.</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The headline, a picture of the collection.</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">formula</span>
+<span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">formula</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">equal</span>
+<span class="w">    </span><span class="nt">per_cluster</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">limit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">share</span><span class="p">:</span><span class="w"> </span><span class="nv">1/10</span><span class="p p-Indicator">},</span><span class="nt"> raise_to_fill</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span><span class="nt"> why</span><span class="p">:</span><span class="w"> </span><span class="s">"A</span><span class="nv"> </span><span class="s">tenth</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set,</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">what</span><span class="nv"> </span><span class="s">fills</span><span class="nv"> </span><span class="s">it."</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">when_short</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">take-all</span>
+<span class="w">    </span><span class="nt">halves</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reported beside the core.</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data table</span>
+<span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">data table</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">equal</span>
+<span class="w">    </span><span class="nt">per_cluster</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">limit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">share</span><span class="p">:</span><span class="w"> </span><span class="nv">1/10</span><span class="p p-Indicator">},</span><span class="nt"> raise_to_fill</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span><span class="nt"> why</span><span class="p">:</span><span class="w"> </span><span class="s">"A</span><span class="nv"> </span><span class="s">tenth</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set,</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">what</span><span class="nv"> </span><span class="s">fills</span><span class="nv"> </span><span class="s">it."</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">when_short</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">take-all</span>
+<span class="w">    </span><span class="nt">halves</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reported beside the core.</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code>, <code>id</code>, <code>description</code>, <code>seed</code></td>
+<td>the format, the design's name, prose, and the seed of the order (a whole number; default linecaster's default seed, 42; <code>draw --seed</code> replaces it, and the record states the seed used)</td>
+</tr>
+<tr>
+<td><code>population</code></td>
+<td><code>page</code>, <code>item</code> and <code>cluster</code> (column names), <code>where</code> (conditions a page meets to be in it), <code>exclude</code> (each <code>file</code> with <code>where</code>, or <code>pages</code> listed, with its <code>why</code>), <code>keep</code> (more columns for the record), <code>why</code></td>
+</tr>
+<tr>
+<td><code>order</code></td>
+<td><code>key</code> (default <code>{seed}\t{page}</code>), <code>hash</code> (<code>sha256</code>), <code>why</code></td>
+</tr>
+<tr>
+<td><code>strata</code></td>
+<td><code>rules</code> (each <code>name</code>, <code>where</code>, an optional <code>tag</code> with <code>column</code> and <code>counts</code>, <code>why</code>), <code>otherwise</code> (the stratum of a page no rule holds for; default <code>none</code>), <code>why</code></td>
+</tr>
+<tr>
+<td><code>allocation</code></td>
+<td><code>total</code> (unless the draw is given one), <code>remainder</code> (the set that takes what rounding leaves), <code>why</code></td>
+</tr>
+<tr>
+<td><code>sets</code></td>
+<td>each <code>name</code>, <code>from</code> (<code>all</code> or strata), <code>size</code>, <code>per_cluster</code> (<code>limit</code>, <code>raise_to_fill</code>, <code>why</code>), <code>when_short</code> (<code>take-all</code>, <code>error</code> (the default) or <code>{give_to: &lt;set&gt;}</code>), <code>halves</code>, <code>why</code></td>
+</tr>
+<tr>
+<td><code>nest</code></td>
+<td><code>record</code> (an earlier draw record, relative to the design), <code>sets</code> (an earlier set's name to this design's, where they differ), <code>why</code></td>
+</tr>
+</tbody>
+</table>
+<p>A condition is the strata rules' (<a href="../evaluation/#samples-strata-and-splits-linecasterdatasample">evaluation</a>): <code>true</code>
+or <code>false</code>, or <code>{min, max}</code> (from <code>min</code>, inclusive, to under <code>max</code>); every condition of a rule must hold, and a value
+that is missing meets none. A share is a number or a fraction (<code>1/2</code>, <code>0.1</code>), above 0 and at most 1.</p>
+<p>The design's hash (<code>Design.sha256()</code>, in the manifest) is the <code>sha256</code> of its rules as canonical JSON, without
+<code>description</code> and the <code>why</code>s: rewording a reason keeps it, changing a rule does not.</p>
+<h2 id="the-draw">The draw<a class="headerlink" href="#the-draw" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Population</strong>: the table's rows whose columns meet <code>population.where</code>, less the pages any exclusion names.</li>
+<li><strong>Strata</strong>: a page's stratum is the first rule whose conditions all hold, else <code>strata.otherwise</code>.</li>
+<li><strong>Order</strong>: pages are ranked by the hexadecimal <code>sha256</code> of <code>order.key</code> with the seed and the page's ids filled
+   in, lowest first; ties by the page id. A page's place depends on its ids and the seed alone: the table's row order
+   and its other pages do not move it.</li>
+<li><strong>Sizes</strong> from the total T: <code>size</code> is a whole number, <code>{share: s}</code> (<code>floor(s * T)</code>) or <code>equal</code> (the pages the
+   other sets leave, shared equally among the <code>equal</code> sets, each rounded down); the pages rounding leaves go to
+   <code>allocation.remainder</code>. With a core of <code>{share: 1/2}</code>, five <code>equal</code> sets and the remainder to the core, T gives a
+   core of <code>floor(T / 2)</code> plus 0 to 4 pages and five sets of <code>floor((T - floor(T / 2)) / 5)</code>.</li>
+<li><strong>Sets</strong>, in their order. A set's <strong>frame</strong> is the population's pages of its strata (<code>from</code>) that no earlier set
+   took. The set takes the frame's pages in order, skipping a page while its cluster has the set's <strong>cluster
+   limit</strong>, until it is full. The limit is a number, or <code>{share: s}</code> of the set's size (rounded down, at least 1);
+   <code>raise_to_fill</code> raises it to the lowest limit that fills the set, or, where no limit can, to the largest
+   cluster's pages, so that the whole frame is taken. A set its frame cannot fill follows <code>when_short</code>:</li>
+<li><code>take-all</code>: the set takes every page the limit allows, and the manifest reports the shortfall;</li>
+<li><code>error</code>: the draw stops;</li>
+<li><code>{give_to: &lt;set&gt;}</code>: that set grows by the shortfall and the draw is repeated until the sizes add up again or
+     the receiving set runs short itself. A larger core can take pages of a short set, so it may take several
+     rounds; the manifest lists them (<code>given</code>).</li>
+<li><strong>Weighting cells and weights</strong>: within a set with a cluster limit, every cluster that reached the limit is a
+   <strong>weighting cell</strong> of its own, and the set's other pages are the cell <code>rest</code>. A set without a limit, and a set
+   that took its whole frame (a census), is the one cell <code>all</code>. A page's <strong>design weight</strong> is its cell's pages in
+   the frame over its cell's pages in the set, and its inclusion probability the inverse. Given where the set
+   stopped, the pages of a cell are a random sample of the cell's pages in the frame: a cluster at the limit gave
+   its first pages in the order, and every other page of the frame up to the last one taken is in the set.</li>
+<li><strong>Tags and halves</strong>: a page of a stratum with a <code>tag</code> carries the tag column's value and what it counts. A set
+   with <code>halves</code> is ranked by the tag, ties in the order of rule 3; its first <code>floor(n / 2)</code> pages are <code>less</code>, the
+   rest <code>more</code>. Nothing is selected by a tag.</li>
+</ol>
+<h2 id="nesting-top-ups-and-pages-excluded-later">Nesting, top-ups and pages excluded later<a class="headerlink" href="#nesting-top-ups-and-pages-excluded-later" title="Permanent link">&para;</a></h2>
+<p>A design with <code>nest</code> contains an earlier draw. Each page of the earlier record that is still in the population is
+<strong>carried</strong>: it goes first into the set of the same name (or the one <code>nest.sets</code> maps it to), counts toward its
+cluster's limit, and the set is then filled in order as rule 5 says. An earlier set's frame may reach a carried page
+before its own set does (a larger core reaching a page of a targeted set): the page is then in the earlier set, and
+the manifest counts it as <code>moved</code>. A carried page whose stratum is no longer one of its set's is not carried
+(<code>ineligible</code>). A set smaller than the earlier draw's pages of it is an error: a nested draw is at least as large in
+every set.</p>
+<p>This makes two things safe:</p>
+<ul>
+<li><strong>A top-up</strong>: a larger total with <code>nest</code> on the smaller draw contains it. Without <code>nest</code> a larger draw need not
+  contain a smaller one: a cluster limit that is a share of the set grows with it, and a page taken at the smaller
+  size can fall behind pages the higher limit lets in.</li>
+<li><strong>Pages excluded after the fact</strong>: a new version of the design adds the exclusion and nests on the earlier
+  record. The excluded pages leave; each set takes the next pages of its frame in order to fill up again; every
+  other page stays in its set.</li>
+</ul>
+<p>The manifest's <code>nest</code> section says what happened: the earlier draw's pages, how many were carried, excluded,
+ineligible and moved, how many carried pages are missing (always 0), and how many pages of the draw a fresh draw of
+the same design would not have taken (<code>out_of_order</code>) or would have taken instead (<code>displaced</code>). Where both are 0,
+the nested draw is the fresh draw and its weights are exact; otherwise they are those of the fresh draw's rule
+applied to the pages taken.</p>
+<h2 id="the-draw-record">The draw record<a class="headerlink" href="#the-draw-record" title="Permanent link">&para;</a></h2>
+<p><code>OUT/draw.parquet</code> holds one row per page of the sample, in the order of the sets, each set's pages in the draw's
+order:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the page column, the item column</td>
+<td>the page's ids, under the population's names</td>
+</tr>
+<tr>
+<td><code>cluster</code></td>
+<td>the page's cluster</td>
+</tr>
+<tr>
+<td><code>set</code>, <code>position</code></td>
+<td>its set, and its place in the set (1-based)</td>
+</tr>
+<tr>
+<td><code>stratum</code></td>
+<td>its stratum</td>
+</tr>
+<tr>
+<td><code>order_key</code></td>
+<td>the hexadecimal <code>sha256</code> of its order key</td>
+</tr>
+<tr>
+<td><code>carried</code></td>
+<td>whether it was carried from the earlier draw</td>
+</tr>
+<tr>
+<td><code>cell</code>, <code>cell_frame</code>, <code>cell_sampled</code></td>
+<td>its weighting cell, the cell's pages in the frame and in the set</td>
+</tr>
+<tr>
+<td><code>weight</code>, <code>probability</code></td>
+<td>its design weight and inclusion probability</td>
+</tr>
+<tr>
+<td><code>tag</code>, <code>tag_counts</code>, <code>half</code></td>
+<td>its stratum's tag value, what the tag counts, its half</td>
+</tr>
+<tr>
+<td>the <code>keep</code> columns</td>
+<td>as in the population</td>
+</tr>
+</tbody>
+</table>
+<p>The file's metadata holds the manifest (<code>linecaster.draw</code>). <code>OUT/draw.yaml</code> is the <strong>manifest</strong>
+(<code>linecaster.draw/1</code>): <code>linecaster</code> (the version that drew), <code>design</code> (<code>id</code>, <code>sha256</code>, <code>file</code>), <code>seed</code>, <code>total</code>,
+<code>population</code> (<code>rows</code>, the <code>columns</code> read, their <code>sha256</code>, <code>not_where</code>, each exclusion's <code>source</code>, <code>sha256</code>, <code>listed</code>,
+<code>in_population</code> and <code>out</code>, <code>pages</code>, <code>clusters</code>, the table's file and <code>sha256</code>), <code>strata</code> (per stratum: <code>pages</code>,
+<code>clusters</code>, <code>sampled</code>), <code>sets</code> (per set: <code>from</code>, <code>size</code>, <code>drawn</code>, <code>frame</code>, <code>short</code>, <code>census</code>, <code>limit</code>,
+<code>limit_raised</code>, <code>clusters</code>, <code>clusters_at_limit</code>, <code>largest_cluster</code>, <code>carried</code>, <code>unrepresented</code> (frame pages of a
+cell with no page in the set) and its <code>cells</code>), <code>given</code>, <code>nest</code> and <code>record</code> (<code>file</code>, <code>pages</code>, <code>clusters</code>, <code>sha256</code> of
+the lines <code>set&lt;TAB&gt;page id</code> in the record's order). <code>OUT/design.yaml</code> is the design as it was read. The population's
+<code>sha256</code> covers the columns the design reads, one JSON array per page in page id order: the same pages and values
+give the same hash, whatever else the table holds.</p>
+<p>Nothing in a record depends on the clock or the machine: the same design and inputs give the same rows, the same
+manifest and, with the same pyarrow, the same bytes.</p>
+<h2 id="estimates">Estimates<a class="headerlink" href="#estimates" title="Permanent link">&para;</a></h2>
+<p>A rate is a ratio of sums over pages (errors over characters). <code>linecaster sample estimate</code> and
+<code>linecaster.evaluation.estimates.estimate</code> read it from the record for a <strong>target</strong>, with or without <strong>design
+weights</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>The pages it is about</th>
+<th>Estimated from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>population</code></td>
+<td>every page of the population</td>
+<td>a set drawn from all strata (<code>--via</code>; default the first)</td>
+</tr>
+<tr>
+<td><code>stratum:&lt;name&gt;</code></td>
+<td>the population's pages of the stratum</td>
+<td>the last set whose strata hold it (or <code>--via</code>); its pages that earlier sets took count once each</td>
+</tr>
+<tr>
+<td><code>set:&lt;name&gt;</code></td>
+<td>the set's frame</td>
+<td>the set</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>--weights design</code></strong> (the default): each measured page is weighted by its weighting cell, the cell's pages in the frame
+  over its measured pages in the set. The rate speaks for the target's pages.</li>
+<li><strong><code>--weights none</code></strong>: the pages are pooled as drawn. The rate describes the sample's make-up: with a
+  cluster limit, a collection in which no cluster has more pages than the limit, not the collection itself.</li>
+<li><strong><code>--weights strata</code></strong> (targets <code>population</code> and <code>stratum:&lt;name&gt;</code>): each stratum is estimated by itself and the
+  strata are summed. A stratum the draw took whole (a census) counts each page once and has no sampling error. A
+  sampled stratum is drawn by the last set whose strata hold it; where that set's other strata are all censuses,
+  its pages are post-stratified by the set's weighting cells (a page stands for the stratum's pages in its cell's
+  frame, the census strata's pages left out, over the stratum's measured pages in the cell), otherwise it is
+  <code>stratum:&lt;name&gt;</code> with design weights. Only the sampled strata are resampled. A design with a census of each rare
+  feature and one sampled set over all strata reads this way.</li>
+</ul>
+<p>Each estimate carries a sentence (<code>speaks_for</code>) that names the pages it is about, the exclusions and the weights.
+Weights are taken again over the pages measured, cell by cell: a page without a value leaves the other pages of its
+cell to stand for it, and the estimate counts it as <code>missing</code>.</p>
+<p><strong>Intervals</strong> are percentile bootstrap intervals (<code>--resamples</code>, default 2,000; <code>--level</code>, default 0.95), the ends
+taken as in a benchmark's rates. Within each cell of the set an estimate comes from, its clusters are drawn with
+replacement, as many as it has; a cell of one cluster (a cluster held at its limit) draws its pages instead. With
+<code>--resample pages</code>, every cell draws its pages. The two answer different questions: the draw takes pages, so
+drawing pages follows the design's own randomness; drawing clusters also counts how much titles differ, as if
+the collection's titles were themselves a sample of titles, and gives wider intervals. A
+census cell and the pages of earlier sets are not drawn: they hold no sampling error, given what was taken before.
+The weights are taken again in every resample. A cell's draws depend only on the seed, the set and the cell's name,
+so every system measured on one record gets the same resamples.</p>
+<h2 id="reports">Reports<a class="headerlink" href="#reports" title="Permanent link">&para;</a></h2>
+<p><code>linecaster sample report RECORD SCORES... --out OUT</code> reads scored runs on a drawn sample (each <code>SYSTEM=FOLDER</code>, a
+folder <code>linecaster score</code> wrote) and reports every system's rates from the record
+(<code>linecaster.evaluation.report</code>). It is <code>sample estimate</code> for many systems and measures at once, with variants and
+differences between systems; it runs no pipeline.</p>
+<p>RECORD may also be a <strong>page list</strong>: a text file of page ids, or a table with <code>page_id</code> (and <code>cluster</code>, <code>item_id</code> and
+any columns for variants). The pages are read as a simple random sample: one set, <code>sample</code>, and one weighting cell,
+so the design-weighted rate is the plain pooled rate, and its resamples draw from the list. <code>--frame N</code> names the
+pages the list was drawn from (not known when not given, which changes no rate); <code>--census</code> says the list is every
+page of its frame, so nothing is resampled. <code>--fpc</code> (with <code>--frame</code> and <code>--resample pages</code>) applies the
+finite-population correction: every resampled value's distance from the estimate is shrunk by √(1 − n/N). A page's
+cluster is its <code>cluster</code>, else its item. <code>--cluster-column COLUMN</code> makes another column
+of the record or of <code>--pages</code> the clusters (what is resampled, and what the <code>clusters</code> and <code>post</code> weightings group
+by): volumes of a periodical, for example, in place of its title.</p>
+<p><strong>Page measures</strong> (<code>OUT/measures.parquet</code>, <code>linecaster.page-measures/3</code>; <code>/1</code> and <code>/2</code> are read, upgraded, where their furniture-neutral comparison was made with the settings of the entry <code>furniture-neutral</code>, and refused otherwise): a row per system
+and page, and per column its numerator and denominator on that page (<code>&lt;name&gt;.numerator</code>, <code>&lt;name&gt;.denominator</code>). The
+columns are the benchmark's measures' rates as the evidence record pools them: <code>&lt;column&gt;_&lt;text&gt;_&lt;lane&gt;</code> for the
+measures of texts, elements and tables, <code>&lt;column&gt;</code> for the others (<a href="../evaluation/#values-and-rates">rates</a>), each the
+sum of the rate's numerator values over the page's rows of that measure over the sum of its denominator values (a
+denominator of 1 counts the rows). A page without a measure's rows has nothing measured (0 and 0). <code>--measures FILE</code>
+reads such a table instead of scored folders. The table's metadata names each column's measure, scorer, rate, the
+scorer's hash and the measure's pooling (<code>micro</code> or <code>macro</code>, as the scoring pooled it; a column of a scoring before
+0.20 pools <code>micro</code>), and each folder's files with their <code>sha256</code>, the benchmark and the linecaster that scored. Folders
+whose column of one name was computed by another scorer, or by one with another hash, are refused in one table.</p>
+<p><strong>A scored text the scoring did not score</strong> (<code>--text ID</code>, default <code>furniture-neutral</code>; for each <code>--lane</code>, default
+<code>alnum</code>): every rate of each measure of the <code>text</code> slot whose scorer runs in linecaster's process, by that scorer, as
+the scoring would name it (<code>cer_furniture-neutral_alnum</code> for <code>cer: ocrd-cer</code>), computed from the scoring's <code>texts</code>
+export (<code>prepared/texts/texts.parquet</code>: the ground truth's <code>full</code> and <code>body</code> texts and the output). Where the scoring
+scored the text in that lane, its rows are read instead; both give the same numbers. The scored text is a catalog
+entry (<a href="../evaluation/#rendering-both-sides">evaluation</a>); one that renders layers the export does not hold is
+refused. It changes what is compared, not the measure. For <code>furniture-neutral</code> (the ground truth's <code>body</code> text
+against the output with the page's furniture set aside), <code>furniture_written_&lt;lane&gt;</code> is also written: the share of the
+truth's furniture words found anywhere in the output, a summary computed by no scorer. Such columns are computed by
+the linecaster that writes the report, in its lanes: the table's metadata names the scored text and the lanes by
+their hashes (<code>computed</code>); the scorers' measures are the scoring's.</p>
+<p><strong>Two ways of one measure</strong> (<code>linecaster.evaluation.report.ways(folder, column, quick, suite)</code>): two rates of one
+scored folder that measure the same, a scorer in linecaster's process and the suite it stands for (the page rates of
+<code>omnidocbench-edit-text</code> in the lane <code>omnidocbench-text</code> and <code>omnidocbench-suite</code>'s text score), as two parts of one
+column, the systems <code>&lt;folder&gt;:quick</code> and <code>&lt;folder&gt;:suite</code>. Written as one table (<code>write_measures</code>, whose metadata
+<code>ways</code> names both rates with their scorers and hashes), their paired difference (below) on the same pages and
+resamples says how far the quick way is from the suite's. Two identical ways differ by 0 [0, 0].</p>
+<p><strong>Rates</strong> (<code>OUT/rates.parquet</code>, <code>.csv</code>): for each system, measure (<code>--measure</code>, default all), pooled as its column's
+pooling says: a <code>macro</code> column's rate is the mean of the pages' rates, each page with a denominator once, as the
+evidence record's, a <code>micro</code> one's the ratio of the sums (<code>&lt;measure&gt;@page</code> is the mean of the pages' rates of a
+<code>micro</code> column too), target (<code>--target</code>,
+default the population and every set), weighting and variant, an estimate as above, with <code>pages</code> and <code>clusters</code>
+measured (pages with a denominator), <code>missing</code>, <code>too_few</code> and <code>speaks_for</code>. A rate is <strong>too few</strong>, without a value,
+under <code>--min-pages</code> (30) pages or <code>--min-clusters</code> (5) clusters.</p>
+<table>
+<thead>
+<tr>
+<th>Weighting (<code>--weighting NAME=…</code>)</th>
+<th>Each page counts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td>once: the pages pooled as drawn</td>
+</tr>
+<tr>
+<td><code>design</code></td>
+<td>by its weighting cell in this record</td>
+</tr>
+<tr>
+<td><code>strata</code></td>
+<td>by its stratum, each estimated by itself and summed (targets <code>population</code> and <code>stratum:&lt;name&gt;</code>): a stratum the draw took whole (a census) counts each page once and is not resampled; a sampled stratum whose set's other strata are all censuses is post-stratified by that set's weighting cells, each page standing for the stratum's pages in its cell's frame over its measured pages there; any other sampled stratum is <code>stratum:&lt;name&gt;</code> with design weights</td>
+</tr>
+<tr>
+<td><code>post-expected:TABLE</code></td>
+<td>as <code>post:TABLE</code>, but a cluster has its own cell where its expected pages in the set (the set's size times its share of TABLE's pages) are at least 10 and at least one was sampled: the cells follow from the counts, not from the draw</td>
+</tr>
+<tr>
+<td><code>post:TABLE</code></td>
+<td>by its cluster's known size: post-stratified by cluster to the page counts of TABLE (columns <code>cell</code>, a cluster, and <code>pages</code>); a cluster with fewer than 5 pages in the set is pooled with every other such cluster, and with the clusters of TABLE not sampled, in one cell</td>
+</tr>
+<tr>
+<td><code>clusters</code></td>
+<td>not by pages: the rate is the mean over the target's clusters of each cluster's rate over its measured pages, every cluster once (title-balanced); its interval draws clusters with replacement</td>
+</tr>
+<tr>
+<td><code>cells:RECORD</code></td>
+<td>by the weighting cell its cluster has in the same set of another draw of the same population table, with that cell's pages in that draw's frame (post-stratification)</td>
+</tr>
+<tr>
+<td><code>cells-sampled:RECORD</code></td>
+<td>the same, with that cell's pages in that draw's set: the make-up of the other draw's set</td>
+</tr>
+</tbody>
+</table>
+<p>The default is <code>as drawn=none</code> and <code>design=design</code>. <code>cells:</code> makes two draws comparable: the earlier, smaller
+draw's pages weighted to the later draw's cells speak for the same population as the later draw's.</p>
+<p><strong>Variants</strong> are domains. <code>--variant "NAME: COND; COND"</code> keeps the pages where every condition holds, on the
+record's columns, a page table's (<code>--pages</code>) or a system's own flags (<code>--flags</code>, a table with a <code>system</code> column:
+checks of each system's output); <code>--split COLUMN</code> makes one variant per value. A condition is <code>column</code> (true),
+<code>!column</code> (false or missing), <code>column==value</code>, <code>column!=value</code>, or <code>column&gt;=n</code> (also <code>&lt;=</code>, <code>&gt;</code>, <code>&lt;</code>). A page outside
+the domain adds nothing but keeps its place in its cell, so the rate speaks for the target's pages in the domain.
+A findings table given to <code>--pages</code> (a page column and <code>check</code>) becomes a column <code>check:&lt;id&gt;</code> per check,
+<code>flagged</code> and <code>flagged:&lt;action&gt;</code>. <code>--exclude FILE</code> is different: the pages it lists have no value in any rate, and
+their cells' other pages stand for them.</p>
+<p><strong>Paired differences</strong> (<code>--pairs MEASURE</code>; <code>OUT/pairs.parquet</code>, <code>.csv</code>): for each pair of systems (<code>--pairs-system</code>,
+default all) and, as a family of its own, each system against <code>--reference</code>, the difference of the two rates on the
+same pages in the same resamples (with a system's flags, the pages where neither is flagged), its percentile
+interval, the bootstrap p-value <code>min(1, 2·min((#{d ≤ 0} + 1)/(B + 1), (#{d ≥ 0} + 1)/(B + 1)))</code>, and Holm's
+adjustment within the family. A pair <strong>separates</strong> where its interval leaves out 0, after Holm where the adjusted
+p-value is under 1 − level, and is <strong>beyond the noise</strong> where its interval leaves out <code>[−noise, noise]</code>
+(<code>--noise</code>, the ground truth's own error rate, measured elsewhere). With B resamples no p-value is under
+1/(B + 1): Holm over k pairs needs B well above k/(1 − level).
+<code>--p-value normal</code> takes the p-values from the bootstrap standard error instead (<code>2Φ(−|d|/se)</code>), which has no such
+floor. With <code>--noise</code>, <strong>beyond the noise after Holm</strong> is the normal test that the difference lies beyond
+<code>[−noise, noise]</code> (<code>2Φ(−(|d| − noise)/se)</code>, 1 inside it), Holm-adjusted within the family: the margin as an
+a-priori equivalence bound.</p>
+<p><strong>Groups</strong> (<code>OUT/groups.parquet</code>, <code>.csv</code>): for each measure, target, weighting and variant with pairs among the
+systems, every largest set of systems of which no two separate after Holm is a group, lettered from the group whose
+best system has the lowest rate. A system can be in several groups, and within a group the rates' order says nothing.</p>
+<p><code>OUT/report.md</code> holds the tables; <code>OUT/report.yaml</code> (<code>linecaster.report/1</code>) every input by <code>sha256</code>: the record's
+files, the design's and the population's hashes, the measures table and each scored folder's files, the other
+records of the weightings, the page tables, flags and exclusions, the run manifests given (<code>--run SYSTEM=FILE</code>),
+the ground truth's revision as given (<code>--ground-truth</code>), the options, and the linecaster that wrote it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.sections","navigation.indexes","navigation.top","content.code.copy","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.3cb411a8.min.js"></script>
+      
+    
+  </body>
+</html>
