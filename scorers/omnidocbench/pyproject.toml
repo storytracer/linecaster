@@ -1,6 +1,6 @@
 [project]
 name = "linecaster-omnidocbench"
-version = "0.1.4"
+version = "0.1.5"
 description = "OmniDocBench's end-to-end evaluation as a linecaster scorer: the suite's own code at a pinned commit, run in its own environment"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
@@ -8,7 +8,7 @@ dependencies = [
     # the linecaster releases this package works with: its scorer API (linecaster.evaluation.api) and data model.
     # The suite itself is no dependency: it needs another Python, and the scorer runs it from a checkout at the
     # commit the catalog's scorer names (implementation.reference), in the suite's own environment
-    "linecaster>=0.20,<0.21",
+    "linecaster>=0.21,<0.22",
 ]
 
 # the scorers by the name a catalog entry gives them (implementation.scorer); the entries live in linecaster's catalog

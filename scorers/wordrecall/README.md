@@ -21,7 +21,7 @@ Each scorer is registered under its name in the entry-point group `linecaster.sc
 ## Install
 
 The package is not on PyPI: install it from the repository, with linecaster from the same commit (it depends on
-`linecaster>=0.20,<0.21`, the releases whose scorer API, `linecaster.evaluation.api`, it uses):
+`linecaster>=0.21,<0.22`, the releases whose scorer API, `linecaster.evaluation.api`, it uses):
 
 ```bash
 uv add "linecaster @ git+https://github.com/storytracer/linecaster@<commit>" \

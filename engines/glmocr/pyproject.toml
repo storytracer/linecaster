@@ -1,12 +1,12 @@
 [project]
 name = "linecaster-glmocr"
-version = "0.1.3"
+version = "0.1.4"
 description = "GLM-OCR engines for linecaster: the makers' GLM-OCR SDK (PP-DocLayoutV3 layout, GLM-OCR per region) attached to a vLLM server"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
-    "linecaster>=0.20,<0.21",
+    "linecaster>=0.21,<0.22",
     # the makers' SDK at its release, with the layout model's runtime (transformers' PP-DocLayoutV3 on torch); it
     # brings torch (>=2.10), which its environment's lock holds (tests/test_scripts.py TORCH)
     "glmocr[layout]==0.1.5",
