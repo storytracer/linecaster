@@ -1914,8 +1914,8 @@ number of tasks or the backend.</p>
 <li><strong>VLMs</strong> run behind OpenAI-compatible servers (vLLM, hosted endpoints): <code>PageRecognizer</code> and
   <code>RegionRecognizer</code> on the <code>Chat</code> backend, on <code>/v1/chat/completions</code>, served only. <code>PageRecognizer</code> also runs a
   <strong>page engine</strong> (an engine whose unit is the page) on the <code>Served</code> backend, hosted by its package's server: a
-  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
-  pipeline behind its own HTTP API (Falcon-OCR, OXR). A VLM is a catalog preset
+  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR, OXR), or a client of a vendor's page
+  pipeline behind its own HTTP API (Falcon-OCR). A VLM is a catalog preset
   (engine <code>chat.v1</code>; its data: revision, prompt, sampling, serve block) plus an adapter in
   <code>linecaster.engines.chat.ADAPTERS</code> (its code: the request, the parsing; <code>chat_model(&lt;preset&gt;)</code>).</li>
 <li><strong>Servers inside a task</strong>: every task starts its own. The server components <code>EngineServer</code> (<code>linecaster serve</code>,
@@ -1931,9 +1931,12 @@ number of tasks or the backend.</p>
   under <code>linecaster.guard</code>, which ends it and everything it started when the task's process ends, however it ends.
   <code>VendorServer</code> starts the <strong>service</strong> a page preset's <code>serve</code> block names: <code>vllm serve</code> on the pinned checkpoint
   (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
-  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
-  pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
-  and the task's <code>linecaster serve</code> starts the engine with that address (its <code>endpoint</code> option); where no engine
+  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs under the guard
+  too, without the pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
+  and the task's <code>linecaster serve</code> starts the engine with that address (its <code>endpoint</code> option). A preset that
+  installs into its vLLM (<code>serve.server_packages</code>: a model's own vLLM plugin) gets it in an environment of its own
+  that uv builds, never the vLLM on <code>PATH</code>; <code>{model}</code> in a flag is the fetched pin's folder; and a run's
+  <code>--gpu-memory-utilization</code> replaces the share of the GPU's memory the preset names (tasks that share a GPU). Where no engine
   server of the task hosts the preset (the engine in the pipeline's process, or behind a server that runs already)
   it listens on port 8000, where the engines look, and a second such task on the machine is refused. A vendor's
   entrypoint listens on the image's fixed ports: one service per machine.</li>
@@ -1942,7 +1945,7 @@ number of tasks or the backend.</p>
 <p>An engine is a class with a versioned id (<a href="../catalog/#engines">catalog</a>). Engine packages live in
 <code>engines/&lt;engine&gt;/</code>, each its own package: <code>linecaster-kraken</code>, <code>linecaster-paddlex</code>, <code>linecaster-tesseract</code>, the
 page engines' <code>linecaster-indra</code>, <code>linecaster-indra2</code> (indra-ocr 1.3 and its model variants),
-<code>linecaster-liteparse</code>, <code>linecaster-surya</code>, <code>linecaster-glmocr</code>, <code>linecaster-falcon</code> and <code>linecaster-services</code> (the clients of Falcon-OCR's and OXR's services), and the importer <code>linecaster-mediawiki</code> (MediaWiki wikitext through wikitextprocessor). An
+<code>linecaster-liteparse</code>, <code>linecaster-surya</code>, <code>linecaster-glmocr</code>, <code>linecaster-falcon</code>, <code>linecaster-oxr</code> and <code>linecaster-services</code> (the clients of Falcon-OCR's and OXR's services), and the importer <code>linecaster-mediawiki</code> (MediaWiki wikitext through wikitextprocessor). An
 engine class (<code>&lt;Provider&gt;&lt;Step&gt;Engine</code>) has <code>engine_id</code> (the entry point's name in <code>linecaster.engines</code>), <code>step</code>,
 <code>capabilities</code> (unit, produces), an <code>Options</code> model (its keyword arguments; a preset's <code>weights</code> besides), <code>load()</code>
 and <code>__call__(image, transcription, **params) -&gt; Transcription</code> (the page image as an RGB array, or the image file's
@@ -2069,7 +2072,7 @@ script can run a template in its own environment with its own defaults
 </tr>
 <tr>
 <td><code>linecaster-&lt;package&gt;.py</code></td>
-<td>an engine package and the core: <code>kraken</code>, <code>paddlex</code>, <code>tesseract</code>, <code>indra</code>, <code>surya</code>, <code>services</code>, <code>falcon</code></td>
+<td>an engine package and the core: <code>kraken</code>, <code>paddlex</code>, <code>tesseract</code>, <code>indra</code>, <code>surya</code>, <code>services</code>, <code>falcon</code>, <code>oxr</code></td>
 </tr>
 <tr>
 <td><code>linecaster-&lt;package&gt;.py</code></td>
@@ -2148,6 +2151,11 @@ in <code>tests/test_scripts.py</code> (<code>TORCH</code>), so it changes only o
 <td><code>environments/linecaster-falcon.py</code>, <code>tests/test_falcon_engine_catalog.py</code></td>
 <td>2.11.0</td>
 <td>its own, with torchvision 0.26.0: <code>falcon-perception</code> compiles its model with <code>torch.compile</code> on the release it is developed on (its lock), and not on 2.13</td>
+</tr>
+<tr>
+<td><code>environments/linecaster-oxr.py</code>, <code>tests/test_oxr_engine_catalog.py</code></td>
+<td>2.11.0</td>
+<td>its own, with torchvision 0.26.0: OXR's layout model (D-FINE) runs on torch; the release its makers run it on in their image</td>
 </tr>
 <tr>
 <td><code>environments/linecaster-pipeline.py</code>, <code>linecaster-tesseract.py</code>, <code>linecaster-indra.py</code>, <code>linecaster-indra2.py</code>, <code>linecaster-liteparse.py</code>, <code>linecaster-services.py</code>, <code>linecaster-dinglehopper.py</code>, <code>linecaster-omnidocbench.py</code>, <code>linecaster-wordrecall.py</code>, <code>tests/test_line_recognizers.py</code>, linecaster's own (<code>uv.lock</code>)</td>

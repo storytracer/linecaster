@@ -1575,7 +1575,13 @@
 <td><code>server_env</code></td>
 <td><code>str</code></td>
 <td><code>'path'</code></td>
-<td>for <code>server: vllm</code>, where vLLM comes from: <code>"path"</code> (<code>vllm</code> above) or <code>"uv"</code> (the preset's vLLM release, linecaster's <code>VLLM_VERSION</code> unless it names another, in an environment uv builds once per machine: <code>linecaster.components.servers.provision</code>), its <code>bin</code> first on the service's <code>PATH</code>, or <code>"auto"</code>: the <code>vllm</code> on <code>PATH</code> when it is that release, else uv's.</td>
+<td>for <code>server: vllm</code>, where vLLM comes from: <code>"path"</code> (<code>vllm</code> above) or <code>"uv"</code> (the preset's vLLM release, linecaster's <code>VLLM_VERSION</code> unless it names another, in an environment uv builds once per machine: <code>linecaster.components.servers.provision</code>), its <code>bin</code> first on the service's <code>PATH</code>, or <code>"auto"</code>: the <code>vllm</code> on <code>PATH</code> when it is that release and the preset installs nothing into its server, else uv's. With <code>"path"</code> a preset that installs into its server does not start (<code>ServerError</code>): the vLLM on <code>PATH</code> is not changed.</td>
+</tr>
+<tr>
+<td><code>gpu_memory_utilization</code></td>
+<td><code>float &#124; None</code></td>
+<td><code>None</code></td>
+<td>for <code>server: vllm</code>, the share of the GPU's memory vLLM may take, over the preset's <code>--gpu-memory-utilization</code>; default <code>None</code>: the preset's flags alone. The deployment's choice: several tasks on one GPU each need a share that fits beside the others.</td>
 </tr>
 </tbody>
 </table>
@@ -1584,8 +1590,12 @@
 <ul>
 <li><code>server: vllm</code> (an engine package that attaches to vLLM, e.g. surya-ocr): the model pin is fetched (every
   pinned file checked) and served from that folder, <code>vllm serve &lt;folder&gt; --host HOST --port PORT &lt;flags&gt;
-  --served-model-name &lt;the model's Hugging Face id&gt;</code>, ready once <code>/health</code> and <code>/v1/models</code> answer 200;</li>
-<li><code>server: vendor</code> (a vendor's page pipeline in its own image, e.g. Falcon-OCR, OXR): with <code>weights_dir</code> the
+  --served-model-name &lt;the model's Hugging Face id&gt;</code>, ready once <code>/health</code> and <code>/v1/models</code> answer 200.
+  <code>{model}</code> in a flag is that folder (<code>--chat-template {model}/chat_template.jinja</code>). A preset whose
+  <code>server_packages</code> install into the server (a model's vLLM plugin) gets vLLM in an environment of its own,
+  built by uv with those packages (<code>{repo}</code> and <code>{revision}</code> in them are the model's), never the one on
+  <code>PATH</code>;</li>
+<li><code>server: vendor</code> (a vendor's page pipeline in its own image, e.g. Falcon-OCR): with <code>weights_dir</code> the
   model pin is downloaded there first (every pinned file checked); then <code>command</code>, the image's entrypoint,
   starts the service, ready once every <code>health</code> URL has answered 200, in order.</li>
 </ul>

@@ -272,7 +272,7 @@ For coding agents, the site has an [`llms.txt`](https://storytracer.github.io/li
 
 ## Versions
 
-The current release is `v0.19.1`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
+The current release is `v0.19.2`. [CHANGELOG.md](CHANGELOG.md) lists each release's changes, upgrade notes
 first. While the version is 0.x, a release that breaks something raises the minor version and names what to
 change ([versions and releases](docs/reference/compatibility.md#versions-and-releases)).
 
@@ -1677,8 +1677,8 @@ number of tasks or the backend.
 - **VLMs** run behind OpenAI-compatible servers (vLLM, hosted endpoints): `PageRecognizer` and
   `RegionRecognizer` on the `Chat` backend, on `/v1/chat/completions`, served only. `PageRecognizer` also runs a
   **page engine** (an engine whose unit is the page) on the `Served` backend, hosted by its package's server: a
-  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
-  pipeline behind its own HTTP API (Falcon-OCR, OXR). A VLM is a catalog preset
+  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR, OXR), or a client of a vendor's page
+  pipeline behind its own HTTP API (Falcon-OCR). A VLM is a catalog preset
   (engine `chat.v1`; its data: revision, prompt, sampling, serve block) plus an adapter in
   `linecaster.engines.chat.ADAPTERS` (its code: the request, the parsing; `chat_model(<preset>)`).
 - **Servers inside a task**: every task starts its own. The server components `EngineServer` (`linecaster serve`,
@@ -1694,9 +1694,12 @@ number of tasks or the backend.
   under `linecaster.guard`, which ends it and everything it started when the task's process ends, however it ends.
   `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the pinned checkpoint
   (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
-  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
-  pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
-  and the task's `linecaster serve` starts the engine with that address (its `endpoint` option); where no engine
+  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs under the guard
+  too, without the pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
+  and the task's `linecaster serve` starts the engine with that address (its `endpoint` option). A preset that
+  installs into its vLLM (`serve.server_packages`: a model's own vLLM plugin) gets it in an environment of its own
+  that uv builds, never the vLLM on `PATH`; `{model}` in a flag is the fetched pin's folder; and a run's
+  `--gpu-memory-utilization` replaces the share of the GPU's memory the preset names (tasks that share a GPU). Where no engine
   server of the task hosts the preset (the engine in the pipeline's process, or behind a server that runs already)
   it listens on port 8000, where the engines look, and a second such task on the machine is refused. A vendor's
   entrypoint listens on the image's fixed ports: one service per machine.
@@ -1706,7 +1709,7 @@ number of tasks or the backend.
 An engine is a class with a versioned id ([catalog](catalog.md#engines)). Engine packages live in
 `engines/<engine>/`, each its own package: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`, the
 page engines' `linecaster-indra`, `linecaster-indra2` (indra-ocr 1.3 and its model variants),
-`linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-falcon` and `linecaster-services` (the clients of Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
+`linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-falcon`, `linecaster-oxr` and `linecaster-services` (the clients of Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
 engine class (`<Provider><Step>Engine`) has `engine_id` (the entry point's name in `linecaster.engines`), `step`,
 `capabilities` (unit, produces), an `Options` model (its keyword arguments; a preset's `weights` besides), `load()`
 and `__call__(image, transcription, **params) -> Transcription` (the page image as an RGB array, or the image file's
@@ -1796,7 +1799,7 @@ There are no environment folders. An **environment** is a uv script with a lock 
 | Environment | Holds |
 |---|---|
 | `linecaster-pipeline.py` | what a pipeline runs in: the core with Ray, nvImageCodec and RapidFuzz, and the MediaWiki importer; no model engine |
-| `linecaster-<package>.py` | an engine package and the core: `kraken`, `paddlex`, `tesseract`, `indra`, `surya`, `services`, `falcon` |
+| `linecaster-<package>.py` | an engine package and the core: `kraken`, `paddlex`, `tesseract`, `indra`, `surya`, `services`, `falcon`, `oxr` |
 | `linecaster-<package>.py` | a scorer package and the core: `dinglehopper`, `omnidocbench`, `wordrecall` |
 
 A script holds no code: it is the `linecaster` command with the environment's packages. A verb goes on in the
@@ -1847,6 +1850,7 @@ in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `environments/linecaster-glmocr.py`, `tests/test_glmocr_engine_catalog.py` | 2.14.0 | its own, with torchvision 0.29.0: the GLM-OCR SDK's layout model runs on torch; the build its pipeline was checked on |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
 | `environments/linecaster-falcon.py`, `tests/test_falcon_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: `falcon-perception` compiles its model with `torch.compile` on the release it is developed on (its lock), and not on 2.13 |
+| `environments/linecaster-oxr.py`, `tests/test_oxr_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: OXR's layout model (D-FINE) runs on torch; the release its makers run it on in their image |
 | `environments/linecaster-pipeline.py`, `linecaster-tesseract.py`, `linecaster-indra.py`, `linecaster-indra2.py`, `linecaster-liteparse.py`, `linecaster-services.py`, `linecaster-dinglehopper.py`, `linecaster-omnidocbench.py`, `linecaster-wordrecall.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | nothing there needs it |
 
 ## Executors and Jobs
@@ -4507,7 +4511,7 @@ on by default wherever the preset's server is vLLM 0.17.0 or later, `false` off,
 for another server).
 
 **Engine packages** (`engines/<engine>/`: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`,
-`linecaster-indra`, `linecaster-indra2`, `linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-services`, `linecaster-falcon`) have
+`linecaster-indra`, `linecaster-indra2`, `linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-services`, `linecaster-falcon`, `linecaster-oxr`) have
 versions of their own and a range of linecaster releases they work with (`linecaster>=0.8,<0.10`), and import from
 linecaster only the data model (`linecaster.data`) and the engine API (`linecaster.engines.api`): the `Engine`
 protocol, `Capabilities`, and the weight helpers `weights_of` (a model pin as `weights`), `hf_file` and
@@ -4519,7 +4523,8 @@ scripts whose environments install it (`catalog.code.install_hint`). Each packag
 environment that has it (`uv run tests/test_engines_catalog.py engines/<engine>/tests`; the page engines'
 packages: `uv run tests/test_page_engines_catalog.py engines/<engine>/tests`, the environment of
 `linecaster transcribe`; `linecaster-falcon`, whose torch is its own:
-`uv run tests/test_falcon_engine_catalog.py engines/falcon/tests`).
+`uv run tests/test_falcon_engine_catalog.py engines/falcon/tests`; `linecaster-oxr` likewise:
+`uv run tests/test_oxr_engine_catalog.py engines/oxr/tests`).
 
 ### Page engines and their services
 
@@ -4531,8 +4536,8 @@ preset's `serve` block names it and `VendorServer` starts it in the task:
 
 | `serve.server` | The service | Fields |
 |---|---|---|
-| `vllm` | `vllm serve <the model pin, fetched> --host --port <flags> --served-model-name <the Hugging Face id>`, for an engine package that attaches to vLLM (`surya.recognition.v1`, `paddlex.recognition.paddleocr-vl.v1`) | `version`, `image`, `flags` |
-| `vendor` | a vendor's page pipeline in its own image (`falcon.recognition.v1`, `oxr.recognition.v1`): the image's entrypoint | `image` (by digest), `command` (the entrypoint), `env`, `health` (loopback URLs that must answer 200, in order), `weights_dir` (where the model pin is downloaded first, when the image reads the weights from a folder) |
+| `vllm` | `vllm serve <the model pin, fetched> --host --port <flags> --served-model-name <the Hugging Face id>`, for an engine package that attaches to vLLM (`surya.recognition.v1`, `paddlex.recognition.paddleocr-vl.v1`, `glmocr.recognition.v1`, `oxr.recognition.v2`) | `version`, `image`, `flags` (`{model}` in one is the fetched pin's folder), `env`, `server_packages` (installed into the server first, which uv then builds in an environment of its own: a model's vLLM plugin) |
+| `vendor` | a vendor's page pipeline in its own image (`falcon.recognition.v1`): the image's entrypoint | `image` (by digest), `command` (the entrypoint), `env`, `health` (loopback URLs that must answer 200, in order), `weights_dir` (where the model pin is downloaded first, when the image reads the weights from a folder) |
 
 The engine's `endpoint` option (where its service is) is operational: presets leave it to its default (the service's
 loopback port), a task sets it to the free port it reserved for its vLLM, a pipeline sets it for a running service
@@ -4546,6 +4551,13 @@ A page engine may run a library's own page pipeline of several models: `paddlex.
 (package `linecaster-paddlex`) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the
 preset's `submodels`) on ONNX Runtime, its vision-language model the preset's model pin behind the vLLM server
 `VendorServer` starts. The preset then names both pins, and the engine reimplements nothing of the pipeline.
+
+A page engine may likewise run a vendor's own page pipeline from the vendor's code: `oxr.recognition.v2` (package
+`linecaster-oxr`) calls the pipeline of OXR's makers, installed from their repository at a pinned commit, with their
+layout model in the engine's process and the OXR model behind the vLLM server `VendorServer` starts, with the
+model's own vLLM plugin installed from the model pin. Nothing of the makers' image, its entrypoint or its ports is
+needed. `oxr.recognition.v1` (package `linecaster-services`) is the client of that pipeline's HTTP API in the
+makers' image; no preset of the catalog names it.
 
 ### The single-region layout
 
@@ -7277,6 +7289,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 | [`layout.single-region.v1`](engines/layout.single-region.v1.md) | layout | `linecaster` |
 | [`liteparse.recognition.v1`](engines/liteparse.recognition.v1.md) | recognition | `linecaster-liteparse` |
 | [`oxr.recognition.v1`](engines/oxr.recognition.v1.md) | recognition | `linecaster-services` |
+| [`oxr.recognition.v2`](engines/oxr.recognition.v2.md) | recognition | `linecaster-oxr` |
 | [`paddlex.formulas.v1`](engines/paddlex.formulas.v1.md) | formulas | `linecaster-paddlex` |
 | [`paddlex.layout.v1`](engines/paddlex.layout.v1.md) | layout | `linecaster-paddlex` |
 | [`paddlex.lines.v1`](engines/paddlex.lines.v1.md) | lines | `linecaster-paddlex` |
@@ -7438,7 +7451,7 @@ Generated by `linecaster docs` from the catalog's entries and the engines' and p
 | [`olmocr-2-7b-1025-fp8`](presets/recognition/olmocr-2-7b-1025-fp8.md) | `chat.v1` | Apache-2.0 |
 | [`ovisocr2`](presets/recognition/ovisocr2.md) | `chat.v1` | Apache-2.0 |
 | [`ovisocr3`](presets/recognition/ovisocr3.md) | `chat.v1` | Apache-2.0 |
-| [`oxr-1.0`](presets/recognition/oxr-1.0.md) | `oxr.recognition.v1` | OXR License (Apache-2.0 with additional terms) |
+| [`oxr-1.0`](presets/recognition/oxr-1.0.md) | `oxr.recognition.v2` | OXR License (Apache-2.0 with additional terms) |
 | [`paddleocr-vl-1.6`](presets/recognition/paddleocr-vl-1.6.md) | `chat.v1` | Apache-2.0 |
 | [`paddleocr-vl-1.8-doclayoutv4`](presets/recognition/paddleocr-vl-1.8-doclayoutv4.md) | `paddlex.recognition.paddleocr-vl.v1` | Apache-2.0 |
 | [`qianfan-ocr`](presets/recognition/qianfan-ocr.md) | `chat.v1` | Apache-2.0 |

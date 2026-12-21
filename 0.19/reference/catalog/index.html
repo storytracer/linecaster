@@ -3129,7 +3129,7 @@ on by default wherever the preset's server is vLLM 0.17.0 or later, <code>false<
 <code>repetition_detection.&lt;field&gt;=&lt;value&gt;</code> for one of <code>min_pattern_size</code>, <code>max_pattern_size</code>, <code>min_count</code>; refused
 for another server).</p>
 <p><strong>Engine packages</strong> (<code>engines/&lt;engine&gt;/</code>: <code>linecaster-kraken</code>, <code>linecaster-paddlex</code>, <code>linecaster-tesseract</code>,
-<code>linecaster-indra</code>, <code>linecaster-indra2</code>, <code>linecaster-liteparse</code>, <code>linecaster-surya</code>, <code>linecaster-glmocr</code>, <code>linecaster-services</code>, <code>linecaster-falcon</code>) have
+<code>linecaster-indra</code>, <code>linecaster-indra2</code>, <code>linecaster-liteparse</code>, <code>linecaster-surya</code>, <code>linecaster-glmocr</code>, <code>linecaster-services</code>, <code>linecaster-falcon</code>, <code>linecaster-oxr</code>) have
 versions of their own and a range of linecaster releases they work with (<code>linecaster&gt;=0.8,&lt;0.10</code>), and import from
 linecaster only the data model (<code>linecaster.data</code>) and the engine API (<code>linecaster.engines.api</code>): the <code>Engine</code>
 protocol, <code>Capabilities</code>, and the weight helpers <code>weights_of</code> (a model pin as <code>weights</code>), <code>hf_file</code> and
@@ -3141,7 +3141,8 @@ scripts whose environments install it (<code>catalog.code.install_hint</code>). 
 environment that has it (<code>uv run tests/test_engines_catalog.py engines/&lt;engine&gt;/tests</code>; the page engines'
 packages: <code>uv run tests/test_page_engines_catalog.py engines/&lt;engine&gt;/tests</code>, the environment of
 <code>linecaster transcribe</code>; <code>linecaster-falcon</code>, whose torch is its own:
-<code>uv run tests/test_falcon_engine_catalog.py engines/falcon/tests</code>).</p>
+<code>uv run tests/test_falcon_engine_catalog.py engines/falcon/tests</code>; <code>linecaster-oxr</code> likewise:
+<code>uv run tests/test_oxr_engine_catalog.py engines/oxr/tests</code>).</p>
 <h3 id="page-engines-and-their-services">Page engines and their services<a class="headerlink" href="#page-engines-and-their-services" title="Permanent link">&para;</a></h3>
 <p>A page engine is an engine of the recognition step whose unit is the page (<code>capabilities.unit: page</code>): it gets the
 page image and returns the page's transcription, text-only, its raw output verbatim as a raw output (<code>RawOutput</code>),
@@ -3159,12 +3160,12 @@ preset's <code>serve</code> block names it and <code>VendorServer</code> starts 
 <tbody>
 <tr>
 <td><code>vllm</code></td>
-<td><code>vllm serve &lt;the model pin, fetched&gt; --host --port &lt;flags&gt; --served-model-name &lt;the Hugging Face id&gt;</code>, for an engine package that attaches to vLLM (<code>surya.recognition.v1</code>, <code>paddlex.recognition.paddleocr-vl.v1</code>)</td>
-<td><code>version</code>, <code>image</code>, <code>flags</code></td>
+<td><code>vllm serve &lt;the model pin, fetched&gt; --host --port &lt;flags&gt; --served-model-name &lt;the Hugging Face id&gt;</code>, for an engine package that attaches to vLLM (<code>surya.recognition.v1</code>, <code>paddlex.recognition.paddleocr-vl.v1</code>, <code>glmocr.recognition.v1</code>, <code>oxr.recognition.v2</code>)</td>
+<td><code>version</code>, <code>image</code>, <code>flags</code> (<code>{model}</code> in one is the fetched pin's folder), <code>env</code>, <code>server_packages</code> (installed into the server first, which uv then builds in an environment of its own: a model's vLLM plugin)</td>
 </tr>
 <tr>
 <td><code>vendor</code></td>
-<td>a vendor's page pipeline in its own image (<code>falcon.recognition.v1</code>, <code>oxr.recognition.v1</code>): the image's entrypoint</td>
+<td>a vendor's page pipeline in its own image (<code>falcon.recognition.v1</code>): the image's entrypoint</td>
 <td><code>image</code> (by digest), <code>command</code> (the entrypoint), <code>env</code>, <code>health</code> (loopback URLs that must answer 200, in order), <code>weights_dir</code> (where the model pin is downloaded first, when the image reads the weights from a folder)</td>
 </tr>
 </tbody>
@@ -3179,6 +3180,12 @@ on the inference engine its makers publish and can batch the pages in flight (<c
 (package <code>linecaster-paddlex</code>) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the
 preset's <code>submodels</code>) on ONNX Runtime, its vision-language model the preset's model pin behind the vLLM server
 <code>VendorServer</code> starts. The preset then names both pins, and the engine reimplements nothing of the pipeline.</p>
+<p>A page engine may likewise run a vendor's own page pipeline from the vendor's code: <code>oxr.recognition.v2</code> (package
+<code>linecaster-oxr</code>) calls the pipeline of OXR's makers, installed from their repository at a pinned commit, with their
+layout model in the engine's process and the OXR model behind the vLLM server <code>VendorServer</code> starts, with the
+model's own vLLM plugin installed from the model pin. Nothing of the makers' image, its entrypoint or its ports is
+needed. <code>oxr.recognition.v1</code> (package <code>linecaster-services</code>) is the client of that pipeline's HTTP API in the
+makers' image; no preset of the catalog names it.</p>
 <h3 id="the-single-region-layout">The single-region layout<a class="headerlink" href="#the-single-region-layout" title="Permanent link">&para;</a></h3>
 <p><code>layout.single-region.v1</code> (<code>linecaster.engines:SingleRegionLayoutEngine</code>, preset <code>single-region</code>) is a layout
 engine without a model: one region covering the page image (label <code>text</code>, classified as a paragraph, id <code>page</code>; both
