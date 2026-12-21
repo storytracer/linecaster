@@ -245,7 +245,7 @@ Explained in the [catalog](catalog.md) and in [evaluation](evaluation.md).
 | **HTML edition** | A book's text as one HTML file, made from a printed book, that keeps where each printed page began; read into one page record per printed page (`linecaster.formats.edition`). |
 | **page break** | Where a printed page begins in a text that runs on: an element of an HTML edition that a conventions rule decides is one (`page_break`), with the page's label. |
 | **line image** | An image of one line with its text, as line-level ground-truth datasets give them. |
-| **tokenizer** | How a text is cut into words for a scorer of words or a page's role words (`uax29`, `whitespace`, `characters`). A model's tokenizer is always written "the model's tokenizer". |
+| **tokenizer** | How a text is cut into words for a scorer of words or a page's role words (`uax29`, `whitespace`, `characters`, `ocrd`). A model's tokenizer is always written "the model's tokenizer". |
 
 ## Classification schemes
 

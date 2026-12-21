@@ -107,7 +107,7 @@ recipes:
     sha256: sha256:2cfbd5cf05c04fe5543bfaff35e5bcdd2cea24cbd1636758a0f876ac0647a901
     pipeline_sha256: sha256:fa808f493428a315716c9abf2e8b84ad739092e361d56e24c2fb0f829d982ac5
   ocrd-pubtabnet-omnidocbench:
-    sha256: sha256:223a890f338087081edf44e6bce65810dfe49b979deb9a620617cee0826b3abc
+    sha256: sha256:250bb9e8d8c25181c495a11fcb18bcacd57fe53044a161b669d98d9e1e9304e6
   omnidocbench-suite:
     sha256: sha256:9b8f2d189ba621e75ae6ebbfb65d29ea5eeccea50de4cad840e06f3461d06d94
   omnidocbench-suite-cdm:
@@ -212,8 +212,8 @@ toolchains:
   cuda-compat-13.2: sha256:cff7debb1152b4c2d085fe45577864a43c3402067a552034222fae6c7fe32935
   texlive-imagemagick-ghostscript: sha256:b071d1a9de5c817eeef5b93a0aeff549f4455d7ef831a83a5823c795551ea806
 scorers:
-  bhl-ocr-eval-over-extraction: sha256:ce93ffca208536dba1da5de2605b2578d57d8f810cddf466da5add8698bfc481
-  bhl-ocr-eval-recall: sha256:9a833cd461e68de9f23081cfebf6a14e25d1de53707cb54a14fccfd03b7d1cfa
+  bhl-ocr-eval-over-extraction: sha256:5aee12cf63cf7379638e3aa8ba1656315c9499ebacec654bdd2bbae1e2c2226e
+  bhl-ocr-eval-recall: sha256:cc1016b63797d229670aae86524afba0e22bd3dc2da655201732ad64cab05834
   kendall-tau-order: sha256:95f5b3e30517f95651a198a9ceb8ace80a4d79a022347811aca082222bed1c8a
   ocrd-bag-of-words: sha256:b4b29eab6bf1864c116ccbdfc16ffb4831880c03657c56972e27756cdf5f1476
   ocrd-cer: sha256:82fdc09f7357b9a1d13d8c9fb39bc03e6993c83f3deecf272ee5cf5c020b997f
@@ -221,8 +221,9 @@ scorers:
   ocrd-cer-dinglehopper: sha256:45e01a381965406933387f1dfe7ac2dd8787c5021ec21e48e0fb607ee617bfe7
   ocrd-cer-element: sha256:c1218ff3678cd1415de7c526ababced05d414d936315803322579d1921e60181
   ocrd-cer-formula: sha256:2ff098a28baeedd8c9f413aaaa0092c1af9a52e8064c18bc1e4b60eeb6d74bf6
-  ocrd-wer: sha256:a3c5a56e9b3148d7f1692bd3740ad0a91fd8fd1d5df4a2f528a40fe3399aa334
+  ocrd-wer: sha256:2dc20fe495cc4a7e18bb372493f1a6c8f242d22c73c45f73dcecb59c95ddb4dc
   ocrd-wer-dinglehopper: sha256:13642def54f94b880e595b0d18940630014bc531b5f94ea75ceb27610f39cd93
+  ocrd-wer-uax29: sha256:a3c5a56e9b3148d7f1692bd3740ad0a91fd8fd1d5df4a2f528a40fe3399aa334
   omnidocbench-cdm-suite: sha256:45c1184a4441d384a62179f66572d9ef8c5144689728d86b8ee775e67217663e
   omnidocbench-edit-element: sha256:db72abe7c13bb17a1ed6e2edb47ef415cbe2b6b66c1f5137f45ca0ba502e85be
   omnidocbench-edit-formula: sha256:0d084c0f5246114b6e33a283ae93bf5143aaaa258ed79a3843639ae9b8368328

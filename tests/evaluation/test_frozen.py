@@ -22,7 +22,9 @@ VERSIONED = ("linecaster", "scorer_sha256", "benchmark_sha256")
 #: the scorers of 0.18.3 whose entries changed since, and why (their numbers did not)
 CHANGED = {"cer": "ocrd-cer has a second rate, OCR-D's normalized CER",
            "omnidocbench": "the suite's rates are named without its prefix",
-           "omnidocbench-cdm": "the suite's rates are named without its prefix"}
+           "omnidocbench-cdm": "the suite's rates are named without its prefix",
+           "recall": "pinned to the code's later tag, board-2026-12-15 (the same scoring code)",
+           "over-extraction": "pinned to the code's later tag, board-2026-12-15 (the same scoring code)"}
 #: the rates this release adds to the frozen benchmark's: ocrd-cer's normalized CER, and the furniture-neutral
 #: comparison of every measure of texts (0.18.3 computed it for the CER alone)
 ADDED = ("cer_normalized_", "cer_codepoint_neutral_", "bag_of_words_neutral_")

@@ -1,5 +1,5 @@
-"""Words: a text's tokens by a tokenizer, for the scorers that count words (``ocrd-bag-of-words`` and ``ocrd-wer``: ``uax29``) and for a
-page's role words.
+"""Words: a text's tokens by a tokenizer, for the scorers that count words (``ocrd-bag-of-words`` and ``ocrd-wer-uax29``:
+``uax29``; ``ocrd-wer``: ``ocrd``) and for a page's role words.
 
 * ``whitespace``: runs between whitespace, everything but letters, combining marks, digits, the
   underscore and U+FFFD a word boundary: a word keeps its combining marks (Devanagari vowel signs, Arabic vowel marks,
@@ -8,6 +8,9 @@ page's role words.
   Hiragana and Thai one token per character (UAX #29 leaves those scripts to a dictionary), Katakana runs whole, the
   other scripts by their own boundaries; U+FFFD counts as a letter, so an illegible character stays in its word.
 * ``characters``: grapheme clusters with a letter, mark or digit, for scripts whose words mean little to a count.
+* ``ocrd``: OCR-D's evaluation specification's words: the runs between whitespace, with leading and trailing
+  punctuation (Unicode's general category P) removed; a run of punctuation only is no word. A word joined by a
+  hyphen or a slash stays one (``e-mail``), and a symbol (``$``, ``+``) is a word or part of one.
 
 A token with an illegible character (U+FFFD) is left out by the metrics: no output can be required to have it.
 """
@@ -21,7 +24,7 @@ import regex
 REPLACEMENT = "�"
 ZERO_WIDTH_SPACE = "\u200b"
 #: the tokenizers
-WORDS = ("whitespace", "uax29", "characters")
+WORDS = ("whitespace", "uax29", "characters", "ocrd")
 #: the default tokenizer: Unicode's word boundaries
 DEFAULT_WORDS = "uax29"
 #: the version of the word metrics' rules, in evidence: 2 since combining marks stay in their words
@@ -46,7 +49,17 @@ def _uax29_property(c: str):
     return WordBreak.ALETTER if c == REPLACEMENT else word_break(c)
 
 
-def tokens(s: str, words: Literal["whitespace", "uax29", "characters"] = DEFAULT_WORDS) -> list[str]:
+def _strip_punctuation(w: str) -> str:
+    """``w`` without its leading and trailing punctuation (Unicode's general category P)."""
+    a, b = 0, len(w)
+    while a < b and unicodedata.category(w[a])[0] == "P":
+        a += 1
+    while b > a and unicodedata.category(w[b - 1])[0] == "P":
+        b -= 1
+    return w[a:b]
+
+
+def tokens(s: str, words: Literal["whitespace", "uax29", "characters", "ocrd"] = DEFAULT_WORDS) -> list[str]:
     """The tokens of ``s`` by the tokenizer ``words`` (``WORDS``), in order."""
     if words == "whitespace":
         return [w for w in "".join(c if _in_word(c) else " " for c in s).split()
@@ -59,4 +72,6 @@ def tokens(s: str, words: Literal["whitespace", "uax29", "characters"] = DEFAULT
         from linecaster.evaluation.counts import clusters
 
         return [g for g in clusters(s) if _WORDLIKE.search(g)]
+    if words == "ocrd":
+        return [w for w in map(_strip_punctuation, s.split()) if w]
     raise ValueError(f"unknown tokenizer {words!r}; known: {', '.join(WORDS)}")

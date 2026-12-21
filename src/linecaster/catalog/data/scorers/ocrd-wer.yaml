@@ -26,15 +26,15 @@ implementation:
     beside it as ocrd-wer-dinglehopper, is a tool's, and is not what this scorer is held to). The
     specification gives one formula, the errors over the errors and the correct words; the main rate here
     is the conventional one, the errors over the reference's words, by the maintainer's decision, and the
-    specification's is the rate normalized. What the specification leaves open, as decided here: its
-    words are the runs between whitespace with leading and trailing punctuation removed by Unicode's word
-    boundaries; here words are Unicode's (UAX #29 word boundaries) that hold a letter, mark or digit, the
-    words of ocrd-bag-of-words, so a word joined by a hyphen or a slash is two. A word of the reference
-    with a U+FFFD (an illegible character of the ground truth) is excluded from the errors and from the
-    reference's words, whatever it is aligned with. Neither text is normalized here: the lane has done
-    that. The specification gives no worked example.
+    specification's is the rate normalized. Words are the specification's: the runs between whitespace with
+    leading and trailing punctuation removed, punctuation read as Unicode's general category P (the
+    specification names Unicode's word boundaries for it), a run of punctuation only no word; a word joined
+    by a hyphen or a slash is one. ocrd-wer-uax29 cuts words as ocrd-bag-of-words does instead. A word of
+    the reference with a U+FFFD (an illegible character of the ground truth) is excluded from the errors and
+    from the reference's words, whatever it is aligned with. Neither text is normalized here: the lane has
+    done that. The specification gives no worked example.
 settings:
-  words: uax29
+  words: ocrd
 rates:
   wer:
     numerator: [s, d, i]
