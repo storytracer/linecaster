@@ -179,6 +179,35 @@ def design(tmp_path: Path, cap: int | None) -> Path:
     return path
 
 
+def test_page_measures_of_a_scoring_over_many_tasks_are_those_of_one_task(tmp_path):
+    """Where several tasks scored the pages, the texts export is in shards (``task-<rank>/``): the report reads
+    them all, and the scored text it computes (furniture-neutral) is the same as from one export."""
+    import json
+    import shutil
+
+    pages = {"x_1": (2, 100, BODY), "x_2": (0, 50, f"{HEAD}\n{BODY}"), "y_1": (1, 80, f"{HEAD}\n{BODY}")}
+    one = page_measures(scored_folder(tmp_path / "one", pages))
+    many = scored_folder(tmp_path / "many", pages)
+    t = many / "prepared" / "texts"
+    rows = pq.read_table(t / "texts.parquet").to_pylist()
+    (t / "texts.parquet").unlink()
+    shards = {"task-00000": ["x_1", "y_1"], "task-00001": ["x_2"]}
+    for name, ids in shards.items():
+        (t / name).mkdir()
+        pq.write_table(pa.Table.from_pylist([r for r in rows if r["page_id"] in ids]), t / name / "texts.parquet")
+    (t / "shards.json").write_text(json.dumps([{"folder": k, "pages": v} for k, v in shards.items()]))
+    got = page_measures(many)
+    assert any("furniture-neutral" in k for k in one["columns"])
+    assert {k: v for k, v in got["columns"].items() if k != "system"} == {
+        k: v for k, v in one["columns"].items() if k != "system"}
+    assert got["measures"] == one["measures"]
+    assert sorted(got["inputs"]["files"]) == sorted(
+        [f for f in one["inputs"]["files"] if "texts.parquet" not in f]
+        + [f"prepared/texts/{k}/texts.parquet" for k in shards])
+    shutil.rmtree(t)                                       # no texts export at all: no scored text computed
+    assert not any("furniture-neutral" in k for k in page_measures(many)["columns"])
+
+
 @pytest.fixture
 def drawn(tmp_path):
     pop = tmp_path / "population.parquet"

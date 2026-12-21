@@ -253,6 +253,16 @@ def write_export(kind: str, folder: str | Path, truth_rows: dict[str, dict], run
     return target
 
 
+def export_files(folder: str | Path, name: str) -> list[Path]:
+    """The files ``name`` of the export in ``folder`` (``write_export``): the one file, or where the export is in
+    shards, each shard's, in the order of ``shards.json``; ``[]`` where there is none."""
+    folder = Path(folder)
+    if (folder / "shards.json").exists():
+        shards = json.loads((folder / "shards.json").read_text(encoding="utf-8"))
+        return [f for sh in shards if (f := folder / sh["folder"] / name).exists()]
+    return [folder / name] if (folder / name).exists() else []
+
+
 def shards_of(pages: list[dict], wanted: list[str]) -> dict[str, list[str]]:
     """The pages of a scoring by the task that scored them (each summary's ``task``, ``PageScorer``'s rank):
     ``task-<rank>`` -> its page ids in the benchmark's order, the pages no task scored (a run lacks them) in
@@ -301,4 +311,4 @@ def run_outside(packages: dict[str, list[str]], out: str | Path, workers: int = 
 
 
 __all__ = ["EXPORTS", "OUTSIDE", "PREPARED", "environment_of", "given", "installed", "required", "run_here",
-           "run_outside", "shards_of", "write_export", "write_prepared"]
+           "run_outside", "export_files", "shards_of", "write_export", "write_prepared"]

@@ -8,8 +8,8 @@ pools them (``linecaster.evaluation.run.summarize``, ``linecaster.evaluation.agg
 <lane>`` of a measure of texts, elements or tables, ``<rate>`` of the others (a measure's main rate is named by the
 measure, the others ``<measure>_<rate>``), each the sum of the rate's numerator values over the page's rows of that
 measure (and text and lane) over the sum of its denominator values (a denominator of 1 counts the rows). The
-scoring's ``texts`` export (``OUT/prepared/texts/texts.parquet``: the truth's ``full`` and ``body`` texts and the
-output) adds a scored text the scoring did not score (``text``, by default ``furniture-neutral``,
+scoring's ``texts`` export (``OUT/prepared/texts/texts.parquet``, or each shard's where several tasks scored: the
+truth's ``full`` and ``body`` texts and the output) adds a scored text the scoring did not score (``text``, by default ``furniture-neutral``,
 ``linecaster.evaluation.render.FurnitureNeutral``) in each lane asked for: every rate of each measure of texts whose
 scorer runs in linecaster's process, by that scorer, as the scoring would name it (``cer_furniture-neutral_alnum``),
 and, for ``furniture-neutral``, the summary ``furniture_written_<lane>``: the share of the truth's furniture words
@@ -199,10 +199,12 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
             den[i] += 1 if m.denominator == 1 else sum(r.get(f) or 0 for f in m.denominator)
         cols[m.name + NUM], cols[m.name + DEN] = num.tolist(), den.tolist()
     files = [folder / f for f in ("scores.parquet", "elements.parquet", "evidence.yaml")]
-    texts = folder / "prepared" / "texts" / "texts.parquet"
-    if texts.exists():
-        files.append(texts)
-        by_page = {r["page_id"]: r for r in _read(texts)}
+    from linecaster.evaluation.outside import export_files
+
+    texts = export_files(folder / "prepared" / "texts", "texts.parquet")      # the whole export, or its shards
+    if texts:
+        files += texts
+        by_page = {r["page_id"]: r for f in texts for r in _read(f)}
         from linecaster.catalog.registry import catalog
         from linecaster.evaluation.aggregate import column, stem
         from linecaster.evaluation.render import scored_text
