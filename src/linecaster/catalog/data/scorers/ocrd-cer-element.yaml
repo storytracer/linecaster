@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: ocrd-cer-element
+slot: element
+metric:
+  name: character error rate of matched elements
+  definition: >-
+    The character error rate (cer) of each ground-truth element against its matched output:
+    (substitutions + deletions + insertions) / reference length, summed over elements before dividing.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
+implementation:
+  kind: optimization
+  class: linecaster.evaluation.scorers:ElementEdits
+  equal_to: 'ocrd-cer'
+  test: 'tests/evaluation/test_scorers.py'
+  differs: >-
+    The same counts as cer, of a matched group instead of a page: text in another place than the ground
+    truth's is compared with its own element, so a different reading order costs nothing. An output
+    element that matches nothing is all insertions.
+settings:
+  unit: grapheme
+rates:
+  element_cer:
+    numerator: [s, d, i]
+    denominator: [n]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

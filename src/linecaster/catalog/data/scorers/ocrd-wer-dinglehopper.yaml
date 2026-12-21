@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: ocrd-wer-dinglehopper
+slot: text
+metric:
+  name: word error rate
+  definition: >-
+    The Levenshtein distance between the output's and the reference's sequences of words (Unicode's word
+    boundaries, UAX #29, without the segments that hold only punctuation, symbols, marks or whitespace),
+    over the number of the reference's words.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
+  - 'dinglehopper, https://github.com/qurator-spk/dinglehopper'
+implementation:
+  kind: reference
+  package: linecaster-dinglehopper
+  scorer: dinglehopper.wer
+  reference: dinglehopper==0.11.0
+rates:
+  dinglehopper_wer:
+    numerator: [word_distance]
+    denominator: [n_words]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

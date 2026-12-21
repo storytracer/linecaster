@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: ocrd-bag-of-words
+slot: text
+metric:
+  name: bag-of-words error
+  definition: >-
+    The words of the reference and of the output as two multisets: the summed differences of the two
+    multisets over the number of words of both texts.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), section "Bag of Words", https://ocr-d.de/en/spec/ocrd_eval'
+implementation:
+  kind: definition
+  class: linecaster.evaluation.scorers:BagOfWords
+  test: 'tests/evaluation/test_scorers.py'
+  formula: >-
+    BWE = sum over the words w of |count of w in the ground truth - count of w in the output| / (words
+    of the ground truth + words of the output)
+  differs: >-
+    No code that computes it is known: none in the specification's own tools, and another evaluation
+    tool's measure of the same name uses another formula. The specification leaves the cutting of words
+    to its word definition; here words are Unicode's (UAX #29 word boundaries) that hold a letter, mark
+    or digit, of the text as the lane wrote it. A word with a U+FFFD is left out on both sides. Two
+    texts without words have no rate.
+settings:
+  words: uax29
+rates:
+  bag_of_words:
+    numerator: [words_differing]
+    denominator: [words_true, words_output]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

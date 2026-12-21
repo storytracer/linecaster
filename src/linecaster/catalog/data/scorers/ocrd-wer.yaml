@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: ocrd-wer
+slot: text
+metric:
+  name: word error rate
+  definition: >-
+    The Levenshtein distance between the output and the reference in words, over the reference's number
+    of words: (substitutions + deletions + insertions) / reference words (the rate wer, the main one);
+    beside it the specification's own form, the errors over the errors and the correct words
+    (normalized), which stays between 0 and 1. Over many pages the counts are summed before dividing.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), section "Word Error Rate (WER)", https://ocr-d.de/en/spec/ocrd_eval'
+  - 'Levenshtein, Binary codes capable of correcting deletions, insertions and reversals, Soviet Physics Doklady 10 (1966)'
+implementation:
+  kind: definition
+  class: linecaster.evaluation.scorers:Wer
+  test: 'tests/evaluation/test_scorers.py'
+  formula: >-
+    WER = (i_w + s_w + d_w) / n_w, and the specification's WER = (i_w + s_w + d_w) / (i_w + s_w + d_w +
+    c_w), with i_w, s_w, d_w the inserted, substituted and deleted and c_w the correct words of a
+    Levenshtein alignment of the reference's and the output's words, n_w the reference's words (s_w +
+    d_w + c_w)
+  differs: >-
+    No code that computes the specification's measure is known (dinglehopper's word error rate, hosted
+    beside it as ocrd-wer-dinglehopper, is a tool's, and is not what this scorer is held to). The
+    specification gives one formula, the errors over the errors and the correct words; the main rate here
+    is the conventional one, the errors over the reference's words, by the maintainer's decision, and the
+    specification's is the rate normalized. What the specification leaves open, as decided here: its
+    words are the runs between whitespace with leading and trailing punctuation removed by Unicode's word
+    boundaries; here words are Unicode's (UAX #29 word boundaries) that hold a letter, mark or digit, the
+    words of ocrd-bag-of-words, so a word joined by a hyphen or a slash is two. A word of the reference
+    with a U+FFFD (an illegible character of the ground truth) is excluded from the errors and from the
+    reference's words, whatever it is aligned with. Neither text is normalized here: the lane has done
+    that. The specification gives no worked example.
+settings:
+  words: uax29
+rates:
+  wer:
+    numerator: [s, d, i]
+    denominator: [n]
+    better: lower
+  normalized:
+    numerator: [s, d, i]
+    denominator: [s, d, i, h]
+    better: lower
+main: wer
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-21
+support: experimental

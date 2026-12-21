@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: bhl-ocr-eval-over-extraction
+slot: page
+metric:
+  name: over-extraction
+  definition: >-
+    The share of the output's words that are not in the ground truth's full text, as multisets: both
+    texts through the code's own reading normalization and cut at whitespace; a ground-truth word with a
+    U+FFFD takes one output word of the same length that agrees with it in every other character.
+  sources:
+  - 'https://github.com/finebooks/bhl-ocr-eval at 21acf325f4d5e9e937a04a87f47ce25e0bb9814e: scoring/scorer.py (score_page), scoring/normalizers.py'
+  - 'https://github.com/finebooks/bhl-ocr-eval/blob/21acf325f4d5e9e937a04a87f47ce25e0bb9814e/AXES.md'
+  - 'https://github.com/finebooks/bhl-ocr-eval/blob/21acf325f4d5e9e937a04a87f47ce25e0bb9814e/GLOSSARY.md'
+implementation:
+  kind: reference
+  package: linecaster-wordrecall
+  scorer: wordrecall.over-extraction
+  reference: https://github.com/finebooks/bhl-ocr-eval at 21acf325f4d5e9e937a04a87f47ce25e0bb9814e (tag board-2026-12-03; scorer 3.0, norm 2026-11-30a)
+settings:
+  export: texts
+  repository: https://github.com/finebooks/bhl-ocr-eval
+  commit: 21acf325f4d5e9e937a04a87f47ce25e0bb9814e
+rates:
+  over_extraction:
+    numerator: [over_extraction_extra]
+    denominator: [over_extraction_output]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental

@@ -2,9 +2,9 @@
 schema: linecaster.recipe
 id: omnidocbench-suite-cdm
 pipeline: score.v1
-scorers:
-- omnidocbench
-- omnidocbench-cdm
+measures:
+  omnidocbench: omnidocbench-suite
+  omnidocbench_formula: omnidocbench-cdm-suite
 options:
   texts:
   - full

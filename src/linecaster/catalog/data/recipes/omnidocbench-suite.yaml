@@ -2,8 +2,8 @@
 schema: linecaster.recipe
 id: omnidocbench-suite
 pipeline: score.v1
-scorers:
-- omnidocbench
+measures:
+  omnidocbench: omnidocbench-suite
 options:
   texts:
   - full

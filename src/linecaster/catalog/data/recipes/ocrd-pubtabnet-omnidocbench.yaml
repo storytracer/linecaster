@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schemas/recipe.json
+schema: linecaster.recipe
+id: ocrd-pubtabnet-omnidocbench
+pipeline: score.v1
+measures:
+  cer: ocrd-cer
+  wer: ocrd-wer
+  bag_of_words: ocrd-bag-of-words
+  teds: pubtabnet-teds
+  teds_s: pubtabnet-teds-structure
+  formula_ned: omnidocbench-edit-formula
+options:
+  texts:
+  - full
+  - body
+  lanes:
+  - diplomatic
+  - reading
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-21
+support: experimental

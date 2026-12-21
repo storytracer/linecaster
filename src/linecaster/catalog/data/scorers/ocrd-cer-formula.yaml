@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: ocrd-cer-formula
+slot: formula
+metric:
+  name: character error rate of formulas
+  definition: >-
+    The character error rate of each ground-truth formula's LaTeX against the LaTeX of the output
+    formula matched to it, both cleaned and without spaces: (substitutions + deletions + insertions) /
+    reference length.
+  sources:
+  - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
+  - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
+implementation:
+  kind: optimization
+  class: linecaster.evaluation.scorers:FormulaEdits
+  equal_to: 'ocrd-cer'
+  test: 'tests/evaluation/test_scorers.py'
+  differs: >-
+    The counts of cer, on two LaTeX strings (linecaster.normalization.formulas.clean, spaces removed); a
+    formula without an output formula is all deletions.
+settings:
+  unit: grapheme
+rates:
+  formula_cer:
+    numerator: [s, d, i]
+    denominator: [n]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-14
+support: experimental
