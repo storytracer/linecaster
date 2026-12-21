@@ -1,5 +1,26 @@
 # NOTES
 
+## micromamba from its conda package: its GitHub release files were uploaded again (2026-12-21; an x86_64 machine with 14 cores)
+
+- **What happened**: `linecaster toolchains install texlive-imagemagick-ghostscript` failed on fresh machines: the
+  file at micromamba's GitHub release `2.10.0-0` (`micromamba-linux-64`) had another SHA-256 than the entry's pin.
+  Every file of that release (all platforms, the `.tar.bz2` and `.sha256` files too) carried a new upload time,
+  some weeks after the release was published; size and release name were unchanged.
+- **What the new files are**: conda-forge's package `micromamba-2.10.0-0.tar.bz2` (linux-64 and linux-aarch64, the
+  SHA-256 its index states, uploaded the day the release was published) holds a `bin/micromamba` whose SHA-256 is
+  exactly the old pin on both platforms. The new GitHub files are that program with conda's binary prefix
+  replacement applied (the build's placeholder prefix replaced by `/opt/micromamba-unrelocated-prefix` in each
+  string that holds it, padded with NULs): doing that replacement on the package's program reproduces the new
+  GitHub files byte for byte on both platforms. The old pinned files were the unrelocated program. So the
+  re-upload changed only the prefix strings, and nothing else of the program.
+- **Decision**: pin the conda package (the channel's index is the publisher's own statement of the hash, and a
+  package file is not replaced once uploaded; a new build gets a new build number) and take only `bin/micromamba`
+  from it. The program run is the one run before, so no score changes; the toolchain's hash and that of the scorer
+  requiring it change because the entry changed.
+- **Checked**: the real installation (`LINECASTER_TEST_TOOLCHAIN_INSTALL=1`) from an empty cache on x86_64, the
+  tests of the toolchain. Not tried on an aarch64 machine (the aarch64 program was checked byte for byte the same
+  way, not installed).
+
 ## Scoring names its measures: exact scorer ids, measures, the new formats (2026-12-21; an x86_64 machine with 14 cores)
 
 - **Decided by the maintainer:** ids say who defines a measure first and name the computing code only where it is

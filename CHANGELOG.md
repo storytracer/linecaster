@@ -4,6 +4,27 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## 0.20.1 (2026-12-21)
+
+The formula toolchain installs again: micromamba is pinned as its conda-forge package. No number changes.
+
+### Upgrade notes
+
+- **`texlive-imagemagick-ghostscript` and `omnidocbench-cdm-suite` have another hash**, and so does every benchmark
+  or recipe that names `omnidocbench-cdm-suite`. Their records from 0.20.0 and from 0.20.1 name different hashes for
+  the same program: the micromamba that runs is byte for byte the one 0.20.0 pinned, and scores are the same.
+  An installed toolchain of 0.20.0 is installed again under the new hash (`linecaster toolchains install
+  texlive-imagemagick-ghostscript`).
+
+### Fixed
+
+- **`linecaster toolchains install texlive-imagemagick-ghostscript` refused its micromamba on every machine**
+  ("its sha256 is …, the pin is …"). The files of micromamba's GitHub release 2.10.0-0 were uploaded again under
+  the same release, with another install prefix written into the program, so the pinned file no longer downloads.
+  The entry now pins conda-forge's package `micromamba-2.10.0-0.tar.bz2` for each platform (the SHA-256 the
+  channel's index states) and takes only `bin/micromamba` from it, the program the old pins named. A GitHub
+  release file is no longer pinned (the toolchain's card).
+
 ## 0.20.0 (2026-12-21)
 
 Swappable scoring decisions: what linecaster decides in a scoring (the texts compared, the matching of elements,
