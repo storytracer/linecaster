@@ -53,8 +53,6 @@ def test_a_vendor_service_from_its_preset(monkeypatch):
     monkeypatch.setenv("PATH", f"{Path(sys.prefix) / 'bin'}:/usr/bin")
     env = s.environment()
     assert "VIRTUAL_ENV" not in env and env["PATH"] == "/usr/bin" and env["VLLM_GPU"] == "0"
-    oxr = VendorServer("oxr-1.0")
-    assert oxr.serve["weights_dir"] == "/models/oxr-model" and oxr.weights["revision"].startswith("c708407f")
 
 
 def test_vllm_for_an_engine_package_from_its_preset():
@@ -70,6 +68,58 @@ def test_vllm_for_an_engine_package_from_its_preset():
         VendorServer("lightonocr-2-1b")
     with pytest.raises(PipelineConfigError, match="names no service"):
         VendorServer("indra-ocr")
+
+
+def test_vllm_with_a_model_s_own_plugin_is_built_by_uv(monkeypatch):
+    """A preset that installs into its server (``serve.server_packages``: OXR's vLLM plugin, from the model
+    repository at the pinned revision) gets vLLM in an environment of its own, whatever vLLM is on PATH; ``{model}``
+    in a flag is the fetched pin's folder."""
+    from linecaster.components.servers import provision
+
+    s = VendorServer("oxr-1.0", port=8011, server_env="auto")
+    revision = s.weights["revision"]
+    assert s.server == "vllm" and revision.startswith("c708407f")
+    assert s.packages() == [["transformers==5.13.1"], [
+        "--no-deps", f"git+https://huggingface.co/SoMarkAI/OXR-1.0@{revision}#subdirectory=plugins/vllm"]]
+    cmd = s.command("/models/oxr")
+    assert cmd[cmd.index("--chat-template") + 1] == "/models/oxr/chat_template.jinja"
+    assert cmd[cmd.index("--attention-config") + 1] == '{"backend":"TRITON_ATTN"}'       # braces of JSON are kept
+    assert cmd[-2:] == ["--served-model-name", "SoMarkAI/OXR-1.0"]
+    assert s.command()[s.command().index("--chat-template") + 1] == f"<SoMarkAI/OXR-1.0@{revision}>/chat_template.jinja"
+    assert s.environment()["VLLM_PLUGINS"] == "oxr"
+    assert VendorServer("surya-ocr-2.5").packages() == [] and VendorServer("falcon-ocr").packages() == []
+    with pytest.raises(ServerError, match="installs packages into its server"):
+        VendorServer("oxr-1.0").prepare()                                 # server_env path: the vLLM on PATH stays as it is
+    # auto: uv's, with the packages, even where the vLLM on PATH is the preset's release
+    built = []
+    monkeypatch.setattr(provision, "found_release", lambda server, path: "0.25.1")
+    monkeypatch.setattr(provision, "server_env", lambda server, version, packages=(): (
+        built.append((server, version, packages)), Path("/envs/vllm-oxr"))[1])
+    monkeypatch.setattr("linecaster.catalog.fetch.hf_snapshot", lambda weights: "/models/oxr")
+    assert s.prepare() == "/models/oxr"
+    assert built == [("vllm", "0.25.1", s.packages())] and s.server_env == "uv" and s.vllm == "/envs/vllm-oxr/bin/vllm"
+    plain = VendorServer("surya-ocr-2.5", server_env="auto")              # nothing to install: the one on PATH
+    monkeypatch.setattr(provision, "found_release", lambda server, path: provision.release_of(
+        plain.serve.get("version") or "0.30.0"))
+    plain.prepare()
+    assert plain.server_env == "path" and len(built) == 1
+
+
+def test_a_run_s_share_of_the_gpu_replaces_the_preset_s():
+    """``gpu_memory_utilization`` (``--gpu-memory-utilization``) is vLLM's share of the GPU's memory in the
+    preset's place: the deployment's choice (tasks that share a GPU), not the recipe's."""
+    preset = VendorServer("oxr-1.0").command("/m")
+    assert preset[preset.index("--gpu-memory-utilization") + 1] == "0.70"
+    cmd = VendorServer("oxr-1.0", gpu_memory_utilization=0.3).command("/m")
+    assert cmd[cmd.index("--gpu-memory-utilization") + 1] == "0.3" and cmd.count("--gpu-memory-utilization") == 1
+    assert [a for a in cmd if a != "0.3"] == [a for a in preset if a != "0.70"]            # nothing else changes
+    s = VendorServer("glm-ocr-doclayoutv3", gpu_memory_utilization=0.4)                    # a preset without the flag
+    assert s.flags("/m")[-2:] == ["--gpu-memory-utilization", "0.4"]
+    s.serve = {**s.serve, "flags": ["--gpu-memory-utilization=0.9", "--dtype", "bfloat16"]}
+    assert s.flags("/m") == ["--gpu-memory-utilization=0.4", "--dtype", "bfloat16"]
+    for share in (0, 1.5, -0.1):
+        with pytest.raises(PipelineConfigError, match="gpu_memory_utilization"):
+            VendorServer("oxr-1.0", gpu_memory_utilization=share)
 
 
 def _service(health: str, command: list[str]) -> VendorServer:
@@ -149,14 +199,22 @@ def test_the_page_pipeline_starts_the_preset_s_service():
     rec = components[1]
     assert rec.backend.preset == "falcon-ocr" and rec.backend.engine == "linecaster_services:FalconRecognitionEngine"
     assert components[-2].script.endswith("environments/linecaster-services.py")
-    components = _components(["--recognition", "oxr-1.0", "--recognition-endpoint", "http://127.0.0.1:8123"])
+    components = _components(["--recognition", "oxr-1.0", "--recognition-endpoint", "http://127.0.0.1:8123/v1"])
     assert "VendorServer" not in [type(b).__name__ for b in components]
-    assert components[-1].models[0]["kwargs"]["endpoint"] == "http://127.0.0.1:8123"
+    assert components[-1].models[0]["kwargs"]["endpoint"] == "http://127.0.0.1:8123/v1"
+    assert components[-1].script.endswith("environments/linecaster-oxr.py")
     assert "VendorServer" not in [type(b).__name__ for b in _components(["--recognition", "indra-ocr"])]
     # vLLM for an engine package: the engine server's model is of the service's preset, so a task can tell it the port
     components = _components(["--recognition", "surya-ocr-2.5"])
     assert components[-1].server == "vllm" and components[-1].port is None
     assert components[-2].models[0]["preset"] == components[-1].ref
+    assert components[-1].gpu_memory_utilization is None
+    # the makers' pipeline of OXR in its engine package's server, attached to vLLM with the run's share of the GPU
+    components = _components(["--recognition", "oxr-1.0", "--gpu-memory-utilization", "0.3"])
+    assert [type(b).__name__ for b in components][-2:] == ["EngineServer", "VendorServer"]
+    assert components[-1].server == "vllm" and components[-1].port is None
+    assert components[-1].gpu_memory_utilization == 0.3 and components[-2].models[0]["preset"] == components[-1].ref
+    assert components[1].backend.engine == "linecaster_oxr:OxrRecognitionEngine"
 
 
 def test_a_page_engine_reads_the_page_itself():
@@ -190,5 +248,5 @@ def test_a_vendor_server_starts_vllm_without_flashinfer_s_sampler(monkeypatch):
     assert s.launch_command()[:2] == ["env", "VLLM_USE_FLASHINFER_SAMPLER=0"]
     monkeypatch.setenv("VLLM_USE_FLASHINFER_SAMPLER", "1")
     assert VendorServer("surya-ocr-2.5").environment()["VLLM_USE_FLASHINFER_SAMPLER"] == "1"
-    assert "VLLM_USE_FLASHINFER_SAMPLER" not in VendorServer("oxr-1.0").environment() or \
-        VendorServer("oxr-1.0").environment()["VLLM_USE_FLASHINFER_SAMPLER"] == "1"
+    assert "VLLM_USE_FLASHINFER_SAMPLER" not in VendorServer("falcon-ocr").environment() or \
+        VendorServer("falcon-ocr").environment()["VLLM_USE_FLASHINFER_SAMPLER"] == "1"

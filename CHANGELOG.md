@@ -4,6 +4,60 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+OXR-1.0 without its makers' image: `oxr-1.0` runs the makers' page pipeline in an engine package of its own
+(`linecaster-oxr`), attached to a vLLM server that linecaster starts on a free port, so it runs on any machine and
+image with uv and names no port. A run of `oxr-1.0` is another run than before (*Changed outputs*). Tried on an x86_64 machine with one 20 GB GPU, one
+task at a time, against the makers' image on the same GPU (NOTES.md); not tried on an aarch64 machine, on Ray, on
+Hugging Face Jobs, or with two tasks on one GPU.
+
+### Upgrade notes
+
+- **`oxr-1.0` no longer needs the makers' image, and no longer starts its entrypoint.** Each task builds vLLM
+  0.25.1 with the model's plugin in an environment of its own (uv, once per machine) wherever it runs. The machine
+  must reach github.com when the engine first loads (the makers' layout code, fetched once per machine) and
+  huggingface.co for the plugin (when the server environment is built).
+- **`--recognition oxr-1.0 --recognition-endpoint URL` now names a vLLM server** that serves the pin with the
+  model's plugin under the name `SoMarkAI/OXR-1.0` (`http://HOST:PORT/v1`), not the makers' API on port 8000. For
+  the makers' service that runs already, a preset of one's own keeps the engine `oxr.recognition.v1`
+  (`linecaster-services`), which no preset of the catalog names any more.
+- **`--gpu-memory-utilization` now also applies to a page engine's vLLM** (`surya-ocr-2.5`, `glm-ocr-doclayoutv3`,
+  `paddleocr-vl-1.8-doclayoutv4`, `oxr-1.0`), in the place of the share the preset names. It was ignored there; a
+  command line that passes it with one of these presets now starts vLLM with that share.
+- **vLLM's share of the GPU's memory does not bound its process**: it starts at its share and about 2 GB more and
+  grows into what is free (13 to 14 GB at shares 0.35 to 0.5 on a 20 GB GPU). Where tasks share a GPU, bound it in
+  the run's environment, which the server inherits: `PYTORCH_CUDA_ALLOC_CONF=per_process_memory_fraction:0.48` held
+  vLLM at 9.6 GB at a share of 0.30 (NOTES.md). linecaster sets no such bound itself.
+- The OXR License (Apache-2.0 with additional terms that take precedence) covers the makers' pipeline code and the
+  model's plugin as well as the weights; the engine installs and fetches them and holds none of them.
+
+### Added
+
+- **The engine package `linecaster-oxr` and its engine `oxr.recognition.v2`**: OXR's page pipeline as its makers'
+  code runs it (`somark-oxr`, installed from the makers' repository at the commit the preset names). Their D-FINE
+  layout service runs inside the engine's process, called by their own client over an in-process transport, and
+  the OXR model behind the vLLM server the task starts; no port is fixed. The layout service's code, which the
+  repository holds outside its installable package, is fetched from the same commit when the engine loads and used
+  only if its git tree id is the pinned one. Its environment (`environments/linecaster-oxr.py`) pins torch 2.11.0
+  and the makers' OpenCV (through the stub `stubs/opencv-python`, the headless build).
+- **A page engine's vLLM can carry a model's own plugin**: `VendorServer` installs a preset's
+  `serve.server_packages` into its vLLM, which uv then builds in an environment of its own (never the vLLM on
+  `PATH`; `--server-env path` with such a preset is a `ServerError`), `{repo}` and `{revision}` being the model's,
+  and `{model}` in a flag is the fetched pin's folder (`--chat-template {model}/chat_template.jinja`).
+- `VendorServer(gpu_memory_utilization=...)`, which `linecaster transcribe --gpu-memory-utilization` sets: the
+  share of the GPU's memory a page engine's vLLM takes, over the preset's.
+
+### Changed outputs
+
+- `oxr-1.0` is the engine `oxr.recognition.v2` (was `oxr.recognition.v1`, the client of the makers' API in their
+  Docker image): the same weights, layout model, pipeline code, prompts, sampling and vLLM release (0.25.1 with the
+  model's plugin and the makers' flags), served by linecaster. What differs from the image is in the preset's card
+  (no picture files are written, numpy 2 and a newer pydantic, `VLLM_USE_FLASHINFER_SAMPLER=0`). The page record
+  keeps its fields (`oxr__blocks_json`, `oxr__warnings`, `oxr__processing_ms`, the picture regions); its annotator
+  names the new engine, the pipeline's commit and the layout model in the place of the API's route. NOTES.md has
+  the comparison with the image.
+
 ## 0.19.1 (2026-12-21)
 
 A task that is killed no longer leaves its vLLM server running; nothing else changes.

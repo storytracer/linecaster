@@ -140,6 +140,9 @@ TORCH = {
     "environments/linecaster-falcon.py": ("2.11.0", "its own: falcon-perception compiles its model on the torch it is "
                                                     "developed on (its lock), and not on 2.13"),
     "tests/test_falcon_engine_catalog.py": ("2.11.0", "the builds of environments/linecaster-falcon.py"),
+    "environments/linecaster-oxr.py": ("2.11.0", "its own: OXR's layout model (D-FINE) runs on torch; the release its "
+                                                 "makers run it on in their image"),
+    "tests/test_oxr_engine_catalog.py": ("2.11.0", "the builds of environments/linecaster-oxr.py"),
 }
 
 

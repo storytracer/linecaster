@@ -104,8 +104,8 @@ number of tasks or the backend.
 - **VLMs** run behind OpenAI-compatible servers (vLLM, hosted endpoints): `PageRecognizer` and
   `RegionRecognizer` on the `Chat` backend, on `/v1/chat/completions`, served only. `PageRecognizer` also runs a
   **page engine** (an engine whose unit is the page) on the `Served` backend, hosted by its package's server: a
-  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR), or a client of a vendor's page
-  pipeline behind its own HTTP API (Falcon-OCR, OXR). A VLM is a catalog preset
+  vendor's package (Indra OCR), a vendor's package attached to a vLLM server (Surya OCR, OXR), or a client of a vendor's page
+  pipeline behind its own HTTP API (Falcon-OCR). A VLM is a catalog preset
   (engine `chat.v1`; its data: revision, prompt, sampling, serve block) plus an adapter in
   `linecaster.engines.chat.ADAPTERS` (its code: the request, the parsing; `chat_model(<preset>)`).
 - **Servers inside a task**: every task starts its own. The server components `EngineServer` (`linecaster serve`,
@@ -121,9 +121,12 @@ number of tasks or the backend.
   under `linecaster.guard`, which ends it and everything it started when the task's process ends, however it ends.
   `VendorServer` starts the **service** a page preset's `serve` block names: `vllm serve` on the pinned checkpoint
   (fetched and checked) for an engine package that attaches to vLLM, or a vendor image's entrypoint (with the
-  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs without the
-  pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
-  and the task's `linecaster serve` starts the engine with that address (its `endpoint` option); where no engine
+  weights downloaded to the folder it reads first), ready once its health URLs answer; it runs under the guard
+  too, without the pipeline's environment, in the image's own. Its vLLM listens on a free port the task reserves like any vLLM's,
+  and the task's `linecaster serve` starts the engine with that address (its `endpoint` option). A preset that
+  installs into its vLLM (`serve.server_packages`: a model's own vLLM plugin) gets it in an environment of its own
+  that uv builds, never the vLLM on `PATH`; `{model}` in a flag is the fetched pin's folder; and a run's
+  `--gpu-memory-utilization` replaces the share of the GPU's memory the preset names (tasks that share a GPU). Where no engine
   server of the task hosts the preset (the engine in the pipeline's process, or behind a server that runs already)
   it listens on port 8000, where the engines look, and a second such task on the machine is refused. A vendor's
   entrypoint listens on the image's fixed ports: one service per machine.
@@ -133,7 +136,7 @@ number of tasks or the backend.
 An engine is a class with a versioned id ([catalog](catalog.md#engines)). Engine packages live in
 `engines/<engine>/`, each its own package: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`, the
 page engines' `linecaster-indra`, `linecaster-indra2` (indra-ocr 1.3 and its model variants),
-`linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-falcon` and `linecaster-services` (the clients of Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
+`linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-falcon`, `linecaster-oxr` and `linecaster-services` (the clients of Falcon-OCR's and OXR's services), and the importer `linecaster-mediawiki` (MediaWiki wikitext through wikitextprocessor). An
 engine class (`<Provider><Step>Engine`) has `engine_id` (the entry point's name in `linecaster.engines`), `step`,
 `capabilities` (unit, produces), an `Options` model (its keyword arguments; a preset's `weights` besides), `load()`
 and `__call__(image, transcription, **params) -> Transcription` (the page image as an RGB array, or the image file's
@@ -223,7 +226,7 @@ There are no environment folders. An **environment** is a uv script with a lock 
 | Environment | Holds |
 |---|---|
 | `linecaster-pipeline.py` | what a pipeline runs in: the core with Ray, nvImageCodec and RapidFuzz, and the MediaWiki importer; no model engine |
-| `linecaster-<package>.py` | an engine package and the core: `kraken`, `paddlex`, `tesseract`, `indra`, `surya`, `services`, `falcon` |
+| `linecaster-<package>.py` | an engine package and the core: `kraken`, `paddlex`, `tesseract`, `indra`, `surya`, `services`, `falcon`, `oxr` |
 | `linecaster-<package>.py` | a scorer package and the core: `dinglehopper`, `omnidocbench`, `wordrecall` |
 
 A script holds no code: it is the `linecaster` command with the environment's packages. A verb goes on in the
@@ -274,6 +277,7 @@ in `tests/test_scripts.py` (`TORCH`), so it changes only on purpose:
 | `environments/linecaster-glmocr.py`, `tests/test_glmocr_engine_catalog.py` | 2.14.0 | its own, with torchvision 0.29.0: the GLM-OCR SDK's layout model runs on torch; the build its pipeline was checked on |
 | `tools/cuda_probe.py` | 2.14.0 | its own pin: it probes the CUDA build of `linecaster-kraken`'s torch on a Jobs host |
 | `environments/linecaster-falcon.py`, `tests/test_falcon_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: `falcon-perception` compiles its model with `torch.compile` on the release it is developed on (its lock), and not on 2.13 |
+| `environments/linecaster-oxr.py`, `tests/test_oxr_engine_catalog.py` | 2.11.0 | its own, with torchvision 0.26.0: OXR's layout model (D-FINE) runs on torch; the release its makers run it on in their image |
 | `environments/linecaster-pipeline.py`, `linecaster-tesseract.py`, `linecaster-indra.py`, `linecaster-indra2.py`, `linecaster-liteparse.py`, `linecaster-services.py`, `linecaster-dinglehopper.py`, `linecaster-omnidocbench.py`, `linecaster-wordrecall.py`, `tests/test_line_recognizers.py`, linecaster's own (`uv.lock`) | none | nothing there needs it |
 
 ## Executors and Jobs

@@ -1,6 +1,6 @@
 """``VendorServer``: starts the service a page engine's preset names (its ``serve`` block) inside the task: vLLM for
-an engine package that attaches to it (surya-ocr), or a vendor's own image entrypoint (Falcon-OCR's, OXR's). Like
-the other server components it goes **last** in the pipeline, after the writer."""
+an engine package that attaches to it (surya-ocr, the GLM-OCR SDK, OXR's pipeline), or a vendor's own image
+entrypoint (Falcon-OCR's). Like the other server components it goes **last** in the pipeline, after the writer."""
 from __future__ import annotations
 
 import os
@@ -24,6 +24,11 @@ HEALTH_POLL = 2.0
 #: the port the engines that attach to vLLM look at when nothing tells them another (the default of their
 #: ``endpoint`` option): where vLLM listens for a task none of whose engine servers hosts the preset
 DEFAULT_PORT = 8000
+#: in a preset's vLLM flags: the folder of the fetched model pin (a file of the model repository the server is given
+#: by path, e.g. ``{model}/chat_template.jinja``)
+MODEL_FOLDER = "{model}"
+#: vLLM's flag for its share of the GPU's memory, which a run may set over the preset's
+MEMORY_FLAG = "--gpu-memory-utilization"
 
 
 class VendorServer(Contracted, PipelineStep):
@@ -33,8 +38,12 @@ class VendorServer(Contracted, PipelineStep):
 
     * ``server: vllm`` (an engine package that attaches to vLLM, e.g. surya-ocr): the model pin is fetched (every
       pinned file checked) and served from that folder, ``vllm serve <folder> --host HOST --port PORT <flags>
-      --served-model-name <the model's Hugging Face id>``, ready once ``/health`` and ``/v1/models`` answer 200;
-    * ``server: vendor`` (a vendor's page pipeline in its own image, e.g. Falcon-OCR, OXR): with ``weights_dir`` the
+      --served-model-name <the model's Hugging Face id>``, ready once ``/health`` and ``/v1/models`` answer 200.
+      ``{model}`` in a flag is that folder (``--chat-template {model}/chat_template.jinja``). A preset whose
+      ``server_packages`` install into the server (a model's vLLM plugin) gets vLLM in an environment of its own,
+      built by uv with those packages (``{repo}`` and ``{revision}`` in them are the model's), never the one on
+      ``PATH``;
+    * ``server: vendor`` (a vendor's page pipeline in its own image, e.g. Falcon-OCR): with ``weights_dir`` the
       model pin is downloaded there first (every pinned file checked); then ``command``, the image's entrypoint,
       starts the service, ready once every ``health`` URL has answered 200, in order.
 
@@ -65,7 +74,12 @@ class VendorServer(Contracted, PipelineStep):
         server_env: for ``server: vllm``, where vLLM comes from: ``"path"`` (``vllm`` above) or ``"uv"`` (the
             preset's vLLM release, linecaster's ``VLLM_VERSION`` unless it names another, in an environment uv builds
             once per machine: ``linecaster.components.servers.provision``), its ``bin`` first on the service's ``PATH``,
-            or ``"auto"``: the ``vllm`` on ``PATH`` when it is that release, else uv's.
+            or ``"auto"``: the ``vllm`` on ``PATH`` when it is that release and the preset installs nothing into
+            its server, else uv's. With ``"path"`` a preset that installs into its server does not start
+            (``ServerError``): the vLLM on ``PATH`` is not changed.
+        gpu_memory_utilization: for ``server: vllm``, the share of the GPU's memory vLLM may take, over the
+            preset's ``--gpu-memory-utilization``; default ``None``: the preset's flags alone. The deployment's
+            choice: several tasks on one GPU each need a share that fits beside the others.
     """
 
     type = "🔠 - LINECASTER"
@@ -74,10 +88,13 @@ class VendorServer(Contracted, PipelineStep):
     docs_args = {"preset": "falcon-ocr"}
 
     def __init__(self, preset: str, port: int | None = None, host: str = "127.0.0.1", vllm: str = "vllm",
-                 boot_timeout: int = 1800, server_env: str = "path"):
+                 boot_timeout: int = 1800, server_env: str = "path", gpu_memory_utilization: float | None = None):
         super().__init__()
         if server_env not in ("path", "uv", "auto"):
             raise PipelineConfigError(f"VendorServer: server_env {server_env!r} (path, uv or auto)")
+        if gpu_memory_utilization is not None and not 0 < gpu_memory_utilization <= 1:
+            raise PipelineConfigError(f"VendorServer: gpu_memory_utilization {gpu_memory_utilization!r} (a share of "
+                                      "the GPU's memory, above 0 and at most 1)")
         from linecaster.catalog.registry import catalog
 
         r = catalog().resolve(preset)
@@ -100,6 +117,7 @@ class VendorServer(Contracted, PipelineStep):
         self.weights = ({"model": model.id, "source": model.source.model_dump(), "revision": pin["revision"],
                          "files": pin["files"]} if pin else None)
         self.port, self.host, self.vllm, self.boot_timeout = port, host, vllm, boot_timeout
+        self.gpu_memory_utilization = gpu_memory_utilization
         self.server_env, self._env_dir = server_env, None
         self._asked = port
         self._proc = self._lock = None
@@ -145,7 +163,31 @@ class VendorServer(Contracted, PipelineStep):
         repo = self.weights["source"]["ref"]
         folder = model_dir or f"<{repo}@{self.weights['revision']}>"
         return [self.vllm, "serve", folder, "--host", self.host, "--port", str(self.port or "PORT"),
-                *self.serve.get("flags", []), "--served-model-name", repo]
+                *self.flags(folder), "--served-model-name", repo]
+
+    def flags(self, model_dir: str) -> list[str]:
+        """The preset's vLLM flags as the server gets them: ``{model}`` in a flag is ``model_dir`` (the fetched
+        pin's folder), and ``gpu_memory_utilization``, where the run gives one, is the value of
+        ``--gpu-memory-utilization`` in the preset's place (added where the preset has none)."""
+        flags = [f.replace(MODEL_FOLDER, model_dir) for f in self.serve.get("flags", [])]
+        if self.gpu_memory_utilization is None:
+            return flags
+        share = str(self.gpu_memory_utilization)
+        flags = [f"{MEMORY_FLAG}={share}" if f.startswith(f"{MEMORY_FLAG}=") else f for f in flags]
+        if MEMORY_FLAG in flags[:-1]:
+            flags[flags.index(MEMORY_FLAG) + 1] = share
+        elif not any(f.startswith(f"{MEMORY_FLAG}=") for f in flags):
+            flags += [MEMORY_FLAG, share]
+        return flags
+
+    def packages(self) -> list[list[str]]:
+        """What the preset installs into its vLLM before it starts (``serve.server_packages``), one ``uv pip
+        install`` argument list each, ``{repo}`` and ``{revision}`` being the model's; none for most presets."""
+        if self.server != "vllm" or self.weights is None:
+            return []
+        repo, revision = self.weights["source"]["ref"], self.weights["revision"]
+        return [[a.format(repo=repo, revision=revision) for a in args]
+                for args in self.serve.get("server_packages") or []]
 
     def health(self) -> list[str]:
         """The URLs that must each answer 200, in order, before the service is ready."""
@@ -206,17 +248,23 @@ class VendorServer(Contracted, PipelineStep):
             from linecaster.catalog.schema import Serve
 
             version = Serve.model_validate(self.serve).version
-            if self.server_env == "auto":                   # vLLM here if it is the preset's release
+            packages = self.packages()
+            if self.server_env == "auto":                   # vLLM here if it is the preset's release, as it is
                 from linecaster.components.servers.provision import found_release, release_of
 
                 here = found_release("vllm", self.environment()["PATH"])
-                self.server_env = "path" if here == release_of(version) else "uv"
+                self.server_env = "path" if here == release_of(version) and not packages else "uv"
                 logger.info("vllm {want}: {how}", want=version, how=f"the one here ({here})"
-                            if self.server_env == "path" else f"built by uv (here: {here or 'none'})")
+                            if self.server_env == "path" else "built by uv"
+                            + (": the preset installs into the server" if packages else "")
+                            + f" (here: {here or 'none'})")
+            if self.server_env == "path" and packages:
+                raise ServerError(f"service of {self.ref}: the preset installs packages into its server "
+                                  "(serve.server_packages), which uv then builds: --server-env uv or auto")
             if self.server_env == "uv":
                 from linecaster.components.servers.provision import server_env
 
-                folder = server_env("vllm", version)
+                folder = server_env("vllm", version, packages)
                 self._env_dir, self.vllm = str(folder), str(folder / "bin" / "vllm")
             return str(hf_snapshot(self.weights))
         folder = self.serve.get("weights_dir")
@@ -237,6 +285,8 @@ class VendorServer(Contracted, PipelineStep):
             return
         try:
             model_dir = self.prepare()
+        except ServerError:                                 # its own word: a server that cannot be built or started
+            raise
         except Exception as e:
             raise ServerError(f"service of {self.ref}: its weights could not be fetched: {type(e).__name__}: {e}") from e
         if self.server == "vllm" and self._lock is None:    # no task reserved it: the port the engines look at

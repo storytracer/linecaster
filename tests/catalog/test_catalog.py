@@ -327,7 +327,7 @@ def test_whole_page_vlms_are_recognition_presets():
     pages = [pid for pid, (_, p) in c.presets.items() if p.page_preset]
     engines = {"surya-ocr-2.5": "surya.recognition.v1", "indra-ocr": "indra.recognition.v1",
                "falcon-ocr": "falcon.recognition.v1", "falcon-ocr-1.5": "falcon-perception.recognition.v1",
-               "oxr-1.0": "oxr.recognition.v1",
+               "oxr-1.0": "oxr.recognition.v2",
                "paddleocr-vl-1.8-doclayoutv4": "paddlex.recognition.paddleocr-vl.v1",
                "tesseract-fast-eng-page": "tesseract.recognition.page.v1",
                "tesseract-eng-page": "tesseract.recognition.page.v1",

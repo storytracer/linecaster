@@ -107,6 +107,35 @@ def test_each_task_s_service_gets_a_port_of_its_own_and_its_engine_server_is_tol
         t[2]._release()
 
 
+def test_two_tasks_of_a_vendor_s_pipeline_share_no_port():
+    """OXR's pipeline has three services in its makers' image, on fixed ports. Here a task has two servers and names
+    no port: its vLLM on a free one, its engine server (which holds the layout model in its own process) on another,
+    and the engine is told its own task's vLLM. Two tasks on a machine have four ports between them."""
+    from linecaster.components.servers.service import DEFAULT_PORT, VendorServer
+    from linecaster.serving import model_args
+
+    def task():
+        return [PageRecognizer(Served(None, model="recognition")),
+                EngineServer([{"name": "recognition", "preset": "oxr-1.0"}]),
+                VendorServer("oxr-1.0", server_env="auto", gpu_memory_utilization=0.3)]
+
+    a, b = point_to_servers(task()), point_to_servers(task())
+    ports = [_port(t[2].endpoint) for t in (a, b)] + [t[1].port for t in (a, b)]
+    assert len(set(ports)) == 4 and not {DEFAULT_PORT, 8080, 8081} & set(ports)
+    for t in (a, b):
+        engine, service = t[1], t[2]
+        assert engine.hosted()[0]["overrides"]["endpoint"] == service.endpoint == f"http://127.0.0.1:{service.port}/v1"
+        assert f'"endpoint": "{service.endpoint}"' in model_args(engine.hosted())[3]
+        command = service.command("/m")
+        assert command[5:7] == ["--port", str(service.port)]
+        assert command[command.index("--gpu-memory-utilization") + 1] == "0.3"
+        assert service.health() == [f"http://127.0.0.1:{service.port}/health", f"http://127.0.0.1:{service.port}/v1/models"]
+        assert t[0].backend.endpoint == f"http://127.0.0.1:{engine.port}/v1"   # the pipeline reaches its own engine server
+    for t in (a, b):
+        t[1]._sock.close()
+        t[2]._release()
+
+
 def test_a_service_nothing_can_be_told_about_keeps_the_engines_port():
     """Without an engine server of the task that hosts the preset (the engine in the pipeline's process, or behind a
     server that runs already), or when the model's overrides name an endpoint, vLLM listens where the engines look;

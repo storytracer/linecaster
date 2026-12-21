@@ -7,7 +7,7 @@ r"""Page images to text, by the models you pick from the catalog's presets (`lin
 * **a line recognizer** reads line by line: pick --layout (a layout model, or `single-region` for the page as one
   region) and --lines with it, optionally --tables and --formulas.
 * **a page engine** reads the whole page too: a vendor's package (Indra OCR), one attached to a vLLM server (Surya
-  OCR), or a client of a vendor's page pipeline behind its own HTTP API (Falcon-OCR, OXR). Each task starts the
+  OCR, OXR), or a client of a vendor's page pipeline behind its own HTTP API (Falcon-OCR). Each task starts the
   service the preset names (``VendorServer``: ``vllm serve`` on the pinned checkpoint, or the vendor image's
   entrypoint) unless --recognition-endpoint names a running one.
 
@@ -38,7 +38,8 @@ any engine packages combine; --endpoint names a server that runs already.
     ... --set recognition.max_tokens=6000 --set recognition.temperature=0   # the sampling over the preset's
     ... --no-repetition-detection               # loops run to max_tokens again (below)
     linecaster transcribe IMAGES OUT --recognition indra-ocr                              # a page engine
-    ... --recognition oxr-1.0 --recognition-endpoint http://127.0.0.1:8000                # its service runs already
+    ... --recognition oxr-1.0 --gpu-memory-utilization 0.3          # its vLLM's share: tasks that share a GPU
+    ... --recognition falcon-ocr --recognition-endpoint http://127.0.0.1:8000             # its service runs already
     ... --files OUT/files --formats md,html,json --naming flat --suffix .paddle --furniture   # <page>.paddle.md, ...
     linecaster transcribe IMAGES OUT --recipe kraken-ppocrv6-medium-doclayoutv3   # a recipe fills the slots
     linecaster transcribe OUT2 --pages OUT/pages --repair-only --recognition lightonocr-3-0.8b
@@ -57,8 +58,9 @@ any engine packages combine; --endpoint names a server that runs already.
 runs there too, in its own uv environment, and the service in the image's own environments (``VendorServer`` leaves
 the pipeline's out of its environment). Its entrypoint listens on the image's ports, so one task per machine starts
 it; more tasks share one service with --recognition-endpoint. The vLLM an engine package attaches to (Surya,
-GLM-OCR, PaddleOCR-VL) listens on a free port of its task, like every other server. On HF Jobs the Job's image is the preset's
-``serve.image`` unless --image is given; it needs uv (the vLLM and OXR images have it, the Falcon-OCR image does
+GLM-OCR, PaddleOCR-VL, OXR) listens on a free port of its task, like every other server, and takes the share of the
+GPU's memory its preset names unless --gpu-memory-utilization gives another (tasks that share a GPU). On HF Jobs the Job's image is the preset's
+``serve.image`` unless --image is given; it needs uv (the vLLM images have it, the Falcon-OCR image does
 not).
 
 **Vision-language models.** The server is vLLM at the preset's release (linecaster's ``VLLM_VERSION`` unless the preset names another): the one on ``PATH`` or in the image when it is that
@@ -382,7 +384,8 @@ def by_a_page_engine(a, script: str):
     steps = [run.reader(a), PageRecognizer(b["recognition"])]
     if p.serve is not None and not a.recognition_endpoint:
         # last: the service starts before the engine loads (components warm up as the stream reaches them, the last first)
-        servers.append(VendorServer(a.recognition, boot_timeout=a.boot_timeout, server_env=run.server_env(a)))
+        servers.append(VendorServer(a.recognition, boot_timeout=a.boot_timeout, server_env=run.server_env(a),
+                                    gpu_memory_utilization=a.gpu_memory_utilization))
     return (steps + after_recognition(a, sets(a)) + servers,
             {"image": p.serve.image if p.serve is not None else None, "engines": True})
 

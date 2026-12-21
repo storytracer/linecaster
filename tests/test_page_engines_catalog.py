@@ -77,10 +77,12 @@ def test_capabilities_read_whole_pages(engine):
 
 
 def test_the_catalog_verifies_with_the_engines_installed():
-    assert ENGINE_PRESETS == ["falcon-ocr", "indra-ocr", "oxr-1.0", "surya-ocr-2.5"]
-    # the presets of linecaster-indra2 and linecaster-liteparse, which are not in this environment
-    # (tests/test_cpu_page_engines_catalog.py checks them)
-    elsewhere = ("indra-ocr-1.2", "indra-tiny", "liteparse-ocria-nano")
+    # no preset names oxr.recognition.v1 (the client of the makers' service): oxr-1.0 runs the makers' pipeline in
+    # linecaster-oxr (oxr.recognition.v2; tests/test_oxr_engine_catalog.py checks it)
+    assert ENGINE_PRESETS == ["falcon-ocr", "indra-ocr", "surya-ocr-2.5"]
+    # the presets of linecaster-indra2, linecaster-liteparse and linecaster-oxr, which are not in this environment
+    # (tests/test_cpu_page_engines_catalog.py and tests/test_oxr_engine_catalog.py check them)
+    elsewhere = ("indra-ocr-1.2", "indra-tiny", "liteparse-ocria-nano", "oxr-1.0")
     assert [p for p in Catalog().verify() if not p.startswith(tuple(f"preset {e}: engine " for e in elsewhere))] == []
 
 

@@ -13,6 +13,10 @@ warnings and processing time are kept next to it (the extension fields ``oxr__bl
 pictures (``![](outputs/page/imgs/0_13.png)``): each is a picture region without lines
 (``linecaster.engines.api.picture_placeholders``), its box that of the block whose content is the link, on the page
 image; a link no block holds is a region without a box. The service reports no finish reason and no token counts.
+
+No preset of the catalog names this engine: ``oxr-1.0`` runs the same pipeline without the vendor's image, in the
+package ``linecaster-oxr`` (``oxr.recognition.v2``). The client stays for a preset of one's own that names a service
+which runs already.
 """
 from __future__ import annotations
 

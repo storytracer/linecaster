@@ -60,6 +60,94 @@ through uniseg whole.
 
 Measurements, decisions and open questions, newest first.
 
+## OXR-1.0 without its makers' image: their pipeline in an engine, vLLM started by the task (2026-12-21; an x86_64 machine with a 20 GB Ada GPU)
+
+- **Asked by the maintainer**: `oxr-1.0` served as the other page engines are (free ports, any image with uv,
+  several tasks to a machine), with everything that shapes the text left the makers'. Until now the preset ran
+  the makers' Docker image and its entrypoint, with fixed ports, one task a machine.
+- **What the image runs** (`docker/Dockerfile.allinone` and its entrypoint at commit c1a1dcb3), each in a Python
+  environment of its own: vLLM 0.25.1 with the model's plugin on port 8080 (`--trust-remote-code`, the model's
+  chat template, `--dtype bfloat16`, `--max-model-len 16384`, the Triton attention backend, `--max-num-seqs 16`,
+  `--gpu-memory-utilization 0.70`); the D-FINE layout service on 8081 (FP16, a CUDA graph); the pipeline's API on
+  8000, which calls the other two.
+- **The port.** The pipeline is the makers' package (`somark-oxr`, installed from the repository's archive at the
+  commit; it is not on PyPI), called as their API's route calls it for an upload without options. Their layout
+  service runs in the engine's process, behind their own client over an in-process HTTP transport. vLLM 0.25.1 is
+  built by uv with `transformers==5.13.1` and the plugin from the model pin's `plugins/vllm`, started by the task
+  on a free port with the makers' flags. Nothing of the makers' code is patched; three settings are set (the two
+  addresses and the served model's name), and one function is replaced: the one that writes a picture's crop to
+  `outputs/` and links it, by one that writes the same link and no file.
+- **Why the layout code is fetched.** The layout service (`services/layout_analyze/dfine_la`) is outside the
+  makers' installable package, and the OXR License adds terms to Apache-2.0 (redistribution carries them), so
+  the repository holds none of their code. The engine fetches that folder from the commit's archive when it first
+  loads and uses it only if its git tree id is the pinned one.
+- **Two of the makers' pins are not kept** in the pipeline's environment: numpy 1.26.4 (linecaster needs 2; the
+  lock has 2.5.5) and pydantic 2.11.10 (linecaster's records need 2.12: `exclude_if`; the lock has 2.14.4). The
+  layout service's raw answers (300 candidates a page: labels, boxes, scores) from the engine's process and from
+  the image's service, on the same GPU, were bit-identical on six pages, and from run to run.
+  linecaster's own `pydantic>=2.10` is lower than what its records need; not changed here.
+- **The server's environment** as uv builds it against the image's: 193 packages in both, 177 at the same
+  version, among them torch 2.11.0, torchvision 0.26.0, transformers 5.13.1, triton 3.6.0, tokenizers and the
+  plugin. The 16 others: numpy 2.3.5 for 2.2.6, two CUDA compiler packages, OpenTelemetry and protobuf,
+  prometheus-client, sentry-sdk, rich-toolkit, fastapi-cloud-cli. The image also has `flashinfer-jit-cache`;
+  linecaster starts vLLM with `VLLM_USE_FLASHINFER_SAMPLER=0`.
+- **The check, output against output** (no ground truth): 220 page scans of printed books and journals, chosen
+  from the records of an earlier run of the image for their tables (70), formulas (50), pictures (20) and rare
+  block types (20), with 40 drawn at random and 20 others. On this machine: the image in a container, read
+  through `oxr.recognition.v1`, and the port twice. Every run read all 220 without a failed page.
+
+  | Compared | Scans | Markdown identical | Edit distance, share of characters (pooled) | Boxes, types and order |
+  |---|---|---|---|---|
+  | image, port (first run) | 220 | 186 | 0.35 % | equal on 220 |
+  | image, port (second run) | 220 | 190 | 0.21 % | equal on 220 |
+  | port, port | 220 | 190 | 0.27 % | equal on 220 |
+  | image, image (another start; a run stopped at 45) | 45 | 34 | 0.40 % | equal on 45 |
+  | image here, image on A100 GPUs (the earlier run) | 220 | 162 | 2.01 % | other blocks or moved boxes on 19, no page's boxes exactly equal |
+  | port here (second run), the same earlier run | 220 | 159 | 1.96 % | the same |
+
+  The port differs from the image as the image differs from itself. In the second run against the image: tables
+  58 of 70 identical, formulas 43 of 50, pictures 19 of 20, rare types 17 of 20, random 38 of 40; of the 30 that
+  differ, 24 by less than 1 % of their characters, 5 by 1 to 10 %, one by 10 % (a long table of numbers whose
+  cells drift, which differs by 20 % between the port's own two runs). What differs is the model's text inside
+  equal boxes: the number of dots in a row of leaders, `\text` for `\mathrm` in a formula, a cell boundary in a
+  table, a quotation mark.
+- **Why no two runs agree.** vLLM at temperature 0 is not batch-invariant (the entry of 2026-12-18), and the
+  pipeline sends a page's regions up to 16 at a time, so the batches differ with timing. One page read three
+  times in one unchanged server gave different text on 3 of 6 pages. `VLLM_BATCH_INVARIANT=1` was not tried.
+- **Across GPU models the difference is larger**, for the image as for the port: against the A100 run the layout
+  model's boxes differ a little on every page, which moves a block over a threshold on some (other
+  blocks on 14 of 220, a moved box on 5), and a table found with another box is read as another table (the
+  largest difference, 86 % of a page, is one extra text block inside a table).
+- **Time.** The pipeline's own time per scan (`oxr__processing_ms`): image mean 4.65 s, median 3.07 s; port
+  4.69 s and 3.11 s, both with the machine's CPUs under 30 % busy. The first port run, with the CPUs over 90 %
+  busy with other work, took 5.71 s and 4.20 s: decoding, cropping and vLLM's image preprocessing are CPU work.
+  The engine's whole call: 5.00 s a scan (image through its API: 5.45 s). On the A100s the same 220 took
+  2.88 s. 220 scans in 18 min 50 s with the servers' start (about 1.5 min; the server environment is built in
+  17 s once its wheels are cached). Decoding the page takes 0.04 to 0.2 s, the layout 0.1 to 0.5 s, the rest is
+  the model.
+- **GPU memory: the share does not bound vLLM's process.** At start the process holds the share plus about
+  2.2 GB (7.2 GB at 0.24, 8.4 GB at 0.30, 9.4 GB at 0.35). While it reads it grew to 13.0 to 13.9 GB at shares
+  0.35, 0.45 and 0.5 alike, in the image as in the port: to what the GPU had free (another process held 5 GB).
+  torch's `garbage_collection_threshold` did not hold it. `PYTORCH_CUDA_ALLOC_CONF=per_process_memory_fraction:0.48`
+  in the run's environment did: 9.6 GB at share 0.30 over the 220 scans, and 7.8 GB at share 0.24 with 0.38 over
+  60 scans, no failed page, the same speed, outputs within the variation above. So the growth is not needed.
+  The engine server with the layout model takes 0.6 GB, the pipeline's process 0.16 GB. The smallest share that
+  starts on 20 GB is about 0.235 (the cache for one request of 16,384 tokens). linecaster sets no allocator
+  limit; whether it should for the servers it starts is open.
+- **Two tasks on one GPU: not shown.** A task needs 8.5 GB at the least (7.8 + 0.6 + 0.16), two 17.1 GB, and
+  15.4 GB were free. That each task reserves its own two ports and its engine is told its own vLLM is tested
+  (`tests/execution/test_gpu_jobs.py`).
+- **A killed task left its vLLM running**, with 13 GB of the GPU: `VendorServer` started its server outside
+  `linecaster.guard` (every page engine that attaches to vLLM). It starts under the guard now;
+  a task ended with SIGTERM took its vLLM and its engine server with it within 15 s. The guard itself aborted at
+  exit when its command ended by itself (a thread inside `sys.stdin`'s read), so the command's exit code was
+  lost; it reads the descriptor now.
+- **torch.** The engine's environment names torch 2.11.0 and torchvision 0.26.0, the builds the makers' layout
+  service is pinned to (`TORCH` in `tests/test_scripts.py`).
+- **Not validated**: an aarch64 machine; Ray; a Job; two tasks on one GPU; pages of code or chemistry (the sample
+  had none); the preset's own share of 0.70 (every run here named a smaller one); a machine that cannot reach
+  github.com when the engine first loads.
+
 ## Ten tasks of a page engine on one machine shared vLLM's port (2026-12-19; an x86_64 machine with ten 40 GB A100 GPUs)
 
 - **What ran.** Ten tasks at once under Ray, one GPU each, 4,000 pages, linecaster 0.18.1, for each of 18 systems.

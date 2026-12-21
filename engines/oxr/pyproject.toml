@@ -1,0 +1,50 @@
+[project]
+name = "linecaster-oxr"
+version = "0.1.0"
+description = "OXR engines for linecaster: SoMark's OXR page pipeline (D-FINE layout, the OXR model per region, the makers' assembly) attached to a vLLM server"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # the linecaster releases this package works with: its engine API (linecaster.engines.api) and data model
+    "linecaster>=0.19,<0.20",
+    # the makers' page pipeline (the OXR License: Apache-2.0 with additional terms), at the commit the preset names:
+    # the archive in [tool.uv.sources] below, which uv lock applies to every script that installs this package. It
+    # is not on PyPI. Its layout service (dfine_la) is not part of the package: linecaster_oxr.source fetches it from
+    # the same commit
+    "somark-oxr",
+    # the versions the makers' image installs the pipeline with (docker/requirements.allinone.txt at the commit, its
+    # constraints file), so the pipeline runs on what its makers test it on. OpenCV resizes the layout model's input
+    # and cuts and encodes the regions; the others carry requests and settings
+    "fastapi==0.136.1",
+    "httpx==0.28.1",
+    "openai==2.32.0",
+    "pydantic-settings==2.14.0",
+    "python-multipart==0.0.26",
+    "PyYAML==6.0.3",
+    "sopdf==0.2.0",
+    "typer==0.24.1",
+    "uvicorn==0.46.0",
+    # the makers ask for OpenCV's GUI build (libGL, which slim images lack); the source below swaps in linecaster's
+    # stub, which installs the headless build of the same version, the one their layout service pins
+    "opencv-python==4.11.0.86",
+    # two of the makers' pins cannot be kept beside linecaster, whose data model needs newer releases: numpy (theirs
+    # 1.26.4, linecaster needs 2) and pydantic (theirs 2.11.10, linecaster's records need 2.12). The environment's
+    # lock holds what is installed (NOTES.md: the layout model answers the same with either numpy)
+    "numpy",
+    "pydantic>=2.12",
+    # the page as a lossless PNG for the pipeline, which takes a file's bytes
+    "Pillow>=11",
+]
+
+# the engines by versioned id (docs/reference/catalog.md); their presets and models live in linecaster's catalog
+[project.entry-points."linecaster.engines"]
+"oxr.recognition.v2" = "linecaster_oxr:OxrRecognitionEngine"
+
+[tool.uv.sources]
+# the repository's archive at the commit (linecaster_oxr.source.ARCHIVE, the same URL: a test holds them together)
+somark-oxr = { url = "https://github.com/SoMarkAI/OXR/archive/c1a1dcb312ee9f691404f127785510453c0d9350.tar.gz" }
+opencv-python = { path = "../../stubs/opencv-python" }
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"

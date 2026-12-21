@@ -127,6 +127,19 @@
   "package": "linecaster-services",
   "target": "linecaster_services:OxrRecognitionEngine"
  },
+ "oxr.recognition.v2": {
+  "capabilities": {
+   "produces": [
+    "regions",
+    "lines",
+    "text",
+    "markdown"
+   ],
+   "unit": "page"
+  },
+  "package": "linecaster-oxr",
+  "target": "linecaster_oxr:OxrRecognitionEngine"
+ },
  "paddlex.formulas.v1": {
   "capabilities": {
    "produces": [

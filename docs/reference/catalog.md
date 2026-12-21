@@ -519,7 +519,7 @@ on by default wherever the preset's server is vLLM 0.17.0 or later, `false` off,
 for another server).
 
 **Engine packages** (`engines/<engine>/`: `linecaster-kraken`, `linecaster-paddlex`, `linecaster-tesseract`,
-`linecaster-indra`, `linecaster-indra2`, `linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-services`, `linecaster-falcon`) have
+`linecaster-indra`, `linecaster-indra2`, `linecaster-liteparse`, `linecaster-surya`, `linecaster-glmocr`, `linecaster-services`, `linecaster-falcon`, `linecaster-oxr`) have
 versions of their own and a range of linecaster releases they work with (`linecaster>=0.8,<0.10`), and import from
 linecaster only the data model (`linecaster.data`) and the engine API (`linecaster.engines.api`): the `Engine`
 protocol, `Capabilities`, and the weight helpers `weights_of` (a model pin as `weights`), `hf_file` and
@@ -531,7 +531,8 @@ scripts whose environments install it (`catalog.code.install_hint`). Each packag
 environment that has it (`uv run tests/test_engines_catalog.py engines/<engine>/tests`; the page engines'
 packages: `uv run tests/test_page_engines_catalog.py engines/<engine>/tests`, the environment of
 `linecaster transcribe`; `linecaster-falcon`, whose torch is its own:
-`uv run tests/test_falcon_engine_catalog.py engines/falcon/tests`).
+`uv run tests/test_falcon_engine_catalog.py engines/falcon/tests`; `linecaster-oxr` likewise:
+`uv run tests/test_oxr_engine_catalog.py engines/oxr/tests`).
 
 ### Page engines and their services
 
@@ -543,8 +544,8 @@ preset's `serve` block names it and `VendorServer` starts it in the task:
 
 | `serve.server` | The service | Fields |
 |---|---|---|
-| `vllm` | `vllm serve <the model pin, fetched> --host --port <flags> --served-model-name <the Hugging Face id>`, for an engine package that attaches to vLLM (`surya.recognition.v1`, `paddlex.recognition.paddleocr-vl.v1`) | `version`, `image`, `flags` |
-| `vendor` | a vendor's page pipeline in its own image (`falcon.recognition.v1`, `oxr.recognition.v1`): the image's entrypoint | `image` (by digest), `command` (the entrypoint), `env`, `health` (loopback URLs that must answer 200, in order), `weights_dir` (where the model pin is downloaded first, when the image reads the weights from a folder) |
+| `vllm` | `vllm serve <the model pin, fetched> --host --port <flags> --served-model-name <the Hugging Face id>`, for an engine package that attaches to vLLM (`surya.recognition.v1`, `paddlex.recognition.paddleocr-vl.v1`, `glmocr.recognition.v1`, `oxr.recognition.v2`) | `version`, `image`, `flags` (`{model}` in one is the fetched pin's folder), `env`, `server_packages` (installed into the server first, which uv then builds in an environment of its own: a model's vLLM plugin) |
+| `vendor` | a vendor's page pipeline in its own image (`falcon.recognition.v1`): the image's entrypoint | `image` (by digest), `command` (the entrypoint), `env`, `health` (loopback URLs that must answer 200, in order), `weights_dir` (where the model pin is downloaded first, when the image reads the weights from a folder) |
 
 The engine's `endpoint` option (where its service is) is operational: presets leave it to its default (the service's
 loopback port), a task sets it to the free port it reserved for its vLLM, a pipeline sets it for a running service
@@ -558,6 +559,13 @@ A page engine may run a library's own page pipeline of several models: `paddlex.
 (package `linecaster-paddlex`) runs PaddleX's PaddleOCR-VL pipeline, its layout model a pin of the catalog (the
 preset's `submodels`) on ONNX Runtime, its vision-language model the preset's model pin behind the vLLM server
 `VendorServer` starts. The preset then names both pins, and the engine reimplements nothing of the pipeline.
+
+A page engine may likewise run a vendor's own page pipeline from the vendor's code: `oxr.recognition.v2` (package
+`linecaster-oxr`) calls the pipeline of OXR's makers, installed from their repository at a pinned commit, with their
+layout model in the engine's process and the OXR model behind the vLLM server `VendorServer` starts, with the
+model's own vLLM plugin installed from the model pin. Nothing of the makers' image, its entrypoint or its ports is
+needed. `oxr.recognition.v1` (package `linecaster-services`) is the client of that pipeline's HTTP API in the
+makers' image; no preset of the catalog names it.
 
 ### The single-region layout
 
