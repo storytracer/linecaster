@@ -364,6 +364,16 @@ class Benchmark(_Model):
         return list(dict.fromkeys([*(self.texts or ()), *(t for s in self.measures.values() for t in s.texts or ())]))
 
     @property
+    def element_texts(self) -> list[str]:
+        """The scored texts a page's elements are compared in: the benchmark's first where a measure of formulas
+        is named (formulas are compared in the first text), then each text of the measures of elements and tables,
+        in the order of ``all_texts``. A text only a measure of the text slot compares is not among them."""
+        slots = {m: self.slot_of(m) for m in self.measures}
+        first = self.texts[:1] if "formula" in slots.values() and self.texts else []
+        wanted = {t for m, slot in slots.items() if slot in ("element", "table") for t in self.texts_of(m)}
+        return list(dict.fromkeys([*first, *(t for t in self.all_texts if t in wanted)]))
+
+    @property
     def all_lanes(self) -> list[str]:
         """Every lane of the benchmark and its measures, the benchmark's first."""
         return list(dict.fromkeys([*self.lanes, *(x for s in self.measures.values() for x in s.lanes or ())]))

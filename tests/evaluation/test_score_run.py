@@ -474,6 +474,31 @@ def test_a_measure_compares_its_own_texts_and_lanes(tmp_path):
     assert "sha256_4" not in ev["benchmark"]
 
 
+def test_a_text_only_a_measure_of_texts_compares_is_not_cut_into_elements(tmp_path):
+    """A measure of the text slot may compare a scored text the scorers of elements do not (furniture-neutral):
+    the elements are compared in the texts of the measures of elements, tables and formulas alone."""
+    import pyarrow.parquet as pq
+
+    from linecaster.evaluation.benchmark import read_benchmark
+
+    _setup(tmp_path)
+    measures = {"cer": _m("ocrd-cer"), "cer_set_aside": _m("ocrd-cer-codepoint", texts=["furniture-neutral"]),
+                "element_cer": _m("ocrd-cer-element"), "formula_ned": _m("omnidocbench-edit-formula")}
+    data = {**yamlio.read(tmp_path / "bench.yaml"), "measures": measures,
+            "elements": {"matching": "ngram-containment"}}
+    assert read_benchmark(data).element_texts == ["full", "body"]
+    assert read_benchmark({**data, "measures": {**measures, "element_cer": _m("ocrd-cer-element", texts=["body"]),
+                                                "formula_ned": measures["formula_ned"]}}).element_texts == [
+        "full", "body"]
+    no_formula = {k: v for k, v in measures.items() if k != "formula_ned"}
+    no_formula["element_cer"] = _m("ocrd-cer-element", texts=["body"])
+    assert read_benchmark({**data, "measures": no_formula}).element_texts == ["body"]
+    ev = _pooled(tmp_path, measures=measures, elements={"matching": "ngram-containment"})
+    assert "cer_set_aside_furniture-neutral_diplomatic" in ev["metrics"]
+    el = pq.read_table(tmp_path / "scores-0" / "elements.parquet").to_pylist()
+    assert {r["text"] for r in el if r["measure"] == "element_cer"} == {"full", "body"}
+
+
 def test_benchmark_5_names_what_linecaster_decides():
     """Nothing linecaster decides is a default: the texts, each measure's pooling, what the bootstrap resamples, and
     the matching where a measure compares elements."""

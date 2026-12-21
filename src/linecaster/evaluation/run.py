@@ -145,7 +145,7 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
 
         summary["stratum"] = stratum_of(SampleRule(strata=benchmark.pages.rule["strata"]), profile)
     if benchmark.element_metrics:
-        el = score_elements(gt, out, benchmark.all_texts, benchmark.all_lanes, policy, benchmark.output,
+        el = score_elements(gt, out, benchmark.element_texts, benchmark.all_lanes, policy, benchmark.output,
                             benchmark.elements.settings(), benchmark.elements.tables, benchmark.elements.lane,
                             scorers=_scorers(benchmark, "element", "table", "formula", "order"),
                             matching=benchmark.elements.matching)
