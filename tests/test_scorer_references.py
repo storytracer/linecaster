@@ -54,7 +54,7 @@ def suite_edit_distance(gt, pred) -> float:
 # ----------------------------------------------------------------------------------------- cer-codepoint
 @pytest.mark.parametrize("reference,output", PAIRS)
 def test_cer_codepoint_counts_what_jiwer_counts(reference, output):
-    ours = native("cer-codepoint").score(TextPair(reference, output))
+    ours = native("ocrd-cer-codepoint").score(TextPair(reference, output))
     theirs = jiwer.process_characters(reference, output)
     assert (ours["s"], ours["d"], ours["i"], ours["h"]) == (
         theirs.substitutions, theirs.deletions, theirs.insertions, theirs.hits)
@@ -62,10 +62,10 @@ def test_cer_codepoint_counts_what_jiwer_counts(reference, output):
 
 
 def test_cer_codepoint_differs_from_jiwer_at_the_texts_ends_and_on_an_illegible_character():
-    ours = native("cer-codepoint").score(TextPair("  padded  ", "padded"))
+    ours = native("ocrd-cer-codepoint").score(TextPair("  padded  ", "padded"))
     theirs = jiwer.process_characters("  padded  ", "padded")
     assert (ours["d"], theirs.deletions) == (4, 0)               # jiwer strips both texts; a lane has done so
-    ours = native("cer-codepoint").score(TextPair("sh�p ahoy", "ship ahoy"))
+    ours = native("ocrd-cer-codepoint").score(TextPair("sh�p ahoy", "ship ahoy"))
     theirs = jiwer.process_characters("sh�p ahoy", "ship ahoy")
     assert (ours["s"], ours["n"]) == (0, 8) and (theirs.substitutions, theirs.hits + theirs.substitutions) == (1, 9)
 
@@ -73,20 +73,20 @@ def test_cer_codepoint_differs_from_jiwer_at_the_texts_ends_and_on_an_illegible_
 # --------------------------------------------------------------------------- ned, formula-ned, order-edit
 @pytest.mark.parametrize("reference,output", [p for p in PLAIN if p[0] or p[1]])
 def test_ned_is_the_suite_s_edit_distance_for_one_element_on_each_side(reference, output):
-    (ours,) = native("ned").score(ElementGroup((reference,), output))
+    (ours,) = native("omnidocbench-edit-element").score(ElementGroup((reference,), output))
     assert (ours["s"] + ours["d"] + ours["i"]) / ours["m"] == pytest.approx(suite_edit_distance(reference, output),
                                                                          abs=1e-12)
-    formula = native("formula-ned").score(FormulaPair(reference, output))
+    formula = native("omnidocbench-edit-formula").score(FormulaPair(reference, output))
     assert (formula["s"] + formula["d"] + formula["i"]) / formula["m"] == pytest.approx(
         suite_edit_distance(reference, output), abs=1e-12)
 
 
 def test_ned_differs_from_the_suite_s_function_where_a_cluster_is_several_code_points_or_a_group_several_elements():
     reference, output = "été", "ete"               # two letters with a combining mark
-    (ours,) = native("ned").score(ElementGroup((reference,), output))
+    (ours,) = native("omnidocbench-edit-element").score(ElementGroup((reference,), output))
     assert (ours["s"] + ours["d"] + ours["i"], ours["m"]) == (2, 3)             # two clusters of three
     assert suite_edit_distance(reference, output) == pytest.approx(2 / 5)       # two code points of five
-    rows = native("ned").score(ElementGroup(("The quick", "brown fox"), "The quiek brown fox"))
+    rows = native("omnidocbench-edit-element").score(ElementGroup(("The quick", "brown fox"), "The quiek brown fox"))
     errors, m = sum(r["s"] + r["d"] + r["i"] for r in rows), sum(r["m"] for r in rows)
     assert (errors, m) == (1, 19) and errors / m == pytest.approx(
         suite_edit_distance("The quick brown fox", "The quiek brown fox"))      # pooled, the group as one sample
@@ -98,7 +98,7 @@ def test_order_edit_is_the_suite_s_edit_distance_of_the_two_orders():
     for _ in range(200):
         k = rnd.randint(1, 12)
         positions = tuple(rnd.sample(range(k), k))
-        ours = native("order-edit").score(Order(positions))
+        ours = native("omnidocbench-edit-order").score(Order(positions))
         truth_order = list(range(k))
         output_order = sorted(range(k), key=lambda i: (positions[i], i))
         assert ours["order_edits"] / ours["order_len"] == pytest.approx(
@@ -112,7 +112,7 @@ def test_order_kendall_is_half_of_one_minus_tau_where_the_output_ties_nothing():
     for _ in range(300):
         k = rnd.randint(2, 12)
         positions = tuple(rnd.sample(range(k), k))
-        ours = native("order-kendall").score(Order(positions))
+        ours = native("kendall-tau-order").score(Order(positions))
         tau = stats.kendalltau(range(k), positions).statistic
         assert ours["order_discordant"] / ours["order_pairs"] == pytest.approx((1 - tau) / 2, abs=1e-12)
         checked += 1
@@ -121,7 +121,7 @@ def test_order_kendall_is_half_of_one_minus_tau_where_the_output_ties_nothing():
 
 def test_order_kendall_with_ties_is_no_quantity_of_the_public_function():
     positions = (0, 0, 1, 0)                                    # three elements merged into one output element
-    ours = native("order-kendall").score(Order(positions))
+    ours = native("kendall-tau-order").score(Order(positions))
     assert (ours["order_discordant"], ours["order_pairs"]) == (1, 3)            # ties count as neither
     tau = stats.kendalltau(range(4), positions).statistic                       # tau-b: another denominator
     assert (1 - tau) / 2 != pytest.approx(1 / 3, abs=1e-6)

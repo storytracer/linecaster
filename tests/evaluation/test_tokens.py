@@ -79,7 +79,7 @@ def test_the_bag_of_words_scorer_cuts_by_uax29_and_the_tokenizer_named_cuts_the_
     t = _page([("paragraph", "東京は晴れです")])
     o = _page([("paragraph", "東京は晴れでず")])
     for tokenizer in ("uax29", "whitespace"):                    # the scorer's words are its entry's setting
-        got = score_page(t, o, scorers=("bag-of-words",), tokenizer=tokenizer)
+        got = score_page(t, o, scorers=("ocrd-bag-of-words",), tokenizer=tokenizer)
         (row, _body) = got["rows"]
         # seven ideographs and kana a side, the last one differing: 7 + 7 - 2 x 6 = 2
         assert (row["words_true"], row["words_output"], row["words_both"], row["words_differing"]) == (7, 7, 6, 2)
@@ -92,10 +92,10 @@ def test_the_bag_of_words_scorer_cuts_by_uax29_and_the_tokenizer_named_cuts_the_
 def _bench(**fields):
     from linecaster.evaluation.benchmark import Benchmark
 
-    return Benchmark.model_validate({"schema": "linecaster.benchmark/3", "id": "b",
+    fields.setdefault("measures", {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"})
+    return Benchmark.model_validate({"schema": "linecaster.benchmark/4", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
-                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
-                                     "scorers": ["cer", "bag-of-words"], **fields})
+                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields})
 
 
 def _bench_2(**fields):
@@ -120,19 +120,20 @@ def test_a_benchmark_2_s_tokenizer_is_read_as_the_bag_of_words_scorer_which_cuts
     with pytest.warns(BenchmarkWarning) as caught:
         other = _bench_2(metrics=old, words="whitespace")
     assert any("words whitespace: bag-of-words cuts words by UAX #29" in str(w.message) for w in caught)
-    assert default.scorers == other.scorers == ["cer", "bag-of-words"]
+    assert default.measures == other.measures == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
     assert not hasattr(default, "words") and default.sha256 == other.sha256 == _bench().sha256
     with warnings.catch_warnings():
-        warnings.simplefilter("error", BenchmarkWarning)                 # no word scorer: nothing to say
-        assert _bench_2(metrics=["cer"], words="whitespace").scorers == ["cer"]
+        warnings.filterwarnings("error", ".*word", BenchmarkWarning)      # no word scorer: nothing to say of words
+        assert _bench_2(metrics=["cer"], words="whitespace").measures == {"cer": "ocrd-cer"}
     with pytest.raises(ValueError):
-        _bench(words="uax29")                                             # benchmark/3 has no such field
+        _bench(words="uax29")                                             # benchmark/4 has no such field
 
 
-def test_a_benchmark_s_hash_covers_its_scorers():
+def test_a_benchmark_s_hash_covers_its_measures_and_their_scorers():
     assert _bench().sha256 == _bench(description="another").sha256
-    assert _bench(scorers=["cer"]).sha256 != _bench().sha256
-    assert _bench(scorers=["cer-codepoint", "bag-of-words"]).sha256 != _bench().sha256
+    assert _bench(measures={"cer": "ocrd-cer"}).sha256 != _bench().sha256
+    assert _bench(measures={"cer": "ocrd-cer-codepoint", "bag_of_words": "ocrd-bag-of-words"}).sha256 != _bench().sha256
+    assert _bench(measures={"char": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}).sha256 != _bench().sha256
 
 
 def test_an_output_strategy_that_changes_structure_is_refused():

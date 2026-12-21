@@ -29,7 +29,7 @@ from linecaster.catalog.registry import catalog  # noqa: E402
 from linecaster.evaluation.outside import environment_of, installed  # noqa: E402
 
 PACKAGE = "linecaster-wordrecall"
-SCORERS = {"recall": "wordrecall.recall", "over-extraction": "wordrecall.over-extraction"}
+SCORERS = {"bhl-ocr-eval-recall": "wordrecall.recall", "bhl-ocr-eval-over-extraction": "wordrecall.over-extraction"}
 
 
 def entries() -> dict[str, dict]:
@@ -129,13 +129,13 @@ def test_a_scorings_export_of_texts_is_scored_in_this_environment(tmp_path):
         (2, 14, 0.1429), (0, 0, 0.0), (0, 0, 0.0)]
     assert [(r["recall_matched"], r["recall_reference"], r["recall"]) for r in recall] == [
         (9, 10, 0.9), (0, 10, 0.0), (0, 10, 0.0)]
-    for sid, scored in (("over-extraction", over), ("recall", recall)):
+    for sid, scored in (("bhl-ocr-eval-over-extraction", over), ("bhl-ocr-eval-recall", recall)):
         for how in entries()[sid]["rates"].values():
             names = [*how["numerator"], *how["denominator"]]
             assert all(isinstance(r[n], int) and not isinstance(r[n], bool) for r in scored for n in names)
             assert sum(r[n] for r in scored for n in how["denominator"]) > 0
-    record = json.loads((tmp_path / "outside" / "recall.work" / "run.json").read_text(encoding="utf-8"))
-    assert record["commit"] == entries()["recall"]["settings"]["commit"] and record["pages"] == 3
+    record = json.loads((tmp_path / "outside" / "bhl-ocr-eval-recall.work" / "run.json").read_text(encoding="utf-8"))
+    assert record["commit"] == entries()["bhl-ocr-eval-recall"]["settings"]["commit"] and record["pages"] == 3
 
 
 if __name__ == "__main__":     # with arguments: those tests instead

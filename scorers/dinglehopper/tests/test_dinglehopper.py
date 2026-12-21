@@ -89,8 +89,8 @@ def test_importing_the_package_does_not_import_dinglehopper():
 def test_the_scorers_follow_the_scorer_api_and_their_entries(cer, wer):
     for scorer in (cer, wer):
         assert isinstance(scorer, Scorer) and scorer.slot == "text"
-    assert set(check_scorer("dinglehopper-cer", cer)) == {"distance", "n_characters", "cer"}
-    assert set(check_scorer("dinglehopper-wer", wer)) == {"word_distance", "n_words", "wer"}
+    assert set(check_scorer("ocrd-cer-dinglehopper", cer)) == {"distance", "n_characters", "cer"}
+    assert set(check_scorer("ocrd-wer-dinglehopper", wer)) == {"word_distance", "n_words", "wer"}
 
 
 def test_the_fixtures_are_nfc_without_illegible_characters():
@@ -239,10 +239,10 @@ def test_prepared_pairs_are_scored_in_this_environment(tmp_path):
                             "output": FIXTURES[n][1], "conventions": []}]} for i, n in enumerate(names)]
     write_prepared(pages, tmp_path / "prepared")
     out = tmp_path / "outside" / "dinglehopper.jsonl.gz"
-    assert run_here(["dinglehopper-cer", "dinglehopper-wer"], tmp_path / "prepared", out) == 6
+    assert run_here(["ocrd-cer-dinglehopper", "ocrd-wer-dinglehopper"], tmp_path / "prepared", out) == 6
     with gzip.open(out, "rt", encoding="utf-8") as fh:
         rows = [json.loads(line) for line in fh]
-    assert [(r["scorer"], r["page_id"]) for r in rows] == [(s, f"item-1/{i}") for s in ("dinglehopper-cer", "dinglehopper-wer")
+    assert [(r["scorer"], r["page_id"]) for r in rows] == [(s, f"item-1/{i}") for s in ("ocrd-cer-dinglehopper", "ocrd-wer-dinglehopper")
                                                            for i in range(3)]
     for r in rows:
         assert (r["level"], r["slot"], r["item_id"], r["text"], r["lane"]) == ("page", "text", "item-1", "printed", "literal")

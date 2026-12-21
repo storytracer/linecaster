@@ -16,7 +16,7 @@ from linecaster.evaluation.api import PageExport, Scorer
 from linecaster_wordrecall import WordOverExtraction, WordRecall
 
 #: the scorers' ids in linecaster's catalog: their settings build the scorers, their rates are checked
-RECALL, OVER_EXTRACTION = "recall", "over-extraction"
+RECALL, OVER_EXTRACTION = "bhl-ocr-eval-recall", "bhl-ocr-eval-over-extraction"
 #: page: (full, body, output): the ground truth's full text (the body with its page header and number), its body
 #: text, and the run's text
 PAGES = {

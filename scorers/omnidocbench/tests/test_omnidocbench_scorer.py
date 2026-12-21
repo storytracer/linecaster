@@ -16,7 +16,7 @@ from linecaster_omnidocbench import OmniDocBenchEnd2End, ToolchainError, read_cd
 
 SAVE = "predictions_quick_match"
 #: the scorers' ids in linecaster's catalog: their settings build the scorer, their rates are checked
-SCORER, CDM_SCORER = "omnidocbench", "omnidocbench-cdm"
+SCORER, CDM_SCORER = "omnidocbench-suite", "omnidocbench-cdm-suite"
 #: the toolchain the scorer with CDM requires
 TOOLCHAIN = "texlive-imagemagick-ghostscript"
 
@@ -107,8 +107,8 @@ def test_the_entrys_rates_are_the_suites_averages(tmp_path):
     truth = _results(tmp_path / "result")
     rows = read_results(tmp_path / "result", SAVE, {p: f"{p}.png" for p in ("a", "b", "c")}, truth)
     rates = _entry()["rates"]
-    assert all(name.startswith("omnidocbench_") for name in rates)
-    values = {name.removeprefix("omnidocbench_"): _rate(rows, spec) for name, spec in rates.items()}
+    assert not any(name.startswith("omnidocbench_") for name in rates)    # the measure's name gives the prefix
+    values = {name: _rate(rows, spec) for name, spec in rates.items()}
     names = set(rows[0])
     assert all(set(spec["numerator"]) | set(spec["denominator"]) <= names for spec in rates.values())
     assert values["text_edit"] == pytest.approx((0.1 + 0.5) / 2)                    # the mean of the pages
@@ -156,10 +156,10 @@ def test_cdm_results_are_read_back_per_page_and_its_rates_are_the_suites_average
     assert {k: v for k, v in c.items() if v is not None} == {"page_id": "c"}
     assert (d["formula_cdm_page"], d["formula_cdm_zeros"], d["match_fallback"]) == (0.9, 0, "page_timeout")
     rates = _entry(CDM_SCORER)["rates"]
-    assert set(rates) == {"omnidocbench_formula_cdm", "omnidocbench_formula_cdm_sample"}
+    assert set(rates) == {"cdm", "cdm_sample"}
     assert all(set(spec["numerator"]) | set(spec["denominator"]) <= set(a) for spec in rates.values())
-    assert _rate(rows, rates["omnidocbench_formula_cdm"]) == pytest.approx((0.5 + 0.0 + 0.9) / 3)
-    assert _rate(rows, rates["omnidocbench_formula_cdm_sample"]) == pytest.approx(2.4 / 4)
+    assert _rate(rows, rates["cdm"]) == pytest.approx((0.5 + 0.0 + 0.9) / 3)
+    assert _rate(rows, rates["cdm_sample"]) == pytest.approx(2.4 / 4)
 
 
 def test_a_missing_result_file_is_an_error(tmp_path):
@@ -414,7 +414,7 @@ def test_the_suite_scores_an_export_and_the_rates_are_its_own_aggregates(tmp_pat
 
     # the entry's rates are the suite's own aggregates of the same pages
     own = json.loads((work / "result" / f"{SAVE}_metric_result.json").read_text(encoding="utf-8"))
-    rate = {name.removeprefix("omnidocbench_"): _rate(rows, spec) for name, spec in entry["rates"].items()}
+    rate = {name: _rate(rows, spec) for name, spec in entry["rates"].items()}
     print(json.dumps(rate, indent=1))
     for element, prefix in (("text_block", "text"), ("display_formula", "formula"), ("table", "table")):
         edit = own[element]["all"]["Edit_dist"]
@@ -502,7 +502,7 @@ def test_the_suite_scores_formulas_by_cdm_and_the_rates_are_its_own_aggregates(t
 
     own = json.loads((work / "result" / f"{SAVE}_metric_result.json").read_text(encoding="utf-8"))
     assert set(own) - {"match_debug"} == {"display_formula"}             # the suite computed nothing else
-    rate = {name.removeprefix("omnidocbench_"): _rate(rows, spec) for name, spec in entry["rates"].items()}
+    rate = {f"formula_{name}": _rate(rows, spec) for name, spec in entry["rates"].items()}
     print(json.dumps(rate, indent=1))
     formula = own["display_formula"]
     assert rate["formula_cdm"] == pytest.approx(formula["page"]["CDM"]["ALL"], abs=1e-12)

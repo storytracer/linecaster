@@ -25,7 +25,7 @@ from linecaster.catalog.registry import catalog  # noqa: E402
 from linecaster.evaluation.outside import environment_of, installed  # noqa: E402
 
 PACKAGE = "linecaster-dinglehopper"
-SCORERS = {"dinglehopper-cer": "dinglehopper.cer", "dinglehopper-wer": "dinglehopper.wer"}
+SCORERS = {"ocrd-cer-dinglehopper": "dinglehopper.cer", "ocrd-wer-dinglehopper": "dinglehopper.wer"}
 
 
 def entries() -> dict[str, dict]:

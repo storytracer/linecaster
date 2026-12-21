@@ -13,10 +13,17 @@ pytest.importorskip("rapidfuzz")
 
 from linecaster.data import Annotator, Page, Source, Transcription  # noqa: E402
 from linecaster.data.sample import listing_sha256  # noqa: E402
+from linecaster.evaluation.benchmark import SCORERS_0_18  # noqa: E402
 from linecaster.evaluation.counts import edit_counts, edit_counts_by  # noqa: E402
 from linecaster.evaluation.order import index_edits, kendall  # noqa: E402
 
 IDS = ["library.test_item1_0001", "library.test_item1_0002"]
+#: each scorer under the measure that keeps its rates' names
+NAMED = {sid: name for sid, name in SCORERS_0_18.values()}
+
+
+def named(ids) -> dict[str, str]:
+    return {NAMED[sid]: sid for sid in ids}
 
 
 def _page(blocks, language: str | None = None) -> Transcription:
@@ -121,17 +128,17 @@ def test_an_output_in_another_order_scores_zero_element_cer_but_not_zero_page_ce
     swapped = _page([("paragraph", ["The crew sang as the wind rose over the sea."]),
                      ("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbor at dawn."])])
     el = score_elements(truth, swapped, texts=("full",), lanes=("diplomatic",),
-                        scorers=("element-cer", "order-kendall", "order-edit"))
+                        scorers=("ocrd-cer-element", "kendall-tau-order", "omnidocbench-edit-order"))
     rows = [r for r in el["rows"] if r["slot"] == "element"]
     assert len(rows) == 3 and sum(r["s"] + r["d"] + r["i"] for r in rows) == 0
     # the reading order: one row per order scorer for the page, not in the page's summary
     order = {r["scorer"]: r for r in el["rows"] if r["slot"] == "order"}
-    assert set(order) == {"order-kendall", "order-edit"} and {r["level"] for r in order.values()} == {"page"}
+    assert set(order) == {"kendall-tau-order", "omnidocbench-edit-order"} and {r["level"] for r in order.values()} == {"page"}
     # the output's positions of the three elements are 1, 2, 0: two of three pairs the other way round
-    assert (order["order-kendall"]["order_discordant"], order["order-kendall"]["order_pairs"]) == (2, 3)
-    assert order["order-edit"]["order_edits"] > 0 and order["order-edit"]["order_len"] == 3
+    assert (order["kendall-tau-order"]["order_discordant"], order["kendall-tau-order"]["order_pairs"]) == (2, 3)
+    assert order["omnidocbench-edit-order"]["order_edits"] > 0 and order["omnidocbench-edit-order"]["order_len"] == 3
     assert not {k for k in el["page"] if k.startswith("order")}
-    page = score_page(truth, swapped, texts=("full",), lanes=("diplomatic",), scorers=("cer",))["rows"][0]
+    page = score_page(truth, swapped, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer",))["rows"][0]
     assert page["s"] + page["d"] + page["i"] > 0
 
 
@@ -141,14 +148,15 @@ def test_element_rows_account_for_every_edit():
     truth = _truth()
     output = _page([("heading", ["Chapter One"]), ("paragraph", ["The ship sailed from the harbr at dawn."]),
                     ("paragraph", ["A line nobody wrote on the page at all."])])
-    both = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("element-cer", "ned"))
-    el = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("element-cer",))
+    both = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element", "omnidocbench-edit-element"))
+    el = score_elements(truth, output, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element",))
     rows = el["rows"]
     # every row: the element's fields and its scorer's values
     assert all(set(r) == {*ELEMENT_FIELDS, "s", "d", "i", "h", "n", "m"} for r in rows)
-    assert {(r["level"], r["slot"], r["scorer"]) for r in rows} == {("element", "element", "element-cer")}
+    assert {(r["level"], r["slot"], r["scorer"]) for r in rows} == {("element", "element", "ocrd-cer-element")}
     # the same elements once per scorer: ned's rows hold the counts element-cer's hold
-    assert [{**r, "scorer": "ned"} for r in rows] == [r for r in both["rows"] if r["scorer"] == "ned"]
+    ned = "omnidocbench-edit-element"
+    assert [{**r, "measure": ned, "scorer": ned} for r in rows] == [r for r in both["rows"] if r["scorer"] == ned]
     assert len(both["rows"]) == 2 * len(rows)
     assert score_elements(truth, output, texts=("full",), lanes=("diplomatic",))["rows"] == []    # no scorer, no rows
     truth_rows = [r for r in rows if r["side"] == "truth"]
@@ -165,7 +173,7 @@ def test_element_rows_account_for_every_edit():
 def test_a_missing_output_is_all_deletions():
     from linecaster.evaluation.metrics import score_elements
 
-    rows = score_elements(_truth(), None, texts=("full",), lanes=("diplomatic",), scorers=("element-cer",))["rows"]
+    rows = score_elements(_truth(), None, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element",))["rows"]
     assert len(rows) == 3 and all(r["match"] == "missed" and r["d"] == r["n"] for r in rows)
 
 
@@ -192,26 +200,26 @@ def test_a_table_row_says_whether_the_table_was_output_as_a_table():
     """What ``table_recall`` counted: a ground-truth table's row holds ``as_table``; a table output as text scores 0."""
     from linecaster.evaluation.metrics import score_elements
 
-    def tables(output, scorers=("teds", "teds-structure")):
+    def tables(output, scorers=("pubtabnet-teds", "pubtabnet-teds-structure")):
         got = score_elements(_with_table(), output, texts=("full",), lanes=("diplomatic",), scorers=scorers)
         return {r["scorer"]: r for r in got["rows"] if r["slot"] == "table"}, got
 
     same, got = tables(_with_table())
-    assert set(same) == {"teds", "teds-structure"} and all(r["kind"] == "table" for r in same.values())
-    assert (same["teds"]["teds"], same["teds"]["as_table"]) == (1.0, True)
-    assert (same["teds-structure"]["teds_s"], same["teds-structure"]["as_table"]) == (1.0, True)
-    assert "teds_s" not in same["teds"] and "teds" not in same["teds-structure"]     # each row its scorer's value
+    assert set(same) == {"pubtabnet-teds", "pubtabnet-teds-structure"} and all(r["kind"] == "table" for r in same.values())
+    assert (same["pubtabnet-teds"]["teds"], same["pubtabnet-teds"]["as_table"]) == (1.0, True)
+    assert (same["pubtabnet-teds-structure"]["teds_s"], same["pubtabnet-teds-structure"]["as_table"]) == (1.0, True)
+    assert "teds_s" not in same["pubtabnet-teds"] and "teds" not in same["pubtabnet-teds-structure"]     # each row its scorer's value
     assert (got["page"]["tables_output"], got["page"]["tables_output_matched"]) == (1, 1)
     misread, _ = tables(_with_table([["Name", "Year"], ["Shop", "1850"], ["Boat", "1851"]]))
-    assert 0 < misread["teds"]["teds"] < 1 and misread["teds-structure"]["teds_s"] == 1.0
+    assert 0 < misread["pubtabnet-teds"]["teds"] < 1 and misread["pubtabnet-teds-structure"]["teds_s"] == 1.0
     as_text, got = tables(_with_table(as_table=False))
-    assert (as_text["teds"]["teds"], as_text["teds"]["as_table"]) == (0.0, False)
-    assert (as_text["teds-structure"]["teds_s"], as_text["teds-structure"]["as_table"]) == (0.0, False)
+    assert (as_text["pubtabnet-teds"]["teds"], as_text["pubtabnet-teds"]["as_table"]) == (0.0, False)
+    assert (as_text["pubtabnet-teds-structure"]["teds_s"], as_text["pubtabnet-teds-structure"]["as_table"]) == (0.0, False)
     assert (got["page"]["tables_output"], got["page"]["tables_output_matched"]) == (0, 0)
     missing, _ = tables(None)
-    assert (missing["teds"]["teds"], missing["teds"]["as_table"]) == (0.0, False)
+    assert (missing["pubtabnet-teds"]["teds"], missing["pubtabnet-teds"]["as_table"]) == (0.0, False)
     # the table is an element too: a scorer of the element slot counts its text
-    _, got = tables(_with_table(), scorers=("teds", "element-cer"))
+    _, got = tables(_with_table(), scorers=("pubtabnet-teds", "ocrd-cer-element"))
     assert [r["kind"] for r in got["rows"] if r["slot"] == "element"] == ["text", "table"]
 
 
@@ -226,14 +234,14 @@ def test_a_formula_row_holds_the_counts_of_its_latex_once_for_the_first_text():
         return t
 
     got = score_elements(page("E = mc^{2}"), page("E=mc^{3}"), lanes=("diplomatic", "alnum"),
-                         scorers=("formula-cer", "formula-ned"))
+                         scorers=("ocrd-cer-formula", "omnidocbench-edit-formula"))
     rows = got["rows"]
     assert [(r["scorer"], r["slot"], r["text"], r["lane"], r["kind"]) for r in rows] == [
-        ("formula-cer", "formula", "full", None, "formula"), ("formula-ned", "formula", "full", None, "formula")]
+        ("ocrd-cer-formula", "formula", "full", None, "formula"), ("omnidocbench-edit-formula", "formula", "full", None, "formula")]
     # E=mc^{2} against E=mc^{3}, spaces removed: one of eight characters substituted
     assert all((r["s"], r["d"], r["i"], r["h"], r["n"], r["m"]) == (1, 0, 0, 7, 8, 8) for r in rows)
     assert not {k for r in rows for k in r if k.startswith("latex_")}
-    (gone,) = score_elements(page("E = mc^{2}"), None, scorers=("formula-cer",))["rows"]
+    (gone,) = score_elements(page("E = mc^{2}"), None, scorers=("ocrd-cer-formula",))["rows"]
     assert (gone["d"], gone["n"]) == (8, 8)                               # no output formula: all deletions
 
 
@@ -243,7 +251,7 @@ def test_script_samples_in_every_direction_score_zero_against_themselves_and_spl
     from linecaster.testing.scripts import SCRIPT_SAMPLES, script_page
 
     page = script_page(sample)
-    el = score_elements(page, page, texts=("full",), lanes=("diplomatic",), scorers=("element-cer", "order-kendall"))
+    el = score_elements(page, page, texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer-element", "kendall-tau-order"))
     rows = [r for r in el["rows"] if r["slot"] == "element"]
     (order,) = [r for r in el["rows"] if r["slot"] == "order"]
     assert rows and sum(r["s"] + r["d"] + r["i"] for r in rows) == 0
@@ -253,32 +261,32 @@ def test_script_samples_in_every_direction_score_zero_against_themselves_and_spl
 
 # ------------------------------------------------------------------------------------------- benchmarks and runs
 
-def _bench(**fields):
+def _bench(scorers=("ocrd-cer", "ocrd-bag-of-words", "ocrd-cer-element", "omnidocbench-edit-element"), **fields):
     from linecaster.evaluation.benchmark import Benchmark
 
-    return Benchmark.model_validate({"schema": "linecaster.benchmark/3", "id": "b",
+    return Benchmark.model_validate({"schema": "linecaster.benchmark/4", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
                                      "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
-                                     "scorers": ["cer", "bag-of-words", "element-cer", "ned"], **fields})
+                                     "measures": named(scorers), **fields})
 
 
 def test_a_benchmark_cuts_elements_when_it_names_a_scorer_of_elements_tables_formulas_or_the_order():
     from linecaster.evaluation.benchmark import ELEMENT_SLOTS
 
     assert ELEMENT_SLOTS == ("element", "table", "formula", "order")
-    assert not _bench(scorers=["cer", "bag-of-words", "cer-codepoint"]).element_metrics        # the text slot alone
-    for sid in ("ned", "element-cer", "teds", "teds-structure", "formula-cer", "formula-ned"):
-        assert _bench(scorers=["cer", sid]).element_metrics
-    b = _bench(scorers=["cer", "ned", "teds", "order-edit"], supports={"reading_order": True})
-    assert b.element_metrics and b.in_slot("element", "table") == ["ned", "teds"] and b.in_slot("order") == ["order-edit"]
-    for sid in ("order-kendall", "order-edit"):
+    assert not _bench(scorers=["ocrd-cer", "ocrd-bag-of-words", "ocrd-cer-codepoint"]).element_metrics        # the text slot alone
+    for sid in ("omnidocbench-edit-element", "ocrd-cer-element", "pubtabnet-teds", "pubtabnet-teds-structure", "ocrd-cer-formula", "omnidocbench-edit-formula"):
+        assert _bench(scorers=["ocrd-cer", sid]).element_metrics
+    b = _bench(scorers=["ocrd-cer", "omnidocbench-edit-element", "pubtabnet-teds", "omnidocbench-edit-order"], supports={"reading_order": True})
+    assert b.element_metrics and b.in_slot("element", "table") == ["element_ned", "teds"] and b.in_slot("order") == ["order_edit"]
+    for sid in ("kendall-tau-order", "omnidocbench-edit-order"):
         assert _bench(scorers=[sid], supports={"reading_order": True}).element_metrics
         with pytest.raises(ValueError, match="reading_order"):
             _bench(scorers=[sid])                                             # supports no reading order
 
 
 def test_element_settings_are_in_the_hash_only_with_scorers_that_need_elements():
-    page = ["cer", "bag-of-words"]
+    page = ["ocrd-cer", "ocrd-bag-of-words"]
     assert _bench(scorers=page).sha256 == _bench(scorers=page, elements={"containment": 0.7}).sha256
     assert _bench().sha256 != _bench(elements={"containment": 0.7}).sha256
     assert _bench().sha256 == _bench(elements={"containment": 0.5}).sha256
@@ -293,8 +301,8 @@ def _records(folder: Path, name: str, transcriptions: dict) -> None:
                     + "\n")
 
 
-SCORERS = ["cer", "bag-of-words", "element-cer", "ned", "teds", "teds-structure", "formula-cer", "formula-ned",
-           "order-kendall", "order-edit"]
+SCORERS = ["ocrd-cer", "ocrd-bag-of-words", "ocrd-cer-element", "omnidocbench-edit-element", "pubtabnet-teds", "pubtabnet-teds-structure", "ocrd-cer-formula", "omnidocbench-edit-formula",
+           "kendall-tau-order", "omnidocbench-edit-order"]
 
 
 def _run(tmp_path: Path):
@@ -308,10 +316,10 @@ def _run(tmp_path: Path):
     _records(tmp_path / "gt", "ground_truth", truth)
     _records(tmp_path / "run" / "pages", "ocr_new", {IDS[0]: _truth(), IDS[1]: swapped})
     (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "recipe": {"ref": "kraken-ppocrv6-medium-doclayoutv3"}}))
-    bench = {"schema": "linecaster.benchmark/3", "id": "test-gt", "dataset": {"repo": "example.org/gt@0123abc",
+    bench = {"schema": "linecaster.benchmark/4", "id": "test-gt", "dataset": {"repo": "example.org/gt@0123abc",
                                                                               "importer": "docling"},
              "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "supports": {"reading_order": True},
-             "scorers": SCORERS, "lanes": ["diplomatic"], "strata": ["match"],
+             "measures": named(SCORERS), "lanes": ["diplomatic"], "strata": ["match"],
              "bootstrap": {"seed": 0, "resamples": 20}}
     (tmp_path / "bench.yaml").write_text(yamlio.dump(bench))
 
@@ -335,17 +343,17 @@ def test_a_run_s_element_rates_strata_parquet_and_evidence(tmp_path):
     assert ev["strata"]["role"]["heading"]["metrics"]["element_cer"]["value"] == 0
     assert m["order_edit"]["value"] > 0 and 0 < m["element_ned_full_diplomatic"]["value"] < 1
     assert not {k for k in m if k.startswith(("teds", "formula", "table_"))}      # the pages have neither
-    assert [x["id"] for x in ev["scoring"]["scorers"]] == SCORERS
+    assert [(x["name"], x["id"]) for x in ev["scoring"]["measures"]] == list(named(SCORERS).items())
     elements = pq.read_table(scores / "elements.parquet").to_pylist()
     assert elements and {r["level"] for r in elements} == {"element"}
     # one row per scorer, page, text (full, body) and element
-    assert {r["scorer"] for r in elements} == {"element-cer", "ned"} and len(elements) == 2 * 2 * 2 * 3
+    assert {r["scorer"] for r in elements} == {"ocrd-cer-element", "omnidocbench-edit-element"} and len(elements) == 2 * 2 * 2 * 3
     pages = pq.read_table(scores / "scores.parquet").to_pylist()
     assert all(r.get("level") != "element" for r in pages)
     # the page's rows: its texts by the scorers of texts, its reading order by the scorers of the order
-    assert {(r["scorer"], r["slot"]) for r in pages} == {("cer", "text"), ("bag-of-words", "text"),
-                                                         ("order-kendall", "order"), ("order-edit", "order")}
-    assert {r["schema"] for r in pages + elements} == {"linecaster.score/2"}
+    assert {(r["scorer"], r["slot"]) for r in pages} == {("ocrd-cer", "text"), ("ocrd-bag-of-words", "text"),
+                                                         ("kendall-tau-order", "order"), ("omnidocbench-edit-order", "order")}
+    assert {r["schema"] for r in pages + elements} == {"linecaster.score/3"}
 
 
 def test_the_score_pipeline_gives_score_run_s_element_rates(tmp_path):

@@ -143,22 +143,23 @@ def test_linecaster_benchmark_init_writes_a_valid_definition(tmp_path, capsys):
             for i in range(8) for j in range(3)]
     folder = _write(tmp_path / "truth", rows)
     out = tmp_path / "bench.yaml"
-    main(["benchmark", "init", folder, str(out), "--scorer", "cer", "--scorer", "bag-of-words"])
+    main(["benchmark", "init", folder, str(out), "--measure", "cer=ocrd-cer", "--measure", "bag_of_words=ocrd-bag-of-words"])
     assert "24 pages" in capsys.readouterr().out
     text = out.read_text()
     assert text.startswith("# written by linecaster benchmark init")
     assert "# script Hans (recorded on 12 pages): written without spaces" in text
     bench = read_benchmark(yaml.safe_load(io.StringIO(text)))
     assert bench.id == "bench" and bench.lanes == ["diplomatic", "reading"]
-    assert bench.schema_ == "linecaster.benchmark/3" and bench.scorers == ["cer", "bag-of-words"]
-    assert bench.scoring is None and bench.summaries == []                     # the scorers named, nothing else
+    assert bench.schema_ == "linecaster.benchmark/4"
+    assert bench.measures == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
+    assert bench.scoring is None and bench.summaries == []                     # the measures named, nothing else
     assert bench.dataset.repo == "example/truth@r1" and bench.dataset.importer == "page-xml-import"
     assert bench.supports.roles == ["header", "paragraph"] and bench.supports.boxes and bench.supports.reading_order
     assert bench.pages.sha256 == listing_sha256(bench.pages.ids) and len(bench.pages.ids) == 24
     assert bench.pages.rule is None
     # a stratified sample of one split
     main(["benchmark", "init", folder, str(out), "--id", "strata", "--stratify", "language", "--per-stratum", "2",
-          "--sample-per-item", "1", "--split", "test:0.5", "--split", "train:0.5", "--seed", "3", "--scorer", "cer"])
+          "--sample-per-item", "1", "--split", "test:0.5", "--split", "train:0.5", "--seed", "3", "--measure", "cer=ocrd-cer"])
     bench = read_benchmark(yaml.safe_load(out.read_text()))
     assert bench.id == "strata" and bench.strata == ["language"] and len(bench.pages.ids) <= 4
     assert bench.pages.rule["stratify"] == "language" and bench.pages.rule["split"] == "test"
@@ -166,12 +167,12 @@ def test_linecaster_benchmark_init_writes_a_valid_definition(tmp_path, capsys):
 
     assert {split_of(3, pid.split("_")[0], {"test": 0.5, "train": 0.5}) for pid in bench.pages.ids} == {"test"}
     with pytest.raises(SystemExit):
-        main(["benchmark", "init", folder, str(out), "--per-stratum", "2", "--scorer", "cer"])   # needs stratify
+        main(["benchmark", "init", folder, str(out), "--per-stratum", "2", "--measure", "cer=ocrd-cer"])   # needs stratify
 
 
-def test_benchmark_init_needs_scorers_or_a_scoring_recipe(tmp_path, capsys):
-    """linecaster prescribes no metric: a definition is written only with the scorers named, and the error names
-    those there are."""
+def test_benchmark_init_needs_measures_or_a_scoring_recipe(tmp_path, capsys):
+    """linecaster prescribes no metric: a definition is written only with the measures named, and the error names
+    the scoring recipes and scorers there are."""
     from linecaster.cli import main
     from linecaster.evaluation.truth import benchmark
 
@@ -181,16 +182,21 @@ def test_benchmark_init_needs_scorers_or_a_scoring_recipe(tmp_path, capsys):
         main(["benchmark", "init", folder, str(out)])
     assert stopped.value.code not in (0, None) and not out.exists()
     said = capsys.readouterr().err
-    assert "linecaster prescribes no metric" in said and "bag-of-words, cer, cer-codepoint" in said
-    with pytest.raises(ValueError, match="scorers: .*order-kendall.*teds"):
+    assert "linecaster prescribes no metric" in said and "ocrd-pubtabnet-omnidocbench" in said
+    assert "ocrd-bag-of-words, ocrd-cer, ocrd-cer-codepoint" in said
+    with pytest.raises(ValueError, match="scorers: .*kendall-tau-order.*pubtabnet-teds"):
         benchmark(folder, "b")
     with pytest.raises(SystemExit):
-        main(["benchmark", "init", folder, str(out), "--scorer", "no-such-scorer"])
+        main(["benchmark", "init", folder, str(out), "--measure", "x=no-such-scorer"])
+    for bad in ("cer", "cer=cer", "=ocrd-cer", "Cer=ocrd-cer"):                # no pair, an old id, no or a bad name
+        with pytest.raises(SystemExit):
+            main(["benchmark", "init", folder, str(out), "--measure", bad])
     with pytest.raises(SystemExit):
         main(["benchmark", "init", folder, str(out), "--scoring", "no-such-recipe"])
     assert not out.exists()
-    data, _ = benchmark(folder, "b", scorers=["ned", "order-edit"])           # the ground truth orders its blocks
-    assert data["scorers"] == ["ned", "order-edit"] and "scoring" not in data and data["supports"]["reading_order"]
+    measures = {"element_ned": "omnidocbench-edit-element", "order_edit": "omnidocbench-edit-order"}
+    data, _ = benchmark(folder, "b", measures=measures)                    # the ground truth orders its blocks
+    assert data["measures"] == measures and "scoring" not in data and data["supports"]["reading_order"]
 
 
 def test_benchmark_init_needs_a_dataset_the_sources_do_not_name(tmp_path):
@@ -200,8 +206,8 @@ def test_benchmark_init_needs_a_dataset_the_sources_do_not_name(tmp_path):
     t.source.dataset = None
     folder = _write(tmp_path / "truth", [_row("p1", t)])
     with pytest.raises(ValueError, match="dataset"):
-        benchmark(folder, "b", scorers=["cer"])
-    data, _ = benchmark(folder, "b", dataset="example/other@r2", scorers=["cer"])
+        benchmark(folder, "b", measures={"cer": "ocrd-cer"})
+    data, _ = benchmark(folder, "b", dataset="example/other@r2", measures={"cer": "ocrd-cer"})
     assert data["dataset"]["repo"] == "example/other@r2"
 
 

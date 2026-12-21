@@ -172,7 +172,7 @@ def test_a_scorer_s_hash_covers_the_toolchains_it_requires_and_verify_knows_them
     with pytest.raises(Exception, match="unknown toolchain 'no-such-tools'; known: small-tools"):
         Catalog([tmp_path]).scorer("rendered")
     # the shipped scorer of formulas by CDM requires the shipped toolchain
-    assert catalog().scorer("omnidocbench-cdm").content["requires"] == \
+    assert catalog().scorer("omnidocbench-cdm-suite").content["requires"] == \
         [{"id": SHIPPED, "sha256": catalog().toolchain(SHIPPED).sha256}]
 
 

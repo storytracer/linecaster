@@ -59,14 +59,18 @@ def test_an_environment_script_is_the_command_in_that_environment():
 
 
 def test_every_recipe_runs_in_the_environments_of_its_presets():
-    """A recipe needs no script of its own: its presets' engine packages each have an environment."""
+    """A recipe needs no script of its own: its presets' engine packages each have an environment, and so do the
+    scorer packages of a scoring recipe (one of linecaster's own scorers alone needs none)."""
     from linecaster.catalog import code
     from linecaster.catalog.registry import catalog
     from linecaster.execution.environments import script_of
 
-    for rid in catalog().recipes:
+    for rid, (_, recipe) in catalog().recipes.items():
         packages = code.recipe_packages(rid)
-        assert packages and all(script_of(p.removeprefix("linecaster-")) is not None for p in packages), rid
+        assert packages or recipe.measures, rid
+        assert all(script_of(p.removeprefix("linecaster-")) is not None for p in packages), rid
+    assert code.recipe_packages("ocrd-pubtabnet-omnidocbench") == set()
+    assert code.recipe_packages("omnidocbench-suite") == {"linecaster-omnidocbench"}
 
 
 @pytest.mark.parametrize("script", ENVIRONMENTS, ids=[p.stem for p in ENVIRONMENTS])

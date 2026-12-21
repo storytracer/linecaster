@@ -64,21 +64,25 @@ def scored_folder(path: Path, pages: dict[str, tuple[int, int, str]], teds: dict
     rows = []
     for pid, (e, n, _) in pages.items():
         for text in ("full", "body"):
-            rows.append({"page_id": pid, "item_id": pid.split("_")[0], "level": "page", "scorer": "cer",
+            rows.append({"schema": "linecaster.score/3", "page_id": pid, "item_id": pid.split("_")[0], "level": "page",
+                         "measure": "cer", "scorer": "ocrd-cer",
                          "text": text, "lane": "alnum", "s": e, "d": 0, "i": 0, "h": n - e, "n": n,
                          "linecaster": "linecaster 0.0.0"})
-        rows.append({"page_id": pid, "item_id": pid.split("_")[0], "level": "page", "scorer": "recall", "text": None,
+        rows.append({"schema": "linecaster.score/3", "page_id": pid, "item_id": pid.split("_")[0], "level": "page",
+                     "measure": "recall", "scorer": "bhl-ocr-eval-recall", "text": None,
                      "lane": None, "recall_matched": n - e, "recall_reference": n, "linecaster": "linecaster 0.0.0"})
     keys = list(dict.fromkeys(k for r in rows for k in r))
     pq.write_table(pa.Table.from_pylist([{k: r.get(k) for k in keys} for r in rows]), path / "scores.parquet")
-    el = [{"page_id": pid, "item_id": pid.split("_")[0], "level": "element", "scorer": "teds", "text": "full",
+    el = [{"schema": "linecaster.score/3", "page_id": pid, "item_id": pid.split("_")[0], "level": "element",
+           "measure": "teds", "scorer": "pubtabnet-teds", "text": "full",
            "lane": "alnum", "teds": v} for pid, vs in (teds or {}).items() for v in vs]
     if el:
         pq.write_table(pa.Table.from_pylist(el), path / "elements.parquet")
     (path / "evidence.yaml").write_text(yaml.safe_dump({
         "benchmark": {"ref": "example@1", "sha256": "sha256:00"},
-        "scoring": {"scorers": [{"id": "cer", "sha256": "sha256:01"}, {"id": "recall", "sha256": "sha256:02"},
-                                {"id": "teds", "sha256": "sha256:03"}]}}))
+        "scoring": {"measures": [{"name": "cer", "id": "ocrd-cer", "sha256": "sha256:01"},
+                                 {"name": "recall", "id": "bhl-ocr-eval-recall", "sha256": "sha256:02"},
+                                 {"name": "teds", "id": "pubtabnet-teds", "sha256": "sha256:03"}]}}))
     t = path / "prepared" / "texts"
     t.mkdir(parents=True)
     pq.write_table(pa.Table.from_pylist([{"page_id": pid, "full": f"{HEAD}\n{BODY}", "body": BODY, "output": out}
@@ -106,7 +110,20 @@ def test_the_measures_table_names_its_format_and_refuses_another(tmp_path):
     a = page_measures(scored_folder(tmp_path / "a", {"x_1": (1, 10, BODY)}))
     path = write_measures([a], tmp_path / "m.parquet")
     rows, meta = read_measures(path)
-    assert meta["schema"] == "linecaster.page-measures/1" and rows[0]["cer_full_alnum" + NUM] == 1
+    assert meta["schema"] == "linecaster.page-measures/2" and rows[0]["cer_full_alnum" + NUM] == 1
+    named = {m["name"]: m for m in meta["measures"]}
+    assert (named["cer_full_alnum"]["measure"], named["cer_full_alnum"]["scorer"], named["cer_full_alnum"]["rate"],
+            named["cer_full_alnum"]["sha256"]) == ("cer", "ocrd-cer", "cer", "sha256:01")
+    # the furniture-neutral comparison by the measure's own scorer, each of its rates; the furniture is a summary
+    assert (named["cer_neutral_alnum"]["scorer"], named["cer_normalized_neutral_alnum"]["rate"]) == ("ocrd-cer",
+                                                                                                    "normalized")
+    assert named["furniture_written_alnum"]["scorer"] is None
+    # one name, two scorers: two measures, refused in one table
+    b = page_measures(scored_folder(tmp_path / "b", {"x_1": (1, 10, BODY)}))
+    b["measures"] = [m if m.name != "cer_full_alnum" else type(m)(**{**m.__dict__, "scorer": "ocrd-cer-codepoint"})
+                     for m in b["measures"]]
+    with pytest.raises(ValueError):
+        write_measures([a, b], tmp_path / "two.parquet")
     t = pq.read_table(path).replace_schema_metadata({b"linecaster.page-measures": b'{"schema": "x/9"}'})
     pq.write_table(t, tmp_path / "bad.parquet")
     with pytest.raises(ValueError, match="unknown page measures format"):

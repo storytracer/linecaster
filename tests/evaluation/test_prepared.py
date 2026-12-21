@@ -15,7 +15,7 @@ from linecaster.evaluation.metrics import score_elements, score_page  # noqa: E4
 from linecaster.evaluation.teds import teds  # noqa: E402
 
 LANES = ("diplomatic", "reading")
-SCORERS = ("element-cer", "ned", "teds", "teds-structure", "formula-cer", "order-edit")
+SCORERS = ("ocrd-cer-element", "omnidocbench-edit-element", "pubtabnet-teds", "pubtabnet-teds-structure", "ocrd-cer-formula", "omnidocbench-edit-order")
 
 
 def truth(*blocks) -> Transcription:
@@ -61,10 +61,10 @@ def scored(gt: Transcription, out: Transcription) -> dict:
         return sum(r["s"] + r["d"] + r["i"] for r in rows if r["scorer"] == scorer and r.get("lane") == lane)
 
     kinds = {k.removeprefix("groups_"): v for k, v in got["page"].items() if k.startswith("groups_") and v}
-    return {"formula": errors("formula-cer", None), "diplomatic": errors("element-cer", "diplomatic"),
-            "reading": errors("element-cer", "reading"), "groups": kinds,
-            "teds": [r["teds"] for r in rows if r["scorer"] == "teds" and r["lane"] == "diplomatic"],
-            "order": next(r["order_edits"] for r in rows if r["scorer"] == "order-edit")}
+    return {"formula": errors("ocrd-cer-formula", None), "diplomatic": errors("ocrd-cer-element", "diplomatic"),
+            "reading": errors("ocrd-cer-element", "reading"), "groups": kinds,
+            "teds": [r["teds"] for r in rows if r["scorer"] == "pubtabnet-teds" and r["lane"] == "diplomatic"],
+            "order": next(r["order_edits"] for r in rows if r["scorer"] == "omnidocbench-edit-order")}
 
 
 PERFECT = {"formula": 0, "diplomatic": 0, "reading": 0, "order": 0}
@@ -125,7 +125,7 @@ def test_a_formula_of_greek_letters_and_signs_matches_itself():
 def test_a_formula_goes_through_the_lanes_as_what_it_prints():
     gt = truth(("formula", "a^{2}+b^{2}\n=c^{2}"))
     rows = score_elements(gt, gt, texts=("full",), lanes=("reading",), matching_lane="alnum",
-                          scorers=("element-cer",))["rows"]
+                          scorers=("ocrd-cer-element",))["rows"]
     assert [r["n"] for r in rows] == [len("a2+b2=c2")]                         # the formula read, on one line
 
 
@@ -195,15 +195,15 @@ def test_a_table_s_cells_are_compared_with_their_whitespace_collapsed_in_the_pag
         return t
     tidy = spanned.model_copy(update={"cells": [c.model_copy(update={"text": " ".join(c.text.split())})
                                                 for c in spanned.cells]})
-    rows = score_page(page(tidy), page(spanned), texts=("full",), lanes=("diplomatic",), scorers=("cer",))["rows"]
+    rows = score_page(page(tidy), page(spanned), texts=("full",), lanes=("diplomatic",), scorers=("ocrd-cer",))["rows"]
     assert [(r["s"], r["d"], r["i"]) for r in rows] == [(0, 0, 0)]
 
 
 # ------------------------------------------------------------------------------- tags and references
 def words(gt: Transcription, out: Transcription, lane: str) -> tuple[int, int, int, int]:
-    rows = score_page(gt, out, texts=("full",), lanes=(lane,), scorers=("cer", "bag-of-words"))["rows"]
-    c = next(r for r in rows if r["scorer"] == "cer")
-    b = next(r for r in rows if r["scorer"] == "bag-of-words")
+    rows = score_page(gt, out, texts=("full",), lanes=(lane,), scorers=("ocrd-cer", "ocrd-bag-of-words"))["rows"]
+    c = next(r for r in rows if r["scorer"] == "ocrd-cer")
+    b = next(r for r in rows if r["scorer"] == "ocrd-bag-of-words")
     return c["s"] + c["d"] + c["i"], b["words_true"], b["words_output"], b["words_both"]
 
 
