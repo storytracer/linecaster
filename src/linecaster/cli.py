@@ -1139,7 +1139,7 @@ def _report(a) -> None:
         plan.fpc = len(rows) / a.frame
     if weightings:
         plan.weightings = weightings
-    result = R.report(measure_rows, record, plan, records, pages, flags, exclude, page)
+    result = R.report(measure_rows, record, plan, records, pages, flags, exclude, page, pooling=R.poolings(meta))
     files = lambda d: {f.name: sha256_file(f) for f in sorted(Path(d).iterdir()) if f.is_file()}   # noqa: E731
     rec_files = files(rec_path if rec_path.is_dir() else rec_path.parent) if listed is None else {
         rec_path.name: sha256_file(rec_path)}

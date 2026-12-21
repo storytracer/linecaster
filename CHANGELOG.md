@@ -30,7 +30,10 @@ one of 0.20 that scored alike.
   definition are comparable. `schemas/benchmark-4.json` is removed and `benchmark-5.json`, `evidence-5.json` added.
 - **Page measures are `linecaster.page-measures/3`**: the furniture-neutral columns are named by the scored text,
   `cer_furniture-neutral_alnum` (was `cer_neutral_alnum`); `/2` and `/1` tables are read, upgraded. The metadata's
-  `furniture` is `computed` (the scored text computed from the texts export and its lanes, by hash).
+  `furniture` is `computed` (the scored text computed from the texts export and its lanes, by hash). Each column
+  names its measure's `pooling`, and `sample report` pools by it (a `macro` measure's rate is the mean of the pages'
+  rates, as in the evidence); `report.report(..., pooling=)` (column -> pooling, `report.poolings(meta)`) is
+  required.
 - **`linecaster sample report --text ID`** (default `furniture-neutral`) replaces `--furniture-lines` and
   `--furniture-share`; `report.page_measures(text=)` replaces `furniture=`. The furniture rule's settings (4 lines,
   2/3) are the entry `furniture-neutral`'s; another setting is another scored text.

@@ -84,7 +84,9 @@ class Measure:
     """A rate measured per page (a column of the page measures): its name, its scorer (``None``: a summary no scorer
     computes), the values summed for numerator and denominator (``1``: the rows counted), whether lower or higher is
     better, the rows it reads (``text``, ``lane``), the
-    measure it is a rate of, the scorer's rate and the scorer's hash."""
+    measure it is a rate of, the scorer's rate and the scorer's hash, and its ``pooling`` over pages: ``micro`` (the
+    pages' numerators summed over their denominators summed) or ``macro`` (the mean of the pages' rates), as the
+    measure pools in the scoring."""
 
     name: str
     scorer: str | None
@@ -96,13 +98,15 @@ class Measure:
     measure: str | None = None
     rate: str | None = None
     sha256: str | None = None
+    pooling: str = "micro"
 
 
 def scorer_measures(measures: Mapping[str, str], present: set[tuple[str, Any, Any]],
-                    hashes: Mapping[str, str | None] | None = None) -> list[Measure]:
+                    hashes: Mapping[str, str | None] | None = None, *,
+                    poolings: Mapping[str, str]) -> list[Measure]:
     """The rates of ``measures`` (measure -> scorer id) as the evidence record names them, for the (measure, text,
     lane) combinations ``present`` in the score rows; ``hashes``: the scorers' hashes they were scored with (default:
-    this release's)."""
+    this release's); ``poolings``: each measure's pooling (measure -> ``micro`` or ``macro``)."""
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.aggregate import column, stem
 
@@ -114,7 +118,7 @@ def scorer_measures(measures: Mapping[str, str], present: set[tuple[str, Any, An
             den = 1 if r["denominator"] == 1 else tuple(r["denominator"])
             name = stem(measure, sid, rate)
             how = dict(numerator=tuple(r["numerator"]), denominator=den, better=r.get("better", "lower"),
-                       measure=measure, rate=rate, sha256=sha)
+                       measure=measure, rate=rate, sha256=sha, pooling=poolings[measure])
             if content["slot"] in PER_TEXT:
                 for _, t, ln in sorted((x for x in present if x[0] == measure and x[1] is not None),
                                        key=lambda x: (str(x[1]), str(x[2]))):
@@ -172,13 +176,15 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
     named = _measures_of(ev)
     bound = {m["name"]: m["id"] for m in named} or {r["measure"]: r["scorer"] for r in rows}
     hashes = {m["id"]: m.get("sha256") for m in named} or {r["scorer"]: r.get("scorer_sha256") for r in rows}
+    # each measure's pooling as the evidence names it; a record before evidence/5 (or none) pooled micro
+    poolings = {m: "micro" for m in bound} | {m["name"]: m["pooling"] for m in named if m.get("pooling")}
     other = sorted({(r["measure"], r["scorer"]) for r in rows
                     if r.get("scorer") is not None and bound.get(r["measure"], r["scorer"]) != r["scorer"]})
     if other:
         raise ValueError(f"{folder}: score records of {', '.join(f'{m} by {s}' for m, s in other)}, which its evidence "
                          f"binds to {', '.join(sorted({bound[m] for m, _ in other}))}: score the folder again")
     present = {(r["measure"], r.get("text"), r.get("lane")) for r in rows}
-    measures = scorer_measures(bound, present, hashes)
+    measures = scorer_measures(bound, present, hashes, poolings=poolings)
     pages: dict[str, str | None] = {}
     for r in rows:
         if r.get("level") != "element" or r["page_id"] not in pages:
@@ -237,14 +243,15 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
                     cols[name + NUM] = [summed(v, r["numerator"]) if v else 0.0 for v in vals]
                     cols[name + DEN] = [summed(v, den) if v else 0.0 for v in vals]
                     measures.append(Measure(name, sid, tuple(r["numerator"]), den, r.get("better", "lower"),
-                                            text, lane, m, rate, catalog().scorer(sid).sha256))
+                                            text, lane, m, rate, catalog().scorer(sid).sha256, poolings[m]))
             if written is not None:
                 got = [written(by_page[p][side], by_page[p]["output"], lane, by_page[p]["full"]) if p in by_page
                        else None for p in ids]
                 fw = f"furniture_written_{lane}"
                 cols[fw + NUM] = [float(v[0]) if v else 0.0 for v in got]
                 cols[fw + DEN] = [float(v[1]) if v else 0.0 for v in got]
-                measures.append(Measure(fw, None, ("written",), ("furniture",), "higher", text, lane))
+                measures.append(Measure(fw, None, ("written",), ("furniture",), "higher", text, lane,
+                                        pooling="micro"))
         computed = {"id": st.id, "sha256": st.sha256}
     else:
         computed = None
@@ -273,6 +280,8 @@ def ways(folder: str | Path, column: str, quick: str, suite: str, system: str | 
     q, t = by_name[quick], by_name[suite]
     if q.better != t.better:
         raise ValueError(f"{quick} is better {q.better} and {suite} {t.better}: not two ways of one measure")
+    if q.pooling != t.pooling:
+        raise ValueError(f"{quick} pools {q.pooling} and {suite} {t.pooling}: not two ways of one measure")
     out = []
     for way, m in (("quick", q), ("suite", t)):
         cols = part["columns"]
@@ -280,7 +289,7 @@ def ways(folder: str | Path, column: str, quick: str, suite: str, system: str | 
         out.append({"columns": {"system": [f"{base}:{way}"] * n, "page_id": list(cols["page_id"]),
                                 "item_id": list(cols["item_id"]), column + NUM: list(cols[m.name + NUM]),
                                 column + DEN: list(cols[m.name + DEN])},
-                    "measures": [Measure(column, None, ("ways",), ("ways",), m.better)],
+                    "measures": [Measure(column, None, ("ways",), ("ways",), m.better, pooling=m.pooling)],
                     "inputs": {**part["inputs"], "system": f"{base}:{way}",
                                "way": {"column": column, "way": way, "rate": m.name, "scorer": m.scorer,
                                        "sha256": m.sha256, "text": m.text, "lane": m.lane}}})
@@ -301,9 +310,10 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
     for p in parts:
         for m in p["measures"]:
             had = names.setdefault(m.name, m)
-            if (had.scorer, had.sha256, had.rate) != (m.scorer, m.sha256, m.rate):
-                raise ValueError(f"{m.name}: computed by {had.scorer} ({had.sha256}) in one folder and by {m.scorer} "
-                                 f"({m.sha256}) in another; one column holds one measure")
+            if (had.scorer, had.sha256, had.rate, had.pooling) != (m.scorer, m.sha256, m.rate, m.pooling):
+                raise ValueError(f"{m.name}: computed by {had.scorer} ({had.sha256}, pooled {had.pooling}) in one "
+                                 f"folder and by {m.scorer} ({m.sha256}, pooled {m.pooling}) in another; one column "
+                                 f"holds one measure")
     cols: dict[str, list] = {"system": [], "page_id": [], "item_id": []}
     for name in names:
         cols[name + NUM], cols[name + DEN] = [], []
@@ -315,7 +325,8 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
             "measures": [{"name": m.name, "measure": m.measure, "scorer": m.scorer, "rate": m.rate,
                           "sha256": m.sha256, "numerator": list(m.numerator),
                           "denominator": m.denominator if m.denominator == 1 else list(m.denominator),
-                          "better": m.better, "text": m.text, "lane": m.lane} for m in names.values()],
+                          "better": m.better, "text": m.text, "lane": m.lane, "pooling": m.pooling}
+                         for m in names.values()],
             "computed": {"texts": {c["id"]: c["sha256"] for p in parts if (c := p["inputs"].get("computed"))},
                          "lanes": {m.lane: _lane_sha256(m.lane) for m in names.values()
                                    if any((c := p["inputs"].get("computed")) and c["id"] == m.text for p in parts)}},
@@ -364,25 +375,35 @@ def read_measures(path: str | Path) -> tuple[list[dict], dict]:
     if meta.get("schema") != MEASURES_SCHEMA:
         raise ValueError(f"{path}: unknown page measures format {meta.get('schema')!r}; this linecaster reads "
                          f"page-measures/1 to /3")
+    unpooled = [m["name"] for m in meta.get("measures") or () if m.get("pooling") not in ("micro", "macro")]
+    if unpooled:
+        raise ValueError(f"{path}: page-measures/3 names each column's pooling (micro or macro); "
+                         f"{', '.join(unpooled[:5])} names none")
     return rows, meta
+
+
+def poolings(meta: dict) -> dict[str, str]:
+    """Each column's pooling (``micro`` or ``macro``) from a page measures table's metadata (``read_measures``),
+    for ``report``."""
+    return {m["name"]: m["pooling"] for m in meta.get("measures") or ()}
 
 
 def upgrade_measures_2(rows: list[dict], meta: dict) -> tuple[list[dict], dict]:
     """A ``page-measures/2`` table (linecaster 0.19) as ``/3``: its furniture-neutral comparison is the scored text
     ``furniture-neutral``, so each column ``<rate>_neutral_<lane>`` is ``<rate>_furniture-neutral_<lane>`` (the name
     a scoring of that text gives it) and the furniture written names that text; what it recorded of the comparison
-    (``furniture``: its lines, share and lanes) is kept."""
+    (``furniture``: its lines, share and lanes) is kept. Every column pools ``micro``, as 0.19 pooled."""
     renamed: dict[str, str] = {}
     out = []
     for m in meta.get("measures") or ():
         if m.get("text") == "neutral":
             new = m["name"].replace("_neutral_", "_furniture-neutral_", 1)
             renamed[m["name"]] = new
-            out.append({**m, "name": new, "text": "furniture-neutral"})
+            out.append({**m, "name": new, "text": "furniture-neutral", "pooling": "micro"})
         elif m.get("scorer") is None and m["name"].startswith("furniture_written_"):
-            out.append({**m, "text": "furniture-neutral"})
+            out.append({**m, "text": "furniture-neutral", "pooling": "micro"})
         else:
-            out.append(m)
+            out.append({**m, "pooling": "micro"})
     keys = {f"{old}{end}": f"{new}{end}" for old, new in renamed.items() for end in (NUM, DEN)}
     rows = [{keys.get(k, k): v for k, v in r.items()} for r in rows]
     return rows, {**meta, "schema": MEASURES_SCHEMA, "measures": out,
@@ -735,11 +756,14 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
            records: Mapping[str, tuple[list[dict], dict]] | None = None,
            pages: Mapping[str, Mapping[str, Any]] | None = None,
            flags: Mapping[tuple[str, str], Mapping[str, Any]] | None = None,
-           exclude: Iterable[str] = (), page: str = "page_id") -> dict[str, list[dict]]:
+           exclude: Iterable[str] = (), page: str = "page_id", *,
+           pooling: Mapping[str, str]) -> dict[str, list[dict]]:
     """The rates and paired differences of ``plan`` (module docstring) from page measures (``read_measures``' rows)
     and a draw ``record`` (``read_draw``). ``records``: the other draws a ``cells`` weighting names (by its
     ``record``); ``pages``: more columns per page id for variants; ``flags``: columns per (system, page id), the
-    system's own (checks of its output); ``exclude``: page ids without a value in every rate. Returns ``rates``
+    system's own (checks of its output); ``exclude``: page ids without a value in every rate; ``pooling``: each
+    column's pooling (``poolings(meta)``): a ``macro`` column's rate is the mean of the pages' rates (each page
+    with a denominator once, as ``<measure>@page``), a ``micro`` one's the ratio of the sums. Returns ``rates``
     and ``pairs`` (lists of dicts)."""
     rows, manifest = record
     exclude = set(exclude)
@@ -750,6 +774,9 @@ def report(measure_rows: list[dict], record: tuple[list[dict], dict], plan: Plan
             continue
         for m in plan.measures:
             base_m, per_page = (m[:-len(PAGE_MEAN)], True) if m.endswith(PAGE_MEAN) else (m, False)
+            if base_m not in pooling:
+                raise ValueError(f"the measure {base_m}: no pooling named for it (pooling)")
+            per_page = per_page or pooling[base_m] == "macro"
             n, d = r.get(base_m + NUM), r.get(base_m + DEN)
             if n is None or d is None or per_page and not d:
                 continue
@@ -1069,5 +1096,5 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
 
 
 __all__ = ["ALL_PAGES", "Condition", "OTHER", "POST_EXPECTED", "POST_MIN", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
-           "groups", "holm", "page_list_record", "poststratify", "markdown", "page_measures", "read_measures", "report", "reweight",
+           "groups", "holm", "page_list_record", "poolings", "poststratify", "markdown", "page_measures", "read_measures", "report", "reweight",
            "scorer_measures", "split", "ways", "write", "write_measures"]

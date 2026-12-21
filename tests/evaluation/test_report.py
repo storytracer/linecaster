@@ -16,7 +16,22 @@ from linecaster.data.sampling import draw_files, read_draw
 from linecaster.evaluation.estimates import estimate
 from linecaster.evaluation.render import FurnitureNeutral
 from linecaster.evaluation.report import (DEN, NUM, Condition, Plan, Variant, Weighting, holm, page_measures,
-                                          read_measures, report, reweight, write_measures)
+                                          poolings, read_measures, reweight, write_measures)
+from linecaster.evaluation.report import report as _report
+
+
+class _Micro(dict):
+    """Every column pooled micro: the tables these tests build by hand have no metadata."""
+
+    def __contains__(self, key):
+        return True
+
+    def __missing__(self, key):
+        return "micro"
+
+
+def report(*args, pooling=None, **kw):
+    return _report(*args, pooling=_Micro() if pooling is None else pooling, **kw)
 
 HEAD = "THE ANNALS OF EXAMPLE TOWN"
 BODY = "It was a quiet morning in the town.\nThe mill stood by the river."
@@ -625,8 +640,44 @@ def test_two_ways_of_one_measure_differ_by_nothing_and_an_offset_is_found(drawn)
         assert meta["ways"]["cer"]["quick"] == {"rate": "cer_full_alnum", "scorer": "ocrd-cer",
                                                 "sha256": "sha256:01", "text": "full", "lane": "alnum"}
         assert meta["ways"]["cer"]["suite"]["rate"] == "cer_body_alnum"
-        (pair,) = report(rows, rec, plan)["pairs"]
+        (pair,) = report(rows, rec, plan, pooling=poolings(meta))["pairs"]
         if apart:
             assert pair["separates"] and pair["difference"] < 0 and pair["hi"] < 0
         else:
             assert (pair["difference"], pair["lo"], pair["hi"], pair["separates"]) == (0, 0, 0, False)
+
+
+# --- pooling ------------------------------------------------------------------------------------------------------
+
+def test_a_macro_measure_is_the_mean_of_the_pages_rates_in_the_report_as_in_the_evidence(tmp_path):
+    """A measure the benchmark pools macro: page measures record each column's pooling, and the report's rate (as
+    drawn, the scored pages as a census) is the evidence's, the mean of the pages' rates, not the ratio of sums."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_score_run import _m, _pooled, _setup
+
+    from linecaster.evaluation.report import page_list_record
+
+    _setup(tmp_path)
+    ev = _pooled(tmp_path, measures={"cer": _m("ocrd-cer", "macro"), "bag_of_words": _m("ocrd-bag-of-words")})
+    folder = tmp_path / "scores-0"
+    path = write_measures([page_measures(folder, lanes=())], tmp_path / "measures.parquet")
+    rows, meta = read_measures(path)
+    pooled = poolings(meta)
+    assert pooled["cer_full_diplomatic"] == "macro" and pooled["bag_of_words_full_diplomatic"] == "micro"
+    rec = page_list_record([{"page_id": r["page_id"], "item_id": r["item_id"]} for r in rows], census=True)
+    plan = Plan(measures=["cer_full_diplomatic", "bag_of_words_full_diplomatic"], targets=["population"],
+                weightings=[Weighting("as drawn", "none")], resamples=0, min_pages=1, min_clusters=1)
+    got = {r["measure"]: r["value"] for r in _report(rows, rec, plan, pooling=pooled)["rates"]}
+    for name in plan.measures:
+        assert got[name] == pytest.approx(ev["metrics"][name]["value"])
+    # pages of other lengths: the mean of the pages' rates, not the ratio of the sums
+    c = "cer_full_diplomatic"
+    longer = [{**r, c + NUM: 1.0, c + DEN: 10.0} if k == 0 else {**r, c + NUM: 1.0, c + DEN: 100.0}
+              for k, r in enumerate(rows)]
+    for pool, want in (("macro", (0.1 + 0.01) / 2), ("micro", 2 / 110)):
+        (rate,) = [r for r in _report(longer, rec, plan, pooling={**pooled, c: pool})["rates"] if r["measure"] == c]
+        assert rate["value"] == pytest.approx(want)
+    with pytest.raises(ValueError, match="no pooling named"):
+        _report(rows, rec, plan, pooling={})

@@ -243,8 +243,9 @@ columns are the benchmark's measures' rates as the evidence record pools them: `
 measures of texts, elements and tables, `<column>` for the others ([rates](evaluation.md#values-and-rates)), each the
 sum of the rate's numerator values over the page's rows of that measure over the sum of its denominator values (a
 denominator of 1 counts the rows). A page without a measure's rows has nothing measured (0 and 0). `--measures FILE`
-reads such a table instead of scored folders. The table's metadata names each column's measure, scorer, rate and the
-scorer's hash, and each folder's files with their `sha256`, the benchmark and the linecaster that scored. Folders
+reads such a table instead of scored folders. The table's metadata names each column's measure, scorer, rate, the
+scorer's hash and the measure's pooling (`micro` or `macro`, as the scoring pooled it; a column of a scoring before
+0.20 pools `micro`), and each folder's files with their `sha256`, the benchmark and the linecaster that scored. Folders
 whose column of one name was computed by another scorer, or by one with another hash, are refused in one table.
 
 **A scored text the scoring did not score** (`--text ID`, default `furniture-neutral`; for each `--lane`, default
@@ -266,8 +267,10 @@ column, the systems `<folder>:quick` and `<folder>:suite`. Written as one table 
 `ways` names both rates with their scorers and hashes), their paired difference (below) on the same pages and
 resamples says how far the quick way is from the suite's. Two identical ways differ by 0 [0, 0].
 
-**Rates** (`OUT/rates.parquet`, `.csv`): for each system, measure (`--measure`, default all; `<measure>@page` is the
-mean of the pages' rates, each page with a denominator once, where the measure itself pools), target (`--target`,
+**Rates** (`OUT/rates.parquet`, `.csv`): for each system, measure (`--measure`, default all), pooled as its column's
+pooling says: a `macro` column's rate is the mean of the pages' rates, each page with a denominator once, as the
+evidence record's, a `micro` one's the ratio of the sums (`<measure>@page` is the mean of the pages' rates of a
+`micro` column too), target (`--target`,
 default the population and every set), weighting and variant, an estimate as above, with `pages` and `clusters`
 measured (pages with a denominator), `missing`, `too_few` and `speaks_for`. A rate is **too few**, without a value,
 under `--min-pages` (30) pages or `--min-clusters` (5) clusters.
