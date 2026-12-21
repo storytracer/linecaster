@@ -149,3 +149,23 @@ def test_ascii_text_is_cut_into_the_same_units_as_any_text():
     for text in ("", "plain text, 123", "a\r\nb", "a\rb\n", "tab\tand\x00nul\x7f", "é", "áb", "e\r\ń"):
         assert units(text) == list(grapheme_clusters(text)), repr(text)
     assert units("a\r\nb", "codepoint") == ["a", "\r", "\n", "b"]
+
+
+def test_grapheme_clusters_are_cut_by_compiled_code_as_the_reference_library_cuts_them():
+    """``units`` cuts with ``regex``'s ``\\X`` (a character is a grapheme cluster: OCR-D's evaluation specification);
+    uniseg is the pure-Python cutter it is compared with here. The one known difference is pinned: a consonant stacked with a virama or coeng in the scripts
+    the newer Unicode rule joins (Myanmar, Khmer, Balinese) is one cluster for ``regex`` and two for uniseg 0.10."""
+    from uniseg.graphemecluster import grapheme_clusters
+
+    from linecaster.evaluation.counts import clusters, units
+
+    same = ["e\u0301te\u0301 na\u0303o", "\r\n a\r\nb", "\u0915\u094d\u0937\u0924\u094d\u0930\u093f\u092f \u0915\u094d\u200d\u0937",
+            "\ud55c\uad6d\uc5b4 \u1100\u1161\u11a8", "\U0001f468\u200d\U0001f469\u200d\U0001f467 \U0001f1e9\U0001f1ea\U0001f1eb\U0001f1f7 \U0001f44d\U0001f3fd \u263a\ufe0f",
+            "\u0e20\u0e32\u0e29\u0e32\u0e44\u0e17\u0e22 \u0e01\u0e33", "\u05e2\u05b4\u05d1\u05b0\u05e8\u05b4\u05d9\u05ea \u0627\u0644\u0639\u064e\u0631\u064e\u0628\u0650\u064a\u0651\u064e\u0629",
+            "\u017ft \ufb01 \u00e6 \u0153 \u2014 \u201cquoted\u201d \u2019tis", "a\u200db \u0600\u0661 \u0d4e\u0d15", "\u0ba4\u0bae\u0bbf\u0bb4\u0bcd \u0ba8\u0bbf",
+            "\u6f22\u5b57\u304b\u306a\u30ab\u30ca", "\ufffd a\ufffd\u0301"]
+    for text in same:
+        assert units(text) == clusters(text) == list(grapheme_clusters(text)), ascii(text)
+    for stacked in ("\u1014\u1039\u1019", "\u1780\u17d2\u1798", "\u1b13\u1b44\u1b13"):
+        assert clusters(stacked) == [stacked], ascii(stacked)
+    assert clusters("") == []

@@ -9,7 +9,12 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Literal
 
+import regex
+
 from linecaster.evaluation.lanes import REPLACEMENT
+
+#: one extended grapheme cluster
+_CLUSTER = regex.compile(r"\X")
 
 #: the units a character error rate counts in
 UNITS = ("grapheme", "codepoint")
@@ -47,9 +52,12 @@ def units(text: str, unit: Literal["grapheme", "codepoint"] = "grapheme") -> lis
         raise ValueError(f"unit {unit!r}: one of {UNITS}")
     if text.isascii() and "\r" not in text:               # every ASCII character is a cluster of its own, but for
         return list(text)                                 # a carriage return before a line feed
-    from uniseg.graphemecluster import grapheme_clusters
+    return clusters(text)
 
-    return list(grapheme_clusters(text))
+
+def clusters(text: str) -> list[str]:
+    """The extended grapheme clusters of ``text`` (UAX #29), in order: ``regex``'s ``\\X``, compiled code."""
+    return _CLUSTER.findall(text)
 
 
 def edit_counts(reference: str, output: str, unit: Literal["grapheme", "codepoint"] = "grapheme") -> EditCounts:

@@ -56,7 +56,7 @@ def tokens(s: str, words: Literal["whitespace", "uax29", "characters"] = DEFAULT
 
         return [w for w in uax29_words(s, property=_uax29_property) if _WORDLIKE.search(w)]
     if words == "characters":
-        from uniseg.graphemecluster import grapheme_clusters
+        from linecaster.evaluation.counts import clusters
 
-        return [g for g in grapheme_clusters(s) if _WORDLIKE.search(g)]
+        return [g for g in clusters(s) if _WORDLIKE.search(g)]
     raise ValueError(f"unknown tokenizer {words!r}; known: {', '.join(WORDS)}")
