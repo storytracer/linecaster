@@ -17,7 +17,6 @@ from __future__ import annotations
 import re
 import warnings
 
-REPLACEMENT = "\ufffd"
 #: HTML tag names the reading lane removes (a fixed list: angle brackets around other words are text)
 _HTML_TAGS = ("a|b|big|blockquote|br|caption|center|code|col|colgroup|div|em|figcaption|figure|font|h[1-6]|hr|i|img|"
               "li|mark|ol|p|pre|s|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul")

@@ -46,7 +46,7 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
     folder itself): the run record's recipe unless ``preset`` names the preset measured; a
     ``linecaster.evaluation.evidence_format.Evidence4``."""
     from linecaster.catalog.registry import catalog, canonical_sha256, entry_id
-    from linecaster.evaluation.counts import ILLEGIBLE
+    from linecaster.evaluation.illegible import STATEMENT as ILLEGIBLE
     from linecaster.evaluation.evidence_format import Evidence4
     from linecaster.evaluation.elements import ELEMENTS_VERSION
     from linecaster.evaluation.lanes import resolve

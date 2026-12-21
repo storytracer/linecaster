@@ -299,7 +299,7 @@ class EvidenceScoring4(_Doc):
                                                                "elements, tables, formulas or the reading order was "
                                                                "scored")
     illegible: str | None = Field(None, description="the rule for an illegible character of the ground truth "
-                                                    "(U+FFFD; linecaster.evaluation.counts.ILLEGIBLE); absent in a "
+                                                    "(U+FFFD; linecaster.evaluation.illegible.STATEMENT); absent in a "
                                                     "record upgraded from evidence/3, which did not state it")
     aggregation: Aggregation | None = Field(None, description="how rows were combined into rates; absent in a "
                                                               "record upgraded from evidence/3")

@@ -64,10 +64,11 @@ class BagOfWords:
     def score(self, pair: TextPair) -> Values:
         from collections import Counter
 
-        from linecaster.evaluation.tokens import REPLACEMENT, tokens
+        from linecaster.evaluation.illegible import keeps_word
+        from linecaster.evaluation.tokens import tokens
 
-        a = Counter(w for w in tokens(pair.reference, self.words) if REPLACEMENT not in w)
-        b = Counter(w for w in tokens(pair.output, self.words) if REPLACEMENT not in w)
+        a = Counter(w for w in tokens(pair.reference, self.words) if keeps_word(w))
+        b = Counter(w for w in tokens(pair.output, self.words) if keeps_word(w))
         true, output, both = sum(a.values()), sum(b.values()), sum((a & b).values())
         return {"words_true": true, "words_output": output, "words_both": both,
                 "words_differing": true + output - 2 * both}

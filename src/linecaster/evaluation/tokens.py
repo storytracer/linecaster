@@ -21,7 +21,8 @@ from typing import Literal
 
 import regex
 
-REPLACEMENT = "�"
+from linecaster.evaluation.illegible import REPLACEMENT
+
 ZERO_WIDTH_SPACE = "\u200b"
 #: the tokenizers
 WORDS = ("whitespace", "uax29", "characters", "ocrd")
@@ -30,7 +31,7 @@ DEFAULT_WORDS = "uax29"
 #: the version of the word metrics' rules, in evidence: 2 since combining marks stay in their words
 WORDS_VERSION = 2
 
-_WORDLIKE = regex.compile(r"[\p{L}\p{M}\p{N}�]")
+_WORDLIKE = regex.compile(r"[\p{L}\p{M}\p{N}" + regex.escape(REPLACEMENT) + "]")
 
 
 def _in_word(c: str) -> bool:

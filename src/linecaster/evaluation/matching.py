@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from linecaster.evaluation.lanes import REPLACEMENT
+from linecaster.evaluation.illegible import encode as encode_units
 
 
 @dataclass(frozen=True)
@@ -65,8 +65,7 @@ def encode(truth: Sequence[Sequence[str]], output: Sequence[Sequence[str]]) -> t
     def side(elements, wild):
         out = []
         for units in elements:
-            out.append(np.fromiter((wild if REPLACEMENT in u else ids.setdefault(u, len(ids)) for u in units),
-                                   dtype=np.int64, count=len(units)))
+            out.append(np.fromiter(encode_units(units, ids, wild), dtype=np.int64, count=len(units)))
         return out
 
     return side(truth, -1), side(output, -2)

@@ -7,7 +7,8 @@ alignment needs ``rapidfuzz`` (the extra ``linecaster[rapidfuzz]``), imported wh
 from linecaster.evaluation.aggregate import rates, role_rates
 from linecaster.evaluation.counts import UNITS, EditCounts, edit_counts
 from linecaster.evaluation.elements import ELEMENTS_VERSION
-from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, REPLACEMENT, lane, normalize
+from linecaster.evaluation.illegible import REPLACEMENT
+from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, lane, normalize
 from linecaster.evaluation.metrics import confusion, role_words, score_page, words
 from linecaster.evaluation.render import TEXTS, text
 from linecaster.evaluation.tokens import WORDS, WORDS_VERSION, tokens

@@ -11,7 +11,7 @@ from __future__ import annotations
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.refs import parse
 from linecaster.data.transcription import Transcription, render_table
-from linecaster.evaluation.lanes import REPLACEMENT
+from linecaster.evaluation.illegible import REPLACEMENT
 
 #: text name -> the layers it holds
 TEXTS = {"full": ("body", "furniture", "notes"), "body": ("body", "notes")}

@@ -11,17 +11,13 @@ from typing import Literal
 
 import regex
 
-from linecaster.evaluation.lanes import REPLACEMENT
+from linecaster.evaluation.illegible import wild
 
 #: one extended grapheme cluster
 _CLUSTER = regex.compile(r"\X")
 
 #: the units a character error rate counts in
 UNITS = ("grapheme", "codepoint")
-#: the rule for an illegible character of the ground truth (U+FFFD), as an evidence record states it: what every
-#: scoring of this release does, whatever its measures (counts, matching, words)
-ILLEGIBLE = ("uncounted: a U+FFFD of the ground truth is neither an error nor a character, whatever it is aligned "
-             "with, and a word holding one is no word")
 
 
 @dataclass(frozen=True)
@@ -79,7 +75,7 @@ def edit_counts(reference: str, output: str, unit: Literal["grapheme", "codepoin
         ref = [ids.setdefault(x, len(ids)) for x in a]
         out = [ids.setdefault(x, len(ids)) for x in b]
         reference = a                                  # the units, for the illegible ones and the length
-    wild = {k for k, c in enumerate(reference) if REPLACEMENT in c}
+    wild_ = wild(reference)
     s = d = i = 0
     touched = set()
     for op in Levenshtein.editops(ref, out):
@@ -87,13 +83,13 @@ def edit_counts(reference: str, output: str, unit: Literal["grapheme", "codepoin
             i += 1
             continue
         touched.add(op.src_pos)
-        if op.src_pos in wild:
+        if op.src_pos in wild_:
             continue
         if op.tag == "replace":
             s += 1
         else:
             d += 1
-    h = len(reference) - len(touched) - len(wild - touched)
+    h = len(reference) - len(touched) - len(wild_ - touched)
     return EditCounts(s, d, i, h)
 
 
@@ -112,7 +108,7 @@ def word_edit_counts(reference: str, output: str, words: str = "uax29") -> EditC
     ids: dict[str, int] = {}
     ref = [ids.setdefault(x, len(ids)) for x in a]
     out = [ids.setdefault(x, len(ids)) for x in b]
-    wild = {k for k, w in enumerate(a) if REPLACEMENT in w}
+    wild_ = wild(a)
     s = d = i = 0
     touched = set()
     for op in Levenshtein.editops(ref, out):
@@ -120,13 +116,13 @@ def word_edit_counts(reference: str, output: str, words: str = "uax29") -> EditC
             i += 1
             continue
         touched.add(op.src_pos)
-        if op.src_pos in wild:
+        if op.src_pos in wild_:
             continue
         if op.tag == "replace":
             s += 1
         else:
             d += 1
-    return EditCounts(s, d, i, len(a) - len(touched) - len(wild - touched))
+    return EditCounts(s, d, i, len(a) - len(touched) - len(wild_ - touched))
 
 
 def edit_counts_by(segments: list[str], output: str, unit: Literal["grapheme", "codepoint"] = "grapheme",
@@ -151,7 +147,7 @@ def edit_counts_by(segments: list[str], output: str, unit: Literal["grapheme", "
     ids: dict[str, int] = {}
     ref = [ids.setdefault(x, len(ids)) for x in ref_units]
     out = [ids.setdefault(x, len(ids)) for x in out_units]
-    wild = {k for k, c in enumerate(ref_units) if REPLACEMENT in c}
+    wild_ = wild(ref_units)
     s = [0] * len(segments)
     d = [0] * len(segments)
     i = [0] * len(segments)
@@ -161,9 +157,9 @@ def edit_counts_by(segments: list[str], output: str, unit: Literal["grapheme", "
             i[owner[op.src_pos - 1] if op.src_pos > 0 and ref else 0] += 1
             continue
         touched.add(op.src_pos)
-        if op.src_pos in wild:
+        if op.src_pos in wild_:
             continue
         (s if op.tag == "replace" else d)[owner[op.src_pos]] += 1
-    n_seg = Counter(owner[k] for k in range(len(ref_units)) if k not in wild)
-    t_seg = Counter(owner[k] for k in touched if k not in wild)
+    n_seg = Counter(owner[k] for k in range(len(ref_units)) if k not in wild_)
+    t_seg = Counter(owner[k] for k in touched if k not in wild_)
     return [EditCounts(s[k], d[k], i[k], n_seg[k] - t_seg[k]) for k in range(len(segments))]

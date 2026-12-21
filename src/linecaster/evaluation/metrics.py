@@ -10,7 +10,8 @@ from typing import Any
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.transcription import Transcription
 from linecaster.evaluation.counts import edit_counts
-from linecaster.evaluation.lanes import DEFAULT_LANE, REPLACEMENT, normalize
+from linecaster.evaluation.illegible import keeps_word
+from linecaster.evaluation.lanes import DEFAULT_LANE, normalize
 from linecaster.evaluation.render import TEXTS, illegible_spans, line_text, text
 from linecaster.evaluation.tokens import DEFAULT_WORDS, tokens
 
@@ -19,7 +20,7 @@ def words(s: str, lane: str = DEFAULT_LANE, tokenizer: str = DEFAULT_WORDS) -> C
     """The words of a text, for a page's role words: the ``tokenizer``'s tokens (``linecaster.evaluation.tokens``)
     of the lane's text (the one scored); a word with an illegible character is left out (no output can be required to
     have it)."""
-    return Counter(w for w in tokens(normalize(s, lane), tokenizer) if REPLACEMENT not in w)
+    return Counter(w for w in tokens(normalize(s, lane), tokenizer) if keeps_word(w))
 
 
 def _overlap(a: Counter, b: Counter) -> int:

@@ -267,7 +267,7 @@
             }
           ],
           "default": null,
-          "description": "the rule for an illegible character of the ground truth (U+FFFD; linecaster.evaluation.counts.ILLEGIBLE); absent in a record upgraded from evidence/3, which did not state it",
+          "description": "the rule for an illegible character of the ground truth (U+FFFD; linecaster.evaluation.illegible.STATEMENT); absent in a record upgraded from evidence/3, which did not state it",
           "title": "Illegible"
         },
         "aggregation": {
