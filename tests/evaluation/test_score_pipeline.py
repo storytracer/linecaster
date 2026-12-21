@@ -43,6 +43,11 @@ def test_the_pipeline_scores_as_linecaster_score_does(tmp_path, monkeypatch, cap
     assert one["metrics"] == many["metrics"] and one["counts"] == many["counts"]
     assert many["recipe"] == "kraken-ppocrv6-medium-doclayoutv3" and many["run"]["run_id"] == "0" * 32      # the run record, found from --pages
     assert (folder / "scores.parquet").is_file() and sorted(p.name for p in (folder / "records").iterdir())
+    import gzip
+    import json
+
+    tasks = {f.name: {json.loads(x)["task"] for x in gzip.open(f, "rt")} for f in (folder / "pages").iterdir()}
+    assert all(t == {int(name.split(".")[0])} for name, t in tasks.items() if t)    # each page names its task
 
 
 def test_a_page_the_run_lacks_is_scored_as_an_empty_output(tmp_path, monkeypatch, capsys):

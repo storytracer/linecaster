@@ -355,7 +355,8 @@ PAGES = {
 }
 
 
-def _export(folder: Path) -> tuple[str, ...]:
+def _export(folder: Path, ids: list[str] | None = None) -> tuple[str, ...]:
+    """The export of the test's pages (``ids``: only those) into ``folder``, as ``outside.write_export`` writes it."""
     from linecaster.data import Page
     from linecaster.evaluation.omnidocbench import export
 
@@ -364,12 +365,15 @@ def _export(folder: Path) -> tuple[str, ...]:
         page = Page(page_id=pid, item_id="book", transcriptions={name: t})
         return {"schema": "linecaster.page/6", "id": pid, "text": t.text, "page": page.record()}
 
-    truth = {pid: row(pid, "ground_truth", gt) for pid, (gt, _) in PAGES.items()}
-    run = {pid: row(pid, "ocr_new", out) for pid, (_, out) in PAGES.items() if out is not None}
-    assert export(folder, truth, run) == {"pages": 6, "missing": 1, "failed": 0}
-    listing = [{"page_id": pid, "item_id": "book"} for pid in PAGES]         # as outside.write_export lists them
+    ids = list(PAGES) if ids is None else ids
+    truth = {pid: row(pid, "ground_truth", PAGES[pid][0]) for pid in ids}
+    run = {pid: row(pid, "ocr_new", PAGES[pid][1]) for pid in ids if PAGES[pid][1] is not None}
+    got = export(folder, truth, run)
+    if len(ids) == len(PAGES):
+        assert got == {"pages": 6, "missing": 1, "failed": 0}
+    listing = [{"page_id": pid, "item_id": "book"} for pid in ids]           # as outside.write_export lists them
     (folder / "pages.json").write_text(json.dumps(listing), encoding="utf-8")
-    return tuple(PAGES)
+    return tuple(ids)
 
 
 @suite
@@ -560,3 +564,31 @@ def test_the_lane_omnidocbench_text_is_the_suite_s_normalized_text(tmp_path):
     for text, suite_s in zip(NORMALIZED, theirs):
         assert normalize(text, "omnidocbench-text") == suite_s, text
     assert normalize(INLINE, "omnidocbench-text") != theirs[-1]
+
+
+@suite
+@pytest.mark.network
+@pytest.mark.slow
+def test_the_suite_run_once_per_shard_gives_the_rows_of_one_run(tmp_path):
+    """The export in shards (as the tasks of a scoring write it), the suite run once per shard, two at once: the
+    same rows as one run on the whole export, page for page, and no table's TEDS timed out in either (a timeout
+    would score a table 0 in one and not the other)."""
+    from linecaster.evaluation.outside import _page_rows
+
+    pages = _export(tmp_path / "whole")
+    scorer = OmniDocBenchEnd2End(**_entry()["settings"])
+    whole = _page_rows(scorer, SCORER, tmp_path / "whole", tmp_path / "whole.work")
+    shards = {"task-00000": list(pages[:3]), "task-00001": list(pages[3:])}
+    for name, ids in shards.items():                    # each shard's export as write_export writes it
+        _export(tmp_path / "sharded" / name, ids)
+    (tmp_path / "sharded" / "pages.json").write_text((tmp_path / "whole" / "pages.json").read_text(encoding="utf-8"),
+                                                     encoding="utf-8")
+    (tmp_path / "sharded" / "shards.json").write_text(json.dumps([{"folder": k, "pages": v} for k, v in shards.items()]),
+                                                      encoding="utf-8")
+    sharded = _page_rows(scorer, SCORER, tmp_path / "sharded", tmp_path / "sharded.work", workers=2)
+    assert [r["page_id"] for r in sharded] == [r["page_id"] for r in whole] == list(pages)
+    assert not any(r.get("teds_timeouts") for r in whole + sharded)
+    assert sharded == whole
+    record = json.loads((tmp_path / "sharded.work" / "shards.json").read_text(encoding="utf-8"))
+    assert [(r["folder"], r["pages"]) for r in record] == [("task-00000", 3), ("task-00001", 3)]
+    assert all(r["timeouts"] == {"teds_timeouts": 0} for r in record)

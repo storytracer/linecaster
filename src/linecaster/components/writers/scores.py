@@ -39,6 +39,7 @@ class ScoreWriter(Contracted, PipelineStep):
                 if score is not None:
                     for r in score["records"]:
                         rec.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
-                    pages.write(json.dumps(score["page"], ensure_ascii=False, default=str) + "\n")
+                    # the task that scored it: the shard a page slot's export puts it in (outside.shards_of)
+                    pages.write(json.dumps({**score["page"], "task": rank}, ensure_ascii=False, default=str) + "\n")
                     self.stat_update("pages")
                 yield doc

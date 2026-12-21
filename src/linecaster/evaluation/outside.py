@@ -4,7 +4,9 @@ hosts it (``scorers/<name>/``, ``environments/linecaster-<name>.py``), never in 
 A scoring prepares what they compare once: the ``text`` slot's pairs (the two strings of every page, text and lane,
 after the output strategy and the lane) as ``OUT/prepared/text.parquet``, and the ``page`` slot's export (the ground
 truth and the run in a suite's own format, or the page's texts before any lane: ``EXPORTS``) as
-``OUT/prepared/<export>/``. ``run_outside`` then starts
+``OUT/prepared/<export>/``, in shards where the pages were scored by several tasks: ``OUT/prepared/<export>/task-<rank>/``
+each, the pages a run lacks in ``lacking/``, listed in ``shards.json``; a suite then runs once per shard (several at
+once with ``workers``), and its rows are put together in the pages' order. ``run_outside`` then starts
 ``linecaster scorers run`` in each package's environment (``run_here`` is what runs there) and reads back the rows it
 wrote, one per page (and text and lane): the scorer's values, as the rows of a scorer that runs in the scoring process hold them. A suite that only
 prints totals is not hosted: every scorer returns rows per page.
@@ -92,10 +94,51 @@ def given(ids: list[str]) -> dict[str, Toolchain]:
     return out
 
 
-def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
+def _page_rows(scorer, sid: str, folder: Path, work: Path, workers: int = 1) -> list[dict]:
+    """The rows of a scorer of the page slot on the export ``folder``: once on the whole export, or where it is in
+    shards (``shards.json``) once per shard, up to ``workers`` at once, each in its own work folder; the rows in the
+    pages' order, and per shard its pages, rows, seconds and the timeouts its rows count (``*_timeouts``) in
+    ``work/shards.json``."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    listing = json.loads((folder / "pages.json").read_text(encoding="utf-8"))
+    items = {p["page_id"]: p.get("item_id") for p in listing}
+    order = {p["page_id"]: k for k, p in enumerate(listing)}
+    shards = json.loads((folder / "shards.json").read_text(encoding="utf-8")) if (folder / "shards.json").exists() \
+        else None
+    work.mkdir(parents=True, exist_ok=True)
+    if shards is None:
+        exports = [PageExport(str(folder), tuple(p["page_id"] for p in listing), str(work))]
+    else:
+        exports = [PageExport(str(folder / sh["folder"]), tuple(sh["pages"]), str(work / sh["folder"]))
+                   for sh in shards]
+        for e in exports:
+            Path(e.work).mkdir(parents=True, exist_ok=True)
+
+    def scored(export: PageExport) -> tuple[list[dict], float]:
+        start = time.monotonic()
+        return list(scorer.score(export)), time.monotonic() - start
+
+    with ThreadPoolExecutor(max(1, min(workers, len(exports)))) as ex:
+        done = list(ex.map(scored, exports))
+    if shards is not None:
+        (work / "shards.json").write_text(json.dumps([
+            {"folder": sh["folder"], "pages": len(sh["pages"]), "rows": len(got), "seconds": round(sec, 3),
+             "timeouts": {k: sum(r.get(k) or 0 for r in got) for k in sorted({k for r in got for k in r
+                                                                               if k.endswith("_timeouts")})}}
+            for sh, (got, sec) in zip(shards, done)], indent=1), encoding="utf-8")
+    rows = [{"level": "page", "slot": "page", "scorer": sid, "item_id": items.get(values["page_id"]), **values}
+            for got, _ in done for values in got]
+    rows.sort(key=lambda r: order.get(r["page_id"], len(order)))
+    return rows
+
+
+def run_here(ids: list[str], prepared: str | Path, out: str | Path, workers: int = 1) -> int:
     """Runs the reference scorers ``ids`` in this environment (their package's) on a scoring's prepared comparisons
-    and writes their rows to ``out`` (JSON Lines, gzipped); returns the number of rows. What ``linecaster scorers
-    run`` does."""
+    and writes their rows to ``out`` (JSON Lines, gzipped); returns the number of rows. A scorer of the page slot
+    runs once per shard of its export, up to ``workers`` at once (``_page_rows``). What ``linecaster scorers run``
+    does."""
     from linecaster.catalog.registry import catalog
 
     found = installed()
@@ -124,15 +167,8 @@ def run_here(ids: list[str], prepared: str | Path, out: str | Path) -> int:
                              **scorer.score(TextPair(p["reference"], p["output"])),
                              "conventions": p.get("conventions") or []})
         elif content["slot"] == "page":
-            folder = prepared / content["settings"]["export"]
-            listing = json.loads((folder / "pages.json").read_text(encoding="utf-8"))
-            work = out.parent / f"{sid}.work"
-            work.mkdir(parents=True, exist_ok=True)
-            export = PageExport(str(folder), tuple(p["page_id"] for p in listing), str(work))
-            items = {p["page_id"]: p.get("item_id") for p in listing}
-            for values in scorer.score(export):
-                rows.append({"level": "page", "slot": "page", "scorer": sid, "item_id": items.get(values["page_id"]),
-                             **values})
+            rows += _page_rows(scorer, sid, prepared / content["settings"]["export"], out.parent / f"{sid}.work",
+                               workers)
         else:
             raise ValueError(f"scorer {sid}: a scorer package fills the text or the page slot, not {content['slot']}")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -181,26 +217,55 @@ def export_texts(folder, truth_rows: dict[str, dict], run_rows: dict[str, dict |
 
 
 def write_export(kind: str, folder: str | Path, truth_rows: dict[str, dict], run_rows: dict[str, dict | None],
-                 benchmark, transcription: str, policy) -> Path:
+                 benchmark, transcription: str, policy, shards: dict[str, list[str]] | None = None) -> Path:
     """The page slot's export ``kind`` (``EXPORTS``) of the benchmark's pages into ``folder/<kind>``, with
-    ``pages.json`` (the page and item ids in it)."""
+    ``pages.json`` (the page and item ids in it). ``shards`` (a shard's folder name -> its page ids, in order;
+    more than one): each shard's export in its folder (``folder/<kind>/<shard>/``, with its own ``pages.json``),
+    and ``shards.json`` listing them."""
     from linecaster.evaluation.api import load
 
     if kind not in EXPORTS:
         raise ValueError(f"unknown export {kind!r}; known: {', '.join(EXPORTS)}")
     target = Path(folder) / kind
-    load(EXPORTS[kind])(target, truth_rows, run_rows, transcription, benchmark.dataset.transcription,
-                        benchmark.elements.tables, None if benchmark.output == "literal" else benchmark.output,
-                        policy)
+
+    def written(where: Path, ids: list[str]) -> None:
+        rows = {pid: truth_rows[pid] for pid in ids}
+        load(EXPORTS[kind])(where, rows, {pid: run_rows.get(pid) for pid in ids}, transcription,
+                            benchmark.dataset.transcription, benchmark.elements.tables,
+                            None if benchmark.output == "literal" else benchmark.output, policy)
+        listing = [{"page_id": pid, "item_id": (row.get("page") or {}).get("item_id")} for pid, row in rows.items()]
+        where.mkdir(parents=True, exist_ok=True)
+        (where / "pages.json").write_text(json.dumps(listing, ensure_ascii=False), encoding="utf-8")
+
+    if not shards or len(shards) == 1:
+        written(target, list(truth_rows))
+        return target
+    for name, ids in shards.items():
+        written(target / name, ids)
     listing = [{"page_id": pid, "item_id": (row.get("page") or {}).get("item_id")} for pid, row in truth_rows.items()]
     (target / "pages.json").write_text(json.dumps(listing, ensure_ascii=False), encoding="utf-8")
+    (target / "shards.json").write_text(json.dumps([{"folder": name, "pages": ids} for name, ids in shards.items()],
+                                                   ensure_ascii=False), encoding="utf-8")
     return target
 
 
-def run_outside(packages: dict[str, list[str]], out: str | Path) -> list[dict]:
+def shards_of(pages: list[dict], wanted: list[str]) -> dict[str, list[str]]:
+    """The pages of a scoring by the task that scored them (each summary's ``task``, ``PageScorer``'s rank):
+    ``task-<rank>`` -> its page ids in the benchmark's order, the pages no task scored (a run lacks them) in
+    ``lacking``; one shard where no summary names a task."""
+    task = {p["page_id"]: p.get("task") for p in pages}
+    out: dict[str, list[str]] = {}
+    for pid in wanted:
+        t = task.get(pid)
+        out.setdefault("lacking" if t is None else f"task-{int(t):05d}", []).append(pid)
+    return dict(sorted(out.items(), key=lambda kv: (kv[0] == "lacking", kv[0])))
+
+
+def run_outside(packages: dict[str, list[str]], out: str | Path, workers: int = 1) -> list[dict]:
     """Runs each scorer package's scorers (``packages``: package -> scorer ids) on the prepared comparisons in
-    ``out/prepared``, each package in its environment, and returns their rows. Where this process already is that
-    environment, or the package is installed here and has no environment of its own, they run here."""
+    ``out/prepared``, each package in its environment, and returns their rows (a page slot's shards up to
+    ``workers`` at once). Where this process already is that environment, or the package is installed here and has
+    no environment of its own, they run here."""
     import os
 
     from linecaster.cli import ENVIRONMENT, environment_command
@@ -216,10 +281,10 @@ def run_outside(packages: dict[str, list[str]], out: str | Path) -> list[dict]:
         name = environment_of(package)
         target = out / OUTSIDE / f"{name}.jsonl.gz"
         args = ["scorers", "run", *(x for sid in ids for x in ("--scorer", sid)), "--prepared", str(out / PREPARED),
-                "--out", str(target)]
+                "--out", str(target), "--workers", str(workers)]
         cmd = None if os.environ.get(ENVIRONMENT) == name else environment_command(name, args)
         if cmd is None:
-            run_here(ids, out / PREPARED, target)
+            run_here(ids, out / PREPARED, target, workers)
         else:
             env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
             done = subprocess.run(cmd, env={**env, ENVIRONMENT: name}, capture_output=True, text=True)
@@ -232,4 +297,4 @@ def run_outside(packages: dict[str, list[str]], out: str | Path) -> list[dict]:
 
 
 __all__ = ["EXPORTS", "OUTSIDE", "PREPARED", "environment_of", "given", "installed", "required", "run_here",
-           "run_outside", "write_export", "write_prepared"]
+           "run_outside", "shards_of", "write_export", "write_prepared"]

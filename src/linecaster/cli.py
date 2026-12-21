@@ -439,7 +439,7 @@ def _scorers(a) -> None:
 
         if not (a.scorer and a.prepared and a.out):
             raise PipelineConfigError("scorers run: --scorer ID ..., --prepared FOLDER and --out FILE")
-        print(f"{run_here(a.scorer, a.prepared, a.out):,} rows; {a.out}")
+        print(f"{run_here(a.scorer, a.prepared, a.out, a.workers):,} rows; {a.out}")
     else:
         from linecaster.testing.scorers import behavior, render_behavior
 
@@ -679,6 +679,7 @@ def _ground_truth_parsers(sub) -> None:
     sc.add_argument("--scorer", action="append", default=[], metavar="ID", help="a scorer; repeatable")
     sc.add_argument("--prepared", metavar="FOLDER", help="run: a scoring's prepared comparisons (OUT/prepared)")
     sc.add_argument("--out", metavar="FILE", help="run: the rows' file (JSON Lines, gzipped)")
+    sc.add_argument("--workers", type=int, default=1, help="run: the shards of a page slot's export scored at once")
     sc.add_argument("--ground-truth", dest="truth", help="check: the ground truth's page records")
     sc.add_argument("--benchmark", help="check: a benchmark definition (its texts, lanes, policy and page set)")
     sc.add_argument("--pages", type=int, default=50, help="check: at most this many pages of the benchmark")
