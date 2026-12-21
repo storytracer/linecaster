@@ -444,12 +444,21 @@
       "type": "string"
     },
     "lanes": {
-      "description": "the lanes: comparison strategies",
-      "items": {
-        "type": "string"
-      },
-      "title": "Lanes",
-      "type": "array"
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the lanes: comparison strategies (diplomatic, reading, alnum, ...); named, or by the scoring recipe",
+      "title": "Lanes"
     },
     "elements": {
       "$ref": "#/$defs/ElementSettings",

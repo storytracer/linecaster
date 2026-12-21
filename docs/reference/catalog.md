@@ -235,7 +235,7 @@ default.
 joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normalizations. The catalog ships
 `latin-historic` (`nfc`, `long-s`, `ligatures`, `r-rotunda`, `superscript-e`) for output and the lanes `diplomatic`,
 `reading`, `typographic`, `alnum`, `alnum-nonmark`, `ascii-alnum` and `omnidocbench-text` (a text as the
-OmniDocBench suite compares it) for comparison, `diplomatic` the default lane ([evaluation](evaluation.md)).
+OmniDocBench suite compares it) for comparison ([evaluation](evaluation.md)).
 
 ### Comparison policy (`comparisons/<id>.yaml`)
 

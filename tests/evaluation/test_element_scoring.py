@@ -269,7 +269,7 @@ def _bench(scorers=("ocrd-cer", "ocrd-bag-of-words", "ocrd-cer-element", "omnido
                                      "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
                                      "measures": {m: {"scorer": sid, "pooling": "micro"}
                                                   for m, sid in named(scorers).items()},
-                                     "texts": ["full", "body"], "bootstrap": {"over": "items"},
+                                     "texts": ["full", "body"], "lanes": ["diplomatic"], "bootstrap": {"over": "items"},
                                      **fields, "elements": {"matching": "ngram-containment",
                                                             **fields.get("elements", {})}})
 

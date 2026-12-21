@@ -217,7 +217,7 @@ def test_a_benchmark_checks_its_page_set_and_what_its_ground_truth_supports():
 
     base = {"schema": "linecaster.benchmark/5", "id": "b", "dataset": {"repo": "x@1", "importer": "alto"},
             "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "measures": {"cer": _m("ocrd-cer")},
-            "texts": ["full", "body"], "bootstrap": {"over": "items"}}
+            "texts": ["full", "body"], "lanes": ["diplomatic"], "bootstrap": {"over": "items"}}
     assert Benchmark.model_validate(base).sha256 == Benchmark.model_validate({**base, "description": "x"}).sha256
     assert Benchmark.model_validate(base).sha256 != Benchmark.model_validate(
         {**base, "measures": {"cer": _m("ocrd-cer-codepoint")}}).sha256
@@ -506,9 +506,11 @@ def test_benchmark_5_names_what_linecaster_decides():
 
     base = {"schema": "linecaster.benchmark/5", "id": "b", "dataset": {"repo": "x@1", "importer": "alto"},
             "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "measures": {"cer": _m("ocrd-cer")},
-            "texts": ["full", "body"], "bootstrap": {"over": "items"}}
+            "texts": ["full", "body"], "lanes": ["diplomatic"], "bootstrap": {"over": "items"}}
     Benchmark.model_validate(base)
-    for gone, said in (("texts", "texts: name the scored texts"), ("bootstrap", "bootstrap")):
+    for gone, said in (("texts", "texts: name the scored texts"), ("lanes", r"lanes: name the lanes \(lanes: "
+                                                                             r"\[diplomatic\]"),
+                       ("bootstrap", "bootstrap")):
         with pytest.raises(ValueError, match=said):
             Benchmark.model_validate({k: v for k, v in base.items() if k != gone})
     with pytest.raises(ValueError, match="bootstrap.over"):
@@ -519,6 +521,22 @@ def test_benchmark_5_names_what_linecaster_decides():
         Benchmark.model_validate({**base, "measures": {"cer": {"scorer": "ocrd-cer"}}})
     with pytest.raises(ValueError, match="pooling"):
         Benchmark.model_validate({**base, "measures": {"cer": _m("ocrd-cer", "mean")}})
+    # a scoring recipe names its texts and lanes; a benchmark/4 is read naming 0.19's default lane
+    recipe = {k: v for k, v in base.items() if k not in ("measures", "texts", "lanes")}
+    assert Benchmark.model_validate({**recipe, "scoring": "omnidocbench-suite"}).lanes == ["diplomatic"]
+    import warnings
+
+    from linecaster.evaluation.benchmark import read_benchmark
+
+    old = {k: v for k, v in base.items() if k not in ("texts", "lanes", "bootstrap")}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        b4 = read_benchmark({**old, "schema": "linecaster.benchmark/4", "measures": {"cer": "ocrd-cer"}})
+    assert b4.lanes == ["diplomatic"] and b4.texts == ["full", "body"]
+    assert any("its lanes diplomatic" in str(w.message) for w in caught)
+    b4 = read_benchmark({**old, "schema": "linecaster.benchmark/4", "measures": {"cer": "ocrd-cer"},
+                         "lanes": ["alnum"]})
+    assert b4.lanes == ["alnum"]
     element = {**base, "measures": {"cer": _m("ocrd-cer"), "element_ned": _m("omnidocbench-edit-element")}}
     with pytest.raises(ValueError, match="elements.matching: element_ned compare elements: name the matching"):
         Benchmark.model_validate(element)

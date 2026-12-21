@@ -16,10 +16,10 @@ one of 0.20 that scored alike.
 
 - **Benchmarks are `linecaster.benchmark/5`**, and every benchmark's hash (`sha256`) changes with the format. A
   measure is `{scorer, pooling}` (`cer: {scorer: ocrd-cer, pooling: micro}`; `cer: ocrd-cer` is refused); `texts`
-  are required unless the scoring recipe names them, `bootstrap.over` (`items` or `clusters`) is required, and
+  and `lanes` are required unless the scoring recipe names them, `bootstrap.over` (`items` or `clusters`) is required, and
   `elements.matching` is required where a measure of the `element`, `table`, `formula` or `order` slot is named
   (unless the scoring recipe names it). `/1` to `/4` files are read, with a `BenchmarkWarning`, naming what 0.19
-  scored with: each measure `micro`, the texts `full` and `body` where the file names none, the matching
+  scored with: each measure `micro`, the texts `full` and `body` and the lane `diplomatic` where the file names none, the matching
   `ngram-containment`, the bootstrap over `items`. Write `linecaster benchmark init` again, or add these fields.
   `Benchmark.sha256_4` is the hash the definition had as a `benchmark/4` (`None` where that format cannot say it).
 - **Evidence records are `linecaster.evidence/5`**: `scoring.texts` (by id and hash), each measure's `pooling` (and
@@ -87,8 +87,7 @@ one of 0.20 that scored alike.
 ### Changed
 
 - `linecaster benchmark init` writes every choice the format requires: each measure `pooling: micro`, `texts: [full,
-  body]`, `bootstrap: {over: items}`, and `elements.matching: ngram-containment` where a measure compares elements.
-- The default lane stays `diplomatic`; `lanes` is not required.
+  body]`, `lanes: [diplomatic, reading]`, `bootstrap: {over: items}`, and `elements.matching: ngram-containment` where a measure compares elements.
 
 ### Changed outputs
 

@@ -177,7 +177,8 @@ class Benchmark(_Model):
                                     "scored-texts/<id>.yaml): full, body, furniture-neutral, ...; named, or by the "
                                     "scoring recipe")
     output: str = Field("literal", description="the output strategy both texts are written with (literal: as read)")
-    lanes: list[str] = Field(default_factory=lambda: [DEFAULT_LANE], description="the lanes: comparison strategies")
+    lanes: list[str] | None = Field(None, min_length=1, description="the lanes: comparison strategies "
+                                    "(diplomatic, reading, alnum, ...); named, or by the scoring recipe")
     elements: ElementSettings = Field(default_factory=ElementSettings,
                                       description="how elements are cut and matched (for scorers of the element, "
                                                   "table, formula and order slots)")
@@ -238,6 +239,9 @@ class Benchmark(_Model):
         if self.texts is None:
             raise ValueError(f"texts: name the scored texts (texts: [full, body]; known: "
                              f"{', '.join(sorted(c.scored_texts))})")
+        if self.lanes is None:
+            known = sorted(k for k, (_, st) in c.strategies.items() if st.use == "comparison")
+            raise ValueError(f"lanes: name the lanes (lanes: [{DEFAULT_LANE}]; known: {', '.join(known)})")
         unknown = sorted(set(self.all_texts) - set(c.scored_texts))
         if unknown:
             raise ValueError(f"texts: unknown {unknown}; known: {sorted(c.scored_texts)}")
@@ -570,8 +574,8 @@ def upgrade_benchmark_3(data: dict) -> dict:
 
 def upgrade_benchmark_4(data: dict) -> dict:
     """A ``benchmark/4`` definition as ``benchmark/5``, naming what linecaster 0.19 scored with and the format did
-    not name: each measure pooled ``micro``, the texts ``full`` and ``body`` where it named none (or its scoring
-    recipe's), the matching ``ngram-containment``, the bootstrap over ``items``. Warned of (``BenchmarkWarning``): its
+    not name: each measure pooled ``micro``, the texts ``full`` and ``body`` and the lane ``diplomatic`` where it named
+    none (or its scoring recipe's), the matching ``ngram-containment``, the bootstrap over ``items``. Warned of (``BenchmarkWarning``): its
     hash is another (``sha256``; ``sha256_4`` is the one it had)."""
     out = {k: v for k, v in data.items() if k != "schema"}
     out["schema"] = SCHEMA
@@ -589,10 +593,21 @@ def upgrade_benchmark_4(data: dict) -> dict:
             named = False
         if not named:
             out["texts"] = ["full", "body"]
+    if "lanes" not in data:
+        from linecaster.catalog.registry import catalog
+        from linecaster.errors import CatalogError
+
+        try:
+            named = data.get("scoring") and "lanes" in catalog().scoring(data["scoring"]).options
+        except CatalogError:
+            named = False
+        if not named:
+            out["lanes"] = [DEFAULT_LANE]                    # 0.19's default lane, named
     out["elements"] = {"matching": MATCHING_0_19[0], **(data.get("elements") or {})}
     out["bootstrap"] = {"over": "items", **(data.get("bootstrap") or {})}
     warnings.warn(f"benchmark {data.get('id')}: read as benchmark/5: its measures pooled micro, its texts "
-                  f"{', '.join(out.get('texts') or ['the scoring recipe' + chr(39) + 's'])}, the matching "
+                  f"{', '.join(out.get('texts') or ['the scoring recipe' + chr(39) + 's'])}, its lanes "
+                  f"{', '.join(out.get('lanes') or ['the scoring recipe' + chr(39) + 's'])}, the matching "
                   f"{MATCHING_0_19[0]} and the bootstrap over items, as linecaster 0.19 scored them; its hash is "
                   f"another in this format", BenchmarkWarning, stacklevel=3)
     return out

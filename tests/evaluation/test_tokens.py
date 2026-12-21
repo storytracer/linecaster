@@ -96,7 +96,7 @@ def _bench(**fields):
     fields["measures"] = {m: {"scorer": sid, "pooling": "micro"} for m, sid in fields["measures"].items()}
     return Benchmark.model_validate({"schema": "linecaster.benchmark/5", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
-                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "texts": ["full", "body"],
+                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "texts": ["full", "body"], "lanes": ["diplomatic"],
                                      "bootstrap": {"over": "items"}, **fields})
 
 

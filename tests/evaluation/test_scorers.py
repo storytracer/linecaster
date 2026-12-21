@@ -152,7 +152,7 @@ def _definition(scorers=None, **fields) -> dict:
                               for m, v in fields["measures"].items()}
     return {"schema": "linecaster.benchmark/5", "id": "b", "dataset": {"repo": "example.org/gt@1", "importer": "alto"},
             "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
-            **({} if fields.get("scoring") else {"texts": ["full", "body"]}),
+            **({} if fields.get("scoring") else {"texts": ["full", "body"], "lanes": ["diplomatic"]}),
             "elements": {"matching": "ngram-containment"}, "bootstrap": {"over": "items"}, **fields}
 
 
