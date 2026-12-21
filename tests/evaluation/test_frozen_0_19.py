@@ -82,14 +82,21 @@ def test_the_benchmark_s_hash_is_the_frozen_release_s():
     assert bench.sha256 == yamlio.read(FROZEN / "scores" / "evidence.yaml")["benchmark"]["sha256"]
 
 
-def test_every_page_measure_is_the_frozen_release_s(scored):
-    import pyarrow.parquet as pq
+def _columns(rows: list[dict]) -> dict[str, list]:
+    return {k: [r[k] for r in rows] for k in rows[0]}
 
-    from linecaster.evaluation.report import page_measures
+
+def test_every_page_measure_is_the_frozen_release_s(scored):
+    """The columns of the frozen page measures (``page-measures/2``) read as this release names them: the
+    furniture-neutral comparison as the scored text ``furniture-neutral`` (``cer_neutral_alnum`` is
+    ``cer_furniture-neutral_alnum``)."""
+    from linecaster.evaluation.report import page_measures, read_measures
 
     new = page_measures(scored, "frozen", lanes=("alnum", "diplomatic"))["columns"]
-    old = pq.read_table(FROZEN / "page-measures.parquet").to_pydict()
-    assert new == old
+    rows, meta = read_measures(FROZEN / "page-measures.parquet")
+    assert meta["upgraded_from"] == "linecaster.page-measures/2"
+    assert new == _columns(rows)
+    assert "cer_furniture-neutral_alnum.numerator" in new and not any("_neutral_" in k for k in new)
 
 
 def test_the_frozen_release_s_evidence_is_read_and_comparable(scored):

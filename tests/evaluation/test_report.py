@@ -14,46 +14,57 @@ import yaml
 from linecaster.cli import main
 from linecaster.data.sampling import draw_files, read_draw
 from linecaster.evaluation.estimates import estimate
-from linecaster.evaluation.report import (DEN, NUM, Condition, Plan, Variant, Weighting, furniture_lines, holm,
-                                          neutral, page_measures, read_measures, report, reweight, set_aside,
-                                          write_measures)
+from linecaster.evaluation.render import FurnitureNeutral
+from linecaster.evaluation.report import (DEN, NUM, Condition, Plan, Variant, Weighting, holm, page_measures,
+                                          read_measures, report, reweight, write_measures)
 
 HEAD = "THE ANNALS OF EXAMPLE TOWN"
 BODY = "It was a quiet morning in the town.\nThe mill stood by the river."
 
 
-# --- the furniture-neutral comparison -----------------------------------------------------------------------------
+# --- the furniture-neutral comparison (the scored text furniture-neutral) ------------------------------------------
+
+NEUTRAL = FurnitureNeutral()
+
+
+def _errors(full: str, body: str, output: str, lane: str = "alnum") -> tuple[int, int]:
+    from linecaster.evaluation.counts import edit_counts
+
+    pair = NEUTRAL.pair(body, output, lane, full)
+    c = edit_counts(pair.reference, pair.output)
+    return c.errors, c.n
+
 
 def test_furniture_lines_are_the_full_lines_that_are_not_body_lines():
     full = f"{HEAD}\n{BODY}\n12"
-    assert furniture_lines(full, BODY) == [HEAD, "12"]
+    assert FurnitureNeutral.furniture_lines(full, BODY) == [HEAD, "12"]
 
 
 def test_a_running_head_written_or_left_out_costs_nothing():
     full = f"{HEAD}\n{BODY}\n12"
-    with_head = neutral(full, BODY, f"{HEAD}\n{BODY}\n12")
-    without = neutral(full, BODY, BODY)
-    assert with_head["errors"] == 0 and without["errors"] == 0
-    assert with_head["n"] == without["n"] > 0
-    assert with_head["furniture"] == 6 and with_head["written"] == 6
-    assert without["written"] == 2          # "the" and "town" are body words too: found anywhere
+    with_head = _errors(full, BODY, f"{HEAD}\n{BODY}\n12")
+    without = _errors(full, BODY, BODY)
+    assert with_head[0] == 0 and without[0] == 0
+    assert with_head[1] == without[1] > 0
+    assert NEUTRAL.written(BODY, f"{HEAD}\n{BODY}\n12", "alnum", full) == (6, 6)
+    assert NEUTRAL.written(BODY, BODY, "alnum", full) == (2, 6)  # "the" and "town" are body words too: found anywhere
 
 
 def test_only_lines_mostly_of_furniture_words_at_the_ends_are_set_aside():
     from collections import Counter
     furn = Counter(["annals", "of", "example", "town"])
     # a body line that shares one word with the head stays; a head in the middle stays
-    out = set_aside(f"the annals of example town\nthe town hall\nmore text\nannals of example town\nend", furn)
+    out = NEUTRAL.set_aside(f"the annals of example town\nthe town hall\nmore text\nannals of example town\nend",
+                            furn, "alnum")
     assert out.splitlines()[0] == "the town hall" and "annals of example town" in out
     # at most four lines at each end
     many = Counter(["a"] * 10)
-    assert set_aside("\n".join(["a"] * 6 + ["b"]), many) == "a\na\nb"
+    assert NEUTRAL.set_aside("\n".join(["a"] * 6 + ["b"]), many, "alnum") == "a\na\nb"
 
 
 def test_a_misread_head_still_counts_as_furniture_when_two_thirds_of_its_words_are():
     full = f"{HEAD}\n{BODY}"
-    got = neutral(full, BODY, f"THE ANNALS OF EXAMPLE TOWX\n{BODY}")    # 4 of 5 words
-    assert got["errors"] == 0
+    assert _errors(full, BODY, f"THE ANNALS OF EXAMPLE TOWX\n{BODY}")[0] == 0    # 4 of 5 words
 
 
 # --- page measures ------------------------------------------------------------------------------------------------
@@ -100,7 +111,7 @@ def test_page_measures_sum_each_scorers_rate_over_the_pages_rows(tmp_path):
     assert c["recall" + NUM] == [98, 50] and c["recall" + DEN] == [100, 50]
     # a denominator of 1 counts the rows; a page without rows has nothing measured
     assert c["teds_full_alnum" + NUM] == [1.5, 0] and c["teds_full_alnum" + DEN] == [2, 0]
-    assert c["cer_neutral_alnum" + NUM] == [0, 0] and c["furniture_written_alnum" + NUM] == [2, 5]
+    assert c["cer_furniture-neutral_alnum" + NUM] == [0, 0] and c["furniture_written_alnum" + NUM] == [2, 5]
     assert set(got["inputs"]["files"]) == {"scores.parquet", "elements.parquet", "evidence.yaml",
                                             "prepared/texts/texts.parquet"}
     assert got["inputs"]["scored_by"] == ["linecaster 0.0.0"]
@@ -110,14 +121,21 @@ def test_the_measures_table_names_its_format_and_refuses_another(tmp_path):
     a = page_measures(scored_folder(tmp_path / "a", {"x_1": (1, 10, BODY)}))
     path = write_measures([a], tmp_path / "m.parquet")
     rows, meta = read_measures(path)
-    assert meta["schema"] == "linecaster.page-measures/2" and rows[0]["cer_full_alnum" + NUM] == 1
+    assert meta["schema"] == "linecaster.page-measures/3" and rows[0]["cer_full_alnum" + NUM] == 1
     named = {m["name"]: m for m in meta["measures"]}
     assert (named["cer_full_alnum"]["measure"], named["cer_full_alnum"]["scorer"], named["cer_full_alnum"]["rate"],
             named["cer_full_alnum"]["sha256"]) == ("cer", "ocrd-cer", "cer", "sha256:01")
     # the furniture-neutral comparison by the measure's own scorer, each of its rates; the furniture is a summary
-    assert (named["cer_neutral_alnum"]["scorer"], named["cer_normalized_neutral_alnum"]["rate"]) == ("ocrd-cer",
-                                                                                                    "normalized")
+    neutral = named["cer_furniture-neutral_alnum"]
+    assert (neutral["scorer"], neutral["text"], named["cer_normalized_furniture-neutral_alnum"]["rate"]) == (
+        "ocrd-cer", "furniture-neutral", "normalized")
     assert named["furniture_written_alnum"]["scorer"] is None
+    from linecaster.evaluation.render import scored_text
+
+    from linecaster.evaluation.lanes import resolve
+
+    assert meta["computed"] == {"texts": {"furniture-neutral": scored_text("furniture-neutral").sha256},
+                                "lanes": {"alnum": resolve("alnum").sha256}}
     # one name, two scorers: two measures, refused in one table
     b = page_measures(scored_folder(tmp_path / "b", {"x_1": (1, 10, BODY)}))
     b["measures"] = [m if m.name != "cer_full_alnum" else type(m)(**{**m.__dict__, "scorer": "ocrd-cer-codepoint"})
@@ -349,7 +367,7 @@ def test_sample_report_writes_rates_pairs_and_every_input_by_hash(drawn, capsys)
     pq.write_table(pa.Table.from_pylist([{"page_id": rows[0]["page_id"], "check": "omission", "action": "review"}]),
                    findings)
     out = tmp / "report"
-    main(["sample", "report", str(tmp / "capped"), *folders, "--out", str(out), "--measure", "cer_neutral_alnum",
+    main(["sample", "report", str(tmp / "capped"), *folders, "--out", str(out), "--measure", "cer_furniture-neutral_alnum",
           "--measure", "cer_full_alnum", "--pairs", "cer_full_alnum", "--variant", "footnote pages: footnotes>=1",
           "--pages", str(findings), "--variant", "truth not flagged: !flagged", "--split", "set",
           "--resamples", "50", "--min-pages", "1", "--min-clusters", "1", "--ground-truth", "example/truth@0123",
@@ -521,11 +539,11 @@ def test_poststratify_by_expected_pages_pools_what_the_counts_make_small():
 def test_the_furniture_rule_takes_its_lines_and_share():
     furn = Counter("the annals of example town".split())
     out = "THE ANNALS OF EXAMPLE TOWN\nA B C\n" + BODY
-    assert set_aside(out, furn, lines_max=0) == out
-    assert set_aside(out, furn, lines_max=2, share="1/2") == "A B C\n" + BODY
+    assert FurnitureNeutral(lines=0).set_aside(out, furn, "alnum") == out
+    assert FurnitureNeutral(lines=2, share="1/2").set_aside(out, furn, "alnum") == "A B C\n" + BODY
     half = "THE ANNALS OF other words\n" + BODY        # 3 of 5 words: past 1/2, short of 2/3
-    assert set_aside(half, furn, share="1/2") == BODY
-    assert set_aside(half, furn, share="2/3") == half
+    assert FurnitureNeutral(share="1/2").set_aside(half, furn, "alnum") == BODY
+    assert FurnitureNeutral(share="2/3").set_aside(half, furn, "alnum") == half
 
 
 def test_normal_p_values_the_margin_test_and_the_finite_population_correction():

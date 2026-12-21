@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schemas/scored-text.json
+schema: linecaster.scored-text
+id: furniture-neutral
+description: >-
+  The page without its furniture on the ground truth's side (the body and the notes), against the output's whole
+  text with the page's furniture set aside: from the top and from the bottom, at most 4 lines at each end are set
+  aside while at least 2/3 of a line's words in the lane are words of the ground truth's furniture lines (its full
+  text's lines that are not body lines, each word used once), blank lines passed over. An output that writes the
+  running head, the page number or the signature mark loses nothing for it, and one that leaves them out loses
+  nothing either. Compared by scorers of texts only: an output's elements are not cut by it.
+truth:
+- body
+- notes
+output:
+- body
+- furniture
+- notes
+class: linecaster.evaluation.render:FurnitureNeutral
+settings:
+  lines: 4
+  share: 2/3
+slots:
+- text

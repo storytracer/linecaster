@@ -2,26 +2,19 @@
 (``linecaster.data.sampling``), read as design-weighted rates with intervals (``linecaster.evaluation.estimates``),
 under named weightings, for variants of the pages, and as paired differences between systems on the same pages.
 
-**Page measures** (``page_measures``, the table ``linecaster.page-measures/2``): one row per system and page, and per
+**Page measures** (``page_measures``, the table ``linecaster.page-measures/3``): one row per system and page, and per
 rate its numerator and denominator on that page. The rates of a scoring are its measures' as the evidence record
 pools them (``linecaster.evaluation.run.summarize``, ``linecaster.evaluation.aggregate.column``): ``<rate>_<text>_
 <lane>`` of a measure of texts, elements or tables, ``<rate>`` of the others (a measure's main rate is named by the
 measure, the others ``<measure>_<rate>``), each the sum of the rate's numerator values over the page's rows of that
 measure (and text and lane) over the sum of its denominator values (a denominator of 1 counts the rows). The
 scoring's ``texts`` export (``OUT/prepared/texts/texts.parquet``: the truth's ``full`` and ``body`` texts and the
-output) adds the **furniture-neutral** comparison of each lane asked for: every rate of each measure of texts whose
-scorer runs in linecaster's process, by that scorer, as ``<rate>_neutral_<lane>`` (``cer_neutral_alnum``), and the
-summary ``furniture_written_<lane>`` (``neutral``).
-
-**Furniture-neutral** (what is compared, not another measure): the truth's ``body`` text (its page furniture left
-out, by the rendering policy's layers: ``linecaster.evaluation.render``) against the output with the page's
-furniture set aside: from the top and from the bottom, at most ``FURNITURE_LINES`` lines at each end are set aside
-while at least ``FURNITURE_SHARE`` of a line's words (in the lane) are words of the truth's furniture lines on that
-page (its ``full`` lines that are not ``body`` lines, each furniture word used once), blank lines passed over. A
-system that writes the page's running head, page number or signature mark then loses nothing for it, and one that
-leaves them out loses nothing either. The two strings are scored by the measure's own scorer, as the scoring scores
-a text. ``furniture_written``: the share of the truth's furniture words found anywhere in the output (a summary of
-the page, which no scorer computes).
+output) adds a scored text the scoring did not score (``text``, by default ``furniture-neutral``,
+``linecaster.evaluation.render.FurnitureNeutral``) in each lane asked for: every rate of each measure of texts whose
+scorer runs in linecaster's process, by that scorer, as the scoring would name it (``cer_furniture-neutral_alnum``),
+and, for ``furniture-neutral``, the summary ``furniture_written_<lane>``: the share of the truth's furniture words
+found anywhere in the output (a summary of the page, which no scorer computes). Where the scoring scored the text,
+its rows are read instead; both are the same numbers.
 
 **Rates** (``report``): for every system, measure, target, weighting and variant, the estimate of
 ``linecaster.evaluation.estimates``: a ratio of weighted sums over the pages, with its percentile bootstrap
@@ -67,13 +60,11 @@ from linecaster.evaluation.aggregate import PER_TEXT
 from linecaster.evaluation.estimates import ClusterMean, Estimator, interval, standard_targets
 
 #: the page measures' table format (Parquet metadata key ``linecaster.page-measures``)
-MEASURES_SCHEMA = "linecaster.page-measures/2"
+MEASURES_SCHEMA = "linecaster.page-measures/3"
 #: the report's manifest format (``report.yaml``)
 REPORT_SCHEMA = "linecaster.report/1"
-#: the furniture-neutral comparison: lines set aside at each end at most, and the share of a line's words that
-#: must be furniture words
-FURNITURE_LINES = 4
-FURNITURE_SHARE = 2 / 3
+#: the scored text page measures add from a scoring's texts export when the scoring did not score it
+DEFAULT_TEXT = "furniture-neutral"
 NUM, DEN = ".numerator", ".denominator"
 #: a measure named ``<measure>@page`` is the mean of the pages' rates (each page with a denominator once), not the
 #: pooled rate
@@ -86,7 +77,7 @@ PAGE_MEAN = "@page"
 class Measure:
     """A rate measured per page (a column of the page measures): its name, its scorer (``None``: a summary no scorer
     computes), the values summed for numerator and denominator (``1``: the rows counted), whether lower or higher is
-    better, the rows it reads (``text``, ``lane``; the text ``neutral``: the furniture-neutral comparison), the
+    better, the rows it reads (``text``, ``lane``), the
     measure it is a rate of, the scorer's rate and the scorer's hash."""
 
     name: str
@@ -127,75 +118,6 @@ def scorer_measures(measures: Mapping[str, str], present: set[tuple[str, Any, An
     return out
 
 
-def furniture_lines(full: str, body: str) -> list[str]:
-    """The lines of the truth's ``full`` text that are not lines of its ``body`` (each body line matched once), blank
-    lines left out: the page's furniture as the truth writes it."""
-    left = Counter(body.splitlines())
-    out = []
-    for line in full.splitlines():
-        if left[line] > 0:
-            left[line] -= 1
-        elif line.strip():
-            out.append(line)
-    return out
-
-
-def _share(share: Any) -> Fraction:
-    """A share given as a fraction (``"2/3"``), a number or a ``Fraction``, exact."""
-    return Fraction(share).limit_denominator(1000) if not isinstance(share, str) else Fraction(share)
-
-
-def set_aside(output: str, furniture: Counter, lane: str = "alnum", lines_max: int = FURNITURE_LINES,
-              share: Any = FURNITURE_SHARE) -> str:
-    """``output`` without the furniture lines at its ends (module docstring): from the top, then from the bottom, at
-    most ``lines_max`` lines each (default ``FURNITURE_LINES``), while a line is blank or at least ``share`` of its
-    words (in ``lane``; default ``FURNITURE_SHARE``) are words of ``furniture`` not yet used."""
-    from linecaster.evaluation.lanes import normalize
-
-    lines = output.splitlines()
-    pool = Counter(furniture)
-    frac = _share(share)
-
-    def is_furniture(line: str) -> bool:
-        w = normalize(line, lane).split()
-        if not w:
-            return False
-        hit = Counter(w) & pool
-        if sum(hit.values()) * frac.denominator >= frac.numerator * len(w):
-            pool.subtract(hit)
-            return True
-        return False
-
-    top = 0
-    while top < min(lines_max, len(lines)) and (not lines[top].strip() or is_furniture(lines[top])):
-        top += 1
-    end = len(lines)
-    while end > top and len(lines) - end < lines_max and (not lines[end - 1].strip()
-                                                                 or is_furniture(lines[end - 1])):
-        end -= 1
-    return "\n".join(lines[top:end])
-
-
-def neutral(full: str, body: str, output: str, lane: str = "alnum", lines_max: int = FURNITURE_LINES,
-            share: Any = FURNITURE_SHARE, scorers: Iterable[tuple[str, Any]] = ()) -> dict[str, Any]:
-    """One page's furniture-neutral comparison in ``lane``: the truth's body against the output with its furniture
-    set aside, scored by each of ``scorers`` (pairs of a measure and a scorer of the text slot): ``values`` (measure
-    -> the scorer's values); ``errors`` and ``n`` (the edit counts' numerator and denominator,
-    ``linecaster.evaluation.counts``); ``furniture`` (the truth's furniture words) and ``written`` (those found
-    anywhere in the output)."""
-    from linecaster.evaluation.api import TextPair
-    from linecaster.evaluation.counts import edit_counts
-    from linecaster.evaluation.lanes import normalize
-
-    full, body, output = full or "", body or "", output or ""
-    furn = Counter(w for line in furniture_lines(full, body) for w in normalize(line, lane).split())
-    pair = TextPair(normalize(body, lane), normalize(set_aside(output, furn, lane, lines_max, share), lane))
-    c = edit_counts(pair.reference, pair.output)
-    written = furn & Counter(normalize(output, lane).split())
-    return {"errors": c.errors, "n": c.n, "furniture": sum(furn.values()), "written": sum(written.values()),
-            "values": {m: scorer.score(pair) for m, scorer in scorers}}
-
-
 def _read(path: Path) -> list[dict]:
     import pyarrow.parquet as pq
 
@@ -216,13 +138,14 @@ def _measures_of(ev: dict) -> list[dict]:
 
 
 def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable[str] = ("alnum",),
-                  furniture: tuple[int, Any] = (FURNITURE_LINES, FURNITURE_SHARE)) -> dict:
+                  text: str = DEFAULT_TEXT) -> dict:
     """A scored folder's page measures (module docstring): ``{"columns": {name: list}, "measures": [Measure],
     "inputs": {...}}``, one row per page of the scoring, with ``page_id``, ``item_id``, ``system`` (default: the
     folder's name) and per measure ``<name>.numerator`` and ``<name>.denominator``. A page without a scorer's rows
     has 0 and 0 for its measures (nothing measured). ``inputs``: each file read with its sha256, the benchmark, the
-    scorers and the linecaster that scored. ``furniture``: the furniture-neutral comparison's lines at each end and
-    share of furniture words (module docstring)."""
+    scorers and the linecaster that scored. ``text``: the scored text computed from the texts export in ``lanes``
+    where the scoring did not score it (module docstring), a catalog entry whose ground truth's layers are those
+    of ``full`` or ``body`` and whose output's are ``full``'s."""
     import yaml
 
     from linecaster.catalog.registry import sha256_file
@@ -275,44 +198,59 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
         files.append(texts)
         by_page = {r["page_id"]: r for r in _read(texts)}
         from linecaster.catalog.registry import catalog
-        from linecaster.evaluation.aggregate import stem
+        from linecaster.evaluation.aggregate import column, stem
+        from linecaster.evaluation.render import scored_text
         from linecaster.evaluation.scorers import native
 
+        st = scored_text(text)
+        full, body = scored_text("full"), scored_text("body")
+        if st.output != full.output or st.truth not in (full.truth, body.truth):
+            raise ValueError(f"the scored text {text} renders layers the texts export does not hold (the ground "
+                             f"truth's full and body texts, the output's full text)")
+        side = "full" if st.truth == full.truth else "body"
         # computed here, now, by this release's scorer (whatever scored the folder): named by its current hash
         texts_of = [(m, sid) for m, sid in bound.items() if catalog().scorer(sid).content["slot"] == "text"
                     and "package" not in catalog().scorer(sid).content["implementation"]]
-        scorers = [(m, native(sid)) for m, sid in texts_of]
+        written = getattr(st.maker, "written", None)
         for lane in lanes:
-            vals = [neutral(by_page[p]["full"], by_page[p]["body"], by_page[p]["output"], lane, *furniture,
-                            scorers=scorers) if p in by_page else None for p in ids]
-            for m, sid in texts_of:
+            todo = [(m, sid) for m, sid in texts_of if (m, text, lane) not in present]
+            pairs = [st.pair(by_page[p][side], by_page[p]["output"], lane, by_page[p]["full"]) if p in by_page
+                     else None for p in ids]
+            for m, sid in todo:
+                scorer = native(sid)
+                vals = [scorer.score(pair) if pair is not None else None for pair in pairs]
                 for rate, r in catalog().scorer(sid).content["rates"].items():
-                    name = f"{stem(m, sid, rate)}_neutral_{lane}"
+                    name = column(stem(m, sid, rate), "text", text, lane)
                     den = 1 if r["denominator"] == 1 else tuple(r["denominator"])
 
                     def summed(v, fields):
-                        return 1.0 if fields == 1 else float(sum(v["values"][m].get(f) or 0 for f in fields))
+                        return 1.0 if fields == 1 else float(sum(v.get(f) or 0 for f in fields))
 
                     cols[name + NUM] = [summed(v, r["numerator"]) if v else 0.0 for v in vals]
                     cols[name + DEN] = [summed(v, den) if v else 0.0 for v in vals]
                     measures.append(Measure(name, sid, tuple(r["numerator"]), den, r.get("better", "lower"),
-                                            "neutral", lane, m, rate, catalog().scorer(sid).sha256))
-            fw = f"furniture_written_{lane}"
-            cols[fw + NUM] = [float(v["written"]) if v else 0.0 for v in vals]
-            cols[fw + DEN] = [float(v["furniture"]) if v else 0.0 for v in vals]
-            measures.append(Measure(fw, None, ("written",), ("furniture",), "higher", "furniture", lane))
+                                            text, lane, m, rate, catalog().scorer(sid).sha256))
+            if written is not None:
+                got = [written(by_page[p][side], by_page[p]["output"], lane, by_page[p]["full"]) if p in by_page
+                       else None for p in ids]
+                fw = f"furniture_written_{lane}"
+                cols[fw + NUM] = [float(v[0]) if v else 0.0 for v in got]
+                cols[fw + DEN] = [float(v[1]) if v else 0.0 for v in got]
+                measures.append(Measure(fw, None, ("written",), ("furniture",), "higher", text, lane))
+        computed = {"id": st.id, "sha256": st.sha256}
+    else:
+        computed = None
     scored_by = sorted({r.get("linecaster") for r in rows if r.get("linecaster")})
     inputs = {"system": system, "folder": str(folder),
               "files": {f.relative_to(folder).as_posix(): sha256_file(f) for f in files if f.exists()},
               "benchmark": ev.get("benchmark"), "scored_by": scored_by,
               "measures": {m["name"]: {"id": m["id"], "sha256": m.get("sha256")} for m in named},
-              "run": (ev.get("run") or {}).get("uri"), "pages": len(ids),
-              "furniture": {"lines": int(furniture[0]), "share": str(_share(furniture[1]))}}
+              "run": (ev.get("run") or {}).get("uri"), "pages": len(ids), "computed": computed}
     return {"columns": cols, "measures": measures, "inputs": inputs}
 
 
 def write_measures(parts: list[dict], path: str | Path) -> Path:
-    """The page measures of several scored folders (``page_measures``) as one table, ``linecaster.page-measures/2``:
+    """The page measures of several scored folders (``page_measures``) as one table, ``linecaster.page-measures/3``:
     a row per system and page; a rate a folder lacks is empty (null) on its rows. Folders whose rates of one name
     were computed by different scorers (or one scorer with different hashes) are refused: one column holds one
     measure."""
@@ -340,9 +278,9 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
                           "sha256": m.sha256, "numerator": list(m.numerator),
                           "denominator": m.denominator if m.denominator == 1 else list(m.denominator),
                           "better": m.better, "text": m.text, "lane": m.lane} for m in names.values()],
-            "furniture": {**(parts[0]["inputs"].get("furniture") if parts else None
-                             or {"lines": FURNITURE_LINES, "share": str(_share(FURNITURE_SHARE))}),
-                          "lanes": {m.lane: _lane_sha256(m.lane) for m in names.values() if m.text == "neutral"}},
+            "computed": {"texts": {c["id"]: c["sha256"] for p in parts if (c := p["inputs"].get("computed"))},
+                         "lanes": {m.lane: _lane_sha256(m.lane) for m in names.values()
+                                   if any((c := p["inputs"].get("computed")) and c["id"] == m.text for p in parts)}},
             "inputs": [p["inputs"] for p in parts]}
     types = {"system": pa.string(), "page_id": pa.string(), "item_id": pa.string()}
     table = pa.table({k: pa.array(v, types.get(k, pa.float64())) for k, v in cols.items()})
@@ -354,17 +292,19 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
 
 
 def _lane_sha256(lane: str) -> str:
-    """The comparison strategy's hash of ``lane`` in this linecaster: the furniture-neutral comparison is computed
-    here, not by the scoring, so its lane is this release's."""
+    """The comparison strategy's hash of ``lane`` in this linecaster: a scored text computed from the texts export
+    is computed here, not by the scoring, so its lane is this release's."""
     from linecaster.evaluation.lanes import resolve
 
     return resolve(lane).sha256
 
 
 def read_measures(path: str | Path) -> tuple[list[dict], dict]:
-    """A page measures table's rows and its metadata, as ``page-measures/2``: a table of ``/1`` (linecaster 0.18)
-    with each rate's scorer by this release's id and its measure (``linecaster.evaluation.benchmark.SCORERS_0_18``),
-    the furniture written a summary (no scorer); an unknown format is a ``ValueError``."""
+    """A page measures table's rows and its metadata, as ``page-measures/3``: a table of ``/2`` (linecaster 0.19)
+    with its furniture-neutral columns named by the scored text ``furniture-neutral`` (``upgrade_measures_2``); one
+    of ``/1`` (linecaster 0.18) first with each rate's scorer by this release's id and its measure
+    (``linecaster.evaluation.benchmark.SCORERS_0_18``), the furniture written a summary (no scorer); an unknown
+    format is a ``ValueError``."""
     import pyarrow.parquet as pq
 
     table = pq.read_table(path)
@@ -372,12 +312,37 @@ def read_measures(path: str | Path) -> tuple[list[dict], dict]:
     if meta is None:
         raise ValueError(f"{path}: not a page measures table (no linecaster.page-measures metadata)")
     meta = json.loads(meta)
+    rows = table.to_pylist()
     if meta.get("schema") == "linecaster.page-measures/1":
         meta = upgrade_measures_1(meta)
+    if meta.get("schema") == "linecaster.page-measures/2":
+        rows, meta = upgrade_measures_2(rows, meta)
     if meta.get("schema") != MEASURES_SCHEMA:
         raise ValueError(f"{path}: unknown page measures format {meta.get('schema')!r}; this linecaster reads "
-                         f"page-measures/1 and /2")
-    return table.to_pylist(), meta
+                         f"page-measures/1 to /3")
+    return rows, meta
+
+
+def upgrade_measures_2(rows: list[dict], meta: dict) -> tuple[list[dict], dict]:
+    """A ``page-measures/2`` table (linecaster 0.19) as ``/3``: its furniture-neutral comparison is the scored text
+    ``furniture-neutral``, so each column ``<rate>_neutral_<lane>`` is ``<rate>_furniture-neutral_<lane>`` (the name
+    a scoring of that text gives it) and the furniture written names that text; what it recorded of the comparison
+    (``furniture``: its lines, share and lanes) is kept."""
+    renamed: dict[str, str] = {}
+    out = []
+    for m in meta.get("measures") or ():
+        if m.get("text") == "neutral":
+            new = m["name"].replace("_neutral_", "_furniture-neutral_", 1)
+            renamed[m["name"]] = new
+            out.append({**m, "name": new, "text": "furniture-neutral"})
+        elif m.get("scorer") is None and m["name"].startswith("furniture_written_"):
+            out.append({**m, "text": "furniture-neutral"})
+        else:
+            out.append(m)
+    keys = {f"{old}{end}": f"{new}{end}" for old, new in renamed.items() for end in (NUM, DEN)}
+    rows = [{keys.get(k, k): v for k, v in r.items()} for r in rows]
+    return rows, {**meta, "schema": MEASURES_SCHEMA, "measures": out,
+                  "upgraded_from": meta.get("upgraded_from") or "linecaster.page-measures/2"}
 
 
 def upgrade_measures_1(meta: dict) -> dict:
@@ -398,7 +363,8 @@ def upgrade_measures_1(meta: dict) -> dict:
             raise ValueError(f"page-measures/1: {m.get('name')} names {old!r}, no scorer of linecaster 0.18")
         new, measure = SCORERS_0_18[old]
         out.append({**m, "scorer": new, "measure": measure, "rate": None, "sha256": hashes.get(old)})
-    return {**meta, "schema": MEASURES_SCHEMA, "measures": out, "upgraded_from": "linecaster.page-measures/1"}
+    return {**meta, "schema": "linecaster.page-measures/2", "measures": out,
+            "upgraded_from": "linecaster.page-measures/1"}
 
 
 # --- conditions, variants and weightings --------------------------------------------------------------------------
@@ -1059,5 +1025,5 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
 
 
 __all__ = ["ALL_PAGES", "Condition", "OTHER", "POST_EXPECTED", "POST_MIN", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
-           "furniture_lines", "groups", "holm", "page_list_record", "poststratify", "markdown", "neutral", "page_measures", "read_measures", "report", "reweight",
-           "scorer_measures", "set_aside", "split", "write", "write_measures"]
+           "groups", "holm", "page_list_record", "poststratify", "markdown", "page_measures", "read_measures", "report", "reweight",
+           "scorer_measures", "split", "write", "write_measures"]

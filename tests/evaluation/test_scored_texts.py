@@ -1,6 +1,8 @@
 """Scored texts: catalog entries that say what of a page both sides are compared by (``linecaster.evaluation.render``)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from linecaster.catalog.schema import ScoredTextDoc
@@ -42,3 +44,81 @@ def test_an_entry_names_known_layers_and_settings_only_with_a_class():
     # the description and the sources describe and are no part of the hash
     a = ScoredTextDoc.model_validate({**base, "description": "other", "sources": ["example.org"]})
     assert a.functional() == ScoredTextDoc.model_validate(base).functional()
+
+
+FROZEN = Path(__file__).parent / "frozen" / "0.19.2"
+
+
+def _benchmark(**over) -> dict:
+    from linecaster.catalog import yamlio
+
+    data = yamlio.read(FROZEN / "benchmark.yaml")
+    return {**data, "measures": {"cer": "ocrd-cer", "wer": "ocrd-wer", "bag_of_words": "ocrd-bag-of-words",
+                                 "cer_codepoint": "ocrd-cer-codepoint"},
+            "texts": ["full", "body", "furniture-neutral"], "lanes": ["alnum", "diplomatic"],
+            "strata": [], "bootstrap": {"seed": 42, "resamples": 0}, **over}
+
+
+def test_furniture_neutral_is_scored_as_the_texts_export_computes_it(tmp_path):
+    """Two paths to the furniture-neutral comparison: the scoring's rows of the scored text, and the page measures
+    computed from the texts export (``page_measures``), are the same numbers."""
+    import shutil
+    import warnings
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from linecaster import cli
+    from linecaster.catalog import yamlio
+    from linecaster.evaluation.report import page_measures
+
+    pytest.importorskip("rapidfuzz")
+    (tmp_path / "benchmark.yaml").write_text(yamlio.dump(_benchmark()))
+    out = tmp_path / "scored"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cli.main(["score", str(FROZEN / "run"), str(FROZEN / "gt"), "--benchmark", str(tmp_path / "benchmark.yaml"),
+                  "--out", str(out)])
+    shutil.copytree(FROZEN / "scores" / "prepared", out / "prepared")
+    rows = pq.read_table(out / "scores.parquet").to_pylist()
+    neutral = [r for r in rows if r["text"] == "furniture-neutral"]
+    assert {(r["measure"], r["lane"]) for r in neutral} == {(m, ln) for m in ("cer", "wer", "bag_of_words",
+                                                                              "cer_codepoint")
+                                                           for ln in ("alnum", "diplomatic")}
+    evidence = yamlio.read(out / "evidence.yaml")
+    assert "cer_furniture-neutral_alnum" in evidence["metrics"]
+    other = tmp_path / "other"
+    shutil.copytree(out, other)
+    pq.write_table(pa.Table.from_pylist([r for r in rows if r["text"] != "furniture-neutral"]),
+                   other / "scores.parquet")
+    scored = page_measures(out, "x", lanes=("alnum", "diplomatic"))
+    computed = page_measures(other, "x", lanes=("alnum", "diplomatic"))
+    assert scored["columns"] == computed["columns"]
+    assert "cer_furniture-neutral_diplomatic.numerator" in scored["columns"]
+    assert sum(scored["columns"]["cer_furniture-neutral_alnum.denominator"]) > 0
+
+
+def test_furniture_neutral_is_compared_by_scorers_of_texts_only():
+    from linecaster.evaluation.benchmark import read_benchmark
+    from linecaster.evaluation.metrics import score_elements
+
+    with pytest.raises(ValueError, match="furniture-neutral is compared by no scorer of the element slot"):
+        read_benchmark(_benchmark(measures={"element_cer": "ocrd-cer-element"}))
+    with pytest.raises(ValueError, match="not compared by scorers of the element slot"):
+        score_elements(_page(), _page(), ["furniture-neutral"], ["alnum"], scorers=["ocrd-cer-element"])
+    assert scored_text("furniture-neutral").slots == ("text",)
+
+
+def test_the_furniture_of_the_ground_truth_is_set_aside_in_the_output():
+    from linecaster.evaluation.metrics import score_page
+
+    t = _page()
+    out = Transcription()
+    a = out.add_annotator(Annotator(step="recognition", name="test", kind="model"))
+    out.add_region(a, "r0", [0, 0, 1000, 50], role="paragraph")
+    for k, s in enumerate(["THE HISTORY", "Body text.", "12"]):
+        out.add_line(a, f"l{k}", region="r0", text=s)
+    rows = score_page(t, out, ["full", "body", "furniture-neutral"], ["diplomatic"], scorers=["ocrd-cer"])["rows"]
+    by = {r["text"]: r for r in rows}
+    assert by["furniture-neutral"]["s"] + by["furniture-neutral"]["d"] + by["furniture-neutral"]["i"] == 0
+    assert by["body"]["i"] > 0 and by["full"]["n"] > by["furniture-neutral"]["n"] == by["body"]["n"]

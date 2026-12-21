@@ -27,7 +27,7 @@ CHANGED = {"cer": "ocrd-cer has a second rate, OCR-D's normalized CER",
            "over-extraction": "pinned to the code's later tag, board-2026-12-15 (the same scoring code)"}
 #: the rates this release adds to the frozen benchmark's: ocrd-cer's normalized CER, and the furniture-neutral
 #: comparison of every measure of texts (0.18.3 computed it for the CER alone)
-ADDED = ("cer_normalized_", "cer_codepoint_neutral_", "bag_of_words_neutral_")
+ADDED = ("cer_normalized_", "cer_codepoint_furniture-neutral_", "bag_of_words_furniture-neutral_")
 
 
 def _rows(path: Path) -> list[dict]:
@@ -97,8 +97,11 @@ def test_every_page_measure_is_the_frozen_release_s(tmp_path):
     out = _scored(tmp_path)
     if not (out / "prepared" / "texts" / "texts.parquet").exists():   # written by a scorer of the page slot then
         shutil.copytree(FROZEN / "scores" / "prepared", out / "prepared", dirs_exist_ok=True)
+    from linecaster.evaluation.report import read_measures
+
     new = page_measures(out, "frozen", lanes=("alnum", "diplomatic"))["columns"]
-    old = pq.read_table(FROZEN / "page-measures.parquet").to_pydict()
+    rows, _ = read_measures(FROZEN / "page-measures.parquet")         # its furniture-neutral columns by today's names
+    old = {k: [r[k] for r in rows] for k in rows[0]}
     assert {k: v for k, v in new.items() if k in old} == old
     assert all(k.startswith(ADDED) for k in set(new) - set(old))
 
@@ -131,9 +134,10 @@ def test_the_frozen_release_s_files_are_read(tmp_path):
     got = rates(sel, spec("ocrd-cer", "cer"), b.seed, b.resamples, b.level)
     assert {k: got[k] for k in ("value", "lo", "hi", "n")} == ev.metrics["cer_full_diplomatic"].model_dump()
     _, meta = read_measures(FROZEN / "page-measures.parquet")
-    assert meta["schema"] == "linecaster.page-measures/2" and meta["upgraded_from"] == "linecaster.page-measures/1"
+    assert meta["schema"] == "linecaster.page-measures/3" and meta["upgraded_from"] == "linecaster.page-measures/1"
     named = {m["name"]: m for m in meta["measures"]}
-    assert (named["cer_neutral_alnum"]["scorer"], named["cer_neutral_alnum"]["measure"]) == ("ocrd-cer", "cer")
+    assert (named["cer_furniture-neutral_alnum"]["scorer"], named["cer_furniture-neutral_alnum"]["measure"]) == (
+        "ocrd-cer", "cer")
     assert named["furniture_written_alnum"]["scorer"] is None
     assert named["teds_full_alnum"]["sha256"] == recorded["teds"]
 

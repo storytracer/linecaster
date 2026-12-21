@@ -169,3 +169,94 @@ def line_text(t: Transcription, ln, illegible: dict[str, list[tuple[int, int]]])
     for start, end in illegible.get(ln.id, ()):
         s = s[:start] + REPLACEMENT * (end - start) + s[end:]
     return s
+
+
+class FurnitureNeutral:
+    """The furniture-neutral comparison (the scored text ``furniture-neutral``): the ground truth's text without its
+    page furniture (its entry's ``truth`` layers: the body and the notes) against the output's whole text with the
+    page's furniture set aside: from the top and from the bottom, at most ``lines`` lines at each end are set aside
+    while at least ``share`` of a line's words (in the lane) are words of the ground truth's furniture lines on
+    that page (its lines in the output's layers that are not lines of its own text, each furniture word used once),
+    blank lines passed over. A system that writes the page's running head, page number or signature mark then loses
+    nothing for it, and one that leaves them out loses nothing either. ``written`` is the share of the ground truth's
+    furniture words found anywhere in the output (a summary of the page, which no scorer computes)."""
+
+    def __init__(self, lines: int = 4, share: str = "2/3"):
+        from fractions import Fraction
+
+        self.lines = int(lines)
+        self.share = Fraction(share) if isinstance(share, str) else Fraction(share).limit_denominator(1000)
+
+    @staticmethod
+    def furniture_lines(full: str, body: str) -> list[str]:
+        """The lines of ``full`` that are not lines of ``body`` (each body line matched once), blank lines left out:
+        the page's furniture as the ground truth writes it."""
+        from collections import Counter
+
+        left = Counter(body.splitlines())
+        out = []
+        for line in full.splitlines():
+            if left[line] > 0:
+                left[line] -= 1
+            elif line.strip():
+                out.append(line)
+        return out
+
+    def furniture(self, full: str, body: str, lane: str):
+        """The ground truth's furniture words in ``lane``, as a multiset."""
+        from collections import Counter
+
+        from linecaster.evaluation.lanes import normalize
+
+        return Counter(w for line in self.furniture_lines(full or "", body or "") for w in normalize(line, lane).split())
+
+    def set_aside(self, output: str, furniture, lane: str) -> str:
+        """``output`` without the furniture lines at its ends: from the top, then from the bottom, at most ``lines``
+        lines each, while a line is blank or at least ``share`` of its words (in ``lane``) are words of
+        ``furniture`` not yet used."""
+        from collections import Counter
+
+        from linecaster.evaluation.lanes import normalize
+
+        lines = (output or "").splitlines()
+        pool = Counter(furniture)
+        frac = self.share
+
+        def is_furniture(line: str) -> bool:
+            w = normalize(line, lane).split()
+            if not w:
+                return False
+            hit = Counter(w) & pool
+            if sum(hit.values()) * frac.denominator >= frac.numerator * len(w):
+                pool.subtract(hit)
+                return True
+            return False
+
+        top = 0
+        while top < min(self.lines, len(lines)) and (not lines[top].strip() or is_furniture(lines[top])):
+            top += 1
+        end = len(lines)
+        while end > top and len(lines) - end < self.lines and (not lines[end - 1].strip()
+                                                               or is_furniture(lines[end - 1])):
+            end -= 1
+        return "\n".join(lines[top:end])
+
+    def pair(self, reference: str, output: str, lane: str, truth_as_output: str | None):
+        """The lane's two strings: the ground truth's text (``reference``) and the output with the furniture of
+        the ground truth (its lines in ``truth_as_output`` that ``reference`` lacks) set aside, both through the
+        lane."""
+        from linecaster.evaluation.api import TextPair
+        from linecaster.evaluation.lanes import normalize
+
+        reference, output = reference or "", output or ""
+        furn = self.furniture(truth_as_output or "", reference, lane)
+        return TextPair(normalize(reference, lane), normalize(self.set_aside(output, furn, lane), lane))
+
+    def written(self, reference: str, output: str, lane: str, truth_as_output: str | None) -> tuple[int, int]:
+        """The ground truth's furniture words found anywhere in the output, and all of them (in ``lane``)."""
+        from collections import Counter
+
+        from linecaster.evaluation.lanes import normalize
+
+        furn = self.furniture(truth_as_output or "", reference or "", lane)
+        return sum((furn & Counter(normalize(output or "", lane).split())).values()), sum(furn.values())

@@ -912,12 +912,13 @@ def _sampling(argv: list[str]) -> None:
     r.add_argument("scores", nargs="*", help="scored folders (linecaster score's OUT), each SYSTEM=FOLDER or FOLDER "
                                              "(the system named after the folder)")
     r.add_argument("--out", required=True, help="the folder the report is written to")
-    r.add_argument("--measures", help="a page measures table (linecaster.page-measures/2; /1 is read) to read instead of "
-                                      "scored folders (an earlier report's measures.parquet)")
+    r.add_argument("--measures", help="a page measures table (linecaster.page-measures/3; /1 and /2 are read) to read "
+                                      "instead of scored folders (an earlier report's measures.parquet)")
     r.add_argument("--measure", action="append", default=[], help="a measure reported (repeatable; default: every "
                                                                    "measure of the scorings)")
-    r.add_argument("--lane", action="append", default=[], help="the lanes of the furniture-neutral comparison "
-                                                               "(repeatable; default alnum)")
+    r.add_argument("--lane", action="append", default=[], help="the lanes the scored text --text is computed in "
+                                                               "from the scorings' texts exports (repeatable; "
+                                                               "default alnum)")
     r.add_argument("--target", action="append", default=[], help="population, stratum:<name> or set:<name> "
                                                                  "(repeatable; default: the population and every set)")
     r.add_argument("--weighting", action="append", default=[], metavar="NAME=SPEC",
@@ -957,11 +958,9 @@ def _sampling(argv: list[str]) -> None:
                    help="the pairs' p-values: resamples counted, or the difference over its bootstrap standard error")
     r.add_argument("--fpc", action="store_true", help="with a page list and --frame, pages resampled: apply the "
                                                       "finite-population correction (sampling fraction n / frame)")
-    r.add_argument("--furniture-lines", type=int, default=4,
-                   help="the furniture-neutral comparison: lines set aside at each end at most (default 4)")
-    r.add_argument("--furniture-share", default="2/3",
-                   help="the furniture-neutral comparison: the share of a line's words that are furniture words "
-                        "(default 2/3)")
+    r.add_argument("--text", default="furniture-neutral", metavar="ID",
+                   help="a scored text computed from each scoring's texts export where the scoring did not score it, "
+                        "in each --lane (a catalog entry; default furniture-neutral)")
     r.add_argument("--seed", type=int, default=DEFAULT_SEED,
                    help=f"the seed of the resamples (default: {DEFAULT_SEED_HELP})")
     r.add_argument("--resamples", type=int, default=2000)
@@ -1065,7 +1064,7 @@ def _report(a) -> None:
         measures_file = Path(a.measures)
     elif a.scores:
         named = [(s.split("=", 1) if "=" in s else (Path(s).name, s)) for s in a.scores]
-        args = [(folder, name, tuple(lanes), (a.furniture_lines, a.furniture_share)) for name, folder in named]
+        args = [(folder, name, tuple(lanes), a.text) for name, folder in named]
         if a.workers > 1:
             import multiprocessing as mp
 
@@ -1152,7 +1151,7 @@ def _report(a) -> None:
            "cluster_column": a.cluster_column,
            "ground_truth": a.ground_truth,
            "measures": {"file": str(measures_file), "sha256": sha256_file(measures_file),
-                        "written_by": meta["linecaster"], "furniture": meta.get("furniture"),
+                        "written_by": meta["linecaster"], "computed": meta.get("computed", meta.get("furniture")),
                         "inputs": meta["inputs"]},
            "runs": {k: {"file": v, "sha256": sha256_file(v)} for k, v in (x.split("=", 1) for x in a.run)},
            "weightings": [{"name": w.name, "kind": w.kind, "record": w.record, "sizes": w.sizes,
@@ -1180,8 +1179,8 @@ def _report(a) -> None:
 def _page_measures(arg: tuple) -> dict:
     from linecaster.evaluation.report import page_measures
 
-    folder, name, lanes, furniture = arg
-    return page_measures(folder, name, lanes, furniture)
+    folder, name, lanes, text = arg
+    return page_measures(folder, name, lanes, text)
 
 
 def main(argv: list[str] | None = None) -> None:
