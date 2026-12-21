@@ -38,7 +38,8 @@ class VendorServer(Contracted, PipelineStep):
       model pin is downloaded there first (every pinned file checked); then ``command``, the image's entrypoint,
       starts the service, ready once every ``health`` URL has answered 200, in order.
 
-    The service runs in its own process group with the preset's ``env`` (vLLM also with
+    The service runs under ``linecaster.guard``, in its own process group (it ends when the task's process is gone,
+    however the task ended), with the preset's ``env`` (vLLM also with
     ``VLLM_USE_FLASHINFER_SAMPLER=0``, unless it is set: ``flashinfer_env``), without the pipeline's environment
     (``PIPELINE_ENV``, and this interpreter's ``bin`` off ``PATH``), so the image's own Pythons and servers run as
     the image has them. A service that exits or is not ready within ``boot_timeout`` fails the task
@@ -242,9 +243,11 @@ class VendorServer(Contracted, PipelineStep):
             self.reserve(told=False)
         cmd = self.command(model_dir)
         logger.info("service of {preset}: {command}", preset=self.ref, command=" ".join(cmd))
-        # its own process group (stopped as a whole); its output on stderr, like saturate's servers
+        # under the guard, as every server a task starts: its own process group (stopped as a whole), ended when
+        # this process ends however it ends (the pipe closes); its output on stderr, like saturate's servers
         try:
-            proc = subprocess.Popen(cmd, env=self.environment(), start_new_session=True, stdout=2)
+            proc = subprocess.Popen([sys.executable, "-m", "linecaster.guard", "--", *cmd], env=self.environment(),
+                                    stdin=subprocess.PIPE, start_new_session=True, stdout=2)
         except OSError:
             self._release()
             raise

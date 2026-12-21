@@ -92,6 +92,49 @@ def test_a_service_that_exits_fails_the_task():
     assert s._proc is None
 
 
+def test_a_service_ends_with_the_process_that_started_it(tmp_path):
+    """A task that is killed (no ``finally``, no ``atexit``) leaves no server behind: the service runs under the
+    guard, which ends it when the task's process is gone."""
+    import os
+    import signal
+    import subprocess
+    import textwrap
+    import time
+
+    pidfile = tmp_path / "service.pid"
+    task = textwrap.dedent(f"""
+        import sys, time
+        from linecaster.components.servers.service import VendorServer
+        s = VendorServer("falcon-ocr", boot_timeout=20)
+        s.serve = {{**s.serve, "health": [], "command": [sys.executable, "-c",
+                   "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(120)", {str(pidfile)!r}]}}
+        s.warm_up()
+        time.sleep(120)
+    """)
+    proc = subprocess.Popen([sys.executable, "-c", task], stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 30
+        while not (pidfile.exists() and pidfile.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        service = int(pidfile.read_text())
+        os.kill(service, 0)                                  # the service runs
+        proc.send_signal(signal.SIGKILL)
+        proc.wait(10)
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            try:
+                os.kill(service, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            os.kill(service, signal.SIGKILL)
+            raise AssertionError("the service outlived the process that started it")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
 def _components(argv):
     plan = run.describe(transcribe_page, ["IN", "OUT", *argv])
     plan.check()

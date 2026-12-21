@@ -4,6 +4,20 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## 0.19.1 (2026-12-21)
+
+A task that is killed no longer leaves its vLLM server running; nothing else changes.
+
+### Fixed
+
+- **The vLLM a page engine attaches to ends with its task, however the task ends** (`surya-ocr-2.5`,
+  `glm-ocr-doclayoutv3`, `paddleocr-vl-1.8-doclayoutv4`; and a vendor's image service, `falcon-ocr`, `oxr-1.0`).
+  `VendorServer` started its service outside `linecaster.guard`, so a task killed without running its cleanup (a
+  signal, a Job or a Ray worker stopped) left the service holding its GPU memory and port. It runs under the guard
+  now, as every other server a task starts: the service ends when the task's process is gone. The guard also kept a
+  thread inside `sys.stdin`'s buffered read, and the interpreter aborted at exit when it could not take that lock:
+  the guarded command's exit code was lost. It reads the descriptor now and exits with the command's code.
+
 ## 0.19.0 (2026-12-21)
 
 Scoring names what it measures exactly: every scorer's id says who defines the measure, a benchmark binds names of

@@ -63,6 +63,16 @@ def test_a_server_ends_when_its_task_is_killed():
     assert _gone(tree)
 
 
+def test_the_guard_ends_with_its_command_s_exit_code():
+    """A command that ends by itself: the guard's exit code is the command's, with nothing on standard error (the
+    thread that watches the task's pipe must not hold ``sys.stdin`` when the interpreter exits)."""
+    for code in (0, 3):
+        guard = subprocess.Popen([sys.executable, "-m", "linecaster.guard", "--", sys.executable, "-c",
+                                  f"raise SystemExit({code})"], stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 start_new_session=True)
+        assert guard.wait(20) == code and guard.stderr.read() == b""
+
+
 def test_a_server_that_does_not_start_says_what_it_wrote():
     port, lock = reserve_port()
     server = Launched(["sh", "-c", "echo the model file is missing >&2; exit 3"], "the test server").start()

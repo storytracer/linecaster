@@ -53,8 +53,10 @@ def main(argv: list[str] | None = None) -> int:
             out.flush()
 
     def watch() -> None:                       # the task closed the pipe, or is gone
+        # the descriptor itself, not sys.stdin: a thread inside sys.stdin's buffered read holds its lock, and the
+        # interpreter aborts at exit when it cannot take it (the command's exit code was then lost)
         try:
-            while sys.stdin.buffer.read(4096):
+            while os.read(0, 4096):
                 pass
         except OSError:
             pass
