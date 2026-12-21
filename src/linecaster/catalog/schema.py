@@ -291,6 +291,25 @@ class PolicyDoc(RenderingPolicy):
 
 # ------------------------------------------------------------------------------------------------ recipes
 
+#: what a measure is called: its rates and result columns are named after it
+MEASURE = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def check_measures(measures: dict[str, str]) -> None:
+    """A mapping of measures to scorer ids as a scoring recipe or a benchmark names it: each measure a lowercase
+    name with underscores, each scorer id once and with no edition."""
+    bad = [m for m in measures if not MEASURE.fullmatch(m)]
+    if bad:
+        raise ValueError(f"measures are lowercase names with underscores (they name the result's columns): {bad}")
+    ids = list(measures.values())
+    twice = sorted({i for i in ids if ids.count(i) > 1})
+    if twice:
+        raise ValueError(f"measures: a scorer named by two measures: {twice}")
+    edition = [i for i in ids if "@" in i]
+    if edition:
+        raise ValueError(f"measures name scorers by id (catalog entries carry no edition): {edition}")
+
+
 class RecipeDoc(_Doc):
     """A named, opinionated combination: one pipeline, a preset for each of its slots, its options."""
 
@@ -299,8 +318,8 @@ class RecipeDoc(_Doc):
     pipeline: str = Field(description="the pipeline it fills, by its versioned id, e.g. transcribe.v1 "
                                       "(linecaster transcribe)")
     presets: dict[str, str] = Field(default_factory=dict, description="slot -> preset id")
-    scorers: list[str] = Field(default_factory=list, description="a scoring recipe's scorers, by id (a recipe of "
-                                                                 "the pipeline score.v1 names scorers and no presets)")
+    measures: dict[str, str] = Field(default_factory=dict, description="a scoring recipe's measures: measure -> "
+                                     "scorer id (a recipe of the pipeline score.v1 names measures and no presets)")
     options: dict[str, Any] = Field(default_factory=dict, description="the pipeline's options, by name")
     provenance: Provenance = Field(default_factory=Provenance)
     support: Literal["core", "experimental", "legacy"] = "experimental"
@@ -333,13 +352,17 @@ class RecipeDoc(_Doc):
     @model_validator(mode="after")
     def _filled(self):
         scoring = self.pipeline.startswith("score.")
-        if scoring and (self.presets or not self.scorers):
-            raise ValueError("a scoring recipe (pipeline score.vN) names scorers and no presets")
-        if not scoring and (self.scorers or not self.presets):
-            raise ValueError("a recipe names a preset for each slot of its pipeline; only a scoring recipe names scorers")
-        if len(set(self.scorers)) != len(self.scorers):
-            raise ValueError(f"scorers: an id twice in {self.scorers}")
+        if scoring and (self.presets or not self.measures):
+            raise ValueError("a scoring recipe (pipeline score.vN) names measures and no presets")
+        if not scoring and (self.measures or not self.presets):
+            raise ValueError("a recipe names a preset for each slot of its pipeline; only a scoring recipe names measures")
+        check_measures(self.measures)
         return self
+
+    @property
+    def scorers(self) -> list[str]:
+        """A scoring recipe's scorer ids, in the order of its measures."""
+        return list(self.measures.values())
 
     @property
     def ref(self) -> str:
@@ -670,7 +693,10 @@ class ScorerDoc(_Doc):
     requires: list[str] = Field(default_factory=list, description="the toolchains it needs installed (ids); its "
                                                                   "hash covers each one's")
     rates: dict[str, Rate] = Field(min_length=1, description="rate name -> how it is computed from the rows; the "
-                                                             "names are unique among all scorers")
+                                                             "names are the entry's own")
+    main: str | None = Field(None, description="the rate named by the measure alone (its other rates: <measure>_"
+                                               "<rate>); unset, an entry's only rate; not part of the hash: it names "
+                                               "columns and decides no number")
     provenance: Provenance = Field(default_factory=Provenance)
     support: Literal["core", "experimental", "legacy"] = "experimental"
 
@@ -690,6 +716,17 @@ class ScorerDoc(_Doc):
         if bad:
             raise ValueError(f"rate names are lowercase with underscores: {bad}")
         return v
+
+    @model_validator(mode="after")
+    def _main(self):
+        if self.main is not None and self.main not in self.rates:
+            raise ValueError(f"main: {self.main!r} is none of its rates ({', '.join(self.rates)})")
+        return self
+
+    @property
+    def main_rate(self) -> str | None:
+        """The rate the measure names alone: ``main``, else the only rate, else none."""
+        return self.main or (next(iter(self.rates)) if len(self.rates) == 1 else None)
 
     def functional(self) -> dict:
         """What the hash covers: the slot, the code that runs, the settings and the rates (not the prose, and not

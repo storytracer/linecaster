@@ -1,11 +1,13 @@
-"""The benchmark format (``linecaster.benchmark/3``): how runs are scored against one ground truth. A benchmark
+"""The benchmark format (``linecaster.benchmark/4``): how runs are scored against one ground truth. A benchmark
 definition is a YAML file in the evaluation's repository; linecaster reads and checks it, and ships none.
 
-A benchmark names its scorers (``scorers``, catalog entries) or a scoring recipe (``scoring``, which names them):
-linecaster prescribes none, and a benchmark without either is refused. Its hash (``sha256``) covers its functional
-content: everything but ``description``, with each scorer's, each lane's and the output strategy's hash; evidence
-records name it with the benchmark's ``id@edition``, so two records with the same benchmark hash were scored the same
-way.
+A benchmark names its measures (``measures``: measure -> scorer id, a catalog entry) or a scoring recipe
+(``scoring``, which names them): linecaster prescribes none, and a benchmark without either is refused. A measure is
+the name the benchmark gives one scorer; the scoring's rates and columns are named after it (``cer: ocrd-cer`` gives
+``cer_full_diplomatic``), and every record names the scorer with its hash. Its hash (``sha256``) covers its
+functional content: everything but ``description``, with each measure's scorer's, each lane's and the output
+strategy's hash; evidence records name it with the benchmark's ``id@edition``, so two records with the same
+benchmark hash were scored the same way.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ from linecaster.data.sample import DEFAULT_SEED, listing_sha256
 from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, lane, resolve
 from linecaster.evaluation.render import TEXTS
 
-SCHEMA = "linecaster.benchmark/3"
+SCHEMA = "linecaster.benchmark/4"
 #: the page's summaries a benchmark may ask for besides its scorers' rows (``linecaster.evaluation.metrics``)
 SUMMARIES = ("role_words", "confusion")
 #: the slots whose scorers need the page's elements cut and matched
@@ -107,10 +109,11 @@ class Bootstrap(_Model):
 
 
 class Benchmark(_Model):
-    """A benchmark definition (``linecaster.benchmark/3``). ``read_benchmark`` reads the older formats as one: their
-    metrics by the scorers that give the same numbers."""
+    """A benchmark definition (``linecaster.benchmark/4``). ``read_benchmark`` reads the older formats as one: their
+    scorers and metrics by this release's scorers that give the same numbers, each under the measure that keeps its
+    rates' names."""
 
-    schema_: Literal["linecaster.benchmark/3"] = Field(SCHEMA, alias="schema")
+    schema_: Literal["linecaster.benchmark/4"] = Field(SCHEMA, alias="schema")
     id: str
     edition: int = Field(1, ge=1)
     description: str = ""
@@ -119,9 +122,9 @@ class Benchmark(_Model):
     supports: Supports = Field(default_factory=Supports)
     policy: str = Field("page-layers", description="the rendering policy both sides are rendered with")
     scoring: str | None = Field(None, description="a scoring recipe (a recipe of the pipeline score.v1): its "
-                                                  "scorers, and its texts and lanes where this file names none")
-    scorers: list[str] = Field(default_factory=list, description="the scorers, by id (catalog entries); in place of "
-                                                                 "scoring")
+                                                  "measures, and its texts and lanes where this file names none")
+    measures: dict[str, str] = Field(default_factory=dict, description="measure -> scorer id (a catalog entry): "
+                                     "the rates and columns are named after the measure; in place of scoring")
     summaries: list[Literal[SUMMARIES]] = Field(default_factory=list, description="the page's summaries besides the "
                                                 "scorers' rows: role_words (the words per content role), confusion "
                                                 "(the role confusion of regions matched by their boxes)")
@@ -142,24 +145,32 @@ class Benchmark(_Model):
         from linecaster.errors import CatalogError
 
         c = catalog()
-        if bool(self.scoring) == bool(self.scorers):
-            recipes = ", ".join(sorted(k for k, (_, r) in c.recipes.items() if r.scorers)) or "none"
-            raise ValueError("a benchmark names its scorers (scorers: [...]) or a scoring recipe (scoring: ID), one "
-                             f"of the two: linecaster prescribes no metric. Scoring recipes: {recipes}; scorers: "
-                             f"{', '.join(sorted(c.scorers))}")
+        if bool(self.scoring) == bool(self.measures):
+            recipes = ", ".join(sorted(k for k, (_, r) in c.recipes.items() if r.measures)) or "none"
+            raise ValueError("a benchmark names its measures (measures: {name: scorer id}) or a scoring recipe "
+                             "(scoring: ID), one of the two: linecaster prescribes no metric. Scoring recipes: "
+                             f"{recipes}; scorers: {', '.join(sorted(c.scorers))}")
         try:
             if self.scoring:
                 recipe = c.scoring(self.scoring)
-                self.scorers = list(recipe.scorers)
+                self.measures = dict(recipe.measures)
                 for name in ("texts", "lanes"):
                     if name not in self.model_fields_set and name in recipe.options:
                         setattr(self, name, list(recipe.options[name]))
-            if len(set(self.scorers)) != len(self.scorers):
-                raise ValueError(f"scorers: an id twice in {self.scorers}")
-            for sid in self.scorers:
+            from linecaster.catalog.schema import check_measures
+
+            check_measures(self.measures)
+            for sid in self.measures.values():
                 c.scorer(sid)
         except CatalogError as e:
             raise ValueError(e.args[0]) from None
+        from linecaster.evaluation.aggregate import rate_keys
+
+        stems = [s for _, _, _, s, _ in rate_keys(self.measures)]
+        twice = sorted({s for s in stems if stems.count(s) > 1})
+        if twice:
+            raise ValueError(f"measures: two rates named {', '.join(twice)} (a measure's rates are named "
+                             f"<measure> and <measure>_<rate>)")
         unknown = set(self.texts) - set(TEXTS)
         if unknown:
             raise ValueError(f"texts: unknown {sorted(unknown)}; known: {sorted(TEXTS)}")
@@ -182,7 +193,8 @@ class Benchmark(_Model):
             raise ValueError(f"strata: {', '.join(unknown)}: the page profile's dimensions are {', '.join(PROFILE)}")
         ordered = self.in_slot("order")
         if ordered and not self.supports.reading_order:
-            raise ValueError(f"{', '.join(ordered)} need a ground truth that orders its blocks "
+            raise ValueError(f"{', '.join(f'{m} ({self.measures[m]})' for m in ordered)} need a ground truth that "
+                             f"orders its blocks "
                              f"(supports.reading_order)")
         try:
             self.elements.lane = lane(self.elements.lane)
@@ -194,18 +206,27 @@ class Benchmark(_Model):
             raise ValueError("confusion needs a ground truth with boxes (supports.boxes)")
         return self
 
-    def slot_of(self, scorer_id: str) -> str:
+    @property
+    def scorers(self) -> list[str]:
+        """The measures' scorer ids, in the measures' order."""
+        return list(self.measures.values())
+
+    def measure_of(self, scorer_id: str) -> str:
+        """The measure that names the scorer ``scorer_id``."""
+        return next(m for m, sid in self.measures.items() if sid == scorer_id)
+
+    def slot_of(self, measure: str) -> str:
         from linecaster.catalog.registry import catalog
 
-        return catalog().scorer(scorer_id).content["slot"]
+        return catalog().scorer(self.measures[measure]).content["slot"]
 
     def in_slot(self, *slots: str) -> list[str]:
-        """The benchmark's scorers of ``slots``, in its order."""
-        return [s for s in self.scorers if self.slot_of(s) in slots]
+        """The benchmark's measures whose scorers fill ``slots``, in its order."""
+        return [m for m in self.measures if self.slot_of(m) in slots]
 
     @property
     def element_metrics(self) -> bool:
-        """Whether any scorer needs the page's elements cut and matched."""
+        """Whether any measure's scorer needs the page's elements cut and matched."""
         return bool(self.in_slot(*ELEMENT_SLOTS))
 
     @property
@@ -226,7 +247,7 @@ class Benchmark(_Model):
         content["pages"].pop("no_stratum", None)
         if not self.element_metrics:
             del content["elements"]                            # settings of what is not scored
-        content["scorers"] = [{"id": s, "sha256": c.scorer(s).sha256} for s in self.scorers]
+        content["measures"] = {m: {"id": s, "sha256": c.scorer(s).sha256} for m, s in self.measures.items()}
         content["lanes"] = [{"id": x, "sha256": resolve(x).sha256} for x in self.lanes]
         content["output"] = {"id": self.output, "sha256": c.strategy(self.output, use="output").sha256}
         return "sha256:" + hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
@@ -243,12 +264,12 @@ _DEFAULT_METRICS_2 = ("cer", "token_recall", "over_extraction", "elements", "tab
 
 
 def upgrade_benchmark_2(data: dict) -> dict:
-    """A ``benchmark/2`` definition as ``benchmark/3``: its metrics by linecaster's own scorers that give the same numbers
+    """A ``benchmark/2`` definition as ``benchmark/3``: its metrics by the scorers of 0.18 that gave the same numbers
     (``METRIC_SCORERS``), ``role_words`` and ``confusion`` as summaries. Warned of (``BenchmarkWarning``): the word
     recall and the share of extra words, which are the bag-of-words error's counts now; the tables' recall and
     precision, which are no rates any more; a unit or a tokenizer no scorer has."""
     out = {k: v for k, v in data.items() if k not in ("metrics", "unit", "words", "schema")}
-    out["schema"] = SCHEMA
+    out["schema"] = "linecaster.benchmark/3"
     supports = data.get("supports") or {}
     metrics = list(data["metrics"]) if "metrics" in data else [
         m for m in _DEFAULT_METRICS_2 if m != "reading_order" or supports.get("reading_order")]
@@ -278,10 +299,60 @@ def upgrade_benchmark_2(data: dict) -> dict:
     return out
 
 
+#: the scorer ids of linecaster 0.18 (benchmark/3, score/2, evidence/3, page-measures/1) -> this release's scorer
+#: that computes the same numbers, and the measure that keeps the old rates' names. Read only by the readers of those
+#: formats: an old id in a file of the current format, or on the command line, is refused.
+SCORERS_0_18 = {
+    "cer": ("ocrd-cer", "cer"), "cer-codepoint": ("ocrd-cer-codepoint", "cer_codepoint"),
+    "bag-of-words": ("ocrd-bag-of-words", "bag_of_words"), "element-cer": ("ocrd-cer-element", "element_cer"),
+    "formula-cer": ("ocrd-cer-formula", "formula_cer"), "ned": ("omnidocbench-edit-element", "element_ned"),
+    "formula-ned": ("omnidocbench-edit-formula", "formula_ned"), "order-edit": ("omnidocbench-edit-order", "order_edit"),
+    "order-kendall": ("kendall-tau-order", "order_kendall"), "teds": ("pubtabnet-teds", "teds"),
+    "teds-structure": ("pubtabnet-teds-structure", "teds_s"),
+    "dinglehopper-cer": ("ocrd-cer-dinglehopper", "dinglehopper_cer"),
+    "dinglehopper-wer": ("ocrd-wer-dinglehopper", "dinglehopper_wer"),
+    "omnidocbench": ("omnidocbench-suite", "omnidocbench"),
+    "omnidocbench-cdm": ("omnidocbench-cdm-suite", "omnidocbench_formula"),
+    "recall": ("bhl-ocr-eval-recall", "recall"), "over-extraction": ("bhl-ocr-eval-over-extraction", "over_extraction"),
+}
+#: the scoring recipes of linecaster 0.18: their scorers and options, which a benchmark/3 naming one is read with
+RECIPES_0_18 = {
+    "cer-wer-bow-teds-order": (("cer", "dinglehopper-wer", "bag-of-words", "teds", "teds-structure", "order-edit"),
+                               {"texts": ["full", "body"], "lanes": ["diplomatic", "reading"]}),
+    "omnidocbench-suite": (("omnidocbench",), {"texts": ["full"], "lanes": ["diplomatic"]}),
+    "omnidocbench-suite-cdm": (("omnidocbench", "omnidocbench-cdm"), {"texts": ["full"], "lanes": ["diplomatic"]}),
+}
+
+
+def upgrade_benchmark_3(data: dict) -> dict:
+    """A ``benchmark/3`` definition as ``benchmark/4``: its scorers (0.18's ids, or those of the 0.18 scoring recipe
+    it names, with the recipe's texts and lanes where it named none: ``RECIPES_0_18``) as measures, each by the scorer
+    of this release that computes the same numbers, named so that its rates keep their names (``SCORERS_0_18``)."""
+    out = {k: v for k, v in data.items() if k not in ("scorers", "scoring", "schema")}
+    out["schema"] = SCHEMA
+    scorers = list(data.get("scorers") or ())
+    if data.get("scoring"):
+        from linecaster.catalog.registry import entry_id
+
+        rid = entry_id(data["scoring"])
+        if rid not in RECIPES_0_18:
+            raise ValueError(f"benchmark/3: {data['scoring']} was no scoring recipe of linecaster 0.18")
+        scorers, options = RECIPES_0_18[rid]
+        out.update({k: v for k, v in options.items() if k not in data})
+    unknown = [sid for sid in scorers if sid not in SCORERS_0_18]
+    if unknown:
+        raise ValueError(f"benchmark/3: scorers {unknown} were no scorers of linecaster 0.18")
+    out["measures"] = {SCORERS_0_18[sid][1]: SCORERS_0_18[sid][0] for sid in scorers}
+    warnings.warn(f"benchmark {data.get('id')}: read as benchmark/4: its scorers of linecaster 0.18 as measures of "
+                  f"this release's scorers that compute the same numbers", BenchmarkWarning, stacklevel=3)
+    return out
+
+
 def read_benchmark(data: dict) -> Benchmark:
-    """A benchmark definition: ``benchmark/3`` as it is; ``benchmark/2`` upgraded (``upgrade_benchmark_2``);
-    ``benchmark/1`` upgraded to that first (its lanes by the strategy that does the same,
-    ``linecaster.evaluation.lanes.LEGACY``; the unit ``codepoint``, as it counted)."""
+    """A benchmark definition: ``benchmark/4`` as it is; ``benchmark/3`` upgraded (``upgrade_benchmark_3``);
+    ``benchmark/2`` upgraded to that first (``upgrade_benchmark_2``); ``benchmark/1`` to that before (its lanes by
+    the strategy that does the same, ``linecaster.evaluation.lanes.LEGACY``; the unit ``codepoint``, as it
+    counted)."""
     sid = data.get("schema", "linecaster.benchmark/1")
     if sid == "linecaster.benchmark/1":
         data = {**data, "schema": "linecaster.benchmark/2", "unit": "codepoint",
@@ -289,6 +360,9 @@ def read_benchmark(data: dict) -> Benchmark:
         sid = "linecaster.benchmark/2"
     if sid == "linecaster.benchmark/2":
         data = upgrade_benchmark_2(data)
+        sid = "linecaster.benchmark/3"
+    if sid == "linecaster.benchmark/3":
+        data = upgrade_benchmark_3(data)
     elif sid != SCHEMA:
-        raise ValueError(f"unknown benchmark format {sid!r}; this linecaster reads benchmark/1, /2 and /3")
+        raise ValueError(f"unknown benchmark format {sid!r}; this linecaster reads benchmark/1 to /4")
     return Benchmark.model_validate(data)

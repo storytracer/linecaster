@@ -174,9 +174,9 @@ def recipe_page(c: Catalog, rid: str) -> str:
     if rc.scorers:                                           # a scoring recipe: named by a benchmark
         lines += ["A benchmark names this scoring recipe (`scoring: " + rid + "`), or `linecaster benchmark init "
                   f"TRUTH OUT.yaml --scoring {rid}` writes one that does.", ""]
-        lines += _table(("Scorer", "Slot", "Measure"), [
-            (f"[`{sid}`](../scorers/{sid}.md)", c.scorers[sid][1].slot, _md(c.scorers[sid][1].metric.name))
-            for sid in rc.scorers])
+        lines += _table(("Measure", "Scorer", "Slot", "What it measures"), [
+            (f"`{m}`", f"[`{sid}`](../scorers/{sid}.md)", c.scorers[sid][1].slot, _md(c.scorers[sid][1].metric.name))
+            for m, sid in rc.measures.items()])
     else:
         lines += ["```bash", f"linecaster transcribe IMAGES OUT --recipe {rid}", "```", "",
                   "A slot named on the command line replaces the recipe's preset there, and the run record lists it "

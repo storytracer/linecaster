@@ -21,6 +21,35 @@ def spec(scorer_id: str, rate: str) -> tuple[tuple[str, ...], tuple[str, ...] | 
     return tuple(found["numerator"]), (1 if den == 1 else tuple(den))
 
 
+#: the slots whose rates are given for each text and lane (the others once: formulas, the reading order, a suite)
+PER_TEXT = ("text", "element", "table")
+
+
+def stem(measure: str, scorer_id: str, rate: str) -> str:
+    """The name of a measure's ``rate`` (one of its scorer's): the measure alone for the scorer's main rate
+    (``ScorerDoc.main_rate``), else ``<measure>_<rate>``."""
+    from linecaster.catalog.registry import catalog
+
+    return measure if rate == catalog().scorers[scorer_id][1].main_rate else f"{measure}_{rate}"
+
+
+def column(name: str, slot: str, text: str | None, lane: str | None) -> str:
+    """A rate's column of a scoring: ``<name>_<text>_<lane>`` for the slots of texts, elements and tables
+    (``PER_TEXT``), the name alone for the others."""
+    return f"{name}_{text}_{lane}" if slot in PER_TEXT else name
+
+
+def rate_keys(measures: dict[str, str]):
+    """Every rate of ``measures`` (measure -> scorer id): (the measure, its scorer's id, the slot, the rate's name,
+    ``stem``, its numerator and denominator, ``spec``), in the measures' order."""
+    from linecaster.catalog.registry import catalog
+
+    for measure, sid in measures.items():
+        content = catalog().scorer(sid).content
+        for rate in content["rates"]:
+            yield measure, sid, content["slot"], stem(measure, sid, rate), spec(sid, rate)
+
+
 def rates(records: list[dict[str, Any]], rate: tuple, seed: int = DEFAULT_SEED, resamples: int = 1000,
           level: float = 0.95) -> dict[str, Any]:
     """The corpus (micro) rate over ``records`` (one scorer's rows of one text and lane): the summed numerator

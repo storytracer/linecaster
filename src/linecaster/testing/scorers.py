@@ -203,7 +203,9 @@ def behavior(scorers: list[str], truth: str, benchmark_file: str, pages: int = 5
     from linecaster.evaluation.run import read_truth, score_rows, wanted_pages
 
     bench = read_benchmark(yamlio.read(benchmark_file))
-    bench = bench.model_copy(update={"scorers": list(scorers), "scoring": None})
+    # each scorer under the measure the benchmark binds it to, else under its id with underscores
+    measures = {bench.measure_of(sid) if sid in bench.scorers else sid.replace("-", "_"): sid for sid in scorers}
+    bench = bench.model_copy(update={"measures": measures, "scoring": None})
     bench = type(bench).model_validate(bench.model_dump(mode="json", by_alias=True))
     wanted = wanted_pages(bench, truth if bench.pages.ids is None and bench.pages.rule else None)[:pages]
     truths = read_truth(truth, set(wanted))
@@ -264,11 +266,14 @@ def behavior(scorers: list[str], truth: str, benchmark_file: str, pages: int = 5
         **{f"table_{form}": written(table=form) for form in TABLE_FORMS},
         **{f"formula_{form}": written(formula=form) for form in FORMULA_FORMS},
     }
+    from linecaster.evaluation.aggregate import stem
+
     better, slot_of = {}, {}
-    for sid in scorers:
+    for measure, sid in measures.items():
         content = catalog().scorer(sid).content
         for rate, how in content["rates"].items():
-            better[rate], slot_of[rate] = how["better"], content["slot"]
+            name = stem(measure, sid, rate)
+            better[name], slot_of[name] = how["better"], content["slot"]
     by_length = sorted(better, key=len, reverse=True)
 
     def rate_of(key: str) -> str | None:

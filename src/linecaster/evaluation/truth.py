@@ -397,10 +397,10 @@ def profiles(pages: Iterable[Page], transcription: str = "ground_truth", languag
 
 def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=None, dataset: str | None = None,
               importer: str | None = None, profile_language: str | None = None, scoring: str | None = None,
-              scorers: Iterable[str] = ()) -> tuple[dict, list[str]]:
-    """A ``linecaster.benchmark/3`` definition of the ground truth's pages (a folder of page records), checked by
+              measures: dict[str, str] | None = None) -> tuple[dict, list[str]]:
+    """A ``linecaster.benchmark/4`` definition of the ground truth's pages (a folder of page records), checked by
     ``Benchmark.model_validate``, and the comment lines that go above it: ``scoring`` (a scoring recipe) or
-    ``scorers`` (ids), one of which must be given (linecaster prescribes no metric); ``pages`` its page ids with their hash
+    ``measures`` (measure -> scorer id), one of which must be given (linecaster prescribes no metric); ``pages`` its page ids with their hash
     (and ``rule``, a ``linecaster.data.sample.SampleRule``, where one chose them; its ``stratify`` names a page
     value, ``page_values``), ``supports`` from the data (``supports``), the lanes ``diplomatic`` and ``reading``, and
     the dataset (``dataset``, else the one its sources name) and importer (``importer``, else the preset or engine
@@ -454,7 +454,7 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
                             "pages": {**({"rule": rule.to_dict()} if rule is not None else {}), "ids": ids,
                                       "sha256": listing_sha256(ids)},
                             "supports": supports(reports),
-                            **({"scoring": scoring} if scoring else {"scorers": list(scorers)})}
+                            **({"scoring": scoring} if scoring else {"measures": dict(measures or {})})}
     if not scoring:
         data["lanes"] = ["diplomatic", "reading"]
     if rule is not None and rule.stratify is not None:
@@ -479,7 +479,7 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
     if possible:
         comments.append(f"summaries it supports (summaries: [...]): {', '.join(possible)}")
     if not s["reading_order"]:
-        comments.append("it orders no blocks: scorers of the order slot (order-edit, order-kendall) cannot be named")
+        comments.append("it orders no blocks: measures of the order slot (omnidocbench-edit-order, kendall-tau-order) cannot be named")
     for script, n in sorted(_scripts(reports).items()):
         comments.append(f"script {script} (recorded on {n:,} pages): {script_note(script)}")
     return data, comments

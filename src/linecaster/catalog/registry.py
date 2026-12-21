@@ -529,8 +529,8 @@ class Catalog:
         """A recipe's functional content: its pipeline, each slot's preset with its hash (which covers its model
         pin), and the options it states."""
         data = rc.model_dump(mode="json", by_alias=True, include={"pipeline", "options"}, exclude_unset=True)
-        if rc.scorers:                                       # a scoring recipe: its scorers, each with its hash
-            data["scorers"] = [{"id": sid, "sha256": self.scorer(sid).sha256} for sid in rc.scorers]
+        if rc.measures:                                      # a scoring recipe: its measures' scorers, with hashes
+            data["measures"] = {m: {"id": sid, "sha256": self.scorer(sid).sha256} for m, sid in rc.measures.items()}
             return data
         data["presets"] = {slot: {"ref": ref, "sha256": self.resolve(ref).sha256}
                            for slot, ref in sorted(rc.presets.items())}
@@ -730,8 +730,7 @@ class Catalog:
         return problems
 
     def _scorer_problems(self, d: Directory) -> list[str]:
-        """A scorer's class or package, the scorer it is tested equal to, and the rates' names (unique among all
-        scorers, so that a rate's name says which scorer computed it)."""
+        """A scorer's toolchains, its class or package, the test it names and the scorer it is tested equal to."""
         problems = []
         for sid, doc in d.scorers.items():
             imp = doc.implementation
@@ -765,10 +764,6 @@ class Catalog:
             if imp.test and not (d.root.parents[3] / imp.test.split("::")[0]).exists() and (
                     d.root.parents[3] / "tests").is_dir():
                 problems.append(f"scorer {sid}: its test {imp.test} is not in the repository")
-            for name in doc.rates:
-                others = sorted(o for o, (_, od) in self.scorers.items() if o != sid and name in od.rates)
-                if others:
-                    problems.append(f"scorer {sid}: the rate {name} is also {', '.join(others)}'s")
         return problems
 
     def verify(self, files: bool = True, pipelines: bool = True) -> list[str]:

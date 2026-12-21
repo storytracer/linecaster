@@ -192,10 +192,23 @@ def _score(a) -> None:
                           f"and the results are written to {out}, but the run is not eligible")
 
 
+def _measures(pairs: list[str]) -> dict[str, str]:
+    """``--measure NAME=ID`` options as a benchmark's measures."""
+    out = {}
+    for pair in pairs:
+        name, sep, sid = pair.partition("=")
+        if not sep or not name or not sid:
+            raise PipelineConfigError(f"--measure {pair}: name the measure and its scorer, NAME=ID (cer=ocrd-cer)")
+        if name in out:
+            raise PipelineConfigError(f"--measure {name}: named twice")
+        out[name] = sid
+    return out
+
+
 def _evidence(a) -> None:
     """``linecaster evidence check|compare``: evidence records validated, or put side by side."""
     from linecaster.catalog import yamlio
-    from linecaster.evaluation.evidence_format import Evidence3, read_evidence
+    from linecaster.evaluation.evidence_format import Evidence4, read_evidence
 
     records = []
     for path in a.files:
@@ -207,14 +220,14 @@ def _evidence(a) -> None:
         for path, ev in records:
             print(f"{path}: {ev.schema_} {ev.subject} OK")
         return
-    new = [(p, e) for p, e in records if isinstance(e, Evidence3)]
+    new = [(p, e) for p, e in records if isinstance(e, Evidence4)]
     if len(new) != len(records):
         sys.exit("compare: an evidence/1 record does not say how it was scored")
     base = new[0][1]
     apart = [p for p, e in new[1:] if not base.comparable(e)]
     if apart or not base.comparable(base):
-        sys.exit(f"not scored like {new[0][0]} (benchmark, policy, output strategy, lanes, scorers, unit or word rules differ, or a "
-                 f"record from before 0.10 names no hashes): {', '.join(apart) or new[0][0]}")
+        sys.exit(f"not scored like {new[0][0]} (benchmark, policy, output strategy, lanes, measures, word rules or "
+                 f"what the release states differ, or a record from before 0.10 names no hashes): {', '.join(apart) or new[0][0]}")
     names = sorted({k for _, e in new for k in e.metrics})
     print("metric".ljust(32) + "".join(e.subject[:24].rjust(26) for _, e in new))
     for k in names:
@@ -406,10 +419,12 @@ def _scorers(a) -> None:
         for sid, (_, doc) in sorted(c.scorers.items(), key=lambda kv: (SCORER_SLOTS.index(kv[1][1].slot), kv[0])):
             imp = doc.implementation
             how = f"reference ({imp.reference})" if imp.kind == "reference" else imp.kind
-            print(f"{sid:20s} {doc.slot:8s} {doc.metric.name}; {how}; rates: {', '.join(doc.rates)}")
-        recipes = sorted(k for k, (_, r) in c.recipes.items() if r.scorers)
+            rates = ", ".join(f"{r} (main)" if r == doc.main_rate and len(doc.rates) > 1 else r for r in doc.rates)
+            print(f"{sid:28s} {doc.slot:8s} {doc.metric.name}; {how}; rates: {rates}")
+        recipes = sorted(k for k, (_, r) in c.recipes.items() if r.measures)
         for rid in recipes:
-            print(f"scoring recipe {rid}: {', '.join(c.recipes[rid][1].scorers)}")
+            print(f"scoring recipe {rid}: "
+                  f"{', '.join(f'{m}={sid}' for m, sid in c.recipes[rid][1].measures.items())}")
     elif a.action == "show":
         if not a.scorer:
             raise PipelineConfigError("scorers show: name the scorer (--scorer ID)")
@@ -579,7 +594,7 @@ def _benchmark_init(a) -> None:
     try:
         data, comments = benchmark(a.truth, a.id or Path(a.out).name.split(".")[0], a.transcription, rule,
                                    dataset=a.dataset, importer=a.importer, profile_language=a.profile_language,
-                                   scoring=a.scoring, scorers=a.scorer)
+                                   scoring=a.scoring, measures=_measures(a.measure))
     except ValueError as e:
         raise PipelineConfigError(f"benchmark init: {e}") from None
     write_benchmark(data, comments, a.out)
@@ -699,15 +714,16 @@ def _ground_truth_parsers(sub) -> None:
     cp.set_defaults(handler=_transcriptions_compare)
     bm = sub.add_parser("benchmark", help="benchmark definitions: one from a ground truth's data (init)")
     bsub = bm.add_subparsers(dest="action", required=True)
-    bi = bsub.add_parser("init", help="a linecaster.benchmark/3 definition: the scorers named, supports from the data, the page set "
+    bi = bsub.add_parser("init", help="a linecaster.benchmark/4 definition: the measures named, supports from the data, the page set "
                                       "with its hash (all pages, or a sample, stratified, of a split), lanes "
                                       "diplomatic and reading, a comment per script recorded")
     bi.add_argument("truth", help="the ground truth's page records")
     bi.add_argument("out", help="the definition's file (YAML)")
     bi.add_argument("--scoring", metavar="RECIPE", help="the scoring recipe the benchmark names (linecaster recipes "
-                                                         "of the pipeline score.v1); this or --scorer is needed")
-    bi.add_argument("--scorer", action="append", default=[], metavar="ID",
-                    help="a scorer the benchmark names (linecaster scorers list); repeatable")
+                                                         "of the pipeline score.v1); this or --measure is needed")
+    bi.add_argument("--measure", action="append", default=[], metavar="NAME=ID",
+                    help="a measure the benchmark names and its scorer (linecaster scorers list), e.g. cer=ocrd-cer; "
+                         "repeatable")
     bi.add_argument("--id", help="the benchmark's id (default: OUT's name)")
     bi.add_argument("--transcription", default="ground_truth", help="the ground truth's transcription")
     bi.add_argument("--dataset", metavar="REPO@REVISION", help="the dataset (default: the one its sources name)")
