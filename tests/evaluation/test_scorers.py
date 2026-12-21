@@ -1,5 +1,5 @@
 """Scorers: the catalog's entries and linecaster's own scorers against the scorer API (``check_scorer``), a benchmark
-names its measures (``linecaster.benchmark/4``) and older definitions are read as one, score records of
+names its measures (``linecaster.benchmark/5``) and older definitions are read as one, score records of
 ``linecaster.score/1`` read as rows of the native scorers, OCR-D's word error rate, the bag-of-words error, how scorers behave on a ground
 truth (``behavior``), and ``linecaster scorers`` on the command line."""
 from __future__ import annotations
@@ -142,10 +142,17 @@ def test_reference_code_is_not_built_in_this_process():
 # ------------------------------------------------------------------------------------------- benchmarks
 
 def _definition(scorers=None, **fields) -> dict:
+    """A ``benchmark/5`` definition: ``scorers`` (or ``measures``, a scorer id each) as measures pooled micro, the
+    texts full and body, the matching ngram-containment, the bootstrap over items (unless ``fields`` say other)."""
     if scorers is not None:
         fields["measures"] = named(scorers)
-    return {"schema": "linecaster.benchmark/4", "id": "b", "dataset": {"repo": "example.org/gt@1", "importer": "alto"},
-            "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields}
+    if isinstance(fields.get("measures"), dict):
+        fields["measures"] = {m: {"scorer": v, "pooling": "micro"} if isinstance(v, str) else v
+                              for m, v in fields["measures"].items()}
+    return {"schema": "linecaster.benchmark/5", "id": "b", "dataset": {"repo": "example.org/gt@1", "importer": "alto"},
+            "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
+            **({} if fields.get("scoring") else {"texts": ["full", "body"]}),
+            "elements": {"matching": "ngram-containment"}, "bootstrap": {"over": "items"}, **fields}
 
 
 def test_a_benchmark_names_its_measures_or_a_scoring_recipe_and_nothing_is_a_default():
@@ -209,7 +216,8 @@ def test_a_benchmark_s_hash_changes_with_a_scorer_s_and_a_measure_s_name():
 
 
 def _old(schema: str = "linecaster.benchmark/2", **fields) -> dict:
-    return {**_definition(), **fields, "schema": schema}
+    return {"id": "b", "dataset": {"repo": "example.org/gt@1", "importer": "alto"},
+            "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields, "schema": schema}
 
 
 def _read(data: dict) -> tuple[Benchmark, list[str]]:
@@ -218,7 +226,8 @@ def _read(data: dict) -> tuple[Benchmark, list[str]]:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         bench = read_benchmark(data)
-    said = [str(w.message) for w in caught if issubclass(w.category, BenchmarkWarning)]
+    said = [str(w.message) for w in caught if issubclass(w.category, BenchmarkWarning)
+            and "read as benchmark/5" not in str(w.message)]                 # what every file before 0.20 gives
     assert sum(UPGRADED in m for m in said) == 1, said
     return bench, [m for m in said if UPGRADED not in m]
 
@@ -246,7 +255,7 @@ def test_a_benchmark_2_without_metrics_names_the_scorers_of_its_default_metrics(
     assert order == ["cer", "bag-of-words", "element-cer", "ned", "teds", "teds-structure", "formula-cer",
                      "formula-ned"]                                          # the ids of 0.18
     bench, said = _read(_old())
-    assert (bench.schema_, bench.scorers, bench.summaries) == ("linecaster.benchmark/4", new(order), [])
+    assert (bench.schema_, bench.scorers, bench.summaries) == ("linecaster.benchmark/5", new(order), [])
     assert list(bench.measures) == ["cer", "bag_of_words", "element_cer", "element_ned", "teds", "teds_s",
                                     "formula_cer", "formula_ned"]
     assert _said(said) == {WORDS_SAID, TABLES_SAID}
@@ -304,7 +313,7 @@ def test_a_benchmark_2_s_word_metrics_are_the_bag_of_words_scorer_with_a_warning
 
 def test_a_benchmark_1_still_reads_with_its_lanes_and_its_code_point_unit():
     bench, said = _read(_old("linecaster.benchmark/1", metrics=["cer"], lanes=["alnum@2", "alnum@1"]))
-    assert (bench.schema_, bench.scorers, bench.lanes) == ("linecaster.benchmark/4", ["ocrd-cer-codepoint"],
+    assert (bench.schema_, bench.scorers, bench.lanes) == ("linecaster.benchmark/5", ["ocrd-cer-codepoint"],
                                                           ["alnum", "alnum-nonmark"])
     assert said == []
     data = {k: v for k, v in _old(metrics=["cer", "token_recall"]).items() if k != "schema"}    # /1 named no schema
@@ -312,7 +321,7 @@ def test_a_benchmark_1_still_reads_with_its_lanes_and_its_code_point_unit():
     assert bench.scorers == ["ocrd-cer-codepoint", "ocrd-bag-of-words"] and _said(said) == {WORDS_SAID}
     assert bench.sha256 == read_benchmark(_definition(scorers=["ocrd-cer-codepoint", "ocrd-bag-of-words"])).sha256
     with pytest.raises(ValueError, match="unknown benchmark format"):
-        read_benchmark(_old("linecaster.benchmark/5", scorers=["ocrd-cer"]))
+        read_benchmark(_old("linecaster.benchmark/9", scorers=["ocrd-cer"]))
     # a benchmark/3: its scorers or scoring recipe of 0.18, as measures; an id that was none then is refused
     bench, said = _read(_old("linecaster.benchmark/3", scorers=["cer", "teds"]))
     assert bench.bound == {"cer": "ocrd-cer", "teds": "pubtabnet-teds"} and said == []
@@ -463,7 +472,7 @@ def test_the_rates_of_upgraded_score_1_records_are_the_same_arithmetic_on_the_ol
         records = upgrade_scores(_score_1())
     bench = Benchmark.model_validate(_definition(
         scorers=["ocrd-cer", "ocrd-bag-of-words", "ocrd-cer-element", "omnidocbench-edit-element", "pubtabnet-teds", "pubtabnet-teds-structure", "ocrd-cer-formula", "omnidocbench-edit-formula"],
-        texts=["full"], lanes=["diplomatic"], bootstrap={"resamples": 0}))
+        texts=["full"], lanes=["diplomatic"], bootstrap={"over": "items", "resamples": 0}))
     pages = [{"page_id": pid, "item_id": "library.test_item1", "roles": {}, "missing": False, "failed": False}
              for pid in IDS]
     got = {k: v["value"] for k, v in summarize(records, pages, bench, warn=False)["rates"].items()}

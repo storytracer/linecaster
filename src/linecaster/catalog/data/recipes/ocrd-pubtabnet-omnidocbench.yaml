@@ -10,6 +10,8 @@ measures:
   teds_s: pubtabnet-teds-structure
   formula_ned: omnidocbench-edit-formula
 options:
+  pooling: micro
+  matching: ngram-containment
   texts:
   - full
   - body

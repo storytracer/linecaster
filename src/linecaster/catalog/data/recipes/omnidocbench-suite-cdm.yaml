@@ -6,6 +6,7 @@ measures:
   omnidocbench: omnidocbench-suite
   omnidocbench_formula: omnidocbench-cdm-suite
 options:
+  pooling: micro
   texts:
   - full
   lanes:

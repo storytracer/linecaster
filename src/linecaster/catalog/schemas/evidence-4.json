@@ -3,15 +3,12 @@
   "$defs": {
     "Aggregation": {
       "additionalProperties": false,
-      "description": "How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``); each measure names\nits pooling (``NamedMeasure.pooling``).",
+      "description": "How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``).",
       "properties": {
         "pooling": {
+          "const": "micro",
           "default": "micro",
-          "description": "micro: every rate is the summed numerators over the summed denominators of all rows (before 0.20); per-measure: each measure names its pooling",
-          "enum": [
-            "micro",
-            "per-measure"
-          ],
+          "description": "a rate is the summed numerators over the summed denominators of all rows (not a mean of the pages' rates)",
           "title": "Pooling",
           "type": "string"
         },
@@ -22,27 +19,11 @@
           "type": "string"
         },
         "over": {
+          "const": "items",
           "default": "items",
-          "description": "what is resampled: items, each with all its pages; clusters, the pages sharing a value of cluster",
-          "enum": [
-            "items",
-            "clusters"
-          ],
+          "description": "what is resampled: items, each with all its pages",
           "title": "Over",
           "type": "string"
-        },
-        "cluster": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "with over: clusters, the page value that names a cluster",
-          "title": "Cluster"
         }
       },
       "title": "Aggregation",
@@ -81,18 +62,6 @@
         "lane": {
           "$ref": "#/$defs/Named",
           "description": "the lane elements were matched by"
-        },
-        "matching": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Named"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "the matching (a catalog entry) with its hash; absent before 0.20, which had one matching"
         }
       },
       "required": [
@@ -517,16 +486,6 @@
           "default": null,
           "description": "the scorer's main rate, whose column is the measure's name alone",
           "title": "Main"
-        },
-        "pooling": {
-          "default": "micro",
-          "description": "how the measure's rows were pooled into its rates: micro, the summed numerators over the summed denominators; macro, the mean of the pages' rates (micro before 0.20)",
-          "enum": [
-            "micro",
-            "macro"
-          ],
-          "title": "Pooling",
-          "type": "string"
         }
       },
       "required": [
@@ -564,7 +523,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One measurement of a preset or recipe (``linecaster.evidence/4``): ``evidence/3`` with measures (each with\nits scorer and hash) in place of scorers, without the scoring's unit (a setting of each scorer, in its hash),\nand with what the release decides for every scoring stated. An ``evidence/3`` or ``/2`` record is read as one\n(``read_evidence``).",
+  "description": "One measurement of a preset or recipe (``linecaster.evidence/4``): ``evidence/3`` with measures (each with\nits scorer and hash) in place of scorers, without the scoring's unit (a setting of each scorer, in its hash),\nand with what the release decides for every scoring stated. Read as ``evidence/5`` (``read_evidence``).",
   "properties": {
     "schema": {
       "const": "linecaster.evidence/4",

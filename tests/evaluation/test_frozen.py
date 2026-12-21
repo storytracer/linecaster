@@ -17,7 +17,7 @@ from linecaster.evaluation.benchmark import SCORERS_0_18  # noqa: E402
 FROZEN = Path(__file__).parent / "frozen" / "0.18.3"
 #: what a row names besides its values that a release may change: the linecaster that scored, the scorer's hash
 #: (compared on its own: ``test_the_scorers_hashes_are_the_frozen_release_s``) and the benchmark's (a benchmark/3
-#: read as benchmark/4 hashes its measures)
+#: read as benchmark/5 hashes its measures, texts and matching)
 VERSIONED = ("linecaster", "scorer_sha256", "benchmark_sha256")
 #: the scorers of 0.18.3 whose entries changed since, and why (their numbers did not)
 CHANGED = {"cer": "ocrd-cer has a second rate, OCR-D's normalized CER",
@@ -119,7 +119,7 @@ def test_the_frozen_release_s_files_are_read(tmp_path):
     old = yamlio.read(FROZEN / "benchmark.yaml")["scorers"]
     assert bench.bound == {SCORERS_0_18[s][1]: SCORERS_0_18[s][0] for s in old}
     ev = read_evidence(yamlio.read(FROZEN / "scores" / "evidence.yaml"))
-    assert ev.schema_ == "linecaster.evidence/4" and ev.upgraded_from == "linecaster.evidence/3"
+    assert ev.schema_ == "linecaster.evidence/5" and ev.upgraded_from == "linecaster.evidence/3"
     recorded = {s["id"]: s["sha256"] for s in yamlio.read(FROZEN / "scores" / "evidence.yaml")["scoring"]["scorers"]}
     assert [(m.name, m.id, m.sha256) for m in ev.scoring.measures] == [
         (SCORERS_0_18[s][1], SCORERS_0_18[s][0], recorded[s]) for s in old]
@@ -146,9 +146,10 @@ def test_an_old_id_in_a_current_file_is_refused():
     from linecaster.evaluation.benchmark import read_benchmark
 
     data = yamlio.read(FROZEN / "benchmark.yaml")
-    data = {k: v for k, v in data.items() if k != "scorers"} | {"schema": "linecaster.benchmark/4"}
+    data = {k: v for k, v in data.items() if k != "scorers"} | {"schema": "linecaster.benchmark/5",
+                                                                 "texts": ["full"], "bootstrap": {"over": "items"}}
     with pytest.raises(ValueError, match="unknown scorer 'cer'"):
-        read_benchmark({**data, "measures": {"cer": "cer"}})
+        read_benchmark({**data, "measures": {"cer": {"scorer": "cer", "pooling": "micro"}}})
     with pytest.raises(ValueError, match="scorers"):
         read_benchmark({**data, "scorers": ["ocrd-cer"]})
     with pytest.raises(ValueError, match="unknown benchmark format"):

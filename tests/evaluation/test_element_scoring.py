@@ -264,10 +264,14 @@ def test_script_samples_in_every_direction_score_zero_against_themselves_and_spl
 def _bench(scorers=("ocrd-cer", "ocrd-bag-of-words", "ocrd-cer-element", "omnidocbench-edit-element"), **fields):
     from linecaster.evaluation.benchmark import Benchmark
 
-    return Benchmark.model_validate({"schema": "linecaster.benchmark/4", "id": "b",
+    return Benchmark.model_validate({"schema": "linecaster.benchmark/5", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
                                      "pages": {"ids": IDS, "sha256": listing_sha256(IDS)},
-                                     "measures": named(scorers), **fields})
+                                     "measures": {m: {"scorer": sid, "pooling": "micro"}
+                                                  for m, sid in named(scorers).items()},
+                                     "texts": ["full", "body"], "bootstrap": {"over": "items"},
+                                     **fields, "elements": {"matching": "ngram-containment",
+                                                            **fields.get("elements", {})}})
 
 
 def test_a_benchmark_cuts_elements_when_it_names_a_scorer_of_elements_tables_formulas_or_the_order():

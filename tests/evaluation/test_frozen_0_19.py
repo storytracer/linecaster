@@ -74,12 +74,17 @@ def test_every_scorer_and_lane_hash_is_the_frozen_release_s():
 
 
 def test_the_benchmark_s_hash_is_the_frozen_release_s():
-    from linecaster.evaluation.benchmark import read_benchmark
+    """The benchmark/4 file is read as benchmark/5, naming what 0.19 scored with: its hash is another in the new
+    format, and its ``benchmark/4`` hash (``sha256_4``) is the one 0.19.2 recorded."""
+    from linecaster.evaluation.benchmark import BenchmarkWarning, read_benchmark
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with pytest.warns(BenchmarkWarning, match="read as benchmark/5: its measures pooled micro"):
         bench = read_benchmark(yamlio.read(FROZEN / "benchmark.yaml"))
-    assert bench.sha256 == yamlio.read(FROZEN / "scores" / "evidence.yaml")["benchmark"]["sha256"]
+    recorded = yamlio.read(FROZEN / "scores" / "evidence.yaml")["benchmark"]["sha256"]
+    assert (bench.texts, bench.elements.matching, bench.bootstrap.over) == (["full", "body"], "ngram-containment",
+                                                                            "items")
+    assert {bench.pooling(m) for m in bench.measures} == {"micro"}
+    assert bench.sha256_4 == recorded and bench.sha256 != recorded
 
 
 def _columns(rows: list[dict]) -> dict[str, list]:
@@ -104,5 +109,14 @@ def test_the_frozen_release_s_evidence_is_read_and_comparable(scored):
 
     old = read_evidence(yamlio.read(FROZEN / "scores" / "evidence.yaml"))
     new = read_evidence(yamlio.read(scored / "evidence.yaml"))
+    assert (old.schema_, old.upgraded_from, new.schema_) == ("linecaster.evidence/5", "linecaster.evidence/4",
+                                                             "linecaster.evidence/5")
+    assert [t.id for t in old.scoring.texts] == ["full", "body"] == [t.id for t in new.scoring.texts]
+    assert old.scoring.elements.matching == new.scoring.elements.matching
+    assert old.scoring.aggregation == new.scoring.aggregation
     assert old.comparable(new) and new.comparable(old)
+    # what the 0.20 record names beyond 0.19's is compared: another pooling is scored otherwise
+    other = yamlio.read(scored / "evidence.yaml")
+    other["scoring"]["measures"][0]["pooling"] = "macro"
+    assert not old.comparable(read_evidence(other))
     assert {k: m.model_dump() for k, m in old.metrics.items()} == {k: m.model_dump() for k, m in new.metrics.items()}

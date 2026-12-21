@@ -93,9 +93,11 @@ def _bench(**fields):
     from linecaster.evaluation.benchmark import Benchmark
 
     fields.setdefault("measures", {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"})
-    return Benchmark.model_validate({"schema": "linecaster.benchmark/4", "id": "b",
+    fields["measures"] = {m: {"scorer": sid, "pooling": "micro"} for m, sid in fields["measures"].items()}
+    return Benchmark.model_validate({"schema": "linecaster.benchmark/5", "id": "b",
                                      "dataset": {"repo": "x@1", "importer": "alto"},
-                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, **fields})
+                                     "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "texts": ["full", "body"],
+                                     "bootstrap": {"over": "items"}, **fields})
 
 
 def _bench_2(**fields):
@@ -126,7 +128,7 @@ def test_a_benchmark_2_s_tokenizer_is_read_as_the_bag_of_words_scorer_which_cuts
         warnings.filterwarnings("error", ".*word", BenchmarkWarning)      # no word scorer: nothing to say of words
         assert _bench_2(metrics=["cer"], words="whitespace").bound == {"cer": "ocrd-cer"}
     with pytest.raises(ValueError):
-        _bench(words="uax29")                                             # benchmark/4 has no such field
+        _bench(words="uax29")                                             # benchmark/5 has no such field
 
 
 def test_a_benchmark_s_hash_covers_its_measures_and_their_scorers():

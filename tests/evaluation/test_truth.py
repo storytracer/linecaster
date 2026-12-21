@@ -150,7 +150,8 @@ def test_linecaster_benchmark_init_writes_a_valid_definition(tmp_path, capsys):
     assert "# script Hans (recorded on 12 pages): written without spaces" in text
     bench = read_benchmark(yaml.safe_load(io.StringIO(text)))
     assert bench.id == "bench" and bench.lanes == ["diplomatic", "reading"]
-    assert bench.schema_ == "linecaster.benchmark/4"
+    assert bench.schema_ == "linecaster.benchmark/5" and bench.texts == ["full", "body"]
+    assert bench.bootstrap.over == "items" and bench.pooling("cer") == "micro"      # named, as choices to review
     assert bench.bound == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
     assert bench.scoring is None and bench.summaries == []                     # the measures named, nothing else
     assert bench.dataset.repo == "example/truth@r1" and bench.dataset.importer == "page-xml-import"
@@ -196,7 +197,9 @@ def test_benchmark_init_needs_measures_or_a_scoring_recipe(tmp_path, capsys):
     assert not out.exists()
     measures = {"element_ned": "omnidocbench-edit-element", "order_edit": "omnidocbench-edit-order"}
     data, _ = benchmark(folder, "b", measures=measures)                    # the ground truth orders its blocks
-    assert data["measures"] == measures and "scoring" not in data and data["supports"]["reading_order"]
+    assert data["measures"] == {m: {"scorer": sid, "pooling": "micro"} for m, sid in measures.items()}
+    assert "scoring" not in data and data["supports"]["reading_order"]
+    assert data["elements"] == {"matching": "ngram-containment"}           # named where a measure needs elements
 
 
 def test_benchmark_init_needs_a_dataset_the_sources_do_not_name(tmp_path):

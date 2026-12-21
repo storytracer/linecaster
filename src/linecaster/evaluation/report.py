@@ -125,7 +125,7 @@ def _read(path: Path) -> list[dict]:
 
 
 def _measures_of(ev: dict) -> list[dict]:
-    """The measures an evidence record names (``name``, ``id``, ``sha256``), from its scoring alone: an evidence/4's,
+    """The measures an evidence record names (``name``, ``id``, ``sha256``), from its scoring alone: an evidence/4's or /5's,
     an older record's scorers by the ids and measures of this release (``SCORERS_0_18``), none where it has no
     scoring."""
     from linecaster.evaluation.benchmark import SCORERS_0_18

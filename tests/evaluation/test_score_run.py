@@ -27,6 +27,11 @@ def _records(folder: Path, name: str, transcriptions: dict) -> None:
                     + "\n")
 
 
+def _m(scorer: str, pooling: str = "micro", **own) -> dict:
+    """A measure of a benchmark/5: its scorer and pooling (and its own texts or lanes)."""
+    return {"scorer": scorer, "pooling": pooling, **own}
+
+
 def _setup(tmp_path: Path, misread: bool = True, old: bool = False):
     """A ground truth of two pages, a run that read them (one word misread) and a benchmark; ``old``: the benchmark
     as a ``linecaster.benchmark/1`` file, with the metrics and lane names of its time."""
@@ -45,14 +50,15 @@ def _setup(tmp_path: Path, misread: bool = True, old: bool = False):
     _records(tmp_path / "run" / "pages", "ocr_new", out)
     (tmp_path / "run" / "run.yaml").write_text(yamlio.dump({"run_id": "0" * 32, "pipeline_sha256": "sha256:" + "1" * 64,
                                                             "recipe": {"ref": "kraken-ppocrv6-medium-doclayoutv3"}}))
-    bench = {"schema": "linecaster.benchmark/4", "id": "test-gt", "edition": 1,
+    bench = {"schema": "linecaster.benchmark/5", "id": "test-gt", "edition": 1,
              "dataset": {"repo": "example.org/gt@0123abc", "importer": "docling"},
              "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "supports": {"roles": ["header", "footnote"]},
-             "lanes": ["diplomatic", "alnum-nonmark"],
-             "measures": {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"},
-             "summaries": ["role_words"], "bootstrap": {"seed": 0, "resamples": 50}}
+             "texts": ["full", "body"], "lanes": ["diplomatic", "alnum-nonmark"],
+             "measures": {"cer": _m("ocrd-cer"), "bag_of_words": _m("ocrd-bag-of-words")},
+             "summaries": ["role_words"], "bootstrap": {"over": "items", "seed": 0, "resamples": 50}}
     if old:
-        del bench["measures"], bench["summaries"]
+        del bench["measures"], bench["summaries"], bench["texts"]
+        bench["bootstrap"] = {"seed": 0, "resamples": 50}
         bench.update({"schema": "linecaster.benchmark/1", "lanes": ["diplomatic@1", "alnum@1"],
                       "metrics": ["cer", "token_recall", "role_words"]})
     (tmp_path / "bench.yaml").write_text(yamlio.dump(bench))
@@ -64,14 +70,16 @@ def test_score_writes_scores_and_evidence_that_name_what_was_measured(tmp_path, 
     printed = capsys.readouterr().out
     assert "eligible" in printed and "cer_full_diplomatic" in printed
     ev = yamlio.read(tmp_path / "run" / "scores" / "evidence.yaml")
-    assert ev["schema"] == "linecaster.evidence/4" and ev["recipe"] == "kraken-ppocrv6-medium-doclayoutv3"
+    assert ev["schema"] == "linecaster.evidence/5" and ev["recipe"] == "kraken-ppocrv6-medium-doclayoutv3"
     assert ev["run"]["run_id"] == "0" * 32 and ev["run"]["pipeline_sha256"] == "sha256:" + "1" * 64
     assert ev["benchmark"]["ref"] == "test-gt@1" and ev["scoring"]["policy"]["id"] == "page-layers"
     assert [x["id"] for x in ev["scoring"]["lanes"]] == ["diplomatic", "alnum-nonmark"]
     assert all(x["sha256"].startswith("sha256:") for x in ev["scoring"]["lanes"]) and ev["counts"]["missing"] == 0
     assert "unit" not in ev["scoring"] and ev["scoring"]["output"]["id"] == "literal"
     assert ev["scoring"]["words"]["tokenizer"] == "uax29"                     # the role words' tokenizer
-    assert ev["scoring"]["aggregation"] == {"pooling": "per-measure", "interval": "percentile-bootstrap", "over": "items"}
+    assert ev["scoring"]["aggregation"] == {"interval": "percentile-bootstrap", "over": "items"}
+    assert [x["id"] for x in ev["scoring"]["texts"]] == ["full", "body"] and "elements" not in ev["scoring"]
+    assert ev["benchmark"]["sha256_4"].startswith("sha256:") and ev["benchmark"]["sha256_4"] != ev["benchmark"]["sha256"]
     assert "U+FFFD" in ev["scoring"]["illegible"] and set(ev["scoring"]["software"]) == {"regex", "rapidfuzz", "uniseg"}
     assert ev["scoring"]["scorer"].startswith("linecaster ")
     # the measures, each with its scorer and the hash of the scorer's catalog entry
@@ -113,7 +121,7 @@ def test_score_writes_scores_and_evidence_that_name_what_was_measured(tmp_path, 
 
 
 def test_a_benchmark_1_file_still_scores_by_the_scorers_that_give_its_numbers(tmp_path, capsys):
-    """An older definition is read as benchmark/4: its lanes by the strategies that do the same, its code-point CER
+    """An older definition is read as benchmark/5: its lanes by the strategies that do the same, its code-point CER
     by ``ocrd-cer-codepoint``, its word recall by ``ocrd-bag-of-words`` (with a warning: the rate is another)."""
     from linecaster.evaluation.benchmark import BenchmarkWarning
 
@@ -161,11 +169,20 @@ def test_evidence_compare_only_like_with_like(tmp_path, capsys):
     same = read_evidence(yamlio.read(ev))
     for change in (lambda sc: sc["measures"].pop(), lambda sc: sc["measures"][0].update(sha256="sha256:" + "0" * 64),
                    lambda sc: sc["measures"][0].update(name="char"), lambda sc: sc.update(illegible="counted"),
-                   lambda sc: sc.pop("aggregation"), lambda sc: sc["measures"][0].update(main="normalized"),
+                   lambda sc: sc["aggregation"].update(over="clusters", cluster="metadata.title"),
+                   lambda sc: sc["measures"][0].update(pooling="macro"),
+                   lambda sc: sc["measures"][0].update(texts=[sc["texts"][0]]),
+                   lambda sc: sc["measures"][0].update(main="normalized"),
                    lambda sc: sc["software"].update(regex="0")):
         other = yamlio.read(ev)
         change(other["scoring"])
         assert same.comparable(same) and not same.comparable(read_evidence(other))
+    # other texts: in the benchmark's hashes, and compared where a record has no benchmark/4 hash
+    other = yamlio.read(ev)
+    other["scoring"]["texts"].pop()
+    assert same.comparable(read_evidence(other))                   # a benchmark/4 hash names the texts
+    other["benchmark"].pop("sha256_4")
+    assert not same.comparable(read_evidence(other))
     # the same measures in another order: scored alike, as the benchmark's hash says
     other = yamlio.read(ev)
     other["scoring"]["measures"].reverse()
@@ -198,41 +215,42 @@ def test_rows_of_another_scorer_or_release_are_not_summarized_as_the_benchmark_s
 def test_a_benchmark_checks_its_page_set_and_what_its_ground_truth_supports():
     from linecaster.evaluation.benchmark import Benchmark, read_benchmark
 
-    base = {"schema": "linecaster.benchmark/4", "id": "b", "dataset": {"repo": "x@1", "importer": "alto"},
-            "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "measures": {"cer": "ocrd-cer"}}
+    base = {"schema": "linecaster.benchmark/5", "id": "b", "dataset": {"repo": "x@1", "importer": "alto"},
+            "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "measures": {"cer": _m("ocrd-cer")},
+            "texts": ["full", "body"], "bootstrap": {"over": "items"}}
     assert Benchmark.model_validate(base).sha256 == Benchmark.model_validate({**base, "description": "x"}).sha256
     assert Benchmark.model_validate(base).sha256 != Benchmark.model_validate(
-        {**base, "measures": {"cer": "ocrd-cer-codepoint"}}).sha256
+        {**base, "measures": {"cer": _m("ocrd-cer-codepoint")}}).sha256
     for bad in ({"pages": {"ids": IDS, "sha256": "sha256:0"}}, {"dataset": {"repo": "x", "importer": "alto"}},
                 {"summaries": ["confusion"]}, {"summaries": ["role_words"]}, {"summaries": ["cer"]},
                 {"lanes": ["nowhere"]}, {"output": "casefold"}, {"metrics": ["cer"]}, {"unit": "codepoint"},
-                {"scorers": ["ocrd-cer"]}, {"measures": {"cer": "cer"}}, {"measures": {"CER": "ocrd-cer"}},
-                {"measures": {"cer": "ocrd-cer", "char": "ocrd-cer"}}, {"measures": {"cer": "ocrd-cer@1"}},
-                {"measures": {}}):
+                {"scorers": ["ocrd-cer"]}, {"measures": {"cer": _m("cer")}}, {"measures": {"CER": _m("ocrd-cer")}},
+                {"measures": {"cer": _m("ocrd-cer"), "char": _m("ocrd-cer")}},
+                {"measures": {"cer": _m("ocrd-cer@1")}}, {"measures": {}}):
         with pytest.raises(ValueError):
             Benchmark.model_validate({**base, **bad})
     Benchmark.model_validate({**base, "summaries": ["confusion", "role_words"],
                               "supports": {"boxes": True, "roles": ["header"]}})
     with pytest.raises(ValueError):
         Benchmark.model_validate({**base, "schema": "linecaster.benchmark/3"})      # older formats: read_benchmark
-    old = {k: v for k, v in base.items() if k != "measures"}
+    old = {k: v for k, v in base.items() if k not in ("measures", "texts", "bootstrap")}
     old = read_benchmark({**old, "schema": "linecaster.benchmark/1", "lanes": ["alnum@2", "alnum@1"],
                           "metrics": ["cer"]})
     assert (old.lanes, old.bound, old.schema_) == (["alnum", "alnum-nonmark"], {"cer_codepoint": "ocrd-cer-codepoint"},
-                                                      "linecaster.benchmark/4")
+                                                      "linecaster.benchmark/5")
     with pytest.raises(ValueError, match="unknown benchmark format"):
         read_benchmark({**base, "schema": "linecaster.benchmark/9"})
 
 
 def test_evidence_from_before_0_10_is_read_upgraded_and_compared_with_none():
-    from linecaster.evaluation.evidence_format import Evidence4, read_evidence
+    from linecaster.evaluation.evidence_format import Evidence5, read_evidence
 
     old = {"schema": "linecaster.evidence/2", "recipe": "kraken-ppocrv6-medium-doclayoutv3@2", "source": "own-run",
            "benchmark": {"ref": "b@1", "sha256": "sha256:" + "0" * 64},
            "scoring": {"policy": "page-layers@1", "lanes": ["alnum@2"], "scorer": "linecaster-scorer@1"},
            "metrics": {"cer": {"value": 0.1}}, "date": "2026-11-14"}
     ev = read_evidence(old)
-    assert isinstance(ev, Evidence4) and ev.upgraded_from == "linecaster.evidence/2"
+    assert isinstance(ev, Evidence5) and ev.upgraded_from == "linecaster.evidence/2"
     assert [x.id for x in ev.scoring.lanes] == ["alnum"] and ev.scoring.measures == []
     assert not ev.comparable(ev)                      # no hashes: comparable to no record
 
@@ -389,8 +407,7 @@ def test_a_measure_names_its_pooling_and_macro_is_the_mean_of_the_pages_rates(tm
 
     _setup(tmp_path)
     micro = _pooled(tmp_path)
-    macro = _pooled(tmp_path, measures={"cer": {"scorer": "ocrd-cer", "pooling": "macro"},
-                                        "bag_of_words": "ocrd-bag-of-words"})
+    macro = _pooled(tmp_path, measures={"cer": _m("ocrd-cer", "macro"), "bag_of_words": _m("ocrd-bag-of-words")})
     rows = [r for r in pq.read_table(tmp_path / "scores-1" / "scores.parquet").to_pylist()
             if r["measure"] == "cer" and r["text"] == "full" and r["lane"] == "diplomatic"]
     by_page = [(r["s"] + r["d"] + r["i"]) / r["n"] for r in rows]
@@ -415,6 +432,7 @@ def test_the_bootstrap_resamples_clusters_of_a_page_value_and_refuses_pages_with
             x["page"]["metadata"] = {"title": "A history"}
         f.write_text("".join(json.dumps(x) + "\n" for x in lines))
     ev = _pooled(tmp_path, bootstrap={"seed": 0, "resamples": 50, "over": "clusters", "cluster": "metadata.title"})
+    assert "sha256_4" not in ev["benchmark"]                      # benchmark/4 resampled items only
     assert ev["scoring"]["aggregation"]["over"] == "clusters"
     assert ev["scoring"]["aggregation"]["cluster"] == "metadata.title"
     with pytest.raises(ValueError, match="no value of metadata.volume"):
@@ -435,3 +453,78 @@ def test_an_item_split_over_two_clusters_is_refused():
     with pytest.raises(ValueError, match="items split over two clusters of metadata.title: a"):
         clusters_of(pages, bench)
     assert clusters_of([{**p, "cluster": "x"} for p in pages], bench) == {"a_1": "x", "a_2": "x"}
+
+
+def test_a_measure_compares_its_own_texts_and_lanes(tmp_path):
+    """A measure of texts, elements or tables may name its own texts and lanes in place of the benchmark's: every
+    text and lane is prepared once, and each measure keeps its own rows and rates."""
+    import pyarrow.parquet as pq
+
+    _setup(tmp_path)
+    ev = _pooled(tmp_path, measures={"cer": _m("ocrd-cer"),
+                                     "bag_of_words": _m("ocrd-bag-of-words", texts=["body"], lanes=["alnum"])})
+    rows = pq.read_table(tmp_path / "scores-0" / "scores.parquet").to_pylist()
+    assert {(r["text"], r["lane"]) for r in rows if r["measure"] == "bag_of_words"} == {("body", "alnum")}
+    assert {(r["text"], r["lane"]) for r in rows if r["measure"] == "cer"} == {
+        (t, ln) for t in ("full", "body") for ln in ("diplomatic", "alnum-nonmark")}
+    assert [k for k in ev["metrics"] if k.startswith("bag_of_words")] == ["bag_of_words_body_alnum"]
+    (bow,) = [m for m in ev["scoring"]["measures"] if m["name"] == "bag_of_words"]
+    assert [x["id"] for x in bow["texts"]] == ["body"] and [x["id"] for x in bow["lanes"]] == ["alnum"]
+    assert [x["id"] for x in ev["scoring"]["lanes"]] == ["diplomatic", "alnum-nonmark"]   # the benchmark's own
+    assert "sha256_4" not in ev["benchmark"]
+
+
+def test_benchmark_5_names_what_linecaster_decides():
+    """Nothing linecaster decides is a default: the texts, each measure's pooling, what the bootstrap resamples, and
+    the matching where a measure compares elements."""
+    from linecaster.evaluation.benchmark import Benchmark
+
+    base = {"schema": "linecaster.benchmark/5", "id": "b", "dataset": {"repo": "x@1", "importer": "alto"},
+            "pages": {"ids": IDS, "sha256": listing_sha256(IDS)}, "measures": {"cer": _m("ocrd-cer")},
+            "texts": ["full", "body"], "bootstrap": {"over": "items"}}
+    Benchmark.model_validate(base)
+    for gone, said in (("texts", "texts: name the scored texts"), ("bootstrap", "bootstrap")):
+        with pytest.raises(ValueError, match=said):
+            Benchmark.model_validate({k: v for k, v in base.items() if k != gone})
+    with pytest.raises(ValueError, match="bootstrap.over"):
+        Benchmark.model_validate({**base, "bootstrap": {"seed": 1}})
+    with pytest.raises(ValueError, match=r"a measure names its scorer and its pooling \(cer: \{scorer: ocrd-cer"):
+        Benchmark.model_validate({**base, "measures": {"cer": "ocrd-cer"}})
+    with pytest.raises(ValueError, match="pooling"):
+        Benchmark.model_validate({**base, "measures": {"cer": {"scorer": "ocrd-cer"}}})
+    with pytest.raises(ValueError, match="pooling"):
+        Benchmark.model_validate({**base, "measures": {"cer": _m("ocrd-cer", "mean")}})
+    element = {**base, "measures": {"cer": _m("ocrd-cer"), "element_ned": _m("omnidocbench-edit-element")}}
+    with pytest.raises(ValueError, match="elements.matching: element_ned compare elements: name the matching"):
+        Benchmark.model_validate(element)
+    b = Benchmark.model_validate({**element, "elements": {"matching": "ngram-containment"}})
+    assert b.elements.matching == "ngram-containment"
+    # a measure's own texts and lanes: only where its slot compares texts in lanes
+    with pytest.raises(ValueError, match="fills the formula slot, which takes the benchmark's texts and lanes"):
+        Benchmark.model_validate({**base, "measures": {"cer": _m("ocrd-cer"), "formula_ned": _m(
+            "omnidocbench-edit-formula", texts=["body"])}, "elements": {"matching": "ngram-containment"}})
+    with pytest.raises(ValueError, match="lanes: unknown"):
+        Benchmark.model_validate({**base, "measures": {"cer": _m("ocrd-cer", lanes=["nowhere"])}})
+    with pytest.raises(ValueError, match="texts: unknown"):
+        Benchmark.model_validate({**base, "measures": {"cer": _m("ocrd-cer", texts=["margins"])}})
+    with pytest.raises(ValueError, match="name one at least"):
+        Benchmark.model_validate({**base, "measures": {"cer": _m("ocrd-cer", texts=[])}})
+    # a scoring recipe names its measures' pooling, texts and matching
+    rc = Benchmark.model_validate({k: v for k, v in base.items() if k not in ("measures", "texts")}
+                                  | {"scoring": "ocrd-pubtabnet-omnidocbench"})
+    assert rc.texts == ["full", "body"] and rc.elements.matching == "ngram-containment"
+    assert {rc.pooling(m) for m in rc.measures} == {"micro"}
+
+
+def test_an_evidence_4_record_is_read_naming_what_0_19_scored_with():
+    from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.benchmark import TEXTS_0_19
+    from linecaster.evaluation.evidence_format import read_evidence, texts_0_19
+
+    assert TEXTS_0_19 == {t: catalog().scored_text(t).sha256 for t in ("full", "body")}
+    assert texts_0_19(["cer_body_diplomatic", "cer"], ["diplomatic"]) == ["body"]
+    assert texts_0_19(["cer_full_alnum-nonmark", "cer_body_alnum-nonmark"], ["alnum-nonmark"]) == ["full", "body"]
+    assert texts_0_19(["omnidocbench_text_ned"], ["diplomatic"]) == ["full", "body"]     # none named: the default
+    ev = read_evidence(yamlio.read(Path(__file__).parent / "frozen" / "0.19.2" / "scores" / "evidence.yaml"))
+    assert ev.benchmark.sha256_4 == ev.benchmark.sha256 and ev.upgraded_from == "linecaster.evidence/4"
+    assert {m.pooling for m in ev.scoring.measures} == {"micro"} and ev.scoring.aggregation.over == "items"

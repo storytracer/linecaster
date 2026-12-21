@@ -24,7 +24,7 @@
           "type": "number"
         },
         "over": {
-          "default": "items",
+          "description": "what is resampled: items (each with all its pages) or clusters (the pages sharing a value of cluster)",
           "enum": [
             "items",
             "clusters"
@@ -46,6 +46,9 @@
           "title": "Cluster"
         }
       },
+      "required": [
+        "over"
+      ],
       "title": "Bootstrap",
       "type": "object"
     },
@@ -82,10 +85,17 @@
       "description": "How elements are cut and matched (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``):\nthe matching (a catalog entry) and the numbers it is run with.",
       "properties": {
         "matching": {
-          "default": "ngram-containment",
-          "description": "the matching (a catalog entry, matchings/<id>.yaml)",
-          "title": "Matching",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the matching (a catalog entry, matchings/<id>.yaml): named where a measure needs elements (ngram-containment)",
+          "title": "Matching"
         },
         "lane": {
           "default": "alnum",
@@ -167,6 +177,38 @@
           ],
           "title": "Pooling",
           "type": "string"
+        },
+        "texts": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the scored texts this measure compares, in place of the benchmark's (measures of texts, elements and tables)",
+          "title": "Texts"
+        },
+        "lanes": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the lanes this measure compares in, in place of the benchmark's (measures of texts, elements and tables)",
+          "title": "Lanes"
         }
       },
       "required": [
@@ -307,11 +349,11 @@
     }
   },
   "additionalProperties": false,
-  "description": "A benchmark definition (``linecaster.benchmark/4``). ``read_benchmark`` reads the older formats as one: their\nscorers and metrics by this release's scorers that give the same numbers, each under the measure that keeps its\nrates' names.",
+  "description": "A benchmark definition (``linecaster.benchmark/5``). ``read_benchmark`` reads the older formats as one: their\nscorers and metrics by this release's scorers that give the same numbers, each under the measure that keeps its\nrates' names, with the texts, matching, pooling and bootstrap of linecaster 0.19 named.",
   "properties": {
     "schema": {
-      "const": "linecaster.benchmark/4",
-      "default": "linecaster.benchmark/4",
+      "const": "linecaster.benchmark/5",
+      "default": "linecaster.benchmark/5",
       "title": "Schema",
       "type": "string"
     },
@@ -355,7 +397,7 @@
         }
       ],
       "default": null,
-      "description": "a scoring recipe (a recipe of the pipeline score.v1): its measures, and its texts and lanes where this file names none",
+      "description": "a scoring recipe (a recipe of the pipeline score.v1): its measures with its pooling, and its texts, lanes and matching where this file names none",
       "title": "Scoring"
     },
     "measures": {
@@ -379,12 +421,21 @@
       "type": "array"
     },
     "texts": {
-      "description": "the scored texts (catalog entries, scored-texts/<id>.yaml)",
-      "items": {
-        "type": "string"
-      },
-      "title": "Texts",
-      "type": "array"
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the scored texts (catalog entries, scored-texts/<id>.yaml): full, body, furniture-neutral, ...; named, or by the scoring recipe",
+      "title": "Texts"
     },
     "output": {
       "default": "literal",
@@ -405,7 +456,8 @@
       "description": "how elements are cut and matched (for scorers of the element, table, formula and order slots)"
     },
     "bootstrap": {
-      "$ref": "#/$defs/Bootstrap"
+      "$ref": "#/$defs/Bootstrap",
+      "description": "the intervals' bootstrap: over items or clusters, seed, resamples, level"
     },
     "strata": {
       "description": "page or item fields to report rates by",
@@ -419,7 +471,8 @@
   "required": [
     "id",
     "dataset",
-    "pages"
+    "pages",
+    "bootstrap"
   ],
   "title": "Benchmark",
   "type": "object"

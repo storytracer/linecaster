@@ -118,7 +118,7 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
     roles = bool(benchmark.supports.roles) and "role_words" in benchmark.summaries
     outside = any(catalog().scorer(s).content["slot"] == "text" for ids in outside_scorers(benchmark).values()
                   for s in ids)
-    got = score_page(gt, out, benchmark.texts, benchmark.lanes, policy, boxes="confusion" in benchmark.summaries,
+    got = score_page(gt, out, benchmark.all_texts, benchmark.all_lanes, policy, boxes="confusion" in benchmark.summaries,
                      strategy=benchmark.output, scorers=_scorers(benchmark, "text"), prepare=outside)
     item_id = truth_page.item_id
     common = {"schema": SCORE_SCHEMA, "page_id": pid, "item_id": item_id}
@@ -128,7 +128,7 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
         return {**common, "level": "page", **r, "scorer_sha256": catalog().scorer(r["scorer"]).sha256, **flags,
                 **named}
 
-    records = [record(r) for r in got["rows"]]
+    records = [record(r) for r in got["rows"] if benchmark.keeps(r)]
     from linecaster.evaluation.profile import page_profile
     from linecaster.evaluation.slices import page_slices
 
@@ -145,11 +145,11 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
 
         summary["stratum"] = stratum_of(SampleRule(strata=benchmark.pages.rule["strata"]), profile)
     if benchmark.element_metrics:
-        el = score_elements(gt, out, benchmark.texts, benchmark.lanes, policy, benchmark.output,
+        el = score_elements(gt, out, benchmark.all_texts, benchmark.all_lanes, policy, benchmark.output,
                             benchmark.elements.settings(), benchmark.elements.tables, benchmark.elements.lane,
                             scorers=_scorers(benchmark, "element", "table", "formula", "order"),
                             matching=benchmark.elements.matching)
-        records += [record(r) for r in el["rows"]]
+        records += [record(r) for r in el["rows"] if benchmark.keeps(r)]
         summary["elements"] = el["page"]
     return records, summary
 
@@ -242,8 +242,8 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
     out_rates: dict[str, Any] = {}
     for sid, slot, name, rate in keys:
         if slot in PER_TEXT:
-            for text_name in benchmark.texts:
-                for ln in benchmark.lanes:
+            for text_name in benchmark.texts_of(sid):
+                for ln in benchmark.lanes_of(sid):
                     sel = by.get((sid, text_name, ln), [])
                     if sel or slot == "text":
                         out_rates[column(name, slot, text_name, ln)] = rated(sel, sid, rate)
@@ -259,8 +259,8 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
         for sid, slot, rate_name, rate in keys:
             if slot != "text":
                 continue
-            for text_name in benchmark.texts:
-                for ln in benchmark.lanes:
+            for text_name in benchmark.texts_of(sid):
+                for ln in benchmark.lanes_of(sid):
                     sel = [r for r in by.get((sid, text_name, ln), []) if r["page_id"] in ids]
                     sl_rates[column(rate_name, slot, text_name, ln)] = rated(sel, sid, rate)
         slices[name] = {"definition": SLICES[name], "pages": len(ids), "rates": sl_rates}
@@ -273,7 +273,10 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
             warnings.warn(f"lane {ln}: the ground truth already applies {', '.join(missing_n)} (its conventions), "
                           f"the lane does not: the output's differences there are counted as errors",
                           ConventionsWarning, stacklevel=3)
-    first = (benchmark.texts[0], benchmark.lanes[0]) if benchmark.texts and benchmark.lanes else (None, None)
+    def first(measure: str) -> tuple:
+        texts, lanes = benchmark.texts_of(measure), benchmark.lanes_of(measure)
+        return (texts[0], lanes[0]) if texts and lanes else (None, None)
+
     strata = {**_element_strata(by, pages, benchmark, keys, first, rated),
               **_page_strata(by, pages, benchmark, keys, first, rated)}
     roles = bool(benchmark.supports.roles) and "role_words" in benchmark.summaries
@@ -285,14 +288,15 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
             "pages_scored": len(pages), "missing": missing, "failed": failed, "eligible": missing == 0}
 
 
-def _element_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first: tuple, rated) -> dict:
-    """The rates of the scorers of elements and tables by strata of the first text and lane's rows: by role and kind
-    always, and by the benchmark's ``strata`` (``rated``: a selection's rate, as ``summarize`` pools it)."""
+def _element_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first, rated) -> dict:
+    """The rates of the scorers of elements and tables by strata of their first text and lane's rows (``first``: a
+    measure's): by role and kind always, and by the benchmark's ``strata`` (``rated``: a selection's rate, as
+    ``summarize`` pools it)."""
     scored = [(sid, name, rate) for sid, slot, name, rate in keys if slot in ("element", "table")]
     if not scored:
         return {}
     by_page = {p["page_id"]: p for p in pages}
-    rows = {sid: by.get((sid, *first), []) for sid in {sid for sid, _, _ in scored}}
+    rows = {sid: by.get((sid, *first(sid)), []) for sid in {sid for sid, _, _ in scored}}
     strata: dict[str, Any] = {}
     for dim in dict.fromkeys(["role", "kind", *benchmark.strata]):
         if dim == "slice":
@@ -311,7 +315,7 @@ def _element_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: lis
     return strata
 
 
-def _page_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first: tuple, rated) -> dict:
+def _page_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first, rated) -> dict:
     """The text scorers' rates by the benchmark's page strata: ``slice``, recorded schemes, the page profile's
     dimensions (``profile.<dimension>``) and ``stratum``."""
     by_page = {p["page_id"]: p for p in pages}
@@ -320,7 +324,7 @@ def _page_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, 
     for dim in benchmark.strata:
         if dim in ("role", "kind", "layer", "match", "table_kind") or not scored:
             continue
-        groups = {sid: strata_group(by.get((sid, *first), []), dim, by_page, element=False)
+        groups = {sid: strata_group(by.get((sid, *first(sid)), []), dim, by_page, element=False)
                   for sid in {sid for sid, _, _ in scored}}
         key = f"pages:{dim}"
         out[key] = {}
@@ -397,9 +401,10 @@ def score_outside(records: list[dict], pages: list[dict], benchmark: Benchmark, 
     flags = {p["page_id"]: {"missing": bool(p.get("missing")), "error": "failed" if p.get("failed") else None,
                             "finish_reason": None} for p in pages}
     named = record_fields(benchmark, policy, run_id)
-    return [{"schema": SCORE_SCHEMA, "measure": benchmark.measure_of(r["scorer"]), **r,
+    rows = [{"schema": SCORE_SCHEMA, "measure": benchmark.measure_of(r["scorer"]), **r,
              "scorer_sha256": catalog().scorer(r["scorer"]).sha256, **flags.get(r["page_id"], {}), **named}
             for r in rows]
+    return [r for r in rows if benchmark.keeps(r)]
 
 
 def score_run(run: str | Path, truth: str | Path, benchmark: Benchmark, transcription: str = "ocr_new",

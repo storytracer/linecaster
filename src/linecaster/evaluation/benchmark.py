@@ -1,13 +1,17 @@
-"""The benchmark format (``linecaster.benchmark/4``): how runs are scored against one ground truth. A benchmark
+"""The benchmark format (``linecaster.benchmark/5``): how runs are scored against one ground truth. A benchmark
 definition is a YAML file in the evaluation's repository; linecaster reads and checks it, and ships none.
 
-A benchmark names its measures (``measures``: measure -> scorer id, a catalog entry) or a scoring recipe
-(``scoring``, which names them): linecaster prescribes none, and a benchmark without either is refused. A measure is
-the name the benchmark gives one scorer; the scoring's rates and columns are named after it (``cer: ocrd-cer`` gives
-``cer_full_diplomatic``), and every record names the scorer with its hash. Its hash (``sha256``) covers its
-functional content: everything but ``description``, with each measure's scorer's, each lane's and the output
+A benchmark names its measures (``measures``: measure -> its scorer, a catalog entry, and its pooling) or a scoring
+recipe (``scoring``, which names them): linecaster prescribes none, and a benchmark without either is refused. A
+measure is the name the benchmark gives one scorer; the scoring's rates and columns are named after it (``cer:
+{scorer: ocrd-cer, pooling: micro}`` gives ``cer_full_diplomatic``), and every record names the scorer with its hash.
+What linecaster decides and cannot outsource is named too, never a default: the scored texts (``texts``), the
+matching of elements (``elements.matching``, where a measure needs elements), each measure's pooling and what the
+bootstrap resamples (``bootstrap.over``). Its hash (``sha256``) covers its functional content: everything but
+``description``, with each measure's scorer's, each scored text's, each lane's, the matching's and the output
 strategy's hash; evidence records name it with the benchmark's ``id@edition``, so two records with the same
-benchmark hash were scored the same way.
+benchmark hash were scored the same way. ``sha256_4`` is the hash the same definition had as ``benchmark/4``
+(linecaster 0.19), where that format could say it.
 """
 from __future__ import annotations
 
@@ -21,7 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from linecaster.data.sample import DEFAULT_SEED, listing_sha256
 from linecaster.evaluation.lanes import DEFAULT_LANE, LEGACY, lane, resolve
 
-SCHEMA = "linecaster.benchmark/4"
+SCHEMA = "linecaster.benchmark/5"
+#: the catalog entries a benchmark/4 (linecaster 0.19) scored with, which it could not name: its texts and its
+#: matching, by the hashes of this release's entries that hold them (tests/evaluation/test_scored_texts.py)
+TEXTS_0_19 = {"full": "sha256:0cfd3b5fa8acd2402e18280d443aabfbd3fe6a98a314e7b1d685f7cf422cb97f",
+              "body": "sha256:700c48b8aa7c3bc1adcec331858eed0df6a3133c25c097a66caef0804879e466"}
+MATCHING_0_19 = ("ngram-containment", "sha256:9bf79b664265f7fba0ab023c19a4818116b1ab5467420909203ef5c314a21342")
 #: the page's summaries a benchmark may ask for besides its scorers' rows (``linecaster.evaluation.metrics``)
 SUMMARIES = ("role_words", "confusion")
 #: the slots whose scorers need the page's elements cut and matched
@@ -84,7 +93,8 @@ class ElementSettings(_Model):
     """How elements are cut and matched (``linecaster.evaluation.elements``, ``linecaster.evaluation.matching``):
     the matching (a catalog entry) and the numbers it is run with."""
 
-    matching: str = Field("ngram-containment", description="the matching (a catalog entry, matchings/<id>.yaml)")
+    matching: str | None = Field(None, description="the matching (a catalog entry, matchings/<id>.yaml): named "
+                                                  "where a measure needs elements (ngram-containment)")
     lane: str = Field("alnum", description="the lane elements are matched by: alnum (letters, marks and digits of "
                                            "any script) by default, whatever the scored lanes")
     tables: Literal["data", "all"] = Field("data", description="which tables are tables: data (printed as tables; "
@@ -111,7 +121,8 @@ class Bootstrap(_Model):
     seed: int = DEFAULT_SEED
     resamples: int = Field(1000, ge=0)
     level: float = Field(0.95, gt=0, lt=1)
-    over: Literal["items", "clusters"] = "items"
+    over: Literal["items", "clusters"] = Field(description="what is resampled: items (each with all its pages) or "
+                                                       "clusters (the pages sharing a value of cluster)")
     cluster: str | None = Field(None, description="with over: clusters, the page value that names a page's cluster "
                                                   "(linecaster.evaluation.truth.page_values: metadata.<key>, "
                                                   "source.<field>, a recorded scheme)")
@@ -132,14 +143,20 @@ class Measure(_Model):
     scorer: str = Field(description="the scorer, by id")
     pooling: Literal["micro", "macro"] = Field(description="micro: the rows' values pooled; macro: the mean of the "
                                                            "pages' rates, each page with a nonzero denominator once")
+    texts: list[str] | None = Field(None, description="the scored texts this measure compares, in place of the "
+                                                      "benchmark's (measures of texts, elements and tables)")
+    lanes: list[str] | None = Field(None, description="the lanes this measure compares in, in place of the "
+                                                      "benchmark's (measures of texts, elements and tables)")
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class Benchmark(_Model):
-    """A benchmark definition (``linecaster.benchmark/4``). ``read_benchmark`` reads the older formats as one: their
+    """A benchmark definition (``linecaster.benchmark/5``). ``read_benchmark`` reads the older formats as one: their
     scorers and metrics by this release's scorers that give the same numbers, each under the measure that keeps its
-    rates' names."""
+    rates' names, with the texts, matching, pooling and bootstrap of linecaster 0.19 named."""
 
-    schema_: Literal["linecaster.benchmark/4"] = Field(SCHEMA, alias="schema")
+    schema_: Literal["linecaster.benchmark/5"] = Field(SCHEMA, alias="schema")
     id: str
     edition: int = Field(1, ge=1)
     description: str = ""
@@ -148,21 +165,24 @@ class Benchmark(_Model):
     supports: Supports = Field(default_factory=Supports)
     policy: str = Field("page-layers", description="the rendering policy both sides are rendered with")
     scoring: str | None = Field(None, description="a scoring recipe (a recipe of the pipeline score.v1): its "
-                                                  "measures, and its texts and lanes where this file names none")
+                                                  "measures with its pooling, and its texts, lanes and matching "
+                                                  "where this file names none")
     measures: dict[str, Measure] = Field(default_factory=dict, description="measure -> its scorer (a catalog "
                                          "entry) and pooling: the rates and columns are named after the measure; in "
                                          "place of scoring")
     summaries: list[Literal[SUMMARIES]] = Field(default_factory=list, description="the page's summaries besides the "
                                                 "scorers' rows: role_words (the words per content role), confusion "
                                                 "(the role confusion of regions matched by their boxes)")
-    texts: list[str] = Field(default_factory=lambda: ["full", "body"], description="the scored texts (catalog "
-                             "entries, scored-texts/<id>.yaml)")
+    texts: list[str] | None = Field(None, min_length=1, description="the scored texts (catalog entries, "
+                                    "scored-texts/<id>.yaml): full, body, furniture-neutral, ...; named, or by the "
+                                    "scoring recipe")
     output: str = Field("literal", description="the output strategy both texts are written with (literal: as read)")
     lanes: list[str] = Field(default_factory=lambda: [DEFAULT_LANE], description="the lanes: comparison strategies")
     elements: ElementSettings = Field(default_factory=ElementSettings,
                                       description="how elements are cut and matched (for scorers of the element, "
                                                   "table, formula and order slots)")
-    bootstrap: Bootstrap = Field(default_factory=Bootstrap)
+    bootstrap: Bootstrap = Field(description="the intervals' bootstrap: over items or clusters, seed, resamples, "
+                                             "level")
     strata: list[str] = Field(default_factory=list, description="page or item fields to report rates by")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -171,8 +191,11 @@ class Benchmark(_Model):
     @classmethod
     def _plain_measures(cls, data):
         if isinstance(data, dict) and isinstance(data.get("measures"), dict):
-            data = {**data, "measures": {m: {"scorer": v, "pooling": "micro"} if isinstance(v, str) else v
-                                         for m, v in data["measures"].items()}}
+            plain = [m for m, v in data["measures"].items() if isinstance(v, str)]
+            if plain:
+                m = plain[0]
+                raise ValueError(f"measures: {', '.join(plain)}: a measure names its scorer and its pooling "
+                                 f"({m}: {{scorer: {data['measures'][m]}, pooling: micro}})")
         return data
 
     @model_validator(mode="after")
@@ -189,11 +212,15 @@ class Benchmark(_Model):
         try:
             if self.scoring:
                 recipe = c.scoring(self.scoring)
-                self.measures = {m: Measure(scorer=sid, pooling=recipe.options.get("pooling", "micro"))
+                if "pooling" not in recipe.options:
+                    raise ValueError(f"scoring recipe {self.scoring} names no pooling (options: pooling)")
+                self.measures = {m: Measure(scorer=sid, pooling=recipe.options["pooling"])
                                  for m, sid in recipe.measures.items()}
                 for name in ("texts", "lanes"):
                     if name not in self.model_fields_set and name in recipe.options:
                         setattr(self, name, list(recipe.options[name]))
+                if self.elements.matching is None and "matching" in recipe.options:
+                    self.elements.matching = recipe.options["matching"]
             from linecaster.catalog.schema import check_measures
 
             check_measures(self.bound)
@@ -208,14 +235,21 @@ class Benchmark(_Model):
         if twice:
             raise ValueError(f"measures: two rates named {', '.join(twice)} (a measure's rates are named "
                              f"<measure> and <measure>_<rate>)")
-        unknown = sorted(set(self.texts) - set(c.scored_texts))
+        if self.texts is None:
+            raise ValueError(f"texts: name the scored texts (texts: [full, body]; known: "
+                             f"{', '.join(sorted(c.scored_texts))})")
+        unknown = sorted(set(self.all_texts) - set(c.scored_texts))
         if unknown:
             raise ValueError(f"texts: unknown {unknown}; known: {sorted(c.scored_texts)}")
-        self._texts_compared()
         try:
             self.lanes = [lane(x) for x in self.lanes]
+            for spec in self.measures.values():
+                if spec.lanes is not None:
+                    spec.lanes = [lane(x) for x in spec.lanes]
         except KeyError as e:
             raise ValueError(f"lanes: {e.args[0]}") from None
+        self._own_texts_and_lanes()
+        self._texts_compared()
         try:
             written = c.strategy(self.output, use="output")      # known, and meant for writing texts
         except CatalogError as e:
@@ -238,7 +272,10 @@ class Benchmark(_Model):
             self.elements.lane = lane(self.elements.lane)
         except KeyError as e:
             raise ValueError(f"elements.lane: {e.args[0]}") from None
-        if self.elements.matching not in c.matchings:
+        if self.elements.matching is None and self.element_metrics:
+            raise ValueError(f"elements.matching: {', '.join(self.in_slot(*ELEMENT_SLOTS))} compare elements: name "
+                             f"the matching (known: {', '.join(sorted(c.matchings))})")
+        if self.elements.matching is not None and self.elements.matching not in c.matchings:
             raise ValueError(f"elements.matching: unknown {self.elements.matching!r}; known: "
                              f"{', '.join(sorted(c.matchings))}")
         self._columns_apart()
@@ -248,6 +285,19 @@ class Benchmark(_Model):
             raise ValueError("confusion needs a ground truth with boxes (supports.boxes)")
         return self
 
+    def _own_texts_and_lanes(self) -> None:
+        """Refuse texts or lanes of a measure whose slot compares no text in a lane of its own: formulas (the first
+        text, in every lane), the reading order and the page's measures (their own texts)."""
+        from linecaster.evaluation.aggregate import PER_TEXT
+
+        for m, spec in self.measures.items():
+            if (spec.texts is not None or spec.lanes is not None) and self.slot_of(m) not in PER_TEXT:
+                raise ValueError(f"measures: {m} ({spec.scorer}) fills the {self.slot_of(m)} slot, which takes the "
+                                 f"benchmark's texts and lanes: it names none of its own")
+            for name in ("texts", "lanes"):
+                if getattr(spec, name) == []:
+                    raise ValueError(f"measures: {m}: {name}: name one at least, or leave it out")
+
     def _texts_compared(self) -> None:
         """Refuse a scored text that a measure's slot does not compare (its entry's ``slots``): each text of the
         slots of texts, elements and tables, the first text for formulas."""
@@ -255,7 +305,8 @@ class Benchmark(_Model):
 
         for m in self.measures:
             slot = self.slot_of(m)
-            texts = self.texts if slot in ("text", "element", "table") else self.texts[:1] if slot == "formula" else []
+            texts = self.texts_of(m) if slot in ("text", "element", "table") else self.texts[:1] \
+                if slot == "formula" else []
             refused = [t for t in texts if slot not in scored_text(t).slots]
             if refused:
                 raise ValueError(f"texts: {', '.join(refused)} is compared by no scorer of the {slot} slot "
@@ -272,8 +323,8 @@ class Benchmark(_Model):
             if measure.startswith(("role_precision_", "role_recall_", "furniture_written_")) or "_neutral_" in name:
                 raise ValueError(f"measures: {measure}: role_precision_, role_recall_, furniture_written_ and "
                                  f"_neutral_ name columns a scoring writes besides the measures")
-            for text in (self.texts if slot in PER_TEXT else [None]):
-                for ln in (self.lanes if slot in PER_TEXT else [None]):
+            for text in (self.texts_of(measure) if slot in PER_TEXT else [None]):
+                for ln in (self.lanes_of(measure) if slot in PER_TEXT else [None]):
                     col = column(name, slot, text, ln)
                     if col in columns and columns[col] != measure:
                         raise ValueError(f"measures: {columns[col]} and {measure} both name the column {col}")
@@ -297,6 +348,38 @@ class Benchmark(_Model):
         """How the measure's rows are pooled into its rates."""
         return self.measures[measure].pooling
 
+    def texts_of(self, measure: str) -> list[str]:
+        """The scored texts the measure compares: its own, else the benchmark's."""
+        own = self.measures[measure].texts if measure in self.measures else None
+        return list(own) if own is not None else list(self.texts or ())
+
+    def lanes_of(self, measure: str) -> list[str]:
+        """The lanes the measure compares in: its own, else the benchmark's."""
+        own = self.measures[measure].lanes if measure in self.measures else None
+        return list(own) if own is not None else list(self.lanes)
+
+    @property
+    def all_texts(self) -> list[str]:
+        """Every scored text of the benchmark and its measures, the benchmark's first: what is prepared."""
+        return list(dict.fromkeys([*(self.texts or ()), *(t for s in self.measures.values() for t in s.texts or ())]))
+
+    @property
+    def all_lanes(self) -> list[str]:
+        """Every lane of the benchmark and its measures, the benchmark's first."""
+        return list(dict.fromkeys([*self.lanes, *(x for s in self.measures.values() for x in s.lanes or ())]))
+
+    def keeps(self, row: dict) -> bool:
+        """Whether a score record is one of the benchmark's: a row of a text and lane its measure compares (every
+        text and lane is prepared and scored once, and each measure keeps its own), or one of no text or lane."""
+        m = row.get("measure")
+        if m not in self.measures or row.get("text") is None or row.get("lane") is None:
+            return True
+        from linecaster.evaluation.aggregate import PER_TEXT
+
+        if self.slot_of(m) not in PER_TEXT:
+            return True
+        return row["text"] in self.texts_of(m) and row["lane"] in self.lanes_of(m)
+
     def slot_of(self, measure: str) -> str:
         from linecaster.catalog.registry import catalog
 
@@ -315,13 +398,9 @@ class Benchmark(_Model):
     def ref(self) -> str:
         return f"{self.id}@{self.edition}"
 
-    @property
-    def sha256(self) -> str:
-        """The hash of what it does: everything but ``description``, with each scorer's, each lane's and the output
-        strategy's hash (a change of one of them in a release changes it)."""
+    def _content(self) -> dict:
         from linecaster.catalog.registry import catalog
 
-        c = catalog()
         content = self.model_dump(mode="json", by_alias=True, exclude={"description"})
         if content["pages"].get("profile_language") is None:                 # unset: benchmarks without one keep
             content["pages"].pop("profile_language", None)                   # their hash
@@ -329,15 +408,56 @@ class Benchmark(_Model):
         content["pages"].pop("no_stratum", None)
         if not self.element_metrics:
             del content["elements"]                            # settings of what is not scored
-        else:
-            content["elements"].pop("matching")                # benchmark/4 had one matching: hashed as before
-        content["measures"] = {m: {"id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256,
-                                   **({"pooling": spec.pooling} if spec.pooling != "micro" else {})}
-                               for m, spec in self.measures.items()}
-        if content["bootstrap"].get("cluster") is None:      # over items: hashed as before
-            content["bootstrap"].pop("cluster", None)
+        c = catalog()
         content["lanes"] = [{"id": x, "sha256": resolve(x).sha256} for x in self.lanes]
         content["output"] = {"id": self.output, "sha256": c.strategy(self.output, use="output").sha256}
+        return content
+
+    @property
+    def sha256(self) -> str:
+        """The hash of what it does: everything but ``description``, with each scorer's, each scored text's, each
+        lane's, the matching's and the output strategy's hash (a change of one of them in a release changes it)."""
+        from linecaster.catalog.registry import catalog
+
+        c = catalog()
+        content = self._content()
+        if "elements" in content:
+            content["elements"]["matching"] = {"id": self.elements.matching,
+                                               "sha256": c.matching(self.elements.matching).sha256}
+        content["texts"] = [{"id": t, "sha256": c.scored_text(t).sha256} for t in self.texts]
+        content["measures"] = {m: {"id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256, "pooling": spec.pooling,
+                                   **({"texts": [{"id": t, "sha256": c.scored_text(t).sha256} for t in spec.texts]}
+                                      if spec.texts is not None else {}),
+                                   **({"lanes": [{"id": x, "sha256": resolve(x).sha256} for x in spec.lanes]}
+                                      if spec.lanes is not None else {})}
+                               for m, spec in self.measures.items()}
+        if content["bootstrap"].get("cluster") is None:
+            content["bootstrap"].pop("cluster", None)
+        return "sha256:" + hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+    @property
+    def sha256_4(self) -> str | None:
+        """The hash this definition had as a ``benchmark/4`` (linecaster 0.19), so that records of both releases
+        that scored alike stay comparable; ``None`` where that format could not say it: a macro pooling, clusters
+        resampled, a measure's own texts or lanes, a text or matching that 0.19 did not have (by the hashes of
+        ``TEXTS_0_19`` and ``MATCHING_0_19``)."""
+        from linecaster.catalog.registry import catalog
+
+        c = catalog()
+        if (self.bootstrap.over != "items" or any(spec.pooling != "micro" or spec.texts is not None
+                                                  or spec.lanes is not None for spec in self.measures.values())
+                or any(TEXTS_0_19.get(t) != c.scored_text(t).sha256 for t in self.texts)):
+            return None
+        if self.element_metrics and (self.elements.matching, c.matching(self.elements.matching).sha256) \
+                != MATCHING_0_19:
+            return None
+        content = self._content()
+        content["schema"] = "linecaster.benchmark/4"
+        if "elements" in content:
+            content["elements"].pop("matching")
+        content["measures"] = {m: {"id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256}
+                               for m, spec in self.measures.items()}
+        content["bootstrap"].pop("cluster", None)
         return "sha256:" + hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
@@ -417,7 +537,7 @@ def upgrade_benchmark_3(data: dict) -> dict:
     it names, with the recipe's texts and lanes where it named none: ``RECIPES_0_18``) as measures, each by the scorer
     of this release that computes the same numbers, named so that its rates keep their names (``SCORERS_0_18``)."""
     out = {k: v for k, v in data.items() if k not in ("scorers", "scoring", "schema")}
-    out["schema"] = SCHEMA
+    out["schema"] = "linecaster.benchmark/4"
     scorers = list(data.get("scorers") or ())
     if bool(scorers) == bool(data.get("scoring")):
         raise ValueError("benchmark/3: a benchmark names its scorers or a scoring recipe (scoring: ID), one of the two")
@@ -438,11 +558,41 @@ def upgrade_benchmark_3(data: dict) -> dict:
     return out
 
 
+def upgrade_benchmark_4(data: dict) -> dict:
+    """A ``benchmark/4`` definition as ``benchmark/5``, naming what linecaster 0.19 scored with and the format did
+    not name: each measure pooled ``micro``, the texts ``full`` and ``body`` where it named none (or its scoring
+    recipe's), the matching ``ngram-containment``, the bootstrap over ``items``. Warned of (``BenchmarkWarning``): its
+    hash is another (``sha256``; ``sha256_4`` is the one it had)."""
+    out = {k: v for k, v in data.items() if k != "schema"}
+    out["schema"] = SCHEMA
+    out["measures"] = {m: {"scorer": sid, "pooling": "micro"} if isinstance(sid, str) else sid
+                       for m, sid in (data.get("measures") or {}).items()}
+    if not out["measures"]:
+        del out["measures"]
+    if "texts" not in data:
+        from linecaster.catalog.registry import catalog
+        from linecaster.errors import CatalogError
+
+        try:
+            named = data.get("scoring") and "texts" in catalog().scoring(data["scoring"]).options
+        except CatalogError:
+            named = False
+        if not named:
+            out["texts"] = ["full", "body"]
+    out["elements"] = {"matching": MATCHING_0_19[0], **(data.get("elements") or {})}
+    out["bootstrap"] = {"over": "items", **(data.get("bootstrap") or {})}
+    warnings.warn(f"benchmark {data.get('id')}: read as benchmark/5: its measures pooled micro, its texts "
+                  f"{', '.join(out.get('texts') or ['the scoring recipe' + chr(39) + 's'])}, the matching "
+                  f"{MATCHING_0_19[0]} and the bootstrap over items, as linecaster 0.19 scored them; its hash is "
+                  f"another in this format", BenchmarkWarning, stacklevel=3)
+    return out
+
+
 def read_benchmark(data: dict) -> Benchmark:
-    """A benchmark definition: ``benchmark/4`` as it is; ``benchmark/3`` upgraded (``upgrade_benchmark_3``);
-    ``benchmark/2`` upgraded to that first (``upgrade_benchmark_2``); ``benchmark/1`` to that before (its lanes by
-    the strategy that does the same, ``linecaster.evaluation.lanes.LEGACY``; the unit ``codepoint``, as it
-    counted)."""
+    """A benchmark definition: ``benchmark/5`` as it is; ``benchmark/4`` upgraded (``upgrade_benchmark_4``);
+    ``benchmark/3`` upgraded to that first (``upgrade_benchmark_3``), ``benchmark/2`` to that before
+    (``upgrade_benchmark_2``), ``benchmark/1`` before that (its lanes by the strategy that does the same,
+    ``linecaster.evaluation.lanes.LEGACY``; the unit ``codepoint``, as it counted)."""
     sid = data.get("schema", "linecaster.benchmark/1")
     if sid == "linecaster.benchmark/1":
         data = {**data, "schema": "linecaster.benchmark/2", "unit": "codepoint",
@@ -453,6 +603,9 @@ def read_benchmark(data: dict) -> Benchmark:
         sid = "linecaster.benchmark/3"
     if sid == "linecaster.benchmark/3":
         data = upgrade_benchmark_3(data)
+        sid = "linecaster.benchmark/4"
+    if sid == "linecaster.benchmark/4":
+        data = upgrade_benchmark_4(data)
     elif sid != SCHEMA:
-        raise ValueError(f"unknown benchmark format {sid!r}; this linecaster reads benchmark/1 to /4")
+        raise ValueError(f"unknown benchmark format {sid!r}; this linecaster reads benchmark/1 to /5")
     return Benchmark.model_validate(data)

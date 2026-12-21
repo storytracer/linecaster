@@ -5,6 +5,7 @@ pipeline: score.v1
 measures:
   omnidocbench: omnidocbench-suite
 options:
+  pooling: micro
   texts:
   - full
   lanes:

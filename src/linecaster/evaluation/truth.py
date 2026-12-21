@@ -398,9 +398,12 @@ def profiles(pages: Iterable[Page], transcription: str = "ground_truth", languag
 def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=None, dataset: str | None = None,
               importer: str | None = None, profile_language: str | None = None, scoring: str | None = None,
               measures: dict[str, str] | None = None) -> tuple[dict, list[str]]:
-    """A ``linecaster.benchmark/4`` definition of the ground truth's pages (a folder of page records), checked by
+    """A ``linecaster.benchmark/5`` definition of the ground truth's pages (a folder of page records), checked by
     ``Benchmark.model_validate``, and the comment lines that go above it: ``scoring`` (a scoring recipe) or
-    ``measures`` (measure -> scorer id), one of which must be given (linecaster prescribes no metric); ``pages`` its page ids with their hash
+    ``measures`` (measure -> scorer id, each pooled ``micro``), one of which must be given (linecaster prescribes no
+    metric); what linecaster decides named, as a choice to review: the texts ``full`` and ``body`` (or the
+    recipe's), the matching ``ngram-containment`` where a measure compares elements, the bootstrap over items;
+    ``pages`` its page ids with their hash
     (and ``rule``, a ``linecaster.data.sample.SampleRule``, where one chose them; its ``stratify`` names a page
     value, ``page_values``), ``supports`` from the data (``supports``), the lanes ``diplomatic`` and ``reading``, and
     the dataset (``dataset``, else the one its sources name) and importer (``importer``, else the preset or engine
@@ -454,9 +457,27 @@ def benchmark(truth: str, id: str, transcription: str = "ground_truth", rule=Non
                             "pages": {**({"rule": rule.to_dict()} if rule is not None else {}), "ids": ids,
                                       "sha256": listing_sha256(ids)},
                             "supports": supports(reports),
-                            **({"scoring": scoring} if scoring else {"measures": dict(measures or {})})}
+                            **({"scoring": scoring} if scoring else {
+                                "measures": {m: {"scorer": sid, "pooling": "micro"}
+                                             for m, sid in (measures or {}).items()},
+                                "texts": ["full", "body"]})}
     if not scoring:
         data["lanes"] = ["diplomatic", "reading"]
+    from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.benchmark import ELEMENT_SLOTS
+
+    from linecaster.errors import CatalogError
+
+    c = catalog()
+    try:
+        recipe = c.scoring(scoring) if scoring else None
+    except CatalogError:
+        recipe = None                                       # refused below, by the benchmark's own check
+    named = recipe.measures if recipe else dict(measures or {})
+    if any(sid in c.scorers and c.scorers[sid][1].slot in ELEMENT_SLOTS for sid in named.values()) and not (
+            recipe and "matching" in recipe.options):
+        data["elements"] = {"matching": "ngram-containment"}
+    data["bootstrap"] = {"over": "items"}
     if rule is not None and rule.stratify is not None:
         data["strata"] = [rule.stratify]
     uses_profile = rule is not None and (rule.strata is not None or (rule.stratify or "").startswith("profile."))

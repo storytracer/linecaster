@@ -1,8 +1,9 @@
-"""An evidence record (``linecaster.evidence/4``) from a scored run: the subject (the run's recipe, or the preset
-named) with its hash, the run (from its run record), the benchmark, the scoring (policy, output strategy, lanes, each
-with its hash; the measures, each with its scorer and the scorer's hash; the word and element rules; the rule for an
-illegible character, how rates are combined, the libraries the numbers depend on; the linecaster that scored), the
-rates with their intervals, the slices and strata, the counts and the hardware."""
+"""An evidence record (``linecaster.evidence/5``) from a scored run: the subject (the run's recipe, or the preset
+named) with its hash, the run (from its run record), the benchmark (its hash, and its ``benchmark/4`` hash where it
+has one), the scoring (policy, output strategy, scored texts, lanes, each with its hash; the measures, each with its
+scorer and the scorer's hash, its pooling and its own texts and lanes; the word rules, the element rules and
+matching; the rule for an illegible character, what the bootstrap resampled, the libraries the numbers depend on;
+the linecaster that scored), the rates with their intervals, the slices and strata, the counts and the hardware."""
 from __future__ import annotations
 
 import datetime as dt
@@ -44,10 +45,10 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
              context: str | None = None, notes: str | None = None, date: dt.date | None = None):
     """The evidence record of ``result`` (``score_run``'s) for the run folder ``run`` (its ``pages/`` or the
     folder itself): the run record's recipe unless ``preset`` names the preset measured; a
-    ``linecaster.evaluation.evidence_format.Evidence4``."""
+    ``linecaster.evaluation.evidence_format.Evidence5``."""
     from linecaster.catalog.registry import catalog, canonical_sha256, entry_id
     from linecaster.evaluation.illegible import STATEMENT as ILLEGIBLE
-    from linecaster.evaluation.evidence_format import Evidence4
+    from linecaster.evaluation.evidence_format import Evidence5
     from linecaster.evaluation.elements import ELEMENTS_VERSION
     from linecaster.evaluation.lanes import resolve
     from linecaster.evaluation.tokens import DEFAULT_WORDS, WORDS_VERSION
@@ -73,19 +74,28 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
     matching = benchmark.elements.lane if benchmark.element_metrics else None
     software = {k: v for k, v in (record.get("software") or {}).get("packages", {}).items()
                 if k in ("vllm", "linecaster-kraken", "linecaster-paddlex", "torch")}
-    return Evidence4.model_validate({
-        "schema": "linecaster.evidence/4", "preset": entry_id(preset) if preset else None,
+    def named_texts(ids):
+        return [{"id": t, "sha256": c.scored_text(t).sha256} for t in ids]
+
+    def measure(m, spec):
+        return {"name": m, "id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256,
+                "main": c.scorers[spec.scorer][1].main_rate, "pooling": spec.pooling,
+                **({"texts": named_texts(spec.texts)} if spec.texts is not None else {}),
+                **({"lanes": [{"id": x, "sha256": resolve(x).sha256} for x in spec.lanes]}
+                   if spec.lanes is not None else {})}
+
+    return Evidence5.model_validate({
+        "schema": "linecaster.evidence/5", "preset": entry_id(preset) if preset else None,
         "recipe": recipe.get("ref") if recipe else None, "sha256": subject_sha, "context": context,
         "source": "own-run",
         "run": {"uri": str(run), "run_id": record.get("run_id"), "pipeline_sha256": record.get("pipeline_sha256"),
                 "record_sha256": record_sha},
-        "benchmark": {"ref": benchmark.ref, "sha256": benchmark.sha256},
+        "benchmark": {"ref": benchmark.ref, "sha256": benchmark.sha256, "sha256_4": benchmark.sha256_4},
         "scoring": {"policy": {"id": entry_id(benchmark.policy), "sha256": policy_sha},
                     "output": {"id": benchmark.output, "sha256": c.strategy(benchmark.output, use="output").sha256},
+                    "texts": named_texts(benchmark.texts),
                     "lanes": [{"id": ln, "sha256": resolve(ln).sha256} for ln in benchmark.lanes],
-                    "measures": [{"name": m, "id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256,
-                                  "main": c.scorers[spec.scorer][1].main_rate, "pooling": spec.pooling}
-                                 for m, spec in benchmark.measures.items()],
+                    "measures": [measure(m, spec) for m, spec in benchmark.measures.items()],
                     "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION}
                     if "role_words" in benchmark.summaries else None,
                     "elements": {"version": ELEMENTS_VERSION, "lane": {"id": matching,
@@ -94,8 +104,7 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
                                               "sha256": c.matching(benchmark.elements.matching).sha256}}
                     if matching else None,
                     "illegible": ILLEGIBLE,
-                    "aggregation": {"pooling": "per-measure", "interval": "percentile-bootstrap",
-                                    "over": benchmark.bootstrap.over,
+                    "aggregation": {"interval": "percentile-bootstrap", "over": benchmark.bootstrap.over,
                                     **({"cluster": benchmark.bootstrap.cluster} if benchmark.bootstrap.cluster
                                        else {})},
                     "software": scoring_software(),
@@ -125,7 +134,7 @@ def scoring_software() -> dict[str, str]:
 
 
 def write_evidence(ev, path: str | Path) -> Path:
-    """The record (an ``Evidence4``) as YAML, its first line naming its schema (as every linecaster YAML file)."""
+    """The record (an ``Evidence5``) as YAML, its first line naming its schema (as every linecaster YAML file)."""
     from linecaster.catalog import yamlio
 
     data = ev.model_dump(mode="json", by_alias=True, exclude_none=True)

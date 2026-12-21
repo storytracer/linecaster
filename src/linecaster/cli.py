@@ -208,7 +208,7 @@ def _measures(pairs: list[str]) -> dict[str, str]:
 def _evidence(a) -> None:
     """``linecaster evidence check|compare``: evidence records validated, or put side by side."""
     from linecaster.catalog import yamlio
-    from linecaster.evaluation.evidence_format import Evidence4, read_evidence
+    from linecaster.evaluation.evidence_format import Evidence5, read_evidence
 
     records = []
     for path in a.files:
@@ -220,14 +220,14 @@ def _evidence(a) -> None:
         for path, ev in records:
             print(f"{path}: {ev.schema_} {ev.subject} OK")
         return
-    new = [(p, e) for p, e in records if isinstance(e, Evidence4)]
+    new = [(p, e) for p, e in records if isinstance(e, Evidence5)]
     if len(new) != len(records):
         sys.exit("compare: an evidence/1 record does not say how it was scored")
     base = new[0][1]
     apart = [p for p, e in new[1:] if not base.comparable(e)]
     if apart or not base.comparable(base):
-        sys.exit(f"not scored like {new[0][0]} (benchmark, policy, output strategy, lanes, measures, word rules or "
-                 f"what the release states differ, or a record from before 0.10 names no hashes): {', '.join(apart) or new[0][0]}")
+        sys.exit(f"not scored like {new[0][0]} (benchmark, policy, output strategy, texts, lanes, measures, word "
+                 f"rules, matching or what the release states differ, or a record from before 0.10 names no hashes): {', '.join(apart) or new[0][0]}")
     names = sorted({k for _, e in new for k in e.metrics})
     print("metric".ljust(32) + "".join(e.subject[:24].rjust(26) for _, e in new))
     for k in names:
@@ -714,7 +714,7 @@ def _ground_truth_parsers(sub) -> None:
     cp.set_defaults(handler=_transcriptions_compare)
     bm = sub.add_parser("benchmark", help="benchmark definitions: one from a ground truth's data (init)")
     bsub = bm.add_subparsers(dest="action", required=True)
-    bi = bsub.add_parser("init", help="a linecaster.benchmark/4 definition: the measures named, supports from the data, the page set "
+    bi = bsub.add_parser("init", help="a linecaster.benchmark/5 definition: the measures named, supports from the data, the page set "
                                       "with its hash (all pages, or a sample, stratified, of a split), lanes "
                                       "diplomatic and reading, a comment per script recorded")
     bi.add_argument("truth", help="the ground truth's page records")
@@ -1277,7 +1277,7 @@ def main(argv: list[str] | None = None) -> None:
                                       "records and an evidence record (docs/reference/evaluation.md)")
     sc.add_argument("run", help="the run folder (OUT) or its pages/")
     sc.add_argument("truth", help="the ground truth's page records")
-    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/4 YAML; /1 to /3 are read)")
+    sc.add_argument("--benchmark", required=True, help="the benchmark definition (linecaster.benchmark/5 YAML; /1 to /4 are read)")
     sc.add_argument("--transcription", default="ocr_new", help="the run's transcription scored")
     sc.add_argument("--preset", help="the preset measured (its id), when the run follows no recipe")
     sc.add_argument("--context", help="for a preset measured inside a pipeline: the rest of it")

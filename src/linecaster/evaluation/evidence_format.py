@@ -173,8 +173,6 @@ class EvidenceElements(_Doc):
     version: int = Field(description="the version of the rules that cut elements (linecaster.evaluation.ELEMENTS_VERSION; "
                                      "before 0.20 also of the matching)")
     lane: Named = Field(description="the lane elements were matched by")
-    matching: Named | None = Field(None, description="the matching (a catalog entry) with its hash; absent before "
-                                                     "0.20, which had one matching")
 
 
 class EvidenceStratum(_Doc):
@@ -258,11 +256,6 @@ class Evidence3(_Doc):
         return a is not None and a == b
 
 
-#: the one matching of elements before 0.20, as the catalog entry that holds it: a record that names none was matched
-#: so (``tests/evaluation/test_matching.py`` checks it is the entry's hash)
-MATCHING_0_19 = ("ngram-containment", "sha256:9bf79b664265f7fba0ab023c19a4818116b1ab5467420909203ef5c314a21342")
-
-
 class NamedMeasure(_Doc):
     """A measure as a scoring names it: its name, its scorer's id, the hash of the scorer's functional content and
     its main rate (the rate whose column is the measure's name alone; not part of the hash)."""
@@ -271,9 +264,6 @@ class NamedMeasure(_Doc):
     id: str
     sha256: str | None = None
     main: str | None = Field(None, description="the scorer's main rate, whose column is the measure's name alone")
-    pooling: Literal["micro", "macro"] = Field("micro", description="how the measure's rows were pooled into its "
-                                               "rates: micro, the summed numerators over the summed denominators; "
-                                               "macro, the mean of the pages' rates (micro before 0.20)")
 
     @field_validator("id")
     @classmethod
@@ -286,16 +276,12 @@ class NamedMeasure(_Doc):
 
 
 class Aggregation(_Doc):
-    """How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``); each measure names
-    its pooling (``NamedMeasure.pooling``)."""
+    """How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``)."""
 
-    pooling: Literal["micro", "per-measure"] = Field("micro", description="micro: every rate is the summed "
-                                                     "numerators over the summed denominators of all rows (before "
-                                                     "0.20); per-measure: each measure names its pooling")
+    pooling: Literal["micro"] = Field("micro", description="a rate is the summed numerators over the summed "
+                                                           "denominators of all rows (not a mean of the pages' rates)")
     interval: Literal["percentile-bootstrap"] = "percentile-bootstrap"
-    over: Literal["items", "clusters"] = Field("items", description="what is resampled: items, each with all its "
-                                               "pages; clusters, the pages sharing a value of cluster")
-    cluster: str | None = Field(None, description="with over: clusters, the page value that names a cluster")
+    over: Literal["items"] = Field("items", description="what is resampled: items, each with all its pages")
 
 
 class EvidenceScoring4(_Doc):
@@ -327,8 +313,7 @@ class EvidenceScoring4(_Doc):
 class Evidence4(_Doc):
     """One measurement of a preset or recipe (``linecaster.evidence/4``): ``evidence/3`` with measures (each with
     its scorer and hash) in place of scorers, without the scoring's unit (a setting of each scorer, in its hash),
-    and with what the release decides for every scoring stated. An ``evidence/3`` or ``/2`` record is read as one
-    (``read_evidence``)."""
+    and with what the release decides for every scoring stated. Read as ``evidence/5`` (``read_evidence``)."""
 
     schema_: Literal["linecaster.evidence/4"] = Field(alias="schema")
     preset: str | None = Field(None, description="the preset measured, by id (id@edition before 0.10)")
@@ -367,25 +352,107 @@ class Evidence4(_Doc):
     def subject(self) -> str:
         return self.preset or self.recipe
 
-    def comparable(self, other: "Evidence4") -> bool:
-        """Scored the same way: the same benchmark (hash), policy, output strategy, lanes and measures (each
-        scorer by hash, with its main rate; in any order), word rules and element matching (rules and lane), and the
-        versions of the libraries that decide the numbers (``scoring.software``); a record with a hash missing (upgraded
-        from evidence/2) is comparable to none, and one upgraded from evidence/3 only to such (it states less)."""
+
+# ------------------------------------------------------------------------------------------------ evidence/5
+
+class EvidenceBenchmark5(EvidenceBenchmark):
+    sha256_4: str | None = Field(None, description="the hash the benchmark had as a benchmark/4 (linecaster 0.19; "
+                                 "Benchmark.sha256_4), where that format could say it: records of both releases "
+                                 "that scored alike compare by it")
+
+
+class NamedMeasure5(NamedMeasure):
+    """A measure as a scoring names it: its name, its scorer's id and hash, its main rate, its pooling, and the
+    texts and lanes it compares where they are its own."""
+
+    pooling: Literal["micro", "macro"] = Field(description="how its rows were pooled into its rates: micro, the "
+                                               "summed numerators over the summed denominators; macro, the mean of "
+                                               "the pages' rates")
+    texts: list[Named] | None = Field(None, description="its own scored texts (absent: the scoring's)")
+    lanes: list[Named] | None = Field(None, description="its own lanes (absent: the scoring's)")
+
+
+class Aggregation5(_Doc):
+    """How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``): each measure names
+    its pooling; the intervals' bootstrap resampled ``over`` items or clusters of a page value."""
+
+    interval: Literal["percentile-bootstrap"] = "percentile-bootstrap"
+    over: Literal["items", "clusters"] = Field(description="what is resampled: items, each with all its pages; "
+                                               "clusters, the pages sharing a value of cluster")
+    cluster: str | None = Field(None, description="with over: clusters, the page value that names a cluster")
+
+
+class EvidenceElements5(EvidenceElements):
+    """How the element measures cut and matched elements: the rules that cut them, the matching (a catalog
+    entry) and the lane it matched in."""
+
+    matching: Named = Field(description="the matching (a catalog entry, matchings/<id>.yaml) with its hash")
+
+
+class EvidenceScoring5(_Doc):
+    """How the run was scored: two records are comparable when these (every hash known) and the benchmark agree.
+    What linecaster decides for a scoring is named (``texts``, the element ``matching``, each measure's ``pooling``,
+    ``aggregation``, ``illegible``), with the versions of what decides the numbers (``software``)."""
+
+    policy: Named = Field(description="the rendering policy both sides were rendered with")
+    output: Named = Field(description="the output strategy both texts were written with (literal: as read)")
+    texts: list[Named] = Field(description="the scored texts (catalog entries), each with its hash")
+    lanes: list[Named] = Field(description="the lanes (comparison strategies)")
+    measures: list[NamedMeasure5] = Field(description="the measures, each with its scorer (a catalog entry), the "
+                                                      "scorer's hash and its pooling; their rates are named after "
+                                                      "them")
+    words: Words | None = Field(None, description="the tokenizer of the page's words per content role "
+                                                  "(summaries: role_words), when the benchmark asked for them")
+    elements: EvidenceElements5 | None = Field(None, description="how elements were cut and matched, when a "
+                                                                "measure of elements, tables, formulas or the "
+                                                                "reading order was scored")
+    illegible: str | None = Field(None, description="the rule for an illegible character of the ground truth "
+                                                    "(U+FFFD; linecaster.evaluation.illegible.STATEMENT); absent in a "
+                                                    "record upgraded from evidence/3, which did not state it")
+    aggregation: Aggregation5 = Field(description="how rows were combined into rates")
+    software: dict[str, str] = Field(default_factory=dict, description="the versions of the libraries the scoring's "
+                                     "numbers depend on (the grapheme clusters, the edit distances, the word "
+                                     "boundaries)")
+    scorer: str = Field(description="the linecaster that scored (linecaster.evaluation.scorer())")
+
+
+class Evidence5(Evidence4):
+    """One measurement of a preset or recipe (``linecaster.evidence/5``): ``evidence/4`` with the scored texts,
+    the matching, each measure's pooling and what the bootstrap resampled named, and the benchmark's 0.19 hash
+    beside its own. An ``evidence/4``, ``/3`` or ``/2`` record is read as one (``read_evidence``)."""
+
+    schema_: Literal["linecaster.evidence/5"] = Field(alias="schema")
+    benchmark: EvidenceBenchmark5 | None = Field(None, description="the benchmark it was scored by (own runs)")
+    scoring: EvidenceScoring5 | None = None
+
+    def comparable(self, other: "Evidence5") -> bool:
+        """Scored the same way: the same benchmark (its hash; its ``benchmark/4`` hash where both records have one:
+        a record of 0.19 and one of 0.20 that scored alike), policy, output strategy, texts, lanes and measures (each
+        scorer by hash, with its main rate and pooling; in any order), word rules, element cutting and matching
+        (rules, matching and lane), how rows were combined, the illegible character's rule and the versions of the
+        libraries that decide the numbers (``scoring.software``); a record with a hash missing (upgraded from
+        evidence/2) is comparable to none, and one upgraded from evidence/3 only to such (it states less)."""
+        via4 = bool(self.benchmark and other.benchmark and self.benchmark.sha256_4 and other.benchmark.sha256_4)
+
         def key(e):
             sc = e.scoring
             named = [sc.policy, sc.output, *sc.lanes] if sc else []
             if e.benchmark is None or sc is None or any(n.sha256 is None for n in named + list(sc.measures)):
                 return None
             words = (sc.words.tokenizer, sc.words.version) if sc.words else None
-            el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256,
-                  *((sc.elements.matching.id, sc.elements.matching.sha256) if sc.elements.matching
-                    else MATCHING_0_19)) if sc.elements else None
-            return (e.benchmark.sha256, *((n.id, n.sha256) for n in named), words, el,
-                    tuple(sorted((m.name, m.id, m.sha256, m.main or "", m.pooling) for m in sc.measures)),
-                    sc.illegible,
-                    sc.aggregation.model_dump(exclude={"pooling"}) if sc.aggregation else None,
-                    tuple(sorted((sc.software or {}).items())))
+            el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256, sc.elements.matching.id,
+                  sc.elements.matching.sha256) if sc.elements else None
+
+            def own(ns):
+                return tuple((n.id, n.sha256) for n in ns) if ns is not None else None
+
+            # by the benchmark/4 hash, which covers the texts' ids (their hashes are 0.19's): not the texts again
+            texts = None if via4 else tuple((n.id, n.sha256) for n in sc.texts)
+            return (e.benchmark.sha256_4 if via4 else e.benchmark.sha256, texts,
+                    *((n.id, n.sha256) for n in named), words, el,
+                    tuple(sorted((m.name, m.id, m.sha256, m.main or "", m.pooling, own(m.texts), own(m.lanes))
+                                 for m in sc.measures)),
+                    sc.illegible, sc.aggregation.model_dump(), tuple(sorted((sc.software or {}).items())))
         a, b = key(self), key(other)
         return a is not None and a == b
 
@@ -430,20 +497,61 @@ def upgrade_evidence_2(data: dict) -> dict:
     return out
 
 
-def read_evidence(data: dict) -> Evidence | Evidence4:
-    """An evidence record, by its ``schema``: ``evidence/4`` as it is, ``evidence/3`` upgraded to it
-    (``upgrade_evidence_3``), ``evidence/2`` upgraded to that first; ``evidence/1`` (claims, no scoring) as it is."""
+def texts_0_19(metrics, lanes: list[str]) -> list[str]:
+    """The scored texts a record of linecaster 0.19 or before compared, from its rates' names (``<rate>_<text>_
+    <lane>``, the texts ``full`` and ``body``); ``full`` and ``body`` where no rate names one (the benchmark's
+    default then)."""
+    found = set()
+    for name in metrics:
+        for ln in lanes:
+            for t in ("full", "body"):
+                if name.endswith(f"_{t}_{ln}"):
+                    found.add(t)
+    return [t for t in ("full", "body") if t in found] or ["full", "body"]
+
+
+def upgrade_evidence_4(data: dict) -> dict:
+    """An ``evidence/4`` record as ``evidence/5``, naming what linecaster 0.19 scored with: the texts its rates
+    name (``texts_0_19``, by 0.19's hashes), each measure pooled ``micro``, the matching ``ngram-containment``, the
+    bootstrap over items; its benchmark's hash is also its ``sha256_4``."""
+    from linecaster.evaluation.benchmark import MATCHING_0_19, TEXTS_0_19
+
+    out = {k: v for k, v in data.items() if k != "schema"}
+    out["schema"] = "linecaster.evidence/5"
+    out["upgraded_from"] = data.get("upgraded_from") or "linecaster.evidence/4"
+    if data.get("benchmark"):
+        out["benchmark"] = {**data["benchmark"], "sha256_4": data["benchmark"].get("sha256")}
+    sc = data.get("scoring")
+    if sc:
+        sc = dict(sc)
+        names = [*data.get("metrics", {}), *(k for s in (data.get("slices") or {}).values() for k in s["metrics"])]
+        sc["texts"] = [{"id": t, "sha256": TEXTS_0_19[t]} for t in texts_0_19(names, [x["id"] for x in sc["lanes"]])]
+        sc["measures"] = [{**m, "pooling": "micro"} for m in sc.get("measures") or ()]
+        if sc.get("elements"):
+            sc["elements"] = {**sc["elements"], "matching": {"id": MATCHING_0_19[0], "sha256": MATCHING_0_19[1]}}
+        sc["aggregation"] = {"interval": "percentile-bootstrap", "over": "items"}
+        out["scoring"] = sc
+    return out
+
+
+def read_evidence(data: dict) -> Evidence | Evidence5:
+    """An evidence record, by its ``schema``: ``evidence/5`` as it is, ``evidence/4`` upgraded to it
+    (``upgrade_evidence_4``), ``evidence/3`` to that first (``upgrade_evidence_3``), ``evidence/2`` before that;
+    ``evidence/1`` (claims, no scoring) as it is."""
     sid = data.get("schema")
+    if sid == "linecaster.evidence/5":
+        return Evidence5.model_validate(data)
     if sid == "linecaster.evidence/4":
-        return Evidence4.model_validate(data)
+        Evidence4.model_validate(data)                       # a valid evidence/4, or the error says why not
+        return Evidence5.model_validate(upgrade_evidence_4(data))
     if sid == "linecaster.evidence/3":
-        Evidence3.model_validate(data)                       # a valid evidence/3, or the error says why not
-        return Evidence4.model_validate(upgrade_evidence_3(data))
+        Evidence3.model_validate(data)
+        return Evidence5.model_validate(upgrade_evidence_4(upgrade_evidence_3(data)))
     if sid == "linecaster.evidence/2":
         Evidence2.model_validate(data)
-        return Evidence4.model_validate(upgrade_evidence_3(upgrade_evidence_2(data)))
+        return Evidence5.model_validate(upgrade_evidence_4(upgrade_evidence_3(upgrade_evidence_2(data))))
     if sid == "linecaster.evidence/1":
         return Evidence.model_validate(data)
-    raise ValueError(f"unknown evidence format {sid!r}; this linecaster reads evidence/1 to /4")
+    raise ValueError(f"unknown evidence format {sid!r}; this linecaster reads evidence/1 to /5")
 
 
