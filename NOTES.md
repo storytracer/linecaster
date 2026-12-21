@@ -1,5 +1,28 @@
 # NOTES
 
+## Scoring names its measures: exact scorer ids, measures, the new formats (2026-12-21; an x86_64 machine with 14 cores)
+
+- **Decided by the maintainer:** ids say who defines a measure first and name the computing code only where it is
+  outside code (`ocrd-cer`, `ocrd-cer-dinglehopper`); no entry is called by a bare measure's name. A benchmark binds
+  names of its own to exact ids (`measures`), and there is no default scoring: the standard recipe
+  (`ocrd-pubtabnet-omnidocbench`) is named or not used. `ocrd-cer` and `ocrd-wer` report the conventional rate
+  (errors over the reference's length) as their main rate and OCR-D's normalized form (errors over errors and correct
+  units) as `normalized`. The term is "measure".
+- **No number changed.** The 500 pages of the profile above, scored by the branch for two systems (a
+  vision-language model and an existing OCR imported from hOCR), against the rows linecaster 0.18.3 wrote: 3,500
+  page rows and 896 element rows each, every cell equal but the names, versions and the hash of `ocrd-cer`; the
+  evidence's 42 shared metrics equal, intervals included; the six `cer_normalized_*` columns added. The benchmark
+  was a `benchmark/3` file, read through the upgrade. On fixtures, the frozen tests hold every value, rate and page
+  measure of 0.18.3 and the hashes of the one-rate scorers.
+- **Time:** 41 s and 44 s for the 500 pages on one core (about 110% CPU, the machine lightly loaded), where 0.18.3
+  took 43 and 53 minutes for the 17,248 pages of the full benchmark, mostly in uniseg. Not measured on the full
+  benchmark yet.
+- **Chosen without a decision, to confirm:** `ocrd-wer` cuts words by UAX #29 like `ocrd-bag-of-words` (`e-mail` is
+  two words), where the specification cuts at whitespace and strips punctuation; the specification gives no worked
+  example of WER. One-rate entries keep their rate keys, so their hashes stay; `sources` on rules is optional and an
+  entry without it is shown as linecaster's own rule; the versions of `regex`, `rapidfuzz` and `uniseg` go into
+  evidence, not into settings.
+
 ## Grapheme clusters by `regex`, not uniseg (2026-12-21; an x86_64 machine with 14 cores)
 
 Scoring one run of 17,000 pages on one benchmark (five scorers, three lanes, two texts) took 53 minutes on one core.
