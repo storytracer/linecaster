@@ -210,10 +210,17 @@ def conventions_page(c: Catalog, cid: str) -> str:
     return "\n".join(lines)
 
 
+def _sources(doc) -> list[str]:
+    """An entry's sources as lines of a page, or that it is linecaster's own rule."""
+    if not doc.sources:
+        return ["Sources: none; linecaster's own rule.", ""]
+    return ["## Sources", "", *(f"- {_md(x)}" for x in doc.sources), ""]
+
+
 def policy_page(c: Catalog, pid: str) -> str:
-    """A rendering policy: its rules (what goes into which layer)."""
+    """A rendering policy: its rules (what goes into which layer), its sources."""
     _, doc = c.policies[pid]
-    lines = [f"# {pid}", "", "*Rendering policy*", "", _md(doc.description), ""]
+    lines = [f"# {pid}", "", "*Rendering policy*", "", _md(doc.description), "", *_sources(doc)]
     lines += ["## Rules", "", *_table(("Role", "Production", "Status", "Layer"), [
         (r.role or "any", r.production or "any", r.status or "any", f"`{r.to}`") for r in doc.rules])]
     return "\n".join(lines)
@@ -223,7 +230,7 @@ def comparison_page(c: Catalog, cid: str) -> str:
     """A comparison policy: what is compared and how, its edition test."""
     _, doc = c.comparisons[cid]
     e = doc.edition
-    lines = [f"# {cid}", "", "*Comparison policy*", "", _md(doc.description), ""]
+    lines = [f"# {cid}", "", "*Comparison policy*", "", _md(doc.description), "", *_sources(doc)]
     lines += ["## Settings", "", *_table(("Setting", "Value"), [
         ("rendering policy", f"[`{doc.rendering}`](../policies/{doc.rendering}.md)"),
         ("layers", ", ".join(f"`{x}`" for x in doc.layers)),
@@ -266,7 +273,7 @@ def normalization_page(c: Catalog, nid: str) -> str:
     if doc.languages:
         meta.append(f"languages {', '.join(doc.languages)} (language-specific)")
     lines = [f"# {nid}", "", f"*Normalization · {' · '.join(meta)}*", "", _md(doc.description), "",
-             f"Rule: {_rule(doc.rule.model_dump(mode='json', exclude_none=True))}", ""]
+             f"Rule: {_rule(doc.rule.model_dump(mode='json', exclude_none=True))}", "", *_sources(doc)]
     if doc.subsumes:
         lines += ["Includes the effect of " + ", ".join(f"[`{x}`]({x}.md)" for x in doc.subsumes) + ".", ""]
     users = sorted(sid for sid, (_, st) in c.strategies.items() if nid in st.normalizations)
@@ -278,7 +285,8 @@ def normalization_page(c: Catalog, nid: str) -> str:
 def strategy_page(c: Catalog, sid: str) -> str:
     """A strategy: its normalizations in order."""
     _, doc = c.strategies[sid]
-    lines = [f"# {sid}", "", f"*Strategy · for {doc.use}*", "", _md(doc.description), "", "## Normalizations", "",
+    lines = [f"# {sid}", "", f"*Strategy · for {doc.use}*", "", _md(doc.description), "", *_sources(doc),
+             "## Normalizations", "",
              *_table(("", "Normalization", "What it does"), [
                  (str(k + 1), f"[`{n}`](../normalizations/{n}.md)", _md(c.normalizations[n][1].description))
                  for k, n in enumerate(doc.normalizations)])]

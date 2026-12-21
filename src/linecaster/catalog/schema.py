@@ -282,11 +282,14 @@ class PolicyDoc(RenderingPolicy):
 
     schema_: Literal["linecaster.policy"] = Field(alias="schema")
     description: str = Field("", description="what the policy is for (not part of its functional content)")
+    sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
+                                                                 "as a citation or URL; none: linecaster's own rule "
+                                                                 "(not part of its functional content)")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     def policy(self) -> RenderingPolicy:
-        return RenderingPolicy(**self.model_dump(exclude={"schema_", "description"}))
+        return RenderingPolicy(**self.model_dump(exclude={"schema_", "description", "sources"}))
 
 
 # ------------------------------------------------------------------------------------------------ recipes
@@ -836,6 +839,9 @@ class NormalizationDoc(_Doc):
     subsumes: list[str] = Field(default_factory=list, description="normalizations whose effect this one includes "
                                                                   "(nfkc: ligatures, long-s), for the ground truth's "
                                                                   "conventions check")
+    sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
+                                                                 "as a citation or URL; none: linecaster's own rule "
+                                                                 "(not part of its functional content)")
     rule: Rule
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -857,6 +863,9 @@ class StrategyDoc(_Doc):
     description: str = Field(min_length=1)
     use: Literal[USES] = Field(description="output (a text written) or comparison (a lane)")
     normalizations: list[str] = Field(description="the normalizations by id, in the order they apply")
+    sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
+                                                                 "as a citation or URL; none: linecaster's own rule "
+                                                                 "(not part of its functional content)")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -900,6 +909,9 @@ class ComparisonDoc(_Doc):
     small: int = Field(3, ge=1, description="the most words a side a small difference has (it is classified); a "
                                             "larger one is a large difference")
     edition: EditionTest = Field(default_factory=EditionTest, description="the edition test")
+    sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
+                                                                 "as a citation or URL; none: linecaster's own rule "
+                                                                 "(not part of its functional content)")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -911,8 +923,8 @@ class ComparisonDoc(_Doc):
         return v
 
     def functional(self) -> dict:
-        """What decides the comparison: every field but the schema, the id and the description."""
-        return self.model_dump(mode="json", exclude={"schema_", "id", "description"})
+        """What decides the comparison: every field but the schema, the id, the description and the sources."""
+        return self.model_dump(mode="json", exclude={"schema_", "id", "description", "sources"})
 
 
 # ---------------------------------------------------------------------------------------------- schemas

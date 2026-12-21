@@ -328,6 +328,14 @@
       "title": "Subsumes",
       "type": "array"
     },
+    "sources": {
+      "description": "the papers, specifications or code it follows, each as a citation or URL; none: linecaster's own rule (not part of its functional content)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
     "rule": {
       "$ref": "#/$defs/Rule"
     }

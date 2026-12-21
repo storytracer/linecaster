@@ -33,7 +33,7 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | model | one upstream artifact at pinned revisions, with its card | slug: `kraken-ppocrv6-medium` | `models/<id>/model.yaml` |
 | preset | an engine, a model pin and the engine's options, ready to use | slug: `kraken-ppocrv6-medium` | `presets/<step>/<id>.yaml` |
 | pipeline | code: a template with slots and the run-anywhere command line | versioned id: `transcribe.v1` (the template's name) | `linecaster.templates.<name>` |
-| recipe | a named combination: a pipeline, a preset per slot, options; a scoring recipe names scorers in place of presets | slug, its components: `kraken-ppocrv6-medium-doclayoutv3`, `cer-wer-bow-teds-order` | `recipes/<id>.yaml` |
+| recipe | a named combination: a pipeline, a preset per slot, options; a scoring recipe names measures in place of presets | slug, its components: `kraken-ppocrv6-medium-doclayoutv3`, `ocrd-pubtabnet-omnidocbench` | `recipes/<id>.yaml` |
 | policy | a [rendering policy](data-model.md#rendering): which annotations go into which layer of a rendering, and whose count where several annotators gave one | slug: `page-layers` | `policies/<id>.yaml` |
 | conventions | what one public source's markup means: rules an importer applies, each a match and a decision; may extend one other entry | slug: `enwikisource` | `conventions/<format>/<id>.yaml` |
 | normalization | one named change of a text, applied when a text is written, never stored | slug: `long-s` | `normalizations/<id>.yaml` |
@@ -41,7 +41,7 @@ format, id rule, index table and prose rule), so loading, the index and the chec
 | comparison | a comparison policy: how two transcriptions of one edition are compared word by word ([comparison](comparison.md)) | slug: `editions` | `comparisons/<id>.yaml` |
 | vocabulary | what the values of one classification scheme mean: each value's definition, what counts and what does not | the scheme: `role`, `degraded` | `vocabularies/<scheme>.yaml` |
 | judgment | a judgment task: one question a judge and people answer about many items, with its scheme and rubric ([judgments](judgments.md)) | slug: `ground-truth-check` | `judgments/<id>.yaml` |
-| scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | slug: `cer`, `teds-structure` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
+| scorer | one published measure computed by one implementation with fixed settings, in one slot of a scoring | exact id, who defines the measure first and outside code after it: `ocrd-cer`, `pubtabnet-teds-structure`, `ocrd-cer-dinglehopper` | `scorers/<id>.yaml`; a reference scorer's adapter in `scorers/<name>/` (a scorer package) |
 | check set | [truth checks](evaluation.md#truth-checks-linecaster-ground-truth-check-checks) of a ground truth's pages: each a test on the page's signals, the kind of defect it finds and the action for a page it finds | slug, what it reads: `ocr-decision-0.8b-reference` | `checks/<id>.yaml` |
 
 Besides these: the **index** (`catalog.index`: every entry's hash) and the **run record** (`OUT/run.yaml`, and per
@@ -90,8 +90,8 @@ exports) is JSON Lines or Parquet, not catalog data.
 | strategy | `linecaster.strategy` | `schemas/strategy.json` |
 | vocabulary | `linecaster.vocabulary` | `schemas/vocabulary.json` |
 | scorer | `linecaster.scorer` | `schemas/scorer.json` |
-| evidence (not catalog data; its schema ships here) | `linecaster.evidence/3` (`/2` and `/1` are read too) | `schemas/evidence-3.json`, `-2`, `-1` |
-| benchmark (not catalog data) | `linecaster.benchmark/3` (`/2` and `/1` are read, upgraded) | `schemas/benchmark-3.json` |
+| evidence (not catalog data; its schema ships here) | `linecaster.evidence/4` (`/3` to `/1` are read too) | `schemas/evidence-4.json`, `-3`, `-2`, `-1` |
+| benchmark (not catalog data) | `linecaster.benchmark/4` (`/3` to `/1` are read, upgraded) | `schemas/benchmark-4.json` |
 | run record (`OUT/run.yaml`, not catalog data) | `linecaster.run-record/2` | `schemas/run-record-2.json` |
 | page record, document (data, not catalog data) | `linecaster.page/6`, `linecaster.document/2` | `schemas/page-6.json`, `schemas/document-2.json` |
 
@@ -149,7 +149,7 @@ are written by `linecaster catalog pin`.
 | `id` | |
 | `pipeline` | the pipeline it fills: `pipeline: transcribe.v1` |
 | `presets` | slot → preset `id` |
-| `scorers` | a scoring recipe's scorers, by `id`, each once |
+| `measures` | a scoring recipe's measures: name → exact scorer id, each scorer once |
 | `options` | the pipeline's options, by name (`text`: the item texts the recipe writes, `<strategy>:<format>`; a scoring recipe: `texts` and `lanes`) |
 | `provenance`, `support`, `superseded_by` | as for presets |
 
@@ -157,10 +157,10 @@ are written by `linecaster catalog pin`.
 project runs lives in this catalog too. A recipe is named after its components, the recognizer and the layout model
 (`kraken-ppocrv6-medium-doclayoutv3`), never after a project.
 
-A **scoring recipe** is a recipe of the pipeline `score.v1`: it names `scorers` and no `presets`, and every other
-recipe names presets and no scorers. A benchmark names it as its `scoring` and takes its scorers, and its `texts`
+A **scoring recipe** is a recipe of the pipeline `score.v1`: it names `measures` and no `presets`, and every other
+recipe names presets and no measures. A benchmark names it as its `scoring` and takes its measures, and its `texts`
 and `lanes` where the benchmark's file names none ([evaluation](evaluation.md#scoring-recipes)). It is named after
-its scorers (`cer-wer-bow-teds-order`).
+the definitions its measures hold (`ocrd-pubtabnet-omnidocbench`: OCR-D's, PubTabNet's and OmniDocBench's).
 
 ### Policy (`policies/<id>.yaml`)
 
@@ -168,6 +168,7 @@ its scorers (`cer-wer-bow-teds-order`).
 |---|---|
 | `id` | |
 | `description` | what the policy is for (prose, not part of its functional content) |
+| `sources` | optional: the papers, specifications or code it follows, as citations or URLs, not part of its functional content; an entry without them is linecaster's own rule, and its page says so |
 | `rules` | the rules, the first that matches wins: `role`, `production`, `status`, `motivation` (each left out: any) and `to`, the layer (`body`, `furniture`, `background`, `invisible`, `notes`, `metadata`, `none`); without a match, the role's default layer |
 | `precedence` | per scheme (`role`, `heading_level`, ...) or `order`: the steps or annotator names whose annotations count first; the latest annotator otherwise |
 | `tables`, `markdown` | what counts as a table when written out; the Markdown a rendering writes |
@@ -194,6 +195,7 @@ record.
 | `scripts`, `languages` | the ISO 15924 scripts it is meant for (`*` any); BCP 47 tags (a language-specific one is never in a default) |
 | `use` | `output` (a text written), `comparison` (a lane), or both |
 | `subsumes` | normalizations whose effect this one includes (`nfkc`: `nfc`, `long-s`, `ligatures`), for the conventions check of scoring |
+| `sources` | optional: the papers, specifications or code it follows, as citations or URLs, not part of its functional content; an entry without them is linecaster's own rule, and its page says so |
 | `rule` | exactly one: on characters `unicode` (`NFC`, `NFKC`), `map` (a table; the longest key first), `patterns` (regular expressions in order, each a `match`, its `flags` (`I`, `M`, `S`), a `replace` (a space by default) and an `engine`: Python's `re`, the default, or `regex`, the regex package, for Unicode properties such as `\p{Ll}`), `case` (`fold`, `lower`), `keep` (only these characters), `whitespace` (`collapse`), `latex` (`text`: each LaTeX formula as the characters it prints); on the document `edits` (the source's corrections, expansions, regularizations applied), `divided_words: source` (a word the source marks as divided written whole), `division_marks: unicode-marks` (kraken-ppocrv6-medium-doclayoutv3ocr's rule, the document's words as its lexicon), `flow` (the rows of a component joined: by a space, or none where Unicode's line breaking joins the words; a row ending in an unresolved division mark joined without a space, the mark kept) |
 
 The catalog ships the normalizations of the strategies below and of the lanes: `nfc`, `nfkc`, `long-s`, `ligatures`,
@@ -219,6 +221,7 @@ default.
 | `id`, `description` | `literal` is built in (no normalization: the text as read) and is no file |
 | `use` | `output` (a text written: `--text latin-historic:md`) or `comparison` (a scoring lane) |
 | `normalizations` | the normalizations by id, in the order they apply |
+| `sources` | optional: the papers, specifications or code it follows, as citations or URLs, not part of its functional content; an entry without them is linecaster's own rule, and its page says so |
 
 `Catalog.strategy(ref)` resolves `literal`, a strategy's id, or an unnamed strategy: normalizations and strategies
 joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normalizations. The catalog ships
@@ -236,6 +239,7 @@ joined by `+` (`latin-historic+unicode-marks+flow`), each strategy its normaliza
 | `ngram` | the alignment anchors' length in words (default 6) |
 | `small` | the most words a side a small difference has (default 3) |
 | `edition` | the edition test: `aligned` (0.8), `breaks_tested` (5), `breaks_land` (0.7), `tolerance` (2) |
+| `sources` | optional: the papers, specifications or code it follows, as citations or URLs, not part of its functional content; an entry without them is linecaster's own rule, and its page says so |
 
 `Catalog.comparison(ref)` resolves it (its rendering policy and strategy must exist) with its hash, which covers
 every field but `description`. The catalog ships `editions`, whose rendering policy, `running-text`, puts footnotes,
@@ -319,7 +323,8 @@ A scorer turns one comparison of ground truth and output into values under a pub
 | `implementation` | the code that computes it: `kind` (`reference`, `library`, `optimization` or `definition`, in the order of preference), and by kind the fields below |
 | `settings` | the implementation's settings, given to its class as keyword arguments |
 | `requires` | the toolchains it needs installed, by id |
-| `rates` | rate name → `numerator` (the values of a row that are summed), `denominator` (the values summed below the line, or `1`: a mean of the rows) and `better` (`lower` or `higher`). Rate names are lowercase with underscores and unique among all scorers |
+| `rates` | rate name → `numerator` (the values of a row that are summed), `denominator` (the values summed below the line, or `1`: a mean of the rows) and `better` (`lower` or `higher`). Rate names are lowercase with underscores and the entry's own: a benchmark's measure names their columns ([evaluation](evaluation.md#values-and-rates)) |
+| `main` | of several rates, the one whose column is the measure's name alone (`main: cer`); not part of the hash. Unset, an entry's only rate is its main one, and several rates each take a suffix |
 | `provenance`, `support` | as for presets |
 
 | `implementation` | Names |
@@ -374,7 +379,7 @@ linecaster is not a data repository: the catalog holds no measurements, and neit
 (a downstream project's, an evaluation project's) keeps its own records, in its own repository, and names what it measured
 by id and hash. linecaster provides the format and the tooling to produce them:
 
-- **The evidence format** (`linecaster.evidence/3`, `linecaster.catalog.Evidence`, `schemas/evidence-3.json`): one
+- **The evidence format** (`linecaster.evidence/4`, `linecaster.catalog.Evidence`, `schemas/evidence-4.json`): one
   measurement per file, `preset: id` or `recipe: id` with its hash, `context` (for a preset measured inside a
   pipeline: the rest of it), `source` (`own-run`, `card-claim`, `vendor-benchmark`), `dataset` (`repo@revision`, or
   a description for claims), `metrics`, `date`, `hardware`, `software` (linecaster commit, server version,
@@ -391,9 +396,9 @@ by id and hash. linecaster provides the format and the tooling to produce them:
 
 - **Scoring** (`linecaster.evaluation`, the [evaluation](evaluation.md)): ground truths imported as transcriptions,
   rendered under the same rendering policy as the output they are compared with, compared through lanes
-  (comparison strategies), scored by the benchmark's scorers into score records (`linecaster.score/2`) and aggregated
-  into one evidence record, which names the run, the benchmark (`linecaster.benchmark/3`), the policy, the linecaster
-  release that scored, and each lane and each scorer by id and hash. A benchmark
+  (comparison strategies), scored by the benchmark's measures into score records (`linecaster.score/3`) and aggregated
+  into one evidence record, which names the run, the benchmark (`linecaster.benchmark/4`), the policy, the linecaster
+  release that scored, each lane by id and hash, and each measure with its scorer's id and hash. A benchmark
   definition lives with the evaluation, like its evidence; linecaster ships the format, never a benchmark.
   `linecaster score RUN TRUTH --benchmark FILE` scores a run (score records and an evidence record, by default in
   `RUN/scores/`), `linecaster evidence check FILES` validates evidence records and `linecaster evidence compare
@@ -680,13 +685,14 @@ formulas and the rule-based steps, and differ in two of them:
 | `kraken-ppocrv6-medium-doclayoutv4` | `pp-doclayoutv4` | `kraken-ppocrv6-medium` |
 | `tesseract-best-eng-doclayoutv4` | `pp-doclayoutv4` | `tesseract-best-eng` (English, on the CPU) |
 
-`score.v1` has no slots of presets: its recipes are the scoring recipes, which name scorers
+`score.v1` has no slots of presets: its recipes are the scoring recipes, which name measures
 ([evaluation](evaluation.md#scoring-recipes)):
 
-| Scoring recipe | Scorers |
+| Scoring recipe | Measures |
 |---|---|
-| `cer-wer-bow-teds-order` | `cer`, `dinglehopper-wer`, `bag-of-words`, `teds`, `teds-structure`, `order-edit` |
-| `omnidocbench-suite` | `omnidocbench` |
+| `ocrd-pubtabnet-omnidocbench` | `cer: ocrd-cer`, `wer: ocrd-wer`, `bag_of_words: ocrd-bag-of-words`, `teds: pubtabnet-teds`, `teds_s: pubtabnet-teds-structure`, `formula_ned: omnidocbench-edit-formula` |
+| `omnidocbench-suite` | `omnidocbench: omnidocbench-suite` |
+| `omnidocbench-suite-cdm` | `omnidocbench: omnidocbench-suite`, `omnidocbench_formula: omnidocbench-cdm-suite` |
 
 The item stage (`bind.v1`) has no recipe: its presets are
 named (`--paragraphs unicode-paragraphs --document linked-document`, and the texts with `--text`). A recipe needs no
