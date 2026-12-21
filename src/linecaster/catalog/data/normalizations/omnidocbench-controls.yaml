@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../schemas/normalization.json
+schema: linecaster.normalization
+id: omnidocbench-controls
+description: "Removed, in this order, as the OmniDocBench suite's clean_string removes them: the two characters \\t, the two characters \\n, a tab, a newline, the two characters /t and the two characters /n. Each removal sees the text the one before left, so a removal may join what makes the next one."
+sources:
+- "OmniDocBench (Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626), https://github.com/opendatalab/OmniDocBench src/core/preprocess/data_preprocess.py at ae0617a6d15daadc7f80ccb26dfee7f25503bca3 (clean_string)"
+scripts:
+- '*'
+languages: []
+use:
+- comparison
+subsumes: []
+rule:
+  patterns:
+  - match: "\\\\t"
+    flags: []
+    replace: ''
+  - match: "\\\\n"
+    flags: []
+    replace: ''
+  - match: "\\t"
+    flags: []
+    replace: ''
+  - match: "\\n"
+    flags: []
+    replace: ''
+  - match: "/t"
+    flags: []
+    replace: ''
+  - match: "/n"
+    flags: []
+    replace: ''

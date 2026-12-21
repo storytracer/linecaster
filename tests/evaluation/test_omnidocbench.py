@@ -148,3 +148,39 @@ def test_every_scheme_recorded_on_the_page_is_a_page_attribute():
     assert page_attributes(t) == {"tables": "no", "formulas": "no", "degraded": "no", "language": "en"}
     page = truth_page("p", t, attributes=page_attributes(t))
     assert page["page_info"]["page_attribute"]["degraded"] == "no"
+
+
+# --- the strategy omnidocbench-text: the suite's normalized_text, without its inline-LaTeX step ------------------
+
+def _clean_string(s: str) -> str:
+    """The suite's ``clean_string`` (src/core/preprocess/data_preprocess.py at ae0617a6) as it reads, for this test
+    only; the suite itself is compared in its own environment (``tests/test_scorer_references.py``)."""
+    import re
+
+    circled = {chr(0x2460 + i): str(i + 1) for i in range(20)}
+    circled.update({chr(0x24D0 + i): chr(ord("a") + i) for i in range(26)})
+    circled.update({chr(0x24B6 + i): chr(ord("A") + i) for i in range(26)})
+    s = re.sub(r"\\textcircled\s*\{\s*([^{}]+?)\s*\}", lambda m: m.group(1).strip(), s)
+    s = "".join(circled.get(c, c) for c in s)
+    s = s.replace("\\t", "").replace("\\n", "").replace("\t", "").replace("\n", "").replace("/t", "").replace("/n", "")
+    return re.sub(r"[^\w\u4e00-\u9fff]", "", s)
+
+
+TEXTS = ["Hello, World!", "Ⓐ ⓑ ⑳ and \\textcircled{ 3 }, \\textcircled{x y} \\textcircled{ }", "a\tb\nc \\t d \\n e",
+         "/tn//nn", "Café naïve e\u0301 ſ ﬁ", "中文，测试。日本語のテキスト", "  under_score  ", "١٢٣ ٤ Ελληνικά", "x² ½ Ⅻ",
+         "\\textcircled{\\textcircled{1}}", ""]
+
+
+def test_omnidocbench_text_is_the_suite_s_clean_string_and_keeps_an_illegible_character():
+    from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.lanes import normalize
+
+    for s in TEXTS:
+        assert normalize(s, "omnidocbench-text") == _clean_string(s), s
+    assert normalize("ab\ufffd c", "omnidocbench-text") == "ab\ufffdc"           # linecaster's rule, not the suite's
+    assert _clean_string("ab\ufffd c") == "abc"
+    doc = catalog().strategies["omnidocbench-text"][1]
+    assert doc.use == "comparison" and "inline LaTeX" in doc.differs and "U+FFFD" in doc.differs
+    # differs describes and is no part of the hash
+    assert catalog().strategy("omnidocbench-text").sha256 == catalog().strategy(
+        "+".join(doc.normalizations)).sha256

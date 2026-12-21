@@ -866,6 +866,8 @@ class StrategyDoc(_Doc):
     sources: list[str] = Field(default_factory=list, description="the papers, specifications or code it follows, each "
                                                                  "as a citation or URL; none: linecaster's own rule "
                                                                  "(not part of its functional content)")
+    differs: str | None = Field(None, description="where it departs from the sources it follows, and why (not part "
+                                                  "of its functional content)")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 

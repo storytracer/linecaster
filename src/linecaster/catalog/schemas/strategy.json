@@ -41,6 +41,19 @@
       },
       "title": "Sources",
       "type": "array"
+    },
+    "differs": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "where it departs from the sources it follows, and why (not part of its functional content)",
+      "title": "Differs"
     }
   },
   "required": [

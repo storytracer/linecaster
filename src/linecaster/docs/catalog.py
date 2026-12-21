@@ -320,6 +320,8 @@ def strategy_page(c: Catalog, sid: str) -> str:
              *_table(("", "Normalization", "What it does"), [
                  (str(k + 1), f"[`{n}`](../normalizations/{n}.md)", _md(c.normalizations[n][1].description))
                  for k, n in enumerate(doc.normalizations)])]
+    if doc.differs:
+        lines += ["## Differs", "", _md(doc.differs), ""]
     return "\n".join(lines)
 
 

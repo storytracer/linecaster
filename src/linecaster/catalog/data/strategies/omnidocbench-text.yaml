@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../schemas/strategy.json
+schema: linecaster.strategy
+id: omnidocbench-text
+description: "A text as the OmniDocBench suite compares a text block (normalized_text = clean_string(textblock2unicode(text))): circled numbers and letters and \\textcircled{x} as the character inside, the escaped and real tabs and newlines removed, then everything but word characters and CJK ideographs removed. No Unicode normalization (the suite applies none)."
+use: comparison
+normalizations:
+- omnidocbench-textcircled
+- omnidocbench-circled
+- omnidocbench-controls
+- omnidocbench-word-characters
+sources:
+- "OmniDocBench (Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626), https://github.com/opendatalab/OmniDocBench src/core/preprocess/data_preprocess.py at ae0617a6d15daadc7f80ccb26dfee7f25503bca3 (normalized_text, clean_string, replace_textcircle)"
+differs: >-
+  The suite's textblock2unicode first writes each inline LaTeX formula ($...$, \(...\)) of a text block as
+  Unicode (its safe_latex_to_text, src/core/preprocess/text_postprocess.py); this strategy leaves that step out
+  (no code of the suite is copied in): a formula is compared as the characters of its LaTeX that are word
+  characters. U+FFFD (an illegible character of the ground truth) is kept, where the suite would remove it:
+  linecaster's rule for an illegible character is applied by its scorers, never by a strategy. The word
+  characters are those of the Unicode database of the Python that runs it (3.12 for linecaster), where the
+  suite's environment runs Python 3.10: a character assigned between the two Unicode versions may count
+  differently. The suite's normalization is checked against this strategy by a test in the suite's own
+  environment.

@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../schemas/normalization.json
+schema: linecaster.normalization
+id: omnidocbench-textcircled
+description: "The LaTeX command \\textcircled{x} as what it circles, without the spaces around it (x), for comparison (the OmniDocBench suite's replace_textcircle, its TEXTCIRCLED_CMD_RE and the group stripped); a command around nothing but spaces is removed."
+sources:
+- "OmniDocBench (Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626), https://github.com/opendatalab/OmniDocBench src/core/preprocess/data_preprocess.py at ae0617a6d15daadc7f80ccb26dfee7f25503bca3 (TEXTCIRCLED_CMD_RE, replace_textcircle)"
+scripts:
+- '*'
+languages: []
+use:
+- comparison
+subsumes: []
+rule:
+  patterns:
+  - match: "\\\\textcircled\\s*\\{\\s*(?:([^{}]*?[^{}\\s])\\s*|\\s+)\\}"
+    flags: []
+    replace: "\\1"
