@@ -4,7 +4,7 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
-## Unreleased
+## 0.19.2 (2026-12-21)
 
 OXR-1.0 without its makers' image: `oxr-1.0` runs the makers' page pipeline in an engine package of its own
 (`linecaster-oxr`), attached to a vLLM server that linecaster starts on a free port, so it runs on any machine and
