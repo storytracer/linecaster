@@ -16,6 +16,12 @@ and, for ``furniture-neutral``, the summary ``furniture_written_<lane>``: the sh
 found anywhere in the output (a summary of the page, which no scorer computes). Where the scoring scored the text,
 its rows are read instead; both are the same numbers.
 
+**Two ways of one measure** (``ways``): two rates of one scored folder that measure the same (a quick scorer in
+linecaster's process and the suite it stands for: ``text_ned_full_omnidocbench-text`` and ``omnidocbench_text``) as
+two page-measure parts of one column, the systems ``<folder>:quick`` and ``<folder>:suite``; their paired difference
+(``pairs``) says how far the quick way is from the suite's on the same pages. The table's metadata ``ways`` names
+both rates with their scorers and hashes.
+
 **Rates** (``report``): for every system, measure, target, weighting and variant, the estimate of
 ``linecaster.evaluation.estimates``: a ratio of weighted sums over the pages, with its percentile bootstrap
 interval from resampling the clusters within each weighting cell, the same resamples for every system. A
@@ -249,6 +255,36 @@ def page_measures(folder: str | Path, system: str | None = None, lanes: Iterable
     return {"columns": cols, "measures": measures, "inputs": inputs}
 
 
+def ways(folder: str | Path, column: str, quick: str, suite: str, system: str | None = None, **measures_kw) -> list[dict]:
+    """Two rates of one scored folder (``page_measures``) as two page-measure parts of one ``column``: ``quick``
+    (the system ``<system>:quick``) and ``suite`` (``<system>:suite``), each page's numerator and denominator as the
+    rate has them, for their paired difference (``report``'s pairs; module docstring). Both rates must tell better
+    the same way. Each part's ``inputs`` hold ``way``: the column, which way it is, the rate read, its scorer and
+    hash; ``write_measures`` names both in the metadata's ``ways``. ``measures_kw``: ``page_measures``' lanes and
+    text."""
+    part = page_measures(folder, system, **measures_kw)
+    base = system or Path(folder).name
+    by_name = {m.name: m for m in part["measures"]}
+    missing = [x for x in (quick, suite) if x not in by_name]
+    if missing:
+        raise ValueError(f"{folder}: no rate {', '.join(missing)} among its page measures ({', '.join(by_name)})")
+    q, t = by_name[quick], by_name[suite]
+    if q.better != t.better:
+        raise ValueError(f"{quick} is better {q.better} and {suite} {t.better}: not two ways of one measure")
+    out = []
+    for way, m in (("quick", q), ("suite", t)):
+        cols = part["columns"]
+        n = len(cols["page_id"])
+        out.append({"columns": {"system": [f"{base}:{way}"] * n, "page_id": list(cols["page_id"]),
+                                "item_id": list(cols["item_id"]), column + NUM: list(cols[m.name + NUM]),
+                                column + DEN: list(cols[m.name + DEN])},
+                    "measures": [Measure(column, None, ("ways",), ("ways",), m.better)],
+                    "inputs": {**part["inputs"], "system": f"{base}:{way}",
+                               "way": {"column": column, "way": way, "rate": m.name, "scorer": m.scorer,
+                                       "sha256": m.sha256, "text": m.text, "lane": m.lane}}})
+    return out
+
+
 def write_measures(parts: list[dict], path: str | Path) -> Path:
     """The page measures of several scored folders (``page_measures``) as one table, ``linecaster.page-measures/3``:
     a row per system and page; a rate a folder lacks is empty (null) on its rows. Folders whose rates of one name
@@ -282,6 +318,12 @@ def write_measures(parts: list[dict], path: str | Path) -> Path:
                          "lanes": {m.lane: _lane_sha256(m.lane) for m in names.values()
                                    if any((c := p["inputs"].get("computed")) and c["id"] == m.text for p in parts)}},
             "inputs": [p["inputs"] for p in parts]}
+    named_ways = [p["inputs"]["way"] for p in parts if p["inputs"].get("way")]
+    if named_ways:
+        meta["ways"] = {}
+        for w in named_ways:
+            meta["ways"].setdefault(w["column"], {})[w["way"]] = {k: w[k] for k in ("rate", "scorer", "sha256",
+                                                                                     "text", "lane")}
     types = {"system": pa.string(), "page_id": pa.string(), "item_id": pa.string()}
     table = pa.table({k: pa.array(v, types.get(k, pa.float64())) for k, v in cols.items()})
     table = table.replace_schema_metadata({b"linecaster.page-measures": json.dumps(meta, ensure_ascii=False)})
@@ -1026,4 +1068,4 @@ def write(result: dict[str, list[dict]], manifest: dict, plan: Plan, out: str | 
 
 __all__ = ["ALL_PAGES", "Condition", "OTHER", "POST_EXPECTED", "POST_MIN", "MEASURES_SCHEMA", "Measure", "Plan", "REPORT_SCHEMA", "Variant", "Weighting",
            "groups", "holm", "page_list_record", "poststratify", "markdown", "page_measures", "read_measures", "report", "reweight",
-           "scorer_measures", "split", "write", "write_measures"]
+           "scorer_measures", "split", "ways", "write", "write_measures"]

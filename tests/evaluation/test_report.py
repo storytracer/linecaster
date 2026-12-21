@@ -569,3 +569,35 @@ def test_pairs_with_normal_p_values_and_the_margin_after_holm(drawn):
     assert all(r["beyond_noise_holm"] == (r["p_beyond_noise_holm"] < 0.05) for r in got)
     # with a margin of 0 the margin test is the normal test
     assert all(r["p_beyond_noise"] == pytest.approx(r["p"]) for r in got)
+
+
+# --- two ways of one measure --------------------------------------------------------------------------------------
+
+def test_two_ways_of_one_measure_differ_by_nothing_and_an_offset_is_found(drawn):
+    """A quick scorer and the suite it stands for, as two parts of one column: identical ways differ by 0 [0, 0];
+    one that counts an error more on every page is found apart (the pair separates)."""
+    from linecaster.evaluation.report import ways
+
+    tmp, _, _ = drawn
+    rec = read_draw(tmp / "capped")
+    r = random.Random(5)
+    folder = scored_folder(tmp / "scored", {p["page_id"]: (r.randint(0, 5), 100, BODY) for p in rec[0]})
+    with pytest.raises(ValueError, match="no rate cer_full_reading"):
+        ways(folder, "cer", "cer_full_alnum", "cer_full_reading")
+    same = ways(folder, "cer", "cer_full_alnum", "cer_body_alnum")
+    assert [p["columns"]["system"][0] for p in same] == ["scored:quick", "scored:suite"]
+    offset = [same[0], {**same[1], "columns": {**same[1]["columns"], "cer" + NUM: [
+        v + 1 for v in same[1]["columns"]["cer" + NUM]]}}]
+    plan = Plan(measures=["cer"], targets=["population"], pair_measures=["cer"], pair_weightings=["as drawn"],
+                resamples=200, min_pages=1, min_clusters=1)
+    for parts, apart in ((same, False), (offset, True)):
+        path = write_measures(parts, tmp / f"ways-{apart}.parquet")
+        rows, meta = read_measures(path)
+        assert meta["ways"]["cer"]["quick"] == {"rate": "cer_full_alnum", "scorer": "ocrd-cer",
+                                                "sha256": "sha256:01", "text": "full", "lane": "alnum"}
+        assert meta["ways"]["cer"]["suite"]["rate"] == "cer_body_alnum"
+        (pair,) = report(rows, rec, plan)["pairs"]
+        if apart:
+            assert pair["separates"] and pair["difference"] < 0 and pair["hi"] < 0
+        else:
+            assert (pair["difference"], pair["lo"], pair["hi"], pair["separates"]) == (0, 0, 0, False)
