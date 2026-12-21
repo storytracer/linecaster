@@ -239,6 +239,7 @@ scorers:
   omnidocbench-edit-element: sha256:db72abe7c13bb17a1ed6e2edb47ef415cbe2b6b66c1f5137f45ca0ba502e85be
   omnidocbench-edit-formula: sha256:0d084c0f5246114b6e33a283ae93bf5143aaaa258ed79a3843639ae9b8368328
   omnidocbench-edit-order: sha256:12f294128fa336c8eec0c532b861dd0d3cf4943d9f23443bad508fbfead910ea
+  omnidocbench-edit-text: sha256:a86ea0c13c975574089048d58c5b206c44cd66b206f9b5d59fb6af31718b5a0c
   omnidocbench-suite: sha256:15d96730b22a146a6f9e376d42e92e285449ae8bee506b5c620e1c2b02d61a9a
   pubtabnet-teds: sha256:dcc613ec667d9e0dea2b1ae3da05a3500bd6a3f81a5f40eee313bb6976acb754
   pubtabnet-teds-structure: sha256:e182ea2e10d134572067379a3836b13b976920222e688408989285f05105bdff

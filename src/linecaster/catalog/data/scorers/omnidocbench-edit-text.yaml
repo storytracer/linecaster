@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../schemas/scorer.json
+schema: linecaster.scorer
+id: omnidocbench-edit-text
+slot: text
+metric:
+  name: normalized edit distance of texts
+  definition: >-
+    The edit distance of the output's text to the reference's over the longer of the two:
+    (substitutions + deletions + insertions) / max(reference length, output length), in code points;
+    two empty texts have no value.
+  sources:
+  - 'Ouyang et al., OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations, CVPR 2025, arXiv:2412.07626'
+implementation:
+  kind: optimization
+  class: linecaster.evaluation.scorers:TextEdits
+  equal_to: 'https://github.com/opendatalab/OmniDocBench src/metrics/cal_metric.py (call_Edit_dist) at ae0617a6d15daadc7f80ccb26dfee7f25503bca3'
+  test: 'tests/test_scorer_references.py'
+  differs: >-
+    The suite's function is the Levenshtein distance of two strings over the longer one's length, in
+    code points, per text block; this scorer equals it on any two texts, except where the reference
+    holds U+FFFD (an illegible character), which linecaster leaves out of the errors and the length. It
+    compares the benchmark's scored texts in its lanes (the lane omnidocbench-text writes a text as the
+    suite normalizes it), not the suite's matched text blocks: a page's text is one pair, and its rate
+    pools pages as the benchmark's measure says (macro: the mean of the pages' values, as the suite
+    averages its samples). The suite's own number, on its own matching and normalization, is the scorer
+    omnidocbench-suite's.
+settings:
+  unit: codepoint
+rates:
+  ned:
+    numerator: [s, d, i]
+    denominator: [m]
+    better: lower
+provenance:
+  authored_by:
+  - Sebastian Majstorovic
+  created: 2026-12-21
+support: experimental

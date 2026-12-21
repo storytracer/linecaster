@@ -93,6 +93,21 @@ def test_ned_differs_from_the_suite_s_function_where_a_cluster_is_several_code_p
     assert [r["m"] for r in rows] == [10, 9]                                    # but divided element by element
 
 
+@pytest.mark.parametrize("reference,output", [p for p in PAIRS if p[0] or p[1]])
+def test_the_text_edit_distance_is_the_suite_s_on_every_pair(reference, output):
+    ours = native("omnidocbench-edit-text").score(TextPair(reference, output))
+    assert (ours["s"] + ours["d"] + ours["i"]) / ours["m"] == pytest.approx(suite_edit_distance(reference, output),
+                                                                         abs=1e-12)
+    assert ours["s"] + ours["d"] + ours["i"] == Levenshtein.distance(output, reference)
+
+
+def test_the_text_edit_distance_differs_from_the_suite_s_on_an_illegible_character_only():
+    assert native("omnidocbench-edit-text").score(TextPair("", ""))["m"] == 0          # no value, as the suite's
+    ours = native("omnidocbench-edit-text").score(TextPair("sh\ufffdp ahoy", "ship ahoy"))
+    assert (ours["s"] + ours["d"] + ours["i"], ours["m"]) == (0, 8)          # the illegible character: in neither
+    assert suite_edit_distance("sh\ufffdp ahoy", "ship ahoy") == pytest.approx(1 / 9)
+
+
 def test_order_edit_is_the_suite_s_edit_distance_of_the_two_orders():
     rnd = random.Random(7)
     for _ in range(200):

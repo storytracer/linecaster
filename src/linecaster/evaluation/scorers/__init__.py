@@ -33,6 +33,24 @@ class Cer:
         return _edits(edit_counts(pair.reference, pair.output, self.unit))
 
 
+class TextEdits:
+    """The edit counts of the output against the reference (Levenshtein, in ``unit``s: ``codepoint`` by default, as
+    the OmniDocBench suite counts), with ``m`` = max(reference length, alignment length) = the longer text's length,
+    for the normalized edit distance; two empty texts give ``m`` 0 (no value). A U+FFFD in the reference (an
+    illegible character) is excluded from the errors and the length (``linecaster.evaluation.counts``)."""
+
+    slot: ClassVar[str] = "text"
+
+    def __init__(self, unit: str = "codepoint"):
+        self.unit = unit
+
+    def score(self, pair: TextPair) -> Values:
+        from linecaster.evaluation.counts import edit_counts
+
+        c = edit_counts(pair.reference, pair.output, self.unit)
+        return {**_edits(c), "m": max(c.n, c.h + c.s + c.i)}
+
+
 class Wer:
     """Word error rate: the edit counts of the output's words against the reference's (Levenshtein over words;
     substitutions, deletions, insertions, hits and the reference's words), the words of the tokenizer ``words``
@@ -171,4 +189,5 @@ def native(scorer_id: str):
     return _built(spec, tuple(sorted(content["settings"].items())))
 
 
-__all__ = ["BagOfWords", "Cer", "ElementEdits", "FormulaEdits", "OrderEdit", "OrderKendall", "Teds", "Wer", "native"]
+__all__ = ["BagOfWords", "Cer", "ElementEdits", "FormulaEdits", "OrderEdit", "OrderKendall", "Teds", "TextEdits",
+           "Wer", "native"]

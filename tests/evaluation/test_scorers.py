@@ -53,7 +53,7 @@ REFERENCE = [s for s in ALL if _kind(s) == "reference"]
 def test_the_catalog_has_linecaster_s_own_scorers_in_their_slots():
     slots = {s: catalog().scorers[s][1].slot for s in HERE}
     assert slots == {"ocrd-cer": "text", "ocrd-cer-codepoint": "text", "ocrd-bag-of-words": "text", "ocrd-wer": "text",
-                     "ocrd-wer-uax29": "text",
+                     "ocrd-wer-uax29": "text", "omnidocbench-edit-text": "text",
                      "omnidocbench-edit-element": "element",
                      "ocrd-cer-element": "element", "pubtabnet-teds": "table", "pubtabnet-teds-structure": "table",
                      "ocrd-cer-formula": "formula", "omnidocbench-edit-formula": "formula", "omnidocbench-edit-order": "order",
@@ -115,7 +115,8 @@ def test_a_rate_s_column_is_named_by_its_measure_and_a_scorer_of_0_18_keeps_its_
     from linecaster.evaluation.aggregate import stem
 
     old = yamlio.read(Path(__file__).parent / "frozen" / "0.18.3" / "scorers.index")["scorers"]
-    assert set(old) == set(SCORERS_0_18) and set(ALL) == {sid for sid, _ in SCORERS_0_18.values()} | {"ocrd-wer", "ocrd-wer-uax29"}
+    assert set(old) == set(SCORERS_0_18) and set(ALL) == {sid for sid, _ in SCORERS_0_18.values()} | {"ocrd-wer", "ocrd-wer-uax29",
+                                                                                          "omnidocbench-edit-text"}
     columns = {sid: [stem(name, sid, r) for r in catalog().scorers[sid][1].rates] for sid, name in SCORERS_0_18.values()}
     assert columns["ocrd-cer"] == ["cer", "cer_normalized"] and columns["pubtabnet-teds-structure"] == ["teds_s"]
     assert columns["bhl-ocr-eval-recall"] == ["recall"] and "omnidocbench_formula_cdm" in columns["omnidocbench-cdm-suite"]
@@ -771,3 +772,13 @@ def test_the_main_rate_of_cer_and_wer_is_the_conventional_one_and_normalized_the
     row = {"page_id": "p", "item_id": "i", **values}
     assert rates([row], spec("ocrd-cer", "cer"), resamples=0)["value"] == pytest.approx(1 / 3)
     assert rates([row], spec("ocrd-cer", "normalized"), resamples=0)["value"] == pytest.approx(1 / 4)
+
+
+def test_the_text_edit_distance_is_over_the_longer_text_in_code_points():
+    sc = native("omnidocbench-edit-text")
+    got = sc.score(TextPair("été", "ete"))                 # combining marks are code points of their own
+    assert (got["d"], got["n"], got["m"]) == (2, 5, 5)
+    got = sc.score(TextPair("abc", "abcdef"))
+    assert (got["i"], got["m"]) == (3, 6)                               # the longer text: the output
+    assert sc.score(TextPair("", ""))["m"] == 0
+    assert spec("omnidocbench-edit-text", "ned") == (("s", "d", "i"), ("m",))
