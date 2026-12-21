@@ -221,12 +221,16 @@ def write_export(kind: str, folder: str | Path, truth_rows: dict[str, dict], run
     """The page slot's export ``kind`` (``EXPORTS``) of the benchmark's pages into ``folder/<kind>``, with
     ``pages.json`` (the page and item ids in it). ``shards`` (a shard's folder name -> its page ids, in order;
     more than one): each shard's export in its folder (``folder/<kind>/<shard>/``, with its own ``pages.json``),
-    and ``shards.json`` listing them."""
+    and ``shards.json`` listing them. What ``folder/<kind>`` held before is removed first."""
     from linecaster.evaluation.api import load
 
     if kind not in EXPORTS:
         raise ValueError(f"unknown export {kind!r}; known: {', '.join(EXPORTS)}")
     target = Path(folder) / kind
+    if target.exists():                         # an earlier scoring's export (its shards, shards.json) goes first
+        import shutil
+
+        shutil.rmtree(target)
 
     def written(where: Path, ids: list[str]) -> None:
         rows = {pid: truth_rows[pid] for pid in ids}

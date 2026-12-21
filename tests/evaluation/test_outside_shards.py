@@ -75,3 +75,16 @@ def test_a_suite_run_once_per_shard_gives_the_rows_of_one_run(tmp_path):
     record = json.loads((tmp_path / "sharded.work" / "shards.json").read_text())
     assert [(r["folder"], r["pages"], r["rows"], r["timeouts"]) for r in record] == [
         (k, len(v), len(v), {"page_timeouts": 0}) for k, v in shards.items()]
+
+
+def test_an_export_written_again_with_fewer_tasks_keeps_nothing_of_the_earlier_one(tmp_path):
+    from linecaster.evaluation.run import read_records
+
+    ids = [r["id"] for r in read_records(FROZEN / "gt")]
+    folder = _export(tmp_path, {"task-00000": ids[::2], "task-00001": ids[1::2]})
+    assert (folder / "shards.json").exists()
+    again = _export(tmp_path)                                    # the same scores folder, scored by one task
+    assert again == folder and not (folder / "shards.json").exists()
+    assert sorted(p.name for p in folder.iterdir()) == ["pages.json", "texts.parquet"]
+    rows = outside._page_rows(_Lengths(), "lengths", folder, tmp_path / "work")
+    assert [r["page_id"] for r in rows] == ids
