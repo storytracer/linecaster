@@ -595,8 +595,8 @@ def test_the_cer_of_an_element_and_of_a_formula_are_the_counts_of_cer(reference,
 
 
 def test_every_scorer_says_where_its_number_comes_from():
-    """An optimization names what it equals and the test that shows it, and its chain ends at outside code; a
-    definition states its formula and that no code is known; a test an entry names is in the repository."""
+    """An optimization names what it equals and the test that shows it, and its chain ends at outside code or at a
+    definition; a definition states its formula and whether code is known; a test an entry names is in the repository."""
     c = catalog()
     root = Path(__file__).resolve().parents[2]
     for sid, (_, doc) in c.scorers.items():
@@ -607,7 +607,7 @@ def test_every_scorer_says_where_its_number_comes_from():
             at = imp.equal_to
             while at in c.scorers and c.scorers[at][1].implementation.kind == "optimization":
                 at = c.scorers[at][1].implementation.equal_to
-            assert at not in c.scorers or c.scorers[at][1].implementation.kind in ("reference", "library"), sid
+            assert at not in c.scorers or c.scorers[at][1].implementation.kind in ("reference", "library", "definition"), sid
         elif imp.kind == "definition":
             assert imp.formula and imp.test and "code" in imp.differs, sid
         else:
@@ -615,7 +615,7 @@ def test_every_scorer_says_where_its_number_comes_from():
         if imp.test:
             assert (root / imp.test).is_file(), (sid, imp.test)
     assert c.scorers["element-cer"][1].implementation.equal_to == "cer"        # a chain of two
-    assert c.scorers["cer"][1].implementation.equal_to == "dinglehopper-cer"
+    assert c.scorers["cer"][1].implementation.kind == "definition"             # the specification, not a tool
 
 
 def test_a_scorer_s_hash_covers_what_computes_and_not_how_the_entry_is_labelled():

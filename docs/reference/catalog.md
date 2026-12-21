@@ -327,11 +327,12 @@ A scorer turns one comparison of ground truth and output into values under a pub
 | `kind: reference` | `package` (the scorer package that hosts it), `scorer` (the package's name for it: its entry point in the group `linecaster.scorers`) and `reference` (what is run, at its exact version: a distribution and its version, or a repository at a commit) |
 | `kind: library` | `class` (`module:Class` in linecaster, which wraps the outside function) and `reference` (the function it imports and the pinned package) |
 | `kind: optimization` | `class`; `equal_to` (what it is tested equal to: a scorer id, or outside code at a version); `test` (the test that shows it, a file of the repository); `differs` (where it departs from what it equals, and why) |
-| `kind: definition` | `class`; `formula` (the formula as its source states it); `differs` (that no code is known, and what the source leaves open); `test` (the test of the source's worked examples) |
+| `kind: definition` | `class`; `formula` (the formula as its source states it); `differs` (whether code is known, and what the source leaves open); `test` (the test of the source's worked examples) |
 
 Scoring is outsourced, and the kinds are the order in which an entry ties its number to an outside reference: the
 outside code run as it is; the part of it that computes the measure, imported; linecaster's own faster version of
-one of the two, shown equal by a test; and only where no code exists, a paper's or a specification's formula
+one of the two, shown equal by a test; and a paper's or a specification's formula, where no code exists or where
+the measure is tied to its specification and not to a tool
 ([evaluation](evaluation.md#kinds-of-implementation)).
 
 The Markdown file is required: it says what a row holds and what the entry's fields cannot.
@@ -339,8 +340,8 @@ The Markdown file is required: it says what a row holds and what the entry's fie
 
 - every toolchain an entry requires is a toolchain of the catalog;
 - a `class` can be imported and fills the entry's slot;
-- an `equal_to` that is an id names a scorer, and the chain of optimizations from it ends at outside code: it
-  comes back to no scorer of the chain and reaches no definition;
+- an `equal_to` that is an id names a scorer, and the chain of optimizations from it ends at outside code or at a
+  definition: it comes back to no scorer of the chain;
 - a `test` is a file of the repository;
 - no two scorers share a rate's name. The shipped scorers are listed with their
 slots and kinds in the [evaluation reference](evaluation.md#the-shipped-scorers).

@@ -374,10 +374,11 @@ class Implementation(_Doc):
        prepares or gives no value per page;
     3. ``optimization``: linecaster's own faster version of 1 or 2: ``equal_to`` names what it equals (a scorer, or
        outside code at a version; a scorer that is itself an optimization, as long as the chain ends at outside
-       code), ``test`` where that is shown, ``differs`` every difference;
-    4. ``definition``: where no code exists, the definition of a paper or a specification implemented: ``formula``
-       states it, the sources cite the section, ``differs`` says that no code is known and what the source leaves
-       open; its tests use the source's worked examples where it gives any."""
+       code or at a definition), ``test`` where that is shown, ``differs`` every difference;
+    4. ``definition``: the definition of a paper or a specification implemented, where no code exists or where the
+       measure is tied to its specification and not to a tool: ``formula`` states it, the sources cite the section,
+       ``differs`` says whether code is known and what the source leaves open; its tests use the source's worked
+       examples where it gives any."""
 
     kind: Literal[IMPLEMENTATIONS]
     class_: str | None = Field(None, alias="class", description="code that runs in linecaster's process: "

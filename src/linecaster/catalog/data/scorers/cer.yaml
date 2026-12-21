@@ -12,14 +12,20 @@ metric:
   - 'OCR-D, Quality Assurance in OCR-D (ocrd_eval), https://ocr-d.de/en/spec/ocrd_eval'
   - 'Levenshtein, Binary codes capable of correcting deletions, insertions and reversals, Soviet Physics Doklady 10 (1966)'
 implementation:
-  kind: optimization
+  kind: definition
   class: linecaster.evaluation.scorers:Cer
-  equal_to: 'dinglehopper-cer'
-  test: 'scorers/dinglehopper/tests/test_dinglehopper.py'
+  test: 'tests/evaluation/test_scorers.py'
+  formula: >-
+    CER = (substitutions + deletions + insertions) / reference length, the three counted over a
+    Levenshtein alignment of the reference's and the output's extended grapheme clusters
   differs: >-
-    A U+FFFD in the reference (an illegible character of the ground truth) is excluded from the errors
-    and from the reference's length, whatever it is aligned with; on a reference without one the counts
-    are the reference's. Neither text is normalized here: the lane has done that.
+    The specification is implemented, not a tool's code, by the maintainer's decision: the results of a
+    tool that computes the measure (dinglehopper, hosted beside it as dinglehopper-cer) are not what this
+    scorer is held to. What the specification leaves open, as decided here: the clusters are cut by the
+    regex library (\X), which joins a consonant stacked with a virama or coeng in Myanmar, Khmer and
+    Balinese to the consonant after it, as the newer Unicode rule does. A U+FFFD in the reference (an
+    illegible character of the ground truth) is excluded from the errors and from the reference's
+    length, whatever it is aligned with. Neither text is normalized here: the lane has done that.
 settings:
   unit: grapheme
 rates:

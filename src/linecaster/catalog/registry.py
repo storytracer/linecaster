@@ -750,7 +750,7 @@ class Catalog:
                     problems.append(f"scorer {sid}: {imp.class_} fills the slot {getattr(cls, 'slot', None)!r}, "
                                     f"not {doc.slot!r}")
             if imp.equal_to and " " not in imp.equal_to and "/" not in imp.equal_to:
-                seen, at = {sid}, imp.equal_to               # the chain of optimizations ends at outside code
+                seen, at = {sid}, imp.equal_to     # the chain of optimizations ends at outside code or a definition
                 while at is not None:
                     if at not in self.scorers:
                         problems.append(f"scorer {sid}: equal_to {at!r} is no scorer (name one, or outside code at "
@@ -761,9 +761,6 @@ class Catalog:
                         break
                     seen.add(at)
                     other = self.scorers[at][1].implementation
-                    if other.kind == "definition":
-                        problems.append(f"scorer {sid}: equal_to {at} is a definition, no outside code")
-                        break
                     at = other.equal_to if other.kind == "optimization" and other.equal_to in self.scorers else None
             if imp.test and not (d.root.parents[3] / imp.test.split("::")[0]).exists() and (
                     d.root.parents[3] / "tests").is_dir():

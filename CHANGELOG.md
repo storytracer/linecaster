@@ -6,6 +6,25 @@ the tags; the first is `v0.1.0`.
 
 ## Unreleased
 
+### Upgrade notes
+
+- **Character counts of Myanmar, Khmer and Balinese text can change.** Grapheme clusters are now cut by `regex`
+  (see Changed), which joins a consonant stacked with a virama or coeng to the next consonant (one cluster where
+  uniseg 0.10 cuts two). Scores of text without such stacks are the same.
+
+### Changed
+
+- **Grapheme clusters are cut by compiled code**: `linecaster.evaluation.counts.units` and the `characters`
+  tokenizer use `regex`'s `\X` (already a core dependency) where they used uniseg's pure-Python cutter, which took
+  about half of a scoring run's time. uniseg stays for word, sentence and line boundaries.
+- **`cer` is tied to OCR-D's evaluation specification, not to a tool.** Its entry is of the kind `definition`
+  (it was an optimization tested equal to `dinglehopper-cer`): the specification's formula, and what the
+  specification leaves open as `cer` decides it (the cluster rule, illegible characters, no normalization in the
+  scorer). `dinglehopper-cer` and `dinglehopper-wer` stay as the scorer package's own measures; `cer` is no longer
+  held equal to them. `element-cer` and `formula-cer` equal `cer` as before: a chain of optimizations may now end
+  at a definition as well as at outside code (`linecaster catalog verify`). The catalog index is unchanged: no
+  entry computes anything else.
+
 ## 0.18.3 (2026-12-19)
 
 Several tasks of a page engine that attaches to vLLM run on one machine, and a resumed run on Ray ends without an

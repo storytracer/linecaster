@@ -1,5 +1,33 @@
 # NOTES
 
+## Grapheme clusters by `regex`, not uniseg (2026-12-21; an x86_64 machine with 14 cores)
+
+Scoring one run of 17,000 pages on one benchmark (five scorers, three lanes, two texts) took 53 minutes on one core.
+A profile of 500 of its pages: 59% in uniseg's grapheme and word cutters (49% under `units` for the character error
+rate, 10% under the word summaries), 17% in the block matching, 17% in copies of records, 6% in TEDS, under 1% in
+the edit distance itself. The ASCII shortcut of `units` rarely applied: a page with one curly quote or dash went
+through uniseg whole.
+
+- **Decided by the maintainer: `regex`'s `\X`, and the measure is cited by OCR-D's evaluation specification**
+  (a character is a grapheme cluster), not by a tool that implements it. PyICU was considered and left out: ICU is
+  the Unicode Consortium's library, but the wrapper has no binary wheels and cuts by the machine's ICU version,
+  which a lock file cannot pin. On the text of 3,000 ground-truth pages (4.2 million code
+  points, 1,759 pages not pure ASCII) it cut the same clusters as uniseg 0.10.1 on every page, in 1.2 s against
+  112 s.
+- **The known difference.** A consonant stacked with a virama or coeng in Myanmar, Khmer and Balinese is one
+  cluster for `regex` and two for uniseg 0.10.1 (Unicode 16.0.0 data); a Devanagari conjunct is one for both. The
+  test pins it. The hosted dinglehopper scorer keeps its own uniseg pin, so `cer` and `dinglehopper-cer` differ
+  on such text; on the package's fixtures they give the same counts.
+- **Considered:** cutting only the non-ASCII stretches with uniseg (no score can change; needs care at the
+  borders, a first sketch got CR LF wrong). Not taken: one cutter is simpler.
+- **The catalog follows.** `cer` is a `definition` of the specification; the kind's description and
+  `catalog verify` now allow a definition where code exists but the measure is tied to its source by decision, and a
+  chain of optimizations (`element-cer`, `formula-cer`) to end at one. The dinglehopper scorer package stays, as
+  its own measures and the only word error rate; its test of the two rates on the fixtures is a record of where
+  they agree, no requirement.
+- **Left as it is:** the `uax29` word tokenizer (uniseg's word boundaries with linecaster's property hook), about
+  a tenth of the time.
+
 Measurements, decisions and open questions, newest first.
 
 ## Ten tasks of a page engine on one machine shared vLLM's port (2026-12-19; an x86_64 machine with ten 40 GB A100 GPUs)

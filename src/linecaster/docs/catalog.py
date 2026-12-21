@@ -367,7 +367,7 @@ def scorer_page(c: Catalog, sid: str) -> str:
     if imp.test:
         rows.append(("Test", f"`{imp.test}`"))
     if imp.differs:
-        rows.append(("Differs" if imp.equal_to else "No outside code", _md(imp.differs)))
+        rows.append(("Differs" if imp.equal_to else "Decided here", _md(imp.differs)))
     lines += ["## Implementation", "", *_table(("", ""), rows)]
     if doc.settings:
         lines += ["## Settings", "", *_table(("Setting", "Value"), [(k, f"`{v}`") for k, v in doc.settings.items()])]

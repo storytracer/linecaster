@@ -181,8 +181,9 @@ def native(reference: str, output: str) -> dict:
 
 @pytest.mark.parametrize("name", FIXTURES)
 def test_linecasters_cer_equals_dinglehoppers(cer, name):
-    """On two NFC strings without a U+FFFD in the reference, linecaster's ``cer`` (its entry's ``equal_to``) counts
-    what ``dinglehopper-cer`` counts: the same distance and the same reference length."""
+    """On two NFC strings without a U+FFFD in the reference, linecaster's ``cer`` counts
+    what ``dinglehopper-cer`` counts on these fixtures: the same distance and the same reference length. A record of
+    where the two agree: ``cer`` is tied to OCR-D's specification, not held equal to dinglehopper."""
     reference, output, *_ = FIXTURES[name]
     own, theirs = native(reference, output), cer.score(TextPair(reference, output))
     assert own["s"] + own["d"] + own["i"] == theirs["distance"]
@@ -190,7 +191,7 @@ def test_linecasters_cer_equals_dinglehoppers(cer, name):
 
 
 def test_difference_an_illegible_character_in_the_reference(cer):
-    """By design (the ``differs`` of linecaster's ``cer``): a U+FFFD in the reference counts neither as an error nor
+    """By design (linecaster's ``cer``, its entry's ``differs``): a U+FFFD in the reference counts neither as an error nor
     in the length for linecaster; for dinglehopper it is a character like any other."""
     pair = TextPair("ein W�rt hier", "ein Wort hier")
     theirs, own = cer.score(pair), native(pair.reference, pair.output)
@@ -212,7 +213,7 @@ def test_difference_dinglehopper_normalizes_to_nfc(cer):
 
 
 def test_this_unisegs_clusters_are_the_main_environments():
-    """Both sides of the equality run on this environment's uniseg here (0.10.0, dinglehopper's pin), while a
+    """Both sides of the comparison run on this environment's uniseg here (0.10.0, dinglehopper's pin), while a
     scoring's own process has the version of linecaster's lock: both cut the fixtures into the same grapheme
     clusters (``CLUSTERS``, made with uniseg 0.10.1)."""
     from uniseg.graphemecluster import grapheme_clusters

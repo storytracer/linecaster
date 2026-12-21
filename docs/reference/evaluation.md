@@ -164,10 +164,10 @@ how closely (`implementation.kind`). The four kinds are an order of preference:
 | 1. `reference` | the outside code run as it is: its authors' or a maintained tool's, at a pinned version | in the environment of the scorer package that hosts it ([reference scorers](#reference-scorers)) | the package, the package's scorer and what is run |
 | 2. `library` | the part of the outside code that computes the measure, imported, where the whole cannot take what linecaster prepares or gives no value per page | in the scoring process | the function and the pinned package |
 | 3. `optimization` | linecaster's own faster version of one of the first two | in the scoring process | what it equals (`equal_to`: a scorer, or outside code at a version), the test that shows it (`test`) and every difference (`differs`) |
-| 4. `definition` | the formula of a paper or a specification implemented, where no code exists | in the scoring process | the formula (`formula`), that no code is known and what the source leaves open (`differs`), and the test of the source's worked examples (`test`) |
+| 4. `definition` | the formula of a paper or a specification implemented, where no code exists or where the measure is tied to its specification and not to a tool | in the scoring process | the formula (`formula`), whether code is known and what the source leaves open (`differs`), and the test of the source's worked examples (`test`) |
 
-An optimization may equal another optimization, as long as the chain ends at outside code: `element-cer` equals
-`cer`, which equals `dinglehopper-cer`. The shipped scorers are of the kinds `reference`, `optimization` and
+An optimization may equal another optimization, as long as the chain ends at outside code or at a definition:
+`element-cer` equals `cer`, which implements OCR-D's evaluation specification. The shipped scorers are of the kinds `reference`, `optimization` and
 `definition`. linecaster's own scorers (`linecaster.evaluation.scorers`) are the classes of the last two kinds.
 
 What cannot be outsourced stays linecaster's, and every record states it: what is compared (the text, the lane, the
@@ -181,7 +181,7 @@ Each scorer has a page with its definition, its sources, its implementation, its
 
 | Scorer | Slot | Measure | Kind | Rates |
 |---|---|---|---|---|
-| [`cer`](../catalog/scorers/cer.md) | `text` | character error rate, in grapheme clusters (OCR-D's evaluation specification) | optimization of `dinglehopper-cer` | `cer` |
+| [`cer`](../catalog/scorers/cer.md) | `text` | character error rate, in grapheme clusters (OCR-D's evaluation specification) | definition | `cer` |
 | [`cer-codepoint`](../catalog/scorers/cer-codepoint.md) | `text` | character error rate, in code points | optimization of jiwer's character alignment | `cer_codepoint` |
 | [`bag-of-words`](../catalog/scorers/bag-of-words.md) | `text` | bag-of-words error (OCR-D's evaluation specification) | definition | `bag_of_words` |
 | [`dinglehopper-cer`](../catalog/scorers/dinglehopper-cer.md) | `text` | character error rate, as dinglehopper computes it | reference (`linecaster-dinglehopper`) | `dinglehopper_cer` |
