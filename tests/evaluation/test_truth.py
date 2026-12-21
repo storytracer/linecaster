@@ -151,7 +151,7 @@ def test_linecaster_benchmark_init_writes_a_valid_definition(tmp_path, capsys):
     bench = read_benchmark(yaml.safe_load(io.StringIO(text)))
     assert bench.id == "bench" and bench.lanes == ["diplomatic", "reading"]
     assert bench.schema_ == "linecaster.benchmark/4"
-    assert bench.measures == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
+    assert bench.bound == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
     assert bench.scoring is None and bench.summaries == []                     # the measures named, nothing else
     assert bench.dataset.repo == "example/truth@r1" and bench.dataset.importer == "page-xml-import"
     assert bench.supports.roles == ["header", "paragraph"] and bench.supports.boxes and bench.supports.reading_order

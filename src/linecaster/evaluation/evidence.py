@@ -83,8 +83,9 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
         "scoring": {"policy": {"id": entry_id(benchmark.policy), "sha256": policy_sha},
                     "output": {"id": benchmark.output, "sha256": c.strategy(benchmark.output, use="output").sha256},
                     "lanes": [{"id": ln, "sha256": resolve(ln).sha256} for ln in benchmark.lanes],
-                    "measures": [{"name": m, "id": s, "sha256": c.scorer(s).sha256, "main": c.scorers[s][1].main_rate}
-                                 for m, s in benchmark.measures.items()],
+                    "measures": [{"name": m, "id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256,
+                                  "main": c.scorers[spec.scorer][1].main_rate, "pooling": spec.pooling}
+                                 for m, spec in benchmark.measures.items()],
                     "words": {"tokenizer": DEFAULT_WORDS, "version": WORDS_VERSION}
                     if "role_words" in benchmark.summaries else None,
                     "elements": {"version": ELEMENTS_VERSION, "lane": {"id": matching,
@@ -93,8 +94,10 @@ def evidence(result: dict[str, Any], benchmark: Benchmark, run: str | Path, pres
                                               "sha256": c.matching(benchmark.elements.matching).sha256}}
                     if matching else None,
                     "illegible": ILLEGIBLE,
-                    "aggregation": {"pooling": "micro", "interval": "percentile-bootstrap",
-                                    "over": benchmark.bootstrap.over},
+                    "aggregation": {"pooling": "per-measure", "interval": "percentile-bootstrap",
+                                    "over": benchmark.bootstrap.over,
+                                    **({"cluster": benchmark.bootstrap.cluster} if benchmark.bootstrap.cluster
+                                       else {})},
                     "software": scoring_software(),
                     "scorer": scorer()},
         "metrics": metrics,

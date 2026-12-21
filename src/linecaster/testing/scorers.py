@@ -203,8 +203,13 @@ def behavior(scorers: list[str], truth: str, benchmark_file: str, pages: int = 5
     from linecaster.evaluation.run import read_truth, score_rows, wanted_pages
 
     bench = read_benchmark(yamlio.read(benchmark_file))
-    # each scorer under the measure the benchmark binds it to, else under its id with underscores
-    measures = {bench.measure_of(sid) if sid in bench.scorers else sid.replace("-", "_"): sid for sid in scorers}
+    # each scorer under the measure the benchmark binds it to, with its pooling; else under its id with underscores,
+    # pooled micro (the behavior compares outputs of one ground truth, not poolings)
+    measures = {}
+    for sid in scorers:
+        bound = bench.measure_of(sid) if sid in bench.scorers else None
+        measures[bound or sid.replace("-", "_")] = {"scorer": sid,
+                                                   "pooling": bench.pooling(bound) if bound else "micro"}
     bench = bench.model_copy(update={"measures": measures, "scoring": None})
     bench = type(bench).model_validate(bench.model_dump(mode="json", by_alias=True))
     wanted = wanted_pages(bench, truth if bench.pages.ids is None and bench.pages.rule else None)[:pages]
@@ -269,7 +274,7 @@ def behavior(scorers: list[str], truth: str, benchmark_file: str, pages: int = 5
     from linecaster.evaluation.aggregate import stem
 
     better, slot_of = {}, {}
-    for measure, sid in measures.items():
+    for measure, sid in ((m, spec["scorer"]) for m, spec in measures.items()):
         content = catalog().scorer(sid).content
         for rate, how in content["rates"].items():
             name = stem(measure, sid, rate)

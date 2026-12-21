@@ -3,6 +3,7 @@
   "$defs": {
     "Bootstrap": {
       "additionalProperties": false,
+      "description": "The percentile bootstrap of every rate's interval: what is resampled (``over``: ``items``, each with all its\npages; ``clusters``, each the pages that share the page value ``cluster``, ``metadata.title`` for one, an item\nnever split over two), the seed, the number of resamples and the level.",
       "properties": {
         "seed": {
           "default": 42,
@@ -23,10 +24,26 @@
           "type": "number"
         },
         "over": {
-          "const": "items",
           "default": "items",
+          "enum": [
+            "items",
+            "clusters"
+          ],
           "title": "Over",
           "type": "string"
+        },
+        "cluster": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "with over: clusters, the page value that names a page's cluster (linecaster.evaluation.truth.page_values: metadata.<key>, source.<field>, a recorded scheme)",
+          "title": "Cluster"
         }
       },
       "title": "Bootstrap",
@@ -131,6 +148,32 @@
         }
       },
       "title": "ElementSettings",
+      "type": "object"
+    },
+    "Measure": {
+      "additionalProperties": false,
+      "description": "A measure of a benchmark: its scorer (a catalog entry, by id) and how its rows are pooled into a rate\n(``linecaster.evaluation.aggregate.POOLINGS``: ``micro``, the summed numerators over the summed denominators;\n``macro``, the mean of the pages' rates).",
+      "properties": {
+        "scorer": {
+          "description": "the scorer, by id",
+          "title": "Scorer",
+          "type": "string"
+        },
+        "pooling": {
+          "description": "micro: the rows' values pooled; macro: the mean of the pages' rates, each page with a nonzero denominator once",
+          "enum": [
+            "micro",
+            "macro"
+          ],
+          "title": "Pooling",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scorer",
+        "pooling"
+      ],
+      "title": "Measure",
       "type": "object"
     },
     "PageSet": {
@@ -317,9 +360,9 @@
     },
     "measures": {
       "additionalProperties": {
-        "type": "string"
+        "$ref": "#/$defs/Measure"
       },
-      "description": "measure -> scorer id (a catalog entry): the rates and columns are named after the measure; in place of scoring",
+      "description": "measure -> its scorer (a catalog entry) and pooling: the rates and columns are named after the measure; in place of scoring",
       "title": "Measures",
       "type": "object"
     },

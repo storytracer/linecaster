@@ -258,6 +258,11 @@ class Evidence3(_Doc):
         return a is not None and a == b
 
 
+#: the one matching of elements before 0.20, as the catalog entry that holds it: a record that names none was matched
+#: so (``tests/evaluation/test_matching.py`` checks it is the entry's hash)
+MATCHING_0_19 = ("ngram-containment", "sha256:9bf79b664265f7fba0ab023c19a4818116b1ab5467420909203ef5c314a21342")
+
+
 class NamedMeasure(_Doc):
     """A measure as a scoring names it: its name, its scorer's id, the hash of the scorer's functional content and
     its main rate (the rate whose column is the measure's name alone; not part of the hash)."""
@@ -266,6 +271,9 @@ class NamedMeasure(_Doc):
     id: str
     sha256: str | None = None
     main: str | None = Field(None, description="the scorer's main rate, whose column is the measure's name alone")
+    pooling: Literal["micro", "macro"] = Field("micro", description="how the measure's rows were pooled into its "
+                                               "rates: micro, the summed numerators over the summed denominators; "
+                                               "macro, the mean of the pages' rates (micro before 0.20)")
 
     @field_validator("id")
     @classmethod
@@ -278,12 +286,16 @@ class NamedMeasure(_Doc):
 
 
 class Aggregation(_Doc):
-    """How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``)."""
+    """How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``); each measure names
+    its pooling (``NamedMeasure.pooling``)."""
 
-    pooling: Literal["micro"] = Field("micro", description="a rate is the summed numerators over the summed "
-                                                           "denominators of all rows (not a mean of the pages' rates)")
+    pooling: Literal["micro", "per-measure"] = Field("micro", description="micro: every rate is the summed "
+                                                     "numerators over the summed denominators of all rows (before "
+                                                     "0.20); per-measure: each measure names its pooling")
     interval: Literal["percentile-bootstrap"] = "percentile-bootstrap"
-    over: Literal["items"] = Field("items", description="what is resampled: items, each with all its pages")
+    over: Literal["items", "clusters"] = Field("items", description="what is resampled: items, each with all its "
+                                               "pages; clusters, the pages sharing a value of cluster")
+    cluster: str | None = Field(None, description="with over: clusters, the page value that names a cluster")
 
 
 class EvidenceScoring4(_Doc):
@@ -366,10 +378,13 @@ class Evidence4(_Doc):
             if e.benchmark is None or sc is None or any(n.sha256 is None for n in named + list(sc.measures)):
                 return None
             words = (sc.words.tokenizer, sc.words.version) if sc.words else None
-            el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256) if sc.elements else None
+            el = (sc.elements.version, sc.elements.lane.id, sc.elements.lane.sha256,
+                  *((sc.elements.matching.id, sc.elements.matching.sha256) if sc.elements.matching
+                    else MATCHING_0_19)) if sc.elements else None
             return (e.benchmark.sha256, *((n.id, n.sha256) for n in named), words, el,
-                    tuple(sorted((m.name, m.id, m.sha256, m.main or "") for m in sc.measures)), sc.illegible,
-                    sc.aggregation.model_dump() if sc.aggregation else None,
+                    tuple(sorted((m.name, m.id, m.sha256, m.main or "", m.pooling) for m in sc.measures)),
+                    sc.illegible,
+                    sc.aggregation.model_dump(exclude={"pooling"}) if sc.aggregation else None,
                     tuple(sorted((sc.software or {}).items())))
         a, b = key(self), key(other)
         return a is not None and a == b

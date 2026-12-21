@@ -3,12 +3,15 @@
   "$defs": {
     "Aggregation": {
       "additionalProperties": false,
-      "description": "How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``).",
+      "description": "How a scoring combined its rows into rates (``linecaster.evaluation.aggregate.rates``); each measure names\nits pooling (``NamedMeasure.pooling``).",
       "properties": {
         "pooling": {
-          "const": "micro",
           "default": "micro",
-          "description": "a rate is the summed numerators over the summed denominators of all rows (not a mean of the pages' rates)",
+          "description": "micro: every rate is the summed numerators over the summed denominators of all rows (before 0.20); per-measure: each measure names its pooling",
+          "enum": [
+            "micro",
+            "per-measure"
+          ],
           "title": "Pooling",
           "type": "string"
         },
@@ -19,11 +22,27 @@
           "type": "string"
         },
         "over": {
-          "const": "items",
           "default": "items",
-          "description": "what is resampled: items, each with all its pages",
+          "description": "what is resampled: items, each with all its pages; clusters, the pages sharing a value of cluster",
+          "enum": [
+            "items",
+            "clusters"
+          ],
           "title": "Over",
           "type": "string"
+        },
+        "cluster": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "with over: clusters, the page value that names a cluster",
+          "title": "Cluster"
         }
       },
       "title": "Aggregation",
@@ -498,6 +517,16 @@
           "default": null,
           "description": "the scorer's main rate, whose column is the measure's name alone",
           "title": "Main"
+        },
+        "pooling": {
+          "default": "micro",
+          "description": "how the measure's rows were pooled into its rates: micro, the summed numerators over the summed denominators; macro, the mean of the pages' rates (micro before 0.20)",
+          "enum": [
+            "micro",
+            "macro"
+          ],
+          "title": "Pooling",
+          "type": "string"
         }
       },
       "required": [

@@ -65,8 +65,9 @@ def _scorers(benchmark: Benchmark, *slots: str) -> list[tuple[str, str, Any]]:
     from linecaster.catalog.registry import catalog
     from linecaster.evaluation.scorers import native
 
-    return [(m, benchmark.measures[m], native(benchmark.measures[m])) for m in benchmark.in_slot(*slots)
-            if "package" not in catalog().scorer(benchmark.measures[m]).content["implementation"]]
+    bound = benchmark.bound
+    return [(m, bound[m], native(bound[m])) for m in benchmark.in_slot(*slots)
+            if "package" not in catalog().scorer(bound[m]).content["implementation"]]
 
 
 def outside_scorers(benchmark: Benchmark) -> dict[str, list[str]]:
@@ -132,7 +133,8 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
     from linecaster.evaluation.slices import page_slices
 
     profile = page_profile(gt, benchmark.pages.profile_language)
-    summary = {"page_id": pid, "item_id": item_id, "roles": got["roles"] if roles else {},
+    summary = {"page_id": pid, "item_id": item_id, "cluster": page_cluster(truth_page, benchmark),
+               "roles": got["roles"] if roles else {},
                "confusion": got.get("confusion", []), "missing": out_row is None,
                "failed": flags["error"] is not None, "slices": page_slices(gt), "profile": profile,
                "strata": page_strata(gt)}
@@ -152,10 +154,46 @@ def score_pair(pid: str, truth_row: dict, out_row: dict | None, benchmark: Bench
     return records, summary
 
 
+def page_cluster(page: Page, benchmark: Benchmark) -> str | None:
+    """The cluster the bootstrap resamples a page with: its item (its page where it names none), or with ``over:
+    clusters`` its value of the benchmark's ``bootstrap.cluster`` (``linecaster.evaluation.truth.page_values``;
+    ``None`` where it records none)."""
+    b = benchmark.bootstrap
+    if b.over == "items":
+        return page.item_id or page.page_id
+    from linecaster.evaluation.truth import page_values
+
+    return page_values(page, b.cluster, benchmark.dataset.transcription, benchmark.pages.profile_language)
+
+
+def clusters_of(pages: list[dict], benchmark: Benchmark) -> dict[str, str] | None:
+    """Page id -> its cluster, for ``aggregate.rates`` (``None`` over items: each record's item, as it names it).
+    Over clusters, a page without a cluster value and an item split over two clusters are refused: a resample would
+    split what belongs together, or take a page alone that is no cluster."""
+    b = benchmark.bootstrap
+    if b.over == "items":
+        return None
+    if any("cluster" not in p for p in pages):
+        raise ValueError("page summaries without their cluster (written before linecaster 0.20): score the run again "
+                         "to resample clusters")
+    lacking = [p["page_id"] for p in pages if p.get("cluster") is None]
+    if lacking:
+        raise ValueError(f"{len(lacking):,} pages have no value of {b.cluster} to resample them by (bootstrap.cluster): "
+                         f"{', '.join(lacking[:5])}{' ...' if len(lacking) > 5 else ''}")
+    by_item: dict[str, set[str]] = {}
+    for p in pages:
+        by_item.setdefault(p.get("item_id") or p["page_id"], set()).add(p["cluster"])
+    split = sorted(i for i, cs in by_item.items() if len(cs) > 1)
+    if split:
+        raise ValueError(f"items split over two clusters of {b.cluster}: {', '.join(split[:5])}"
+                         f"{' ...' if len(split) > 5 else ''}; an item's pages are resampled together")
+    return {p["page_id"]: p["cluster"] for p in pages}
+
+
 def _rate_keys(benchmark: Benchmark):
     """Every rate of the benchmark's measures: (the measure, its slot, the rate's name, its numerator and
     denominator; ``linecaster.evaluation.aggregate.rate_keys``)."""
-    for measure, _, slot, name, rate in rate_keys(benchmark.measures):
+    for measure, _, slot, name, rate in rate_keys(benchmark.bound):
         yield measure, slot, name, rate
 
 
@@ -166,7 +204,7 @@ def _same_scorers(records: list[dict], benchmark: Benchmark) -> None:
     from linecaster.catalog.registry import catalog
 
     c = catalog()
-    want = {m: (sid, c.scorer(sid).sha256) for m, sid in benchmark.measures.items()}
+    want = {m: (sid, c.scorer(sid).sha256) for m, sid in benchmark.bound.items()}
     for r in records:
         m, sid = r.get("measure"), r.get("scorer")
         if m not in want or sid is None:
@@ -189,6 +227,11 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
     pages and the text rates on its pages) and ``strata``."""
     b = benchmark.bootstrap
     _same_scorers(records, benchmark)
+    clusters = clusters_of(pages, benchmark)
+
+    def rated(sel: list[dict], measure: str, rate) -> dict[str, Any]:
+        return rates(sel, rate, b.seed, b.resamples, b.level, benchmark.pooling(measure), clusters)
+
     by: dict[tuple[str, Any, Any], list[dict]] = {}
     for r in records:
         by.setdefault((r["measure"], r.get("text"), r.get("lane")), []).append(r)
@@ -203,9 +246,9 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
                 for ln in benchmark.lanes:
                     sel = by.get((sid, text_name, ln), [])
                     if sel or slot == "text":
-                        out_rates[column(name, slot, text_name, ln)] = rates(sel, rate, b.seed, b.resamples, b.level)
+                        out_rates[column(name, slot, text_name, ln)] = rated(sel, sid, rate)
         elif by_scorer.get(sid):
-            out_rates[name] = rates(by_scorer[sid], rate, b.seed, b.resamples, b.level)
+            out_rates[name] = rated(by_scorer[sid], sid, rate)
     slices: dict[str, Any] = {}
     in_slice: dict[str, set[str]] = {}
     for p in pages:
@@ -219,7 +262,7 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
             for text_name in benchmark.texts:
                 for ln in benchmark.lanes:
                     sel = [r for r in by.get((sid, text_name, ln), []) if r["page_id"] in ids]
-                    sl_rates[column(rate_name, slot, text_name, ln)] = rates(sel, rate, b.seed, b.resamples, b.level)
+                    sl_rates[column(rate_name, slot, text_name, ln)] = rated(sel, sid, rate)
         slices[name] = {"definition": SLICES[name], "pages": len(ids), "rates": sl_rates}
     conventions: dict[str, list[str]] = {}
     for r in records:
@@ -231,7 +274,8 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
                           f"the lane does not: the output's differences there are counted as errors",
                           ConventionsWarning, stacklevel=3)
     first = (benchmark.texts[0], benchmark.lanes[0]) if benchmark.texts and benchmark.lanes else (None, None)
-    strata = {**_element_strata(by, pages, benchmark, keys, first), **_page_strata(by, pages, benchmark, keys, first)}
+    strata = {**_element_strata(by, pages, benchmark, keys, first, rated),
+              **_page_strata(by, pages, benchmark, keys, first, rated)}
     roles = bool(benchmark.supports.roles) and "role_words" in benchmark.summaries
     missing = sum(1 for p in pages if p.get("missing"))
     failed = sum(1 for p in pages if p.get("failed"))
@@ -241,10 +285,9 @@ def summarize(records: list[dict], pages: list[dict], benchmark: Benchmark, warn
             "pages_scored": len(pages), "missing": missing, "failed": failed, "eligible": missing == 0}
 
 
-def _element_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first: tuple) -> dict:
+def _element_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first: tuple, rated) -> dict:
     """The rates of the scorers of elements and tables by strata of the first text and lane's rows: by role and kind
-    always, and by the benchmark's ``strata``."""
-    b = benchmark.bootstrap
+    always, and by the benchmark's ``strata`` (``rated``: a selection's rate, as ``summarize`` pools it)."""
     scored = [(sid, name, rate) for sid, slot, name, rate in keys if slot in ("element", "table")]
     if not scored:
         return {}
@@ -263,15 +306,14 @@ def _element_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: lis
                 sel = groups[sid].get(value, [])
                 seen.update((r["page_id"], r["side"], r["index"]) for r in sel)
                 if sel:
-                    got[name] = rates(sel, rate, b.seed, b.resamples, b.level)
+                    got[name] = rated(sel, sid, rate)
             strata[dim][value] = {"pages": len({k[0] for k in seen}), "elements": len(seen), "rates": got}
     return strata
 
 
-def _page_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first: tuple) -> dict:
+def _page_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, first: tuple, rated) -> dict:
     """The text scorers' rates by the benchmark's page strata: ``slice``, recorded schemes, the page profile's
     dimensions (``profile.<dimension>``) and ``stratum``."""
-    b = benchmark.bootstrap
     by_page = {p["page_id"]: p for p in pages}
     scored = [(sid, name, rate) for sid, slot, name, rate in keys if slot == "text"]
     out: dict[str, Any] = {}
@@ -288,7 +330,7 @@ def _page_strata(by: dict, pages: list[dict], benchmark: Benchmark, keys: list, 
                 sel = groups[sid].get(value, [])
                 seen.update(r["page_id"] for r in sel)
                 if sel:
-                    got[name] = rates(sel, rate, b.seed, b.resamples, b.level)
+                    got[name] = rated(sel, sid, rate)
             out[key][value] = {"pages": len(seen), "elements": 0, "rates": got}
     return out
 

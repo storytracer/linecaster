@@ -150,10 +150,10 @@ def _definition(scorers=None, **fields) -> dict:
 
 def test_a_benchmark_names_its_measures_or_a_scoring_recipe_and_nothing_is_a_default():
     b = Benchmark.model_validate(_definition(scorers=["ocrd-cer", "omnidocbench-edit-element"]))
-    assert b.measures == {"cer": "ocrd-cer", "element_ned": "omnidocbench-edit-element"}
+    assert b.bound == {"cer": "ocrd-cer", "element_ned": "omnidocbench-edit-element"}
     assert b.scorers == ["ocrd-cer", "omnidocbench-edit-element"] and b.measure_of("ocrd-cer") == "cer"
     standard = Benchmark.model_validate(_definition(scoring="ocrd-pubtabnet-omnidocbench"))
-    assert standard.measures == {"cer": "ocrd-cer", "wer": "ocrd-wer", "bag_of_words": "ocrd-bag-of-words",
+    assert standard.bound == {"cer": "ocrd-cer", "wer": "ocrd-wer", "bag_of_words": "ocrd-bag-of-words",
                                  "teds": "pubtabnet-teds", "teds_s": "pubtabnet-teds-structure",
                                  "formula_ned": "omnidocbench-edit-formula"}
     assert standard.texts == ["full", "body"] and standard.lanes == ["diplomatic", "reading"]
@@ -315,11 +315,11 @@ def test_a_benchmark_1_still_reads_with_its_lanes_and_its_code_point_unit():
         read_benchmark(_old("linecaster.benchmark/5", scorers=["ocrd-cer"]))
     # a benchmark/3: its scorers or scoring recipe of 0.18, as measures; an id that was none then is refused
     bench, said = _read(_old("linecaster.benchmark/3", scorers=["cer", "teds"]))
-    assert bench.measures == {"cer": "ocrd-cer", "teds": "pubtabnet-teds"} and said == []
+    assert bench.bound == {"cer": "ocrd-cer", "teds": "pubtabnet-teds"} and said == []
     bench, said = _read(_old("linecaster.benchmark/3", scoring="cer-wer-bow-teds-order",
                              supports={"reading_order": True}))
     assert (bench.scoring, bench.texts, bench.lanes) == (None, ["full", "body"], ["diplomatic", "reading"])
-    assert bench.measures == {"cer": "ocrd-cer", "dinglehopper_wer": "ocrd-wer-dinglehopper",
+    assert bench.bound == {"cer": "ocrd-cer", "dinglehopper_wer": "ocrd-wer-dinglehopper",
                               "bag_of_words": "ocrd-bag-of-words", "teds": "pubtabnet-teds",
                               "teds_s": "pubtabnet-teds-structure", "order_edit": "omnidocbench-edit-order"}
     with pytest.raises(ValueError, match="no scorers of linecaster 0.18"):

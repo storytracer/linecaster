@@ -71,13 +71,14 @@ def test_score_writes_scores_and_evidence_that_name_what_was_measured(tmp_path, 
     assert all(x["sha256"].startswith("sha256:") for x in ev["scoring"]["lanes"]) and ev["counts"]["missing"] == 0
     assert "unit" not in ev["scoring"] and ev["scoring"]["output"]["id"] == "literal"
     assert ev["scoring"]["words"]["tokenizer"] == "uax29"                     # the role words' tokenizer
-    assert ev["scoring"]["aggregation"] == {"pooling": "micro", "interval": "percentile-bootstrap", "over": "items"}
+    assert ev["scoring"]["aggregation"] == {"pooling": "per-measure", "interval": "percentile-bootstrap", "over": "items"}
     assert "U+FFFD" in ev["scoring"]["illegible"] and set(ev["scoring"]["software"]) == {"regex", "rapidfuzz", "uniseg"}
     assert ev["scoring"]["scorer"].startswith("linecaster ")
     # the measures, each with its scorer and the hash of the scorer's catalog entry
     from linecaster.catalog.registry import catalog
 
-    assert ev["scoring"]["measures"] == [{"name": m, "id": s, "sha256": catalog().scorer(s).sha256, "main": main}
+    assert ev["scoring"]["measures"] == [{"name": m, "id": s, "sha256": catalog().scorer(s).sha256, "main": main,
+                                          "pooling": "micro"}
                                          for m, s, main in (("cer", "ocrd-cer", "cer"),
                                                             ("bag_of_words", "ocrd-bag-of-words", "bag_of_words"))]
     cer = ev["metrics"]["cer_full_diplomatic"]
@@ -217,7 +218,7 @@ def test_a_benchmark_checks_its_page_set_and_what_its_ground_truth_supports():
     old = {k: v for k, v in base.items() if k != "measures"}
     old = read_benchmark({**old, "schema": "linecaster.benchmark/1", "lanes": ["alnum@2", "alnum@1"],
                           "metrics": ["cer"]})
-    assert (old.lanes, old.measures, old.schema_) == (["alnum", "alnum-nonmark"], {"cer_codepoint": "ocrd-cer-codepoint"},
+    assert (old.lanes, old.bound, old.schema_) == (["alnum", "alnum-nonmark"], {"cer_codepoint": "ocrd-cer-codepoint"},
                                                       "linecaster.benchmark/4")
     with pytest.raises(ValueError, match="unknown benchmark format"):
         read_benchmark({**base, "schema": "linecaster.benchmark/9"})
@@ -371,3 +372,66 @@ def test_a_benchmark_checks_the_profile_dimensions_its_strata_name(tmp_path):
     with pytest.raises(ValueError, match="page profile's dimensions"):
         read_benchmark({**bench, "strata": ["profile.density"]})
     read_benchmark({**bench, "strata": ["profile.footnotes"]})
+
+
+def _pooled(tmp_path: Path, **bench) -> dict:
+    data = yamlio.read(tmp_path / "bench.yaml")
+    data.update(bench)
+    (tmp_path / "bench.yaml").write_text(yamlio.dump(data))
+    out = tmp_path / ("scores-" + str(len(list(tmp_path.glob("scores-*")))))
+    cli.main(["score", str(tmp_path / "run"), str(tmp_path / "gt"), "--benchmark", str(tmp_path / "bench.yaml"),
+              "--out", str(out)])
+    return yamlio.read(out / "evidence.yaml")
+
+
+def test_a_measure_names_its_pooling_and_macro_is_the_mean_of_the_pages_rates(tmp_path):
+    import pyarrow.parquet as pq
+
+    _setup(tmp_path)
+    micro = _pooled(tmp_path)
+    macro = _pooled(tmp_path, measures={"cer": {"scorer": "ocrd-cer", "pooling": "macro"},
+                                        "bag_of_words": "ocrd-bag-of-words"})
+    rows = [r for r in pq.read_table(tmp_path / "scores-1" / "scores.parquet").to_pylist()
+            if r["measure"] == "cer" and r["text"] == "full" and r["lane"] == "diplomatic"]
+    by_page = [(r["s"] + r["d"] + r["i"]) / r["n"] for r in rows]
+    assert macro["metrics"]["cer_full_diplomatic"]["value"] == pytest.approx(sum(by_page) / len(by_page))
+    assert micro["metrics"]["cer_full_diplomatic"]["value"] == pytest.approx(
+        sum(r["s"] + r["d"] + r["i"] for r in rows) / sum(r["n"] for r in rows))
+    assert macro["metrics"]["bag_of_words_full_diplomatic"] == micro["metrics"]["bag_of_words_full_diplomatic"]
+    assert [(m["name"], m["pooling"]) for m in macro["scoring"]["measures"]] == [("cer", "macro"),
+                                                                                ("bag_of_words", "micro")]
+    from linecaster.evaluation.evidence_format import read_evidence
+
+    assert macro["benchmark"]["sha256"] != micro["benchmark"]["sha256"]
+    assert not read_evidence(macro).comparable(read_evidence(micro))
+
+
+def test_the_bootstrap_resamples_clusters_of_a_page_value_and_refuses_pages_without_one(tmp_path):
+    _setup(tmp_path)
+    for name in ("gt", "run/pages"):                              # every page of the one item has its title
+        f = tmp_path / name / "00000.jsonl"
+        lines = [json.loads(x) for x in f.read_text().splitlines()]
+        for x in lines:
+            x["page"]["metadata"] = {"title": "A history"}
+        f.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    ev = _pooled(tmp_path, bootstrap={"seed": 0, "resamples": 50, "over": "clusters", "cluster": "metadata.title"})
+    assert ev["scoring"]["aggregation"]["over"] == "clusters"
+    assert ev["scoring"]["aggregation"]["cluster"] == "metadata.title"
+    with pytest.raises(ValueError, match="no value of metadata.volume"):
+        _pooled(tmp_path, bootstrap={"seed": 0, "resamples": 50, "over": "clusters", "cluster": "metadata.volume"})
+    with pytest.raises(ValueError, match="over clusters names the page value"):
+        from linecaster.evaluation.benchmark import read_benchmark
+
+        read_benchmark({**yamlio.read(tmp_path / "bench.yaml"), "bootstrap": {"over": "clusters"}})
+
+
+def test_an_item_split_over_two_clusters_is_refused():
+    from types import SimpleNamespace
+
+    from linecaster.evaluation.run import clusters_of
+
+    bench = SimpleNamespace(bootstrap=SimpleNamespace(over="clusters", cluster="metadata.title"))
+    pages = [{"page_id": "a_1", "item_id": "a", "cluster": "x"}, {"page_id": "a_2", "item_id": "a", "cluster": "y"}]
+    with pytest.raises(ValueError, match="items split over two clusters of metadata.title: a"):
+        clusters_of(pages, bench)
+    assert clusters_of([{**p, "cluster": "x"} for p in pages], bench) == {"a_1": "x", "a_2": "x"}

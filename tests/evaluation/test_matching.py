@@ -130,3 +130,10 @@ def test_bare_elements_are_matched_again_in_the_matching_s_bare_lane():
     got = NgramContainment().match(truth, output, lambda e, ln: normalize(e.content, ln), "alnum")
     assert [(g.kind, g.truth, g.output) for g in got.groups] == [("one", (0,), (1,)), ("one", (1,), (0,))]
     assert got.tables == got.formulas == {}
+
+
+def test_a_record_before_0_20_was_matched_by_ngram_containment():
+    from linecaster.catalog.registry import catalog
+    from linecaster.evaluation.evidence_format import MATCHING_0_19
+
+    assert MATCHING_0_19 == ("ngram-containment", catalog().matching("ngram-containment").sha256)

@@ -117,7 +117,7 @@ def test_the_frozen_release_s_files_are_read(tmp_path):
     with pytest.warns(BenchmarkWarning, match="read as benchmark/4"):
         bench = read_benchmark(yamlio.read(FROZEN / "benchmark.yaml"))
     old = yamlio.read(FROZEN / "benchmark.yaml")["scorers"]
-    assert bench.measures == {SCORERS_0_18[s][1]: SCORERS_0_18[s][0] for s in old}
+    assert bench.bound == {SCORERS_0_18[s][1]: SCORERS_0_18[s][0] for s in old}
     ev = read_evidence(yamlio.read(FROZEN / "scores" / "evidence.yaml"))
     assert ev.schema_ == "linecaster.evidence/4" and ev.upgraded_from == "linecaster.evidence/3"
     recorded = {s["id"]: s["sha256"] for s in yamlio.read(FROZEN / "scores" / "evidence.yaml")["scoring"]["scorers"]}

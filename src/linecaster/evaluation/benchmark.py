@@ -104,10 +104,34 @@ class ElementSettings(_Model):
 
 
 class Bootstrap(_Model):
+    """The percentile bootstrap of every rate's interval: what is resampled (``over``: ``items``, each with all its
+    pages; ``clusters``, each the pages that share the page value ``cluster``, ``metadata.title`` for one, an item
+    never split over two), the seed, the number of resamples and the level."""
+
     seed: int = DEFAULT_SEED
     resamples: int = Field(1000, ge=0)
     level: float = Field(0.95, gt=0, lt=1)
-    over: Literal["items"] = "items"
+    over: Literal["items", "clusters"] = "items"
+    cluster: str | None = Field(None, description="with over: clusters, the page value that names a page's cluster "
+                                                  "(linecaster.evaluation.truth.page_values: metadata.<key>, "
+                                                  "source.<field>, a recorded scheme)")
+
+    @model_validator(mode="after")
+    def _cluster(self):
+        if (self.over == "clusters") != (self.cluster is not None):
+            raise ValueError("bootstrap: over clusters names the page value of a cluster (cluster: metadata.title), "
+                             "over items none")
+        return self
+
+
+class Measure(_Model):
+    """A measure of a benchmark: its scorer (a catalog entry, by id) and how its rows are pooled into a rate
+    (``linecaster.evaluation.aggregate.POOLINGS``: ``micro``, the summed numerators over the summed denominators;
+    ``macro``, the mean of the pages' rates)."""
+
+    scorer: str = Field(description="the scorer, by id")
+    pooling: Literal["micro", "macro"] = Field(description="micro: the rows' values pooled; macro: the mean of the "
+                                                           "pages' rates, each page with a nonzero denominator once")
 
 
 class Benchmark(_Model):
@@ -125,8 +149,9 @@ class Benchmark(_Model):
     policy: str = Field("page-layers", description="the rendering policy both sides are rendered with")
     scoring: str | None = Field(None, description="a scoring recipe (a recipe of the pipeline score.v1): its "
                                                   "measures, and its texts and lanes where this file names none")
-    measures: dict[str, str] = Field(default_factory=dict, description="measure -> scorer id (a catalog entry): "
-                                     "the rates and columns are named after the measure; in place of scoring")
+    measures: dict[str, Measure] = Field(default_factory=dict, description="measure -> its scorer (a catalog "
+                                         "entry) and pooling: the rates and columns are named after the measure; in "
+                                         "place of scoring")
     summaries: list[Literal[SUMMARIES]] = Field(default_factory=list, description="the page's summaries besides the "
                                                 "scorers' rows: role_words (the words per content role), confusion "
                                                 "(the role confusion of regions matched by their boxes)")
@@ -142,6 +167,14 @@ class Benchmark(_Model):
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _plain_measures(cls, data):
+        if isinstance(data, dict) and isinstance(data.get("measures"), dict):
+            data = {**data, "measures": {m: {"scorer": v, "pooling": "micro"} if isinstance(v, str) else v
+                                         for m, v in data["measures"].items()}}
+        return data
+
     @model_validator(mode="after")
     def _known(self):
         from linecaster.catalog.registry import catalog
@@ -156,20 +189,21 @@ class Benchmark(_Model):
         try:
             if self.scoring:
                 recipe = c.scoring(self.scoring)
-                self.measures = dict(recipe.measures)
+                self.measures = {m: Measure(scorer=sid, pooling=recipe.options.get("pooling", "micro"))
+                                 for m, sid in recipe.measures.items()}
                 for name in ("texts", "lanes"):
                     if name not in self.model_fields_set and name in recipe.options:
                         setattr(self, name, list(recipe.options[name]))
             from linecaster.catalog.schema import check_measures
 
-            check_measures(self.measures)
-            for sid in self.measures.values():
+            check_measures(self.bound)
+            for sid in self.bound.values():
                 c.scorer(sid)
         except CatalogError as e:
             raise ValueError(e.args[0]) from None
         from linecaster.evaluation.aggregate import rate_keys
 
-        stems = [s for _, _, _, s, _ in rate_keys(self.measures)]
+        stems = [s for _, _, _, s, _ in rate_keys(self.bound)]
         twice = sorted({s for s in stems if stems.count(s) > 1})
         if twice:
             raise ValueError(f"measures: two rates named {', '.join(twice)} (a measure's rates are named "
@@ -197,7 +231,7 @@ class Benchmark(_Model):
             raise ValueError(f"strata: {', '.join(unknown)}: the page profile's dimensions are {', '.join(PROFILE)}")
         ordered = self.in_slot("order")
         if ordered and not self.supports.reading_order:
-            raise ValueError(f"{', '.join(f'{m} ({self.measures[m]})' for m in ordered)} need a ground truth that "
+            raise ValueError(f"{', '.join(f'{m} ({self.bound[m]})' for m in ordered)} need a ground truth that "
                              f"orders its blocks "
                              f"(supports.reading_order)")
         try:
@@ -225,7 +259,7 @@ class Benchmark(_Model):
             refused = [t for t in texts if slot not in scored_text(t).slots]
             if refused:
                 raise ValueError(f"texts: {', '.join(refused)} is compared by no scorer of the {slot} slot "
-                                 f"({m}: {self.measures[m]})")
+                                 f"({m}: {self.bound[m]})")
 
     def _columns_apart(self) -> None:
         """Refuse measures whose rates' columns collide (``cer`` and ``cer_full_diplomatic``) or take a name of the
@@ -234,7 +268,7 @@ class Benchmark(_Model):
         from linecaster.evaluation.aggregate import PER_TEXT, column, rate_keys
 
         columns: dict[str, str] = {}
-        for measure, _, slot, name, _ in rate_keys(self.measures):
+        for measure, _, slot, name, _ in rate_keys(self.bound):
             if measure.startswith(("role_precision_", "role_recall_", "furniture_written_")) or "_neutral_" in name:
                 raise ValueError(f"measures: {measure}: role_precision_, role_recall_, furniture_written_ and "
                                  f"_neutral_ name columns a scoring writes besides the measures")
@@ -246,18 +280,27 @@ class Benchmark(_Model):
                     columns[col] = measure
 
     @property
+    def bound(self) -> dict[str, str]:
+        """Measure -> its scorer's id, in the measures' order."""
+        return {m: spec.scorer for m, spec in self.measures.items()}
+
+    @property
     def scorers(self) -> list[str]:
         """The measures' scorer ids, in the measures' order."""
-        return list(self.measures.values())
+        return list(self.bound.values())
 
     def measure_of(self, scorer_id: str) -> str:
         """The measure that names the scorer ``scorer_id``."""
-        return next(m for m, sid in self.measures.items() if sid == scorer_id)
+        return next(m for m, sid in self.bound.items() if sid == scorer_id)
+
+    def pooling(self, measure: str) -> str:
+        """How the measure's rows are pooled into its rates."""
+        return self.measures[measure].pooling
 
     def slot_of(self, measure: str) -> str:
         from linecaster.catalog.registry import catalog
 
-        return catalog().scorer(self.measures[measure]).content["slot"]
+        return catalog().scorer(self.measures[measure].scorer).content["slot"]
 
     def in_slot(self, *slots: str) -> list[str]:
         """The benchmark's measures whose scorers fill ``slots``, in its order."""
@@ -288,7 +331,11 @@ class Benchmark(_Model):
             del content["elements"]                            # settings of what is not scored
         else:
             content["elements"].pop("matching")                # benchmark/4 had one matching: hashed as before
-        content["measures"] = {m: {"id": s, "sha256": c.scorer(s).sha256} for m, s in self.measures.items()}
+        content["measures"] = {m: {"id": spec.scorer, "sha256": c.scorer(spec.scorer).sha256,
+                                   **({"pooling": spec.pooling} if spec.pooling != "micro" else {})}
+                               for m, spec in self.measures.items()}
+        if content["bootstrap"].get("cluster") is None:      # over items: hashed as before
+            content["bootstrap"].pop("cluster", None)
         content["lanes"] = [{"id": x, "sha256": resolve(x).sha256} for x in self.lanes]
         content["output"] = {"id": self.output, "sha256": c.strategy(self.output, use="output").sha256}
         return "sha256:" + hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()

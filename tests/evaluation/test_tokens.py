@@ -120,11 +120,11 @@ def test_a_benchmark_2_s_tokenizer_is_read_as_the_bag_of_words_scorer_which_cuts
     with pytest.warns(BenchmarkWarning) as caught:
         other = _bench_2(metrics=old, words="whitespace")
     assert any("words whitespace: bag-of-words cuts words by UAX #29" in str(w.message) for w in caught)
-    assert default.measures == other.measures == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
+    assert default.bound == other.bound == {"cer": "ocrd-cer", "bag_of_words": "ocrd-bag-of-words"}
     assert not hasattr(default, "words") and default.sha256 == other.sha256 == _bench().sha256
     with warnings.catch_warnings():
         warnings.filterwarnings("error", ".*word", BenchmarkWarning)      # no word scorer: nothing to say of words
-        assert _bench_2(metrics=["cer"], words="whitespace").measures == {"cer": "ocrd-cer"}
+        assert _bench_2(metrics=["cer"], words="whitespace").bound == {"cer": "ocrd-cer"}
     with pytest.raises(ValueError):
         _bench(words="uax29")                                             # benchmark/4 has no such field
 
