@@ -1,0 +1,51 @@
+schema: linecaster.benchmark/4
+id: frozen
+edition: 1
+dataset:
+  repo: example.org/gt@0123abc
+  importer: docling
+pages:
+  ids:
+  - library.test_item1_0001
+  - library.test_item1_0002
+  - library.test_item1_0003
+  - library.test_item1_0004
+  sha256: sha256:8747f3d84f3d4d2f7f5d6970688de83773b581c563f3be329741ad2c093644cd
+supports:
+  roles:
+  - header
+  - heading
+  - paragraph
+  - footnote
+  - page_number
+  reading_order: true
+policy: page-layers-footnotes-last
+measures:
+  cer: ocrd-cer
+  wer: ocrd-wer
+  wer_uax29: ocrd-wer-uax29
+  cer_codepoint: ocrd-cer-codepoint
+  bag_of_words: ocrd-bag-of-words
+  element_cer: ocrd-cer-element
+  element_ned: omnidocbench-edit-element
+  teds: pubtabnet-teds
+  teds_s: pubtabnet-teds-structure
+  formula_cer: ocrd-cer-formula
+  formula_ned: omnidocbench-edit-formula
+  order_edit: omnidocbench-edit-order
+  order_kendall: kendall-tau-order
+summaries:
+- role_words
+texts:
+- full
+- body
+lanes:
+- diplomatic
+- reading
+- alnum
+strata:
+- layer
+- profile.formulas
+bootstrap:
+  seed: 42
+  resamples: 50
