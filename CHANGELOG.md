@@ -4,6 +4,26 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## 0.21.1 (2026-12-22)
+
+A ground-truth table is scored against any table of the output, whatever kind the output's table has. TEDS and the
+other measures of tables and elements change where an output table was not a data table by `table_kind`.
+
+### Upgrade notes
+
+- **Score tables again.** Rows of the `table` slot (`pubtabnet-teds`, `pubtabnet-teds-structure`) and of the
+  `element` slot change on pages where the output writes a table that `table_kind` takes for a contents list or a
+  layout table: such a table was the output's text, so the ground truth's data table had no partner and scored 0;
+  it is now its partner. The page summary's `tables_output` counts every output table. No hash changes; page texts,
+  page rates and the OmniDocBench suites are not affected.
+
+### Fixed
+
+- The output's elements were cut by the ground truth's rule for tables (`table_kind`): a list of entries the output
+  writes with leaders (`Karl . . . . . | 207`) counts as a contents list by its words, and the ground truth's data
+  table (`Karl | 207`) was then scored 0. Only the ground truth's kinds decide which tables are scored, as in
+  OmniDocBench, which sorts no prediction table.
+
 ## 0.21.0 (2026-12-22)
 
 The preset `deepseek-ocr-2-markdown` is removed. No number changes.
