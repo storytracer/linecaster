@@ -4,6 +4,23 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## 0.21.2 (2026-12-22)
+
+The OmniDocBench export writes every table of a prediction as a table. The suites' table scores change where a
+model's table was not a data table by `table_kind`.
+
+### Upgrade notes
+
+- **Score with `omnidocbench-suite` again** where tables matter: its `table_*` rates (TEDS, TEDS structure-only, the
+  table edit distance) change on pages where a prediction's table was a contents list or a layout table by
+  `table_kind`, written as text before, a table now. No hash changes; the ground truth is written as before.
+
+### Fixed
+
+- `export` (`linecaster ground-truth export omnidocbench`, and the export of `omnidocbench-suite` and
+  `omnidocbench-cdm-suite`) wrote a prediction's tables by the ground truth's rule (`--tables data`), so OmniDocBench
+  could not pair such a table with the ground truth's. The ground truth's kinds alone decide which tables are scored.
+
 ## 0.21.1 (2026-12-22)
 
 A ground-truth table is scored against any table of the output, whatever kind the output's table has. TEDS and the
