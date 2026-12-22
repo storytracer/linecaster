@@ -2964,8 +2964,9 @@ them in another order, or cuts a paragraph in two, is charged as if it misread. 
 elements, the ground truth's elements are matched to the output's, and each match is compared on its own; the
 reading order is scored apart. A page is cut and matched once, whatever number of such scorers a benchmark names.</p>
 <p><strong>Elements</strong> (<code>linecaster.evaluation.elements</code>), in each side's reading order: a region's run of lines (its text, as
-the texts render it: illegible spans as U+FFFD), a table (by <code>table_kind</code>: data tables are tables, the rest text,
-unless the benchmark's <code>elements.tables</code> is <code>all</code>), a formula (a formula region, or a line that is a display
+the texts render it: illegible spans as U+FFFD), a table (in the ground truth by <code>table_kind</code>: data tables are tables, the rest text,
+unless the benchmark's <code>elements.tables</code> is <code>all</code>; in the output every table, whatever its kind, so that any output
+table can be a ground-truth table's partner, as in OmniDocBench), a formula (a formula region, or a line that is a display
 formula), a description where the policy scores it (<code>page-layers-described</code>). An output without regions (a model's
 Markdown) is cut into its lines, with the components that span lines
 recognized: an HTML table, a pipe table, a display formula, a <code>#</code> heading. Each element records its role,
