@@ -6,7 +6,8 @@ both sides of a comparison. An element is
   fills (``display_formula``) is a ``formula`` element of its own, splitting its region's text;
 * ``table``: a region's table with cells, compared by its cell text (``table_text``: rows of cells) and its structure
   (``linecaster.evaluation.teds``); with ``tables="data"`` only a data table (``linecaster.evaluation.tables``) is a
-  table, a contents list or a layout table is its text;
+  table, a contents list or a layout table is its text (scoring cuts the ground truth so, and the output with
+  ``tables="all"``: the truth's kinds decide what is scored, and any output table can be its partner);
 * ``formula``: a formula region's LaTeX (``Formula`` of the region) or a display formula's;
 * ``description``: what an annotator wrote about a zone (a picture's description) where the policy puts it in a
   scored layer (``RenderingPolicy.described``; ``page-layers-described``), after its region's elements (a picture

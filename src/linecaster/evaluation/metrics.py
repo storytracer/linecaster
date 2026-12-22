@@ -209,7 +209,9 @@ def score_elements(truth: Transcription, output: Transcription | None, texts=("f
 
     settings = settings or Settings()
     written = catalog().strategy(strategy, use="output")
-    te, oe = elements(truth, policy, tables), elements(output, policy, tables)
+    # the ground truth's kinds decide which tables are scored; every table of the output is a table, a partner
+    # whatever its kind (a model's contents list with leaders is no reason to score the truth's table 0)
+    te, oe = elements(truth, policy, tables), elements(output, policy, "all")
     lanes = [lane_of(x) for x in lanes] or [DEFAULT_LANE]
     ml = lane_of(matching_lane) if matching_lane else lanes[0]
     by_slot: dict[str, list] = {}

@@ -381,8 +381,9 @@ elements, the ground truth's elements are matched to the output's, and each matc
 reading order is scored apart. A page is cut and matched once, whatever number of such scorers a benchmark names.
 
 **Elements** (`linecaster.evaluation.elements`), in each side's reading order: a region's run of lines (its text, as
-the texts render it: illegible spans as U+FFFD), a table (by `table_kind`: data tables are tables, the rest text,
-unless the benchmark's `elements.tables` is `all`), a formula (a formula region, or a line that is a display
+the texts render it: illegible spans as U+FFFD), a table (in the ground truth by `table_kind`: data tables are tables, the rest text,
+unless the benchmark's `elements.tables` is `all`; in the output every table, whatever its kind, so that any output
+table can be a ground-truth table's partner, as in OmniDocBench), a formula (a formula region, or a line that is a display
 formula), a description where the policy scores it (`page-layers-described`). An output without regions (a model's
 Markdown) is cut into its lines, with the components that span lines
 recognized: an HTML table, a pipe table, a display formula, a `#` heading. Each element records its role,

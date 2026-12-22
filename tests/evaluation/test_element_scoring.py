@@ -223,6 +223,25 @@ def test_a_table_row_says_whether_the_table_was_output_as_a_table():
     assert [r["kind"] for r in got["rows"] if r["slot"] == "element"] == ["text", "table"]
 
 
+def test_an_output_table_is_a_partner_whatever_its_kind():
+    """Only the ground truth's kind decides which tables are scored: an output table is a table whatever ``table_kind``
+    makes of it, so a list of entries written with leaders (a contents list by its words) still pairs with the ground
+    truth's data table."""
+    from linecaster.evaluation.metrics import score_elements
+    from linecaster.evaluation.tables import table_kind
+
+    grid = [["Karl", "207"], ["Thine", "213"], ["April", "219"], ["Peace", "223"]]
+    led = [[f"{a} . . . . .", b] for a, b in grid]
+    assert (table_kind(_table(grid)), table_kind(_table(led))) == ("data", "contents")
+    truth = _with_table(grid)
+    output = _lines([f"| {led[0][0]} | {led[0][1]} |", "|---|---|"] + [f"| {a} | {b} |" for a, b in led[1:]])
+    got = score_elements(truth, output, texts=("full",), lanes=("alnum",), scorers=("pubtabnet-teds",),
+                         matching="ngram-containment")
+    row = next(r for r in got["rows"] if r["slot"] == "table")
+    assert row["as_table"] and row["teds"] > 0.9
+    assert (got["page"]["tables_output"], got["page"]["tables_output_matched"]) == (1, 1)
+
+
 def test_a_formula_row_holds_the_counts_of_its_latex_once_for_the_first_text():
     from linecaster.data.transcription import Formula
     from linecaster.evaluation.metrics import score_elements
