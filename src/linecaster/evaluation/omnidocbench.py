@@ -14,8 +14,9 @@ whoever exports, scores a linecaster run against any linecaster ground truth (``
   heading ``#`` at its level, a table as HTML, a formula region ``$$…$$`` and so a line a formula fills (as in
   ``truth_page``: the same rule on both sides); furniture written as it is (the harness
   sets aside what matches the ground truth's furniture). A transcription without regions (a VLM's completion read as
-  lines) is its text as the model wrote it. Its tables follow the same rule as the ground truth's: with
-  ``tables="data"`` a contents list or layout table is its text.
+  lines) is its text as the model wrote it. ``tables="data"`` writes a contents list or layout table as its text;
+  ``export`` writes every table of a prediction (``tables="all"``), so that only the ground truth's kinds decide which
+  tables are scored, and the harness pairs any of the prediction's tables with them.
 * ``export``: a folder OmniDocBench's evaluation reads: ``truth.json``, ``predictions/<page id>.md`` (a page the run
   lacks or failed on: an empty prediction), ``export.yaml`` (what was exported, with what) and a ``README.md`` naming
   OmniDocBench's own command. A ``strategy`` (``nfc``, say) is applied to every text of both sides alike.
@@ -116,7 +117,7 @@ def truth_page(page_id: str, t: Transcription, policy: RenderingPolicy = DEFAULT
 
 def prediction_markdown(t: Transcription | None, policy: RenderingPolicy = DEFAULT_POLICY, tables: str = "data") -> str:
     """A run's page ``t`` as Markdown (module docstring); an empty string for a page the run lacks. ``tables``: as
-    ``truth_page``'s, so that both sides write a table alike."""
+    ``truth_page``'s (``export`` writes a prediction with ``"all"``)."""
     from linecaster.evaluation.tables import table_kind
 
     if t is None:
@@ -237,7 +238,9 @@ def export(folder, truth_rows: dict[str, dict], run_rows: dict[str, dict | None]
             t = Page.model_validate(upgrade(out_row)["page"]).transcriptions.get(transcription)
         missing += out_row is None
         failed += out_row is not None and bool(out_row.get("errors"))
-        (folder / "predictions" / f"{pid}.md").write_text(write(prediction_markdown(t, policy, tables)),
+        # every table of the prediction is a table: only the ground truth's kinds decide what is scored, and the
+        # harness pairs any prediction table with a ground-truth table (``match_gt2pred_simple``)
+        (folder / "predictions" / f"{pid}.md").write_text(write(prediction_markdown(t, policy, "all")),
                                                           encoding="utf-8")
     (folder / "truth.json").write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
     counts = {"pages": len(pages), "missing": missing, "failed": failed}

@@ -112,6 +112,25 @@ def test_only_data_tables_are_tables_on_both_sides_the_rest_is_their_text():
     assert table_text(_grid()) == "Officers & offices\nSarah C. Mink President\nEmma R. Wallace Secretary"
 
 
+def test_an_export_writes_every_table_of_the_prediction_and_only_the_truth_s_data_tables(tmp_path):
+    from linecaster.data import Page
+
+    t = _page([("table", ["x"]), ("table", ["y"])])
+    t.tables.append(Table(**{**_grid().model_dump(), "target": "r0"}))
+    t.tables.append(Table(annotator=0, target="r1", num_rows=1, num_cols=2, cells=[
+        Cell(start_row=0, end_row=1, start_col=0, end_col=1, text="Executive Mansion,"),
+        Cell(start_row=0, end_row=1, start_col=1, end_col=2, text="}")]))
+
+    def row(name):
+        return {"schema": "linecaster.page/6", "id": "p", "text": t.text,
+                "page": Page(page_id="p", item_id="item", transcriptions={name: t}).record()}
+
+    export(tmp_path / "s", {"p": row("ground_truth")}, {"p": row("ocr_new")})
+    truth = json.loads((tmp_path / "s/truth.json").read_text())[0]["layout_dets"]
+    assert [d["category_type"] for d in truth] == ["table", "text_block"]           # the truth's kinds decide
+    assert (tmp_path / "s/predictions/p.md").read_text().count("<table>") == 2      # any prediction table can pair
+
+
 def test_linecaster_export_omnidocbench_reads_page_records_and_writes_the_folder(tmp_path, capsys):
     from linecaster.cli import main
     from linecaster.data import Page
