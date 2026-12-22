@@ -6145,12 +6145,13 @@ ground truth records on the page itself (a classification of the page: a tagger'
 `language`), the scheme as the attribute and the page's value for it. OmniDocBench groups its page results by them,
 and its `filter` selects pages by one (`filter: {degraded: "no"}` in its config's `ground_truth`).
 
-**Which tables are tables** (`--tables`, default `data`; `linecaster.evaluation.tables`), on both sides alike: a table is
+**Which tables are tables** (`--tables`, default `data`; `linecaster.evaluation.tables`), in the ground truth: a table is
 `data` (printed as a table: at least two rows and two columns of filled cells, text or numbers alike), `contents` (a
 table of contents or an index laid out as a table: entries with page, chapter or section references, the references
 rising or the entries in alphabetical order) or `layout` (one row, one column or one cell, one column in practice, a
 brace grouping lines). Only data tables are written as tables; the others are their text. `--tables all` writes every
-table as a table. `--strategy` applies an output strategy to every text of both sides (`nfc` puts both in one form).
+table as a table. A prediction's tables are all written as tables, whatever their kind: the ground truth's kinds
+decide which tables are scored, and OmniDocBench pairs any of the prediction's tables with them. `--strategy` applies an output strategy to every text of both sides (`nfc` puts both in one form).
 
 **What OmniDocBench measures** (at ae0617a6, the commit its scorers pin): its text score keeps only letters, digits and CJK ideographs (`\w`), so
 combining marks (Devanagari vowel signs, Arabic vowel marks, Hebrew points, Thai vowels), punctuation and spaces are

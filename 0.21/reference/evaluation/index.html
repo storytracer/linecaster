@@ -3576,12 +3576,13 @@ the attributes <code>tables</code> (data tables) and <code>formulas</code> (<cod
 ground truth records on the page itself (a classification of the page: a tagger's <code>degraded</code>, the page's
 <code>language</code>), the scheme as the attribute and the page's value for it. OmniDocBench groups its page results by them,
 and its <code>filter</code> selects pages by one (<code>filter: {degraded: "no"}</code> in its config's <code>ground_truth</code>).</p>
-<p><strong>Which tables are tables</strong> (<code>--tables</code>, default <code>data</code>; <code>linecaster.evaluation.tables</code>), on both sides alike: a table is
+<p><strong>Which tables are tables</strong> (<code>--tables</code>, default <code>data</code>; <code>linecaster.evaluation.tables</code>), in the ground truth: a table is
 <code>data</code> (printed as a table: at least two rows and two columns of filled cells, text or numbers alike), <code>contents</code> (a
 table of contents or an index laid out as a table: entries with page, chapter or section references, the references
 rising or the entries in alphabetical order) or <code>layout</code> (one row, one column or one cell, one column in practice, a
 brace grouping lines). Only data tables are written as tables; the others are their text. <code>--tables all</code> writes every
-table as a table. <code>--strategy</code> applies an output strategy to every text of both sides (<code>nfc</code> puts both in one form).</p>
+table as a table. A prediction's tables are all written as tables, whatever their kind: the ground truth's kinds
+decide which tables are scored, and OmniDocBench pairs any of the prediction's tables with them. <code>--strategy</code> applies an output strategy to every text of both sides (<code>nfc</code> puts both in one form).</p>
 <p><strong>What OmniDocBench measures</strong> (at ae0617a6, the commit its scorers pin): its text score keeps only letters, digits and CJK ideographs (<code>\w</code>), so
 combining marks (Devanagari vowel signs, Arabic vowel marks, Hebrew points, Thai vowels), punctuation and spaces are
 not compared, and nothing is put in NFC; predicted text that matches no ground-truth element and predicted tables that
