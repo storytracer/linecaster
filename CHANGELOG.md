@@ -4,7 +4,11 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
-## Unreleased
+## 0.22.0 (2026-12-23)
+
+hOCR and PAGE-XML hold tables, and hOCR holds formulas as MathML: a region's table or formula is written in place of
+its lines, as documents and scores read it. A changed shape of two file formats, so a minor release. No hash
+changes, and no score changes; `latex2mathml` is a new core dependency.
 
 ### Upgrade notes
 

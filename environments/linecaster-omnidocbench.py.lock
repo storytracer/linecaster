@@ -551,7 +551,7 @@ wheels = [
 
 [[package]]
 name = "linecaster"
-version = "0.21.2"
+version = "0.22.0"
 source = { editable = "../" }
 dependencies = [
     { name = "aiohttp" },
@@ -616,14 +616,14 @@ docs = [
 
 [[package]]
 name = "linecaster-omnidocbench"
-version = "0.1.5"
+version = "0.1.6"
 source = { editable = "../scorers/omnidocbench" }
 dependencies = [
     { name = "linecaster" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "linecaster", specifier = ">=0.21,<0.22" }]
+requires-dist = [{ name = "linecaster", specifier = ">=0.22,<0.23" }]
 
 [[package]]
 name = "loguru"
