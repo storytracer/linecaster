@@ -28,7 +28,7 @@ from lxml import etree
 
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.refs import word as word_ref
-from linecaster.data.transcription import (Annotator, Cell, Edit, Line, Reading, Region, Source, Table,
+from linecaster.data.transcription import (Annotator, Cell, Edit, Formula, Line, Reading, Region, Source, Table,
                                          Transcription, Word)
 from linecaster.data.writing import CHECKS, language_tag
 
@@ -723,15 +723,17 @@ def _share_inside(inner: Sequence[float], outer: Sequence[float]) -> float:
 
 
 def structures(t: Transcription, regions: list[FileRegion],
-               lines: list[FileLine]) -> tuple[dict[str, FileTable], list[FileLine]]:
-    """The tables a writer writes in place of their regions' lines, as documents and scores read such a region, and
-    the lines it still writes.
+               lines: list[FileLine]) -> tuple[dict[str, FileTable], dict[str, Formula], list[FileLine]]:
+    """The tables and formulas a writer writes in place of their regions' lines, as documents and scores read such a
+    region, and the lines it still writes.
 
     A region with a table (one with cells) keeps its lines when each overlaps a cell's box, each in the cell that
-    holds most of it, in reading order, and none otherwise (its cells then hold their text). The lines that remain are ranked again among themselves (page rank, row
-    in their region), so a reader infers their order as before."""
+    holds most of it, in reading order, and none otherwise (its cells then hold their text); a region with a formula
+    (LaTeX that is not empty) keeps none. The lines that remain are ranked again among themselves (page rank, row in
+    their region), so a reader infers their order as before."""
     shown = {r.id for r in regions}
     tables: dict[str, Table] = {tb.target: tb for tb in t.tables if tb.cells and tb.target in shown}
+    formulas = {f.target: f for f in t.formulas if f.target in shown and f.target not in tables and f.latex.strip()}
     out: dict[str, FileTable] = {}
     for rid, tb in tables.items():
         cells = sorted(tb.cells, key=lambda c: (c.start_row, c.start_col))
@@ -747,7 +749,8 @@ def structures(t: Transcription, regions: list[FileRegion],
             held[best[1]].append(ln)
         out[rid] = FileTable(tb, [(c, sorted(held[i], key=lambda ln: ln.reading_order)) for i, c in enumerate(cells)])
     kept_in_tables = {id(ln) for ft in out.values() for _, lns in ft.cells for ln in lns}
-    kept = [ln for ln in lines if ln.region_id not in out or id(ln) in kept_in_tables]
+    kept = [ln for ln in lines if ln.region_id not in formulas
+            and (ln.region_id not in out or id(ln) in kept_in_tables)]
     if len(kept) < len(lines):
         for rank, ln in enumerate(sorted(kept, key=lambda ln: ln.reading_order)):
             ln.reading_order = rank
@@ -757,7 +760,7 @@ def structures(t: Transcription, regions: list[FileRegion],
         for lns in by_region.values():
             for row, ln in enumerate(sorted(lns, key=lambda ln: ln.row)):
                 ln.row = row
-    return out, kept
+    return out, formulas, kept
 
 
 def in_table_order(units: list[Unit], tables: dict[str, FileTable]) -> None:

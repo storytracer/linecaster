@@ -8,6 +8,9 @@ Mapping (see ``docs/reference/serialization.md``):
 * a region's table -> a ``table`` in its ``div``, in place of the ``p.ocr_par``: a ``tr`` per row, a ``td`` per
   cell (``th`` for a column header; ``rowspan``, ``colspan``, its ``bbox``), holding the region's lines that lie in
   it, else its text; the region's other lines are not written, as a document or a score leaves them out;
+* a region's formula -> MathML in its ``div``, in place of the ``p.ocr_par`` and the region's lines (hOCR's
+  ``ocr_math`` holds MathML): a ``math`` element (``display="block"`` unless the raw label says ``inline``) whose
+  ``alttext`` and TeX ``annotation`` are the LaTeX, around an empty ``mrow`` (linecaster does not typeset LaTeX);
 * line -> ``span.ocr_line`` (``bbox``, ``poly``, ``baseline``, ``x_wconf``); lines without a region
   sit directly in the ``ocr_page``;
 * word -> ``span.ocrx_word`` (``bbox``, ``x_wconf``), separated by spaces;
@@ -36,10 +39,12 @@ from typing import Any
 from lxml import etree
 
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
-from linecaster.data.transcription import Annotator, Source, Table, Transcription
+from linecaster.data.transcription import Annotator, Formula, Source, Table, Transcription
 from linecaster.formats import _languages as L, _provenance as P, _xml as X
 
 XHTML = "http://www.w3.org/1999/xhtml"
+MATHML = "http://www.w3.org/1998/Math/MathML"
+TEX = "application/x-tex"
 DOCTYPE = ('<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" '
            '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">')
 EXT_ATTR = "data-linecaster"
@@ -122,7 +127,7 @@ class _Writer:
         self.qz = X.Quantizer(0)
         self.extensions = extensions
         self.regions, self.lines = X.file_layout(t, policy)
-        self.tables, self.lines = X.structures(t, self.regions, self.lines)
+        self.tables, self.formulas, self.lines = X.structures(t, self.regions, self.lines)
         self.used = {r.id for r in self.regions} | {ln.id for ln in self.lines} | {
             w.id for ln in self.lines for w in ln.words}
         self.capabilities: set[str] = {"ocr_page"}   # what the file contains (``ocr-capabilities``)
@@ -187,6 +192,9 @@ class _Writer:
             ext["raw_label"] = r.raw_label
         if r.score is not None:
             ext["score"] = r.score
+        formula = self.formulas.get(r.id)
+        if formula is not None and formula.source is not None:
+            ext["formula_source"] = formula.source
         if r.heading_level is not None:
             ext["heading_level"] = r.heading_level
         if r.reading_order != predicted_ro:
@@ -195,8 +203,22 @@ class _Writer:
         self.ext(div, ext)
         if r.id in self.tables:
             return div
+        if formula is not None:
+            self.math(div, formula.latex, "inline" not in r.raw_label.lower())
+            return div
         par = self.el(div, "p", "ocr_par", self.new_id(f"{r.id}_par"), [_bbox_prop(qbox)])
         return par
+
+    @staticmethod
+    def math(div, latex: str, block: bool) -> None:
+        """A formula as MathML: ``alttext`` and a TeX ``annotation`` hold the LaTeX, the presentation is empty."""
+        m = etree.SubElement(div, f"{{{MATHML}}}math", nsmap={None: MATHML})
+        if block:
+            m.set("display", "block")
+        m.set("alttext", latex)
+        sem = etree.SubElement(m, f"{{{MATHML}}}semantics")
+        etree.SubElement(sem, f"{{{MATHML}}}mrow")
+        etree.SubElement(sem, f"{{{MATHML}}}annotation", encoding=TEX).text = latex
 
     def table(self, div, ft: X.FileTable, pos, direction: str | None) -> None:
         """The region's table: a ``tr`` per row, a ``td`` (``th``) per cell with its lines, else its text. A position
@@ -359,7 +381,8 @@ def to_hocr(t: Transcription, *, image_width: int | None = None, image_height: i
     Regions become ``ocr_carea`` (or their label's class), lines ``ocr_line`` with their words as ``ocrx_word``
     (boxes, ``x_wconf``, baselines), the model and rule annotators ``linecaster-step-<n>`` metas; regions the
     rendering policy (``policy``) puts nowhere are left out with their lines. A region's table is a ``table`` of
-    rows and cells holding the lines that lie in each cell, in place of the region's lines. With
+    rows and cells holding the lines that lie in each cell, in place of the region's lines; a region's formula is
+    MathML holding its LaTeX (``alttext`` and a TeX ``annotation``), in place of the region's lines. With
     ``extensions`` what hOCR cannot hold goes into a linecaster data attribute, so ``from_hocr`` reads it back.
 
     Args:
@@ -449,7 +472,8 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
 
     A ``table`` with rows and cells in an ``ocr_table`` (the element itself, or the first inside it) is read as the
     region's table: its ``td`` and ``th`` cells on the grid, with their spans, each cell's text that of the lines
-    inside it. The lines stay the region's lines. A word in a file other software wrote is its span's text without
+    inside it. The lines stay the region's lines. An ``ocr_math`` that holds MathML is read as the region's formula:
+    its ``alttext``, else its TeX ``annotation``. A word in a file other software wrote is its span's text without
     the whitespace around it, and a span of whitespace only is no word.
 
     The steps the file names become the transcription's annotators (a foreign file: the software ``ocr-system``
@@ -480,7 +504,7 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
     pprops = parse_title(pg.get("title"))
     page_holds = writing_at(pg)
     state = {"line": 0, "region": 0, "orphan_row": 0, "gen": 0, "page": page_holds, "holds": {}, "of": {},
-             "tables": [], "own": _system(root).startswith(P.SOFTWARE)}
+             "tables": [], "formulas": [], "own": _system(root).startswith(P.SOFTWARE)}
     found = _Found()
     _walk(pg, found, state, None)
     pbox = _bbox(pprops)
@@ -492,6 +516,9 @@ def from_hocr(data: bytes | str, *, uri: str | None = None, page: int = 0,
     for target, cells in state["tables"]:
         t.tables.append(Table(annotator=by, target=target, cells=cells, num_rows=max(c.end_row for c in cells),
                               num_cols=max(c.end_col for c in cells)))
+    by = X.annotator_of(t.annotators, "formulas", "recognition", "layout")
+    for target, latex, source in state["formulas"]:
+        t.formulas.append(Formula(annotator=by, target=target, latex=latex, source=source))
     return t
 
 
@@ -573,6 +600,8 @@ def _walk(el, t: _Found, state, region: X.FileRegion | None) -> None:
             _walk(c, t, state, r)
             state["orphan_row"] = 0
             _table(c, r, t, state)
+            if "ocr_math" in cls:
+                _formula(c, r, state)
         else:
             _walk(c, t, state, region)
 
@@ -606,6 +635,18 @@ def _table(el, region: X.FileRegion, t: _Found, state) -> None:
                           row_section=bool(ext.get("row_section")), formulas=ext.get("formulas", [])))
     if cells:
         state["tables"].append((region.id, cells))
+
+
+def _formula(el, region: X.FileRegion, state) -> None:
+    """The formula of an ``ocr_math`` region that holds MathML: the first ``math`` element's ``alttext``, else its TeX
+    ``annotation``; linecaster's extension restores the LaTeX as its source wrote it."""
+    m = next(iter(el.iter(f"{{{MATHML}}}math", "math")), None)
+    if m is None:
+        return
+    latex = m.get("alttext") or next((a.text for a in m.iter(f"{{{MATHML}}}annotation", "annotation")
+                                      if a.get("encoding") == TEX and a.text), None)
+    if latex and latex.strip():
+        state["formulas"].append((region.id, latex, _ext(el).get("formula_source")))
 
 
 def _ext(el) -> dict[str, Any]:

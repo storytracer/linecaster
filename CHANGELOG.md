@@ -10,7 +10,8 @@ the tags; the first is `v0.1.0`.
 
 - **hOCR holds a region's table now, in place of its lines.** A reader of linecaster's hOCR that took a table
   region's text from its `ocr_line`s finds them inside the table's cells, or, where a line lies outside every cell
-  (or the cells have no boxes), finds the cells' text and no lines.
+  (or the cells have no boxes), finds the cells' text and no lines. Likewise a formula region with LaTeX holds
+  MathML, not its lines.
 
 ### Changed outputs
 
@@ -18,6 +19,9 @@ the tags; the first is `v0.1.0`.
   `td` (`th` for a column header, with its spans and box), each holding the region's lines that lie in it, else its
   text. The region's other lines are left out, as documents and scores leave them out, so no text of a table is
   written twice. `from_hocr` reads a cell's own `bbox` before its lines' and linecaster's extension of a cell.
+- `to_hocr` writes a region's formula as MathML in its `ocr_math`, as hOCR 1.2 asks (it wrote an empty paragraph):
+  a `math` element with the LaTeX as `alttext` and as a TeX `annotation`, around an empty `mrow`, in place of the
+  region's lines. `from_hocr` reads an `ocr_math`'s MathML as the region's formula.
 
 ## 0.21.2 (2026-12-22)
 
