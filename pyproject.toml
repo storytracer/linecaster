@@ -16,6 +16,8 @@ dependencies = [
     "regex>=2024.11.6",
     # XML: ALTO, PAGE-XML, hOCR, METS/MODS manifests (linecaster.formats)
     "lxml>=5",
+    # LaTeX to MathML for the formulas hOCR holds (linecaster.formats.hocr): pure Python, no dependencies
+    "latex2mathml>=3.81",
     # CSS selectors on HTML and XML documents: conventions' tree matches and style sheets (linecaster.conventions,
     # linecaster.formats.html); pure Python
     "cssselect>=1.2",

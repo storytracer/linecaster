@@ -8,9 +8,9 @@ the tags; the first is `v0.1.0`.
 
 ### Upgrade notes
 
-- **hOCR and PAGE-XML hold a region's table now, in place of its lines.** A reader of linecaster's hOCR that took a table
-  region's text from its `ocr_line`s finds them inside the table's cells, or, where a line lies outside every cell
-  (or the cells have no boxes), finds the cells' text and no lines. In PAGE-XML the table is a `TableRegion` of
+- **hOCR and PAGE-XML hold a region's table now, in place of its lines.** A reader of linecaster's hOCR that took
+  a table region's text from its `ocr_line`s finds them inside the table's cells, or, where a line lies outside
+  every cell (or the cells have no boxes), finds the cells' text and no lines. In PAGE-XML the table is a `TableRegion` of
   cell `TextRegion`s. A formula region with LaTeX holds MathML in hOCR, and nothing in PAGE-XML, not its lines.
 
 ### Changed outputs
@@ -20,12 +20,18 @@ the tags; the first is `v0.1.0`.
   text. The region's other lines are left out, as documents and scores leave them out, so no text of a table is
   written twice. `from_hocr` reads a cell's own `bbox` before its lines' and linecaster's extension of a cell.
 - `to_hocr` writes a region's formula as MathML in its `ocr_math`, as hOCR 1.2 asks (it wrote an empty paragraph):
-  a `math` element with the LaTeX as `alttext` and as a TeX `annotation`, around an empty `mrow`, in place of the
-  region's lines. `from_hocr` reads an `ocr_math`'s MathML as the region's formula.
+  a `math` element with the LaTeX as `alttext` and as a TeX `annotation`, around its presentation MathML, in place
+  of the region's lines. `from_hocr` reads an `ocr_math`'s MathML as the region's formula.
 - `to_page` (`--formats page`) writes a region's table as a `TableRegion` (`rows`, `columns`) of cells, each a
   `TextRegion` with its `TableCellRole` (row, column, spans, header), its box and the region's lines that lie in it,
   else its text; a formula region without its lines (PAGE has no place for LaTeX). `from_page` reads such cells as
   the region's table, from linecaster's files and other software's, instead of as regions of their own.
+
+### Changed
+
+- A new core dependency, `latex2mathml` (pure Python, no dependencies of its own), converts a formula's LaTeX to
+  the presentation MathML hOCR holds; LaTeX it cannot convert gets an empty presentation, and its annotation keeps
+  the LaTeX exactly.
 
 ## 0.21.2 (2026-12-22)
 

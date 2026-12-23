@@ -10,7 +10,8 @@ Mapping (see ``docs/reference/serialization.md``):
   it, else its text; the region's other lines are not written, as a document or a score leaves them out;
 * a region's formula -> MathML in its ``div``, in place of the ``p.ocr_par`` and the region's lines (hOCR's
   ``ocr_math`` holds MathML): a ``math`` element (``display="block"`` unless the raw label says ``inline``) whose
-  ``alttext`` and TeX ``annotation`` are the LaTeX, around an empty ``mrow`` (linecaster does not typeset LaTeX);
+  ``alttext`` and TeX ``annotation`` are the LaTeX, around its presentation by ``latex2mathml`` (an empty ``mrow``
+  where that fails);
 * line -> ``span.ocr_line`` (``bbox``, ``poly``, ``baseline``, ``x_wconf``); lines without a region
   sit directly in the ``ocr_page``;
 * word -> ``span.ocrx_word`` (``bbox``, ``x_wconf``), separated by spaces;
@@ -211,13 +212,15 @@ class _Writer:
 
     @staticmethod
     def math(div, latex: str, block: bool) -> None:
-        """A formula as MathML: ``alttext`` and a TeX ``annotation`` hold the LaTeX, the presentation is empty."""
+        """A formula as MathML: ``alttext`` and a TeX ``annotation`` hold the LaTeX exactly, the presentation is
+        ``latex2mathml``'s (which mends LaTeX it cannot read as it is, such as an unclosed brace), an empty ``mrow``
+        where it fails."""
         m = etree.SubElement(div, f"{{{MATHML}}}math", nsmap={None: MATHML})
         if block:
             m.set("display", "block")
         m.set("alttext", latex)
         sem = etree.SubElement(m, f"{{{MATHML}}}semantics")
-        etree.SubElement(sem, f"{{{MATHML}}}mrow")
+        sem.append(_presentation(latex))
         etree.SubElement(sem, f"{{{MATHML}}}annotation", encoding=TEX).text = latex
 
     def table(self, div, ft: X.FileTable, pos, direction: str | None) -> None:
@@ -373,6 +376,22 @@ class _Writer:
                               pretty_print=True)
 
 
+def _presentation(latex: str) -> etree._Element:
+    """The presentation MathML of ``latex`` (one element: ``latex2mathml``'s, its children in an ``mrow`` when it
+    gives several), an empty ``mrow`` where the conversion fails."""
+    try:
+        from latex2mathml.converter import convert
+
+        parts = [c for c in etree.fromstring(convert(latex)) if isinstance(c.tag, str)]
+    except Exception:  # noqa: BLE001 - LaTeX an OCR model wrote may be anything; the annotation keeps it
+        parts = []
+    if len(parts) == 1:
+        return parts[0]
+    row = etree.Element(f"{{{MATHML}}}mrow")
+    row.extend(parts)
+    return row
+
+
 def to_hocr(t: Transcription, *, image_width: int | None = None, image_height: int | None = None,
             image_uri: str | None = None, extensions: bool = True,
            policy: RenderingPolicy = DEFAULT_POLICY) -> bytes:
@@ -382,7 +401,8 @@ def to_hocr(t: Transcription, *, image_width: int | None = None, image_height: i
     (boxes, ``x_wconf``, baselines), the model and rule annotators ``linecaster-step-<n>`` metas; regions the
     rendering policy (``policy``) puts nowhere are left out with their lines. A region's table is a ``table`` of
     rows and cells holding the lines that lie in each cell, in place of the region's lines; a region's formula is
-    MathML holding its LaTeX (``alttext`` and a TeX ``annotation``), in place of the region's lines. With
+    MathML holding its LaTeX (``alttext`` and a TeX ``annotation``) and its presentation (``latex2mathml``), in
+    place of the region's lines. With
     ``extensions`` what hOCR cannot hold goes into a linecaster data attribute, so ``from_hocr`` reads it back.
 
     Args:

@@ -43,6 +43,7 @@
   "idna==3.22",
   "jiwer==4.0.0",
   "jmespath==1.1.0",
+  "latex2mathml==3.81.1",
   "loguru==0.8.0",
   "lxml==6.2.1",
   "markdown-it-py==4.3.0",

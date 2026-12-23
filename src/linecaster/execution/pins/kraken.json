@@ -56,6 +56,7 @@
   "jsonschema==4.26.0",
   "jsonschema-specifications==2025.9.1",
   "kraken==7.3",
+  "latex2mathml==3.81.1",
   "lazy-loader==0.6",
   "lightning==2.6.6",
   "lightning-utilities==0.15.3",

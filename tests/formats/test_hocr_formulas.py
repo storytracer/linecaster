@@ -30,6 +30,7 @@ def test_a_formula_is_written_as_mathml_in_place_of_its_regions_lines():
     data = to_hocr(_with_formula())
     assert b'<math xmlns="http://www.w3.org/1998/Math/MathML" display="block" alttext="x^2+y^2">' in data
     assert b'<annotation encoding="application/x-tex">x^2+y^2</annotation>' in data
+    assert b"<msup><mi>x</mi><mn>2</mn></msup>" in data.replace(b"<mrow>", b"").replace(b"</mrow>", b"")
     assert b"x2+y2" not in data and b'id="formula_1_par"' not in data
     again = from_hocr(data)
     assert [(f.target, f.latex, f.source) for f in again.formulas] == [("formula_1", "x^2+y^2", None)]
@@ -74,3 +75,15 @@ def test_the_scored_text_is_the_same_after_hocr():
 
     t = _with_formula()
     assert text(from_hocr(to_hocr(t)), "full") == text(t, "full") == "Before\n$x^2+y^2$\nAfter"
+
+
+def test_latex_that_cannot_be_converted_keeps_its_annotation_and_an_empty_presentation(monkeypatch):
+    import latex2mathml.converter
+
+    def fail(latex):
+        raise ValueError(latex)
+
+    monkeypatch.setattr(latex2mathml.converter, "convert", fail)
+    data = to_hocr(_with_formula())
+    assert b"<semantics><mrow/><annotation" in data
+    assert [f.latex for f in from_hocr(data).formulas] == ["x^2+y^2"]
