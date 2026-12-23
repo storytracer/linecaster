@@ -45,14 +45,18 @@ size).
    - **languages, scripts and directions** as recorded (`t.language`, `t.script`, `t.direction`: a target's own
      classification, else its line's, its region's or the page's; never an inferred one): the page's, and a
      region's, line's or word's where it differs from the level that encloses it in the file (a word's line, a
-     line's region, else the page), so a value the page records is written once.
+     line's region, else the page), so a value the page records is written once;
+   - **tables** (hOCR; `linecaster.formats._xml.structures`): a region's table (the latest with cells) in place of
+     the region's lines, as a document or a score reads such a region. When each of the region's lines overlaps a
+     cell's box, each line goes into the cell that holds most of it; otherwise no line of the region is written and
+     the cells hold their text. The lines written are ranked again among themselves.
 
    Regions the policy puts in layer `none` (a `status` of removed, suppressed or duplicate under `page-layers`;
    the roles separator and noise) are left out with their lines, and so are lines whose own `status` the policy puts
    there (a line assignment's duplicates); ranks are counted among what is written. **Not serialized**: the other
    classifications (production apart from handwritten running text, status, picture class, code language; spans'
    languages and directions), edits (`corrected`, `expanded`, `regularized`; ALTO's divided words apart),
-   descriptions, links, ranges and paragraphs, tables and formulas, raw outputs, glyphs and formatting, annotations'
+   descriptions, links, ranges and paragraphs, tables (ALTO, PAGE) and formulas, raw outputs, glyphs and formatting, annotations'
    `annotator`, `output`, `derived_from` and extension fields, annotators of kind `file` and `human`, annotators'
    `measurements` other than `datetime`, and the source.
 3. **Reading** (`linecaster.formats._xml.transcription`): a reader makes one transcription of the file: its
@@ -214,6 +218,7 @@ lines stacked `top-to-bottom`).
 | What is written | hOCR |
 |---|---|
 | region | `div` of class `ocr_carea` (page_header → `ocr_header`, page_footer → `ocr_footer`, picture/chart → `ocr_photo`, table → `ocr_table`, formula → `ocr_math`) with one `p.ocr_par`; `bbox`, `poly` when not the box |
+| a region's table | a `table` in the region's `div`, in place of its `p.ocr_par`: a `tr` per row, a `td` per cell (`th` for a column header, `rowspan`, `colspan`, `bbox`) holding the lines that lie in it, else its text; an empty `td` marked `filler` in the extension where no cell covers a position before a cell of its row; a cell's text where it differs from its lines', a row header or section and its formulas in the extension |
 | line | `span.ocr_line`: `bbox`, `baseline slope offset` (hOCR's straight line from the box's bottom-left), `poly`, `x_wconf` |
 | baseline that `baseline` cannot express (polyline, vertical) | also `x_bline x1 y1 x2 y2 ...` (custom property) |
 | word | `span.ocrx_word`: `bbox`, `x_wconf` |
@@ -231,8 +236,8 @@ float/area classes, lines are `ocr_line`, `ocr_textfloat`, `ocr_caption` and `oc
 follows it), and a span of whitespace only is no word; `image "..."` may contain `;`. A `table` with rows and cells
 in an `ocr_table` (the element itself, or the first inside it) is read as the region's `Table`: its `td` and `th`
 cells placed on the grid with their `rowspan` and `colspan`, a `th` a column header, each cell's text the text of
-the lines inside it and its box theirs. The lines stay the region's lines, and the writer writes them, not the
-table. A language, script and direction hold as in HTML, from the element or
+the lines inside it (without lines, its text), its box its own `bbox`, else its lines'. The lines stay the region's
+lines. A language, script and direction hold as in HTML, from the element or
 the nearest element it lies in that states one (`hocr.writing_at`): `lang` (`xml:lang`), `dir` (`ltr`, `rtl`;
 `auto` states none) and CSS's `writing-mode` in `style` (`vertical-rl`, `vertical-lr`; `horizontal-tb` without a
 `dir` reads as horizontal-lr). The page's are those of its `ocr_page`; a paragraph's (Tesseract writes `lang` on

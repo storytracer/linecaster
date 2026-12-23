@@ -4,6 +4,21 @@ All notable changes to linecaster. The format follows [Keep a Changelog](https:/
 each release lists upgrade notes first, then additions, changes, deprecations, removals and fixes. Versions follow
 the tags; the first is `v0.1.0`.
 
+## Unreleased
+
+### Upgrade notes
+
+- **hOCR holds a region's table now, in place of its lines.** A reader of linecaster's hOCR that took a table
+  region's text from its `ocr_line`s finds them inside the table's cells, or, where a line lies outside every cell
+  (or the cells have no boxes), finds the cells' text and no lines.
+
+### Changed outputs
+
+- `to_hocr` (`--formats hocr`) writes a region's table as a `table` in its `ocr_table`: a row per `tr`, a cell per
+  `td` (`th` for a column header, with its spans and box), each holding the region's lines that lie in it, else its
+  text. The region's other lines are left out, as documents and scores leave them out, so no text of a table is
+  written twice. `from_hocr` reads a cell's own `bbox` before its lines' and linecaster's extension of a cell.
+
 ## 0.21.2 (2026-12-22)
 
 The OmniDocBench export writes every table of a prediction as a table. The suites' table scores change where a

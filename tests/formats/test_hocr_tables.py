@@ -71,6 +71,63 @@ def test_an_ocr_table_without_a_table_element_stays_a_region_with_lines():
     assert t.tables == [] and len([ln for ln in t.lines if ln.region == "table_1"]) == 8
 
 
-def test_a_table_read_is_written_again_as_a_region_with_its_lines():
-    again = from_hocr(to_hocr(from_hocr(AS_TABLE)))
-    assert [ln.reading.text for ln in again.lines][:3] == ["CONTENTS", "I", "The Old Mill"]
+def _cells(table):
+    return [(c.start_row, c.end_row, c.start_col, c.end_col, c.text, c.column_header) for c in table.cells]
+
+
+def test_a_table_read_is_written_again_with_its_lines_in_their_cells():
+    t = from_hocr(AS_TABLE)
+    data = to_hocr(t)
+    again = from_hocr(data)
+    assert _cells(again.table("table_1")) == _cells(t.table("table_1"))
+    assert [c.box for c in again.table("table_1").cells] == [c.box for c in t.table("table_1").cells]
+    assert [(ln.id, ln.region, ln.reading.text) for ln in again.lines] == [
+        (ln.id, ln.region, ln.reading.text) for ln in t.lines]
+    assert again.line_ranks() == t.line_ranks()
+    # the cells hold the lines; nothing of the table is written twice
+    assert data.count(b"The Old Mill") == 0 and data.count(b">Mill<") == 1
+    assert b'class="ocr_par" id="table_1_par"' not in data
+
+
+def _with_table(t, cells, num_rows, num_cols):
+    from linecaster.data.transcription import Table
+
+    t.tables.append(Table(annotator=0, target="table_1", num_rows=num_rows, num_cols=num_cols, cells=cells))
+    return t
+
+
+def test_cells_without_boxes_hold_their_text_and_the_regions_lines_are_left_out():
+    from linecaster.data.transcription import Cell
+
+    t = from_hocr(IN_A_DIV.replace("<table>", "").replace("</table>", "").replace("<tr>", "").replace(
+        "</tr>", "").replace("<td>", "").replace("</td>", ""))
+    assert t.tables == []
+    cells = [Cell(start_row=0, end_row=1, start_col=0, end_col=1, text="Chapter", column_header=True),
+             Cell(start_row=0, end_row=1, start_col=1, end_col=3, text="Title", column_header=True),
+             Cell(start_row=1, end_row=3, start_col=0, end_col=1, text="I", row_header=True),
+             Cell(start_row=1, end_row=2, start_col=2, end_col=3, text="1"),
+             Cell(start_row=2, end_row=3, start_col=1, end_col=2, text="$x^2$ squared", formulas=[[0, 5]])]
+    data = to_hocr(_with_table(t, cells, 3, 3))
+    again = from_hocr(data)
+    assert _cells(again.table("table_1")) == _cells(t.table("table_1"))
+    got = {(c.start_row, c.start_col): c for c in again.table("table_1").cells}
+    assert got[(1, 0)].row_header and got[(2, 1)].formulas == [[0, 5]]
+    assert b"<th" in data and b'colspan="2"' in data and b'rowspan="2"' in data
+    # (1, 1) is no cell's: an empty filler keeps "1" in its column, and is not read as a cell
+    assert len(again.table("table_1").cells) == 5
+    assert [ln.id for ln in again.lines] == ["line_0"]         # the table region's lines are left out
+    assert [ln.id for ln in again.lines] == [ln.id for ln in t.lines if ln.region != "table_1"]
+
+
+def test_a_line_outside_every_cell_leaves_all_cells_with_their_text():
+    from linecaster.data.transcription import Cell
+
+    t = from_hocr(AS_TABLE)
+    tb = t.table("table_1")
+    t.tables.remove(tb)
+    first = tb.cells[0].model_copy(update={"box": [100.0, 200.0, 40.0, 40.0]})
+    others = [c.model_copy(update={"box": None}) for c in tb.cells[1:]]
+    data = to_hocr(_with_table(t, [first, *others], 3, 3))
+    again = from_hocr(data)
+    assert [c.text for c in again.table("table_1").cells] == [c.text for c in tb.cells]
+    assert [ln.id for ln in again.lines] == ["line_0"]

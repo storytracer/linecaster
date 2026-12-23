@@ -28,7 +28,8 @@ from lxml import etree
 
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
 from linecaster.data.refs import word as word_ref
-from linecaster.data.transcription import Annotator, Edit, Line, Reading, Region, Source, Transcription, Word
+from linecaster.data.transcription import (Annotator, Cell, Edit, Line, Reading, Region, Source, Table,
+                                         Transcription, Word)
 from linecaster.data.writing import CHECKS, language_tag
 
 EXT_KEY = "linecaster"
@@ -696,6 +697,74 @@ def region_ranks(units: list[Unit]) -> dict[str, int]:
     """The reading order a reader infers for the real regions with an order: their rank among them."""
     ordered = [u.region for u in units if u.region is not None and u.region.reading_order is not None]
     return {r.id: i for i, r in enumerate(ordered)}
+
+
+class FileTable:
+    """A table as hOCR and PAGE-XML write it in place of its region's lines: the region's table (the latest with
+    cells, as scores and documents read it) and each cell's lines, the cells in grid order (row, then column)."""
+
+    __slots__ = ("table", "cells")
+
+    def __init__(self, table: Table, cells: list[tuple[Cell, list[FileLine]]]):
+        self.table, self.cells = table, cells
+
+
+def _share_inside(inner: Sequence[float], outer: Sequence[float]) -> float:
+    """The share of box ``inner`` that box ``outer`` holds (both ``[x, y, w, h]``); a box without area counts its
+    centre."""
+    x, y, w, h = inner
+    ox, oy, ow, oh = outer
+    if w <= 0 or h <= 0:
+        cx, cy = x + w / 2, y + h / 2
+        return 1.0 if ox <= cx <= ox + ow and oy <= cy <= oy + oh else 0.0
+    iw = min(x + w, ox + ow) - max(x, ox)
+    ih = min(y + h, oy + oh) - max(y, oy)
+    return max(iw, 0.0) * max(ih, 0.0) / (w * h)
+
+
+def structures(t: Transcription, regions: list[FileRegion],
+               lines: list[FileLine]) -> tuple[dict[str, FileTable], list[FileLine]]:
+    """The tables a writer writes in place of their regions' lines, as documents and scores read such a region, and
+    the lines it still writes.
+
+    A region with a table (one with cells) keeps its lines when each overlaps a cell's box, each in the cell that
+    holds most of it, in reading order, and none otherwise (its cells then hold their text). The lines that remain are ranked again among themselves (page rank, row
+    in their region), so a reader infers their order as before."""
+    shown = {r.id for r in regions}
+    tables: dict[str, Table] = {tb.target: tb for tb in t.tables if tb.cells and tb.target in shown}
+    out: dict[str, FileTable] = {}
+    for rid, tb in tables.items():
+        cells = sorted(tb.cells, key=lambda c: (c.start_row, c.start_col))
+        held: dict[int, list[FileLine]] = {i: [] for i in range(len(cells))}
+        for ln in lines:
+            if ln.region_id != rid:
+                continue
+            shares = [(_share_inside(ln.bbox, c.box), i) for i, c in enumerate(cells) if c.box is not None]
+            best = max(shares, default=(0.0, -1))
+            if best[0] <= 0:                     # a line outside every cell: the cells hold their text, not lines
+                held = {i: [] for i in range(len(cells))}
+                break
+            held[best[1]].append(ln)
+        out[rid] = FileTable(tb, [(c, sorted(held[i], key=lambda ln: ln.reading_order)) for i, c in enumerate(cells)])
+    kept_in_tables = {id(ln) for ft in out.values() for _, lns in ft.cells for ln in lns}
+    kept = [ln for ln in lines if ln.region_id not in out or id(ln) in kept_in_tables]
+    if len(kept) < len(lines):
+        for rank, ln in enumerate(sorted(kept, key=lambda ln: ln.reading_order)):
+            ln.reading_order = rank
+        by_region: dict[str | None, list[FileLine]] = {}
+        for ln in kept:
+            by_region.setdefault(ln.region_id, []).append(ln)
+        for lns in by_region.values():
+            for row, ln in enumerate(sorted(lns, key=lambda ln: ln.row)):
+                ln.row = row
+    return out, kept
+
+
+def in_table_order(units: list[Unit], tables: dict[str, FileTable]) -> None:
+    """Puts the lines of each table region in the order the file holds them: cell by cell, in grid order."""
+    for u in units:
+        if u.region is not None and u.region.id in tables:
+            u.lines = [ln for _, lns in tables[u.region.id].cells for ln in lns]
 
 
 def line_positions(units: list[Unit]) -> dict[str, tuple[int, int]]:

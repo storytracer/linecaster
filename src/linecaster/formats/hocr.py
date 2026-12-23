@@ -5,6 +5,9 @@ Mapping (see ``docs/reference/serialization.md``):
 * region -> a ``div`` of class ``ocr_carea`` (``ocr_header``, ``ocr_footer``, ``ocr_photo``,
   ``ocr_table``, ``ocr_math`` for page headers, page footers, pictures/charts, tables and formulas),
   holding one ``p.ocr_par``; ``bbox`` and, when it is not the box, ``poly``;
+* a region's table -> a ``table`` in its ``div``, in place of the ``p.ocr_par``: a ``tr`` per row, a ``td`` per
+  cell (``th`` for a column header; ``rowspan``, ``colspan``, its ``bbox``), holding the region's lines that lie in
+  it, else its text; the region's other lines are not written, as a document or a score leaves them out;
 * line -> ``span.ocr_line`` (``bbox``, ``poly``, ``baseline``, ``x_wconf``); lines without a region
   sit directly in the ``ocr_page``;
 * word -> ``span.ocrx_word`` (``bbox``, ``x_wconf``), separated by spaces;
@@ -119,6 +122,7 @@ class _Writer:
         self.qz = X.Quantizer(0)
         self.extensions = extensions
         self.regions, self.lines = X.file_layout(t, policy)
+        self.tables, self.lines = X.structures(t, self.regions, self.lines)
         self.used = {r.id for r in self.regions} | {ln.id for ln in self.lines} | {
             w.id for ln in self.lines for w in ln.words}
         self.capabilities: set[str] = {"ocr_page"}   # what the file contains (``ocr-capabilities``)
@@ -189,8 +193,57 @@ class _Writer:
             ext["reading_order"] = r.reading_order
         self.writing(div, X.writing(r), ext, enclosing)
         self.ext(div, ext)
+        if r.id in self.tables:
+            return div
         par = self.el(div, "p", "ocr_par", self.new_id(f"{r.id}_par"), [_bbox_prop(qbox)])
         return par
+
+    def table(self, div, ft: X.FileTable, pos, direction: str | None) -> None:
+        """The region's table: a ``tr`` per row, a ``td`` (``th``) per cell with its lines, else its text. A position
+        no cell covers before a cell of its row gets an empty ``td`` marked as filler, so the cells after it keep
+        their columns."""
+        table = etree.SubElement(div, f"{{{XHTML}}}table")
+        rows: dict[int, list[tuple]] = {}
+        for cell, lines in ft.cells:
+            rows.setdefault(cell.start_row, []).append((cell, lines))
+        taken: set[tuple[int, int]] = set()
+        for r in range(ft.table.num_rows):
+            tr = etree.SubElement(table, f"{{{XHTML}}}tr")
+            c = 0
+            for cell, lines in rows.get(r, []):
+                while (r, c) in taken:
+                    c += 1
+                while c < cell.start_col:
+                    if (r, c) not in taken:
+                        filler = etree.SubElement(tr, f"{{{XHTML}}}td")
+                        self.ext(filler, {"filler": True})
+                    c += 1
+                self.cell(tr, cell, lines, pos, direction)
+                taken.update((r + i, c + j) for i in range(cell.row_span) for j in range(cell.col_span))
+                c += cell.col_span
+
+    def cell(self, tr, cell, lines: list[X.FileLine], pos, direction: str | None) -> None:
+        td = etree.SubElement(tr, f"{{{XHTML}}}{'th' if cell.column_header else 'td'}")
+        if cell.row_span > 1:
+            td.set("rowspan", str(cell.row_span))
+        if cell.col_span > 1:
+            td.set("colspan", str(cell.col_span))
+        if cell.box is not None:
+            td.set("title", _bbox_prop(self.qz.box(cell.box)))
+        ext: dict[str, Any] = {}
+        if lines:
+            for ln in lines:
+                self.line(td, ln, pos, direction)
+            if cell.text != " ".join(ln.text for ln in lines if ln.text):
+                ext["text"] = cell.text
+        else:
+            td.text = cell.text
+        for key in ("row_header", "row_section"):
+            if getattr(cell, key):
+                ext[key] = True
+        if cell.formulas:
+            ext["formulas"] = cell.formulas
+        self.ext(td, ext)
 
     def line(self, parent, ln: X.FileLine, pos, enclosing: str | None) -> None:
         qbox = self.qz.box(ln.bbox)
@@ -245,6 +298,7 @@ class _Writer:
     def write(self, width: int, height: int, uri: str | None, language: str | None) -> bytes:
         t = self.t
         units = X.units_in_order(self.regions, self.lines)
+        X.in_table_order(units, self.tables)
         pos = X.line_positions(units)
         real = [u.region for u in units if not u.synthetic]
         ranks = {r.id: i for i, r in enumerate(real)}
@@ -287,6 +341,9 @@ class _Writer:
             else:
                 parent = self.region(page, u.region, u.lines, ranks[u.region.id], held["direction"])
                 direction = u.region.direction or held["direction"]
+                if u.region.id in self.tables:
+                    self.table(parent, self.tables[u.region.id], pos, direction)
+                    continue
             for ln in u.lines:
                 self.line(parent, ln, pos, direction)
         capabilities.set("content", " ".join(c for c in CAPABILITY_ORDER if c in self.capabilities))
@@ -301,7 +358,8 @@ def to_hocr(t: Transcription, *, image_width: int | None = None, image_height: i
 
     Regions become ``ocr_carea`` (or their label's class), lines ``ocr_line`` with their words as ``ocrx_word``
     (boxes, ``x_wconf``, baselines), the model and rule annotators ``linecaster-step-<n>`` metas; regions the
-    rendering policy (``policy``) puts nowhere are left out with their lines. With
+    rendering policy (``policy``) puts nowhere are left out with their lines. A region's table is a ``table`` of
+    rows and cells holding the lines that lie in each cell, in place of the region's lines. With
     ``extensions`` what hOCR cannot hold goes into a linecaster data attribute, so ``from_hocr`` reads it back.
 
     Args:
@@ -521,8 +579,9 @@ def _walk(el, t: _Found, state, region: X.FileRegion | None) -> None:
 
 def _table(el, region: X.FileRegion, t: _Found, state) -> None:
     """The table of a region whose element is a ``table`` or holds one (the first): its ``td`` and ``th`` on the
-    grid, a cell's text that of the lines inside it and its box theirs (without lines: its text content, and its own
-    ``bbox`` if it has one)."""
+    grid, a cell's text that of the lines inside it (without lines: its text content), its box its own ``bbox``,
+    else its lines'. linecaster's extension restores a cell's text where it differs from its lines', a row header
+    or section, its formulas, and leaves out the empty cells it wrote only to keep columns (``filler``)."""
     from linecaster.data.transcription import Cell
     from linecaster.formats.html_table import placed
 
@@ -532,14 +591,19 @@ def _table(el, region: X.FileRegion, t: _Found, state) -> None:
     lines = {ln.id: ln for ln in t.lines if ln.region_id == region.id}
     cells = []
     for td, r, c, rs, cs in placed(table):
+        ext = _ext(td)
+        if ext.get("filler"):
+            continue
         inside = [lines[state["of"][d]] for d in td.iter() if d in state["of"] and state["of"][d] in lines]
+        own = _bbox(parse_title(td.get("title")))
         if inside:
             text = " ".join(ln.text for ln in inside if ln.text)
-            box = X.unit_bbox(inside)
+            box = own or X.unit_bbox(inside)
         else:
-            text, box = " ".join("".join(td.itertext()).split()), _bbox(parse_title(td.get("title")))
-        cells.append(Cell(start_row=r, end_row=r + rs, start_col=c, end_col=c + cs, text=text, box=box,
-                          column_header=td.tag == "th"))
+            text, box = " ".join("".join(td.itertext()).split()), own
+        cells.append(Cell(start_row=r, end_row=r + rs, start_col=c, end_col=c + cs, text=ext.get("text", text),
+                          box=box, column_header=td.tag == "th", row_header=bool(ext.get("row_header")),
+                          row_section=bool(ext.get("row_section")), formulas=ext.get("formulas", [])))
     if cells:
         state["tables"].append((region.id, cells))
 
