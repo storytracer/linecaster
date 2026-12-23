@@ -46,9 +46,9 @@ size).
      classification, else its line's, its region's or the page's; never an inferred one): the page's, and a
      region's, line's or word's where it differs from the level that encloses it in the file (a word's line, a
      line's region, else the page), so a value the page records is written once;
-   - **tables and formulas** (hOCR; `linecaster.formats._xml.structures`): a region's table (the latest with cells)
-     or formula (LaTeX that is not empty) in place of the region's lines, as a document or a score reads such a
-     region. A formula region's lines are not written. When each of the region's lines overlaps a
+   - **tables and formulas** (hOCR and PAGE; `linecaster.formats._xml.structures`): a region's table (the latest
+     with cells) or formula (LaTeX that is not empty) in place of the region's lines, as a document or a score reads
+     such a region. A formula region's lines are not written; PAGE has no place for its LaTeX. When each of the region's lines overlaps a
      cell's box, each line goes into the cell that holds most of it; otherwise no line of the region is written and
      the cells hold their text. The lines written are ranked again among themselves.
 
@@ -57,7 +57,7 @@ size).
    there (a line assignment's duplicates); ranks are counted among what is written. **Not serialized**: the other
    classifications (production apart from handwritten running text, status, picture class, code language; spans'
    languages and directions), edits (`corrected`, `expanded`, `regularized`; ALTO's divided words apart),
-   descriptions, links, ranges and paragraphs, tables and formulas (ALTO, PAGE), raw outputs, glyphs and formatting, annotations'
+   descriptions, links, ranges and paragraphs, tables (ALTO) and formulas (ALTO, PAGE), raw outputs, glyphs and formatting, annotations'
    `annotator`, `output`, `derived_from` and extension fields, annotators of kind `file` and `human`, annotators'
    `measurements` other than `datetime`, and the source.
 3. **Reading** (`linecaster.formats._xml.transcription`): a reader makes one transcription of the file: its
@@ -177,6 +177,8 @@ extension field `alto__base_direction`, as is `btt`.
 | What is written | PAGE |
 |---|---|
 | region | `TextRegion` with `@type` from the region label (below); `ImageRegion`, `ChartRegion`, `TableRegion`, `MathsRegion` for picture, chart, table, formula regions **without lines** (PAGE does not allow lines in them) |
+| a region's table | `TableRegion` with `@rows` and `@columns`, holding a `TextRegion` per cell in grid order: `Roles/TableCellRole` (`rowIndex`, `columnIndex`, `rowSpan`, `colSpan`, `header` for a column header), `Coords` its box (the table's where it has none, extension `{"box": null}`), the lines that lie in it, else its text as `TextEquiv`; a cell's text where it differs from its lines', a row header or section and its formulas in the extension. Read back as the region's table, its cells no regions; a cell's lines are the table region's |
+| a region's formula | the region without its lines (`MathsRegion` for a formula region): PAGE has no place for LaTeX, and other PAGE software leaves a formula's content out (`MathsRegion` "without text") |
 | raw label (`Region.label`, when set) | `@custom="structure {type:<raw>;}"` (Transkribus convention; `; { } \` escaped as `\uXXXX`) |
 | region and line score (detection confidence) | `Coords/@conf` |
 | region order | `ReadingOrder/OrderedGroup/RegionRefIndexed` (nested groups read recursively, `index` sorted) |

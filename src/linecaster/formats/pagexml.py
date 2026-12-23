@@ -15,6 +15,12 @@ Mapping (see ``docs/reference/serialization.md``):
   ``TextRegion``, ``TextLine`` and ``Word`` (a line's and a word's direction as ``readingDirection`` alone), each
   where it differs from the enclosing level's; ``secondaryLanguage`` and ``secondaryScript`` are read as extension
   fields;
+* a region's table -> ``TableRegion`` (``@rows``, ``@columns``) holding a ``TextRegion`` per cell with its
+  ``Roles/TableCellRole`` (row, column, spans, header), its box as ``Coords`` (the table's where it has none) and the
+  region's lines that lie in it, else its text as ``TextEquiv``; the region's other lines are not written, as a
+  document or a score leaves them out;
+* a region's formula -> its region without lines (``MathsRegion`` for a formula region): PAGE has no place for
+  its LaTeX, and its lines are not written, as a document or a score leaves them out;
 * lines without a region go into a synthetic ``TextRegion`` the reader drops again;
 * each model and rule annotator -> ``Metadata/MetadataItem[@type="processingStep"]`` (``name`` the step,
   ``value`` the preset or model, ``Labels`` of the ``linecaster`` model for the rest), read back as
@@ -35,7 +41,7 @@ from typing import Any
 from lxml import etree
 
 from linecaster.data.policy import DEFAULT_POLICY, RenderingPolicy
-from linecaster.data.transcription import Annotator, Source, Transcription
+from linecaster.data.transcription import Annotator, Cell, Source, Table, Transcription
 from linecaster.formats import _languages as L, _provenance as P, _xml as X
 
 NS = "http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15"
@@ -128,6 +134,9 @@ class _Writer:
     def __init__(self, t: Transcription, extensions: bool, policy: RenderingPolicy = DEFAULT_POLICY):
         self.t = t
         self.regions, self.lines = X.file_layout(t, policy)
+        self.tables, _, self.lines = X.structures(t, self.regions, self.lines)
+        self.used = {r.id for r in self.regions} | {ln.id for ln in self.lines} | {
+            w.id for ln in self.lines for w in ln.words}
         self.page_writing = X.page_writing(t)
         self.qz = X.Quantizer(0, clamp=True)
         self.extensions = extensions
@@ -160,6 +169,14 @@ class _Writer:
                 if line_direction(_LINE_ATTRS[direction], enclosing) != direction:
                     ext["direction"] = direction
 
+    def new_id(self, base: str) -> str:
+        i, cand = 0, base
+        while cand in self.used:
+            i += 1
+            cand = f"{base}_{i}"
+        self.used.add(cand)
+        return cand
+
     def ext(self, el, data: dict[str, Any]) -> None:
         if data and self.extensions:
             ud = _e(el, "UserDefined")
@@ -182,7 +199,9 @@ class _Writer:
 
     def region(self, page, r: X.FileRegion, lines: list[X.FileLine], predicted_ro, pos) -> None:
         element = "TextRegion"
-        if not lines and r.label in X.LABEL_TO_PAGE_ELEMENT:
+        if r.id in self.tables:
+            element = "TableRegion"
+        elif not lines and r.label in X.LABEL_TO_PAGE_ELEMENT:
             element = X.LABEL_TO_PAGE_ELEMENT[r.label]
         type_attr = X.LABEL_TO_PAGE_TEXT.get(r.label, "paragraph") if element == "TextRegion" else None
         el = _e(page, element, id=r.id)
@@ -209,8 +228,45 @@ class _Writer:
         else:                           # other regions have no language, script or direction
             ext.update({k: v for k, v in X.writing(r).items() if v})
         self.ext(el, ext)
+        if r.id in self.tables:
+            self.table(el, r, self.tables[r.id], pos)
+            return
         for ln in lines:
             self.line(el, ln, pos, r.direction or self.page_writing["direction"])
+
+    def table(self, el, r: X.FileRegion, ft: X.FileTable, pos) -> None:
+        """The cells of a region's table, each a ``TextRegion`` with its ``TableCellRole``, in grid order."""
+        el.set("rows", str(ft.table.num_rows))
+        el.set("columns", str(ft.table.num_cols))
+        direction = r.direction or self.page_writing["direction"]
+        for cell, lines in ft.cells:
+            c_el = _e(el, "TextRegion", id=self.new_id(f"{r.id}_{cell.ref}"))
+            ext: dict[str, Any] = {}
+            if cell.box is not None:
+                self.coords(c_el, X.rect(self.qz.box(cell.box)))
+            else:                       # PAGE needs coordinates: the table's, and the extension says it has none
+                self.coords(c_el, r.polygon)
+                ext["box"] = None
+            if lines and cell.text != " ".join(ln.text for ln in lines if ln.text):
+                ext["text"] = cell.text
+            for key in ("row_header", "row_section"):
+                if getattr(cell, key):
+                    ext[key] = True
+            if cell.formulas:
+                ext["formulas"] = cell.formulas
+            self.ext(c_el, ext)
+            role = _e(_e(c_el, "Roles"), "TableCellRole", rowIndex=str(cell.start_row),
+                      columnIndex=str(cell.start_col))
+            if cell.row_span > 1:
+                role.set("rowSpan", str(cell.row_span))
+            if cell.col_span > 1:
+                role.set("colSpan", str(cell.col_span))
+            if cell.column_header:
+                role.set("header", "true")
+            for ln in lines:
+                self.line(c_el, ln, pos, direction)
+            if not lines:
+                self.text_equivs(c_el, cell.text, None, [])
 
     def synthetic(self, page, block_id: str, lines: list[X.FileLine], pos) -> None:
         el = _e(page, "TextRegion", id=block_id)
@@ -282,6 +338,7 @@ class _Writer:
     def write(self, width: int, height: int, uri: str | None, created: str) -> bytes:
         t = self.t
         units = X.units_in_order(self.regions, self.lines)
+        X.in_table_order(units, self.tables)
         in_group = [u for u in units if u.synthetic or u.region.reading_order is not None]
         ranks = X.region_ranks(units) if in_group else {u.region.id: i for i, u in enumerate(units)}
         pos = X.line_positions(units)
@@ -325,7 +382,9 @@ def to_page(t: Transcription, *, image_width: int | None = None, image_height: i
     """Serializes a transcription as PAGE-XML 2019-07-15.
 
     Regions become ``TextRegion``s (``ImageRegion``, ``ChartRegion``, ``TableRegion``, ``MathsRegion`` for
-    picture, chart, table and formula regions without lines), lines ``TextLine``s with their words, the reading
+    picture, chart, table and formula regions without lines; a region's table a ``TableRegion`` of cells, each a
+    ``TextRegion`` with its ``TableCellRole`` and the lines that lie in it; a region with a formula without its
+    lines), lines ``TextLine``s with their words, the reading
     order an ``OrderedGroup``, the model and rule annotators ``MetadataItem``s (the mapping:
     ``docs/reference/serialization.md``); regions the rendering policy (``policy``) puts nowhere are left out with
     their lines. With ``extensions`` what PAGE cannot hold goes into a ``UserDefined``
@@ -555,8 +614,23 @@ def from_page(data: bytes | str, *, uri: str | None = None, ground_truth: bool =
     region_ro_ext: dict[str, Any] = {}
     line_no = 0
     gen = 0
+    tables: dict[str, list[Cell]] = {}
+    table_rows: dict[str, int] = {}
+    region_holds: dict[str, dict[str, str | None]] = {}
     for el in page.iter():
         if not isinstance(el.tag, str) or not el.tag.endswith("Region"):
+            continue
+        cell = _cell(el)
+        if cell is not None:
+            tid = cell[0]
+            parsed = []
+            for tl in X.children(el, "TextLine"):
+                row = table_rows.get(tid, 0)
+                table_rows[tid] = row + 1
+                parsed.append(_line(tl, row, line_no, tid, region_holds.get(tid, page_holds)))
+                line_no += 1
+            lines.extend(parsed)
+            tables.setdefault(tid, []).append(_cell_of(el, cell[1], parsed))
             continue
         ext = _ext(el)
         rid = el.get("id")
@@ -571,6 +645,7 @@ def from_page(data: bytes | str, *, uri: str | None = None, ground_truth: bool =
             own, fr.fields = _writing(el, lambda attr, el=el: _inherited(el, page, attr), block=True,
                                       enclosing=page_order)
             holds = X.narrower(fr, own, page_holds)
+            region_holds[rid] = holds
         text_lines = X.children(el, "TextLine") if el.tag == "TextRegion" else []
         parsed = []
         for row, tl in enumerate(text_lines):
@@ -603,7 +678,46 @@ def from_page(data: bytes | str, *, uri: str | None = None, ground_truth: bool =
     source = Source(kind="converted", format="page", uri=uri or page.get("imageFilename") or None,
                     image_width=int(w) if w else None, image_height=int(h) if h else None, **namespace,
                     **page_fields)
-    return X.transcription(regions, lines, annotators, source, ground_truth, **page_holds)
+    t = X.transcription(regions, lines, annotators, source, ground_truth, **page_holds)
+    by = X.annotator_of(t.annotators, "tables", "recognition", "layout")
+    for target, cells in tables.items():
+        t.tables.append(Table(annotator=by, target=target, cells=cells, num_rows=max(c.end_row for c in cells),
+                              num_cols=max(c.end_col for c in cells)))
+    return t
+
+
+def _cell(el) -> tuple[str, Any] | None:
+    """For a ``TextRegion`` with a ``TableCellRole`` in a ``TableRegion`` with an id: the table's id and the role."""
+    parent = el.getparent()
+    if not el.tag.endswith("TextRegion") or parent is None or not str(parent.tag).endswith("TableRegion"):
+        return None
+    roles = X.child(el, "Roles")
+    role = X.child(roles, "TableCellRole") if roles is not None else None
+    if role is None or not parent.get("id"):
+        return None
+    return parent.get("id"), role
+
+
+def _cell_of(el, role, lines: list[X.FileLine]) -> Cell:
+    """A cell: its place and spans from its ``TableCellRole``, its text that of its lines (without lines: its
+    ``TextEquiv``), its box its ``Coords``; linecaster's extension restores a cell's text where it differs from its
+    lines', a cell without a box, a row header or section and its formulas."""
+    ext = _ext(el)
+
+    def num(attr: str, default: int) -> int:
+        try:
+            return max(int(role.get(attr)), 0 if default == 0 else 1)
+        except (TypeError, ValueError):
+            return default
+
+    r, c, rs, cs = num("rowIndex", 0), num("columnIndex", 0), num("rowSpan", 1), num("colSpan", 1)
+    text = " ".join(ln.text for ln in lines if ln.text) if lines else (_text_equivs(el)[0] or "")
+    pts = _points(el)
+    box = ext["box"] if "box" in ext else (X.bounds(pts) if pts else (X.unit_bbox(lines) if lines else None))
+    return Cell(start_row=r, end_row=r + rs, start_col=c, end_col=c + cs, text=ext.get("text", text), box=box,
+                column_header=(role.get("header") or "").lower() in ("true", "1"),
+                row_header=bool(ext.get("row_header")), row_section=bool(ext.get("row_section")),
+                formulas=ext.get("formulas", []))
 
 
 def _inherited(el, page, attr: str) -> str | None:
